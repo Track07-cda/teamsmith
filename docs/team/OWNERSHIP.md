@@ -6,8 +6,8 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |
-| `openspec/changes/pulse-actionable-notices/**`、`docs/team/reports/P518-dev2.md` | agent:dev2（P518 方案） | 方案固定 `2614167dc6ba` 交 V210，不改正式规格、代码、测试或运行状态 |
-| `docs/team/reports/V210-dev3.md` | agent:dev3（V210 独立方案审阅） | 对固定源、现有接口与既有记录作实质审阅；不改方案或产品 |
+| `openspec/changes/pulse-actionable-notices/**`、`docs/team/reports/P518-dev2.md` | agent:dev2（P518 方案返修） | 仅按 V210 首轮 R1–R3 与受影响的验收步骤修订，不动产品 |
+| `docs/team/reports/V210-dev3.md` | agent:dev3（V210 独立方案审阅） | 首轮 `031bd0d0456f` 退回；等新方案由同一人只复看差异，不改方案或产品 |
 | `docs/team/reports/P516-dev3.md`、`docs/team/reviews/P516.md` | PM（P516 已接受） | 保留 `88c38bc91b7b`，只取安装检查的一次重复准备；不改锁检查 |
 | `skills/teamsmith/tests/install-shape.sh`、`docs/team/reports/P517-dev.md` | agent:dev（P517 结束，恢复默认维护） | `a371c16c` 已合入并独立核对，没有额外实施范围 |
 | `docs/team/reports/V209-verify.md`、`docs/team/reviews/P517.md`、`docs/team/reviews/P517-verify.log` | PM（V209 已接受） | 候选 48/0/0 与合并版文件、语法核对均接受，原生记录另存 |

@@ -22,3 +22,7 @@ branch: task/P518-pulse-actionable-notices-proposal
 - 验证计划用既有 §59 为主，其他现有组只替换确受影响的前提，保留原通道及恢复断言，不加套件。必须能区分同数换新候选、正常后台/关闭后的重复回执、两件可做事项的优先级及没有标签仍报、读失败与真的变空、独立消息不被吞，以及只浏览不改状态。给出可在私有项目从真实入口跑的最短组合和旧式计数会误判的对照，不给当前 PM 发试验消息、不跑整套。明确本次替换哪些旧检查，不把十个状态变成十套验收；未测到的不作通过。
 
 按所用 CLI 原生流程先确认本工作树 root，再建上述单项；只作 `openspec validate pulse-actionable-notices --type change --strict --no-interactive`、`bash skills/teamsmith/tests/spec-refs.sh --check`、`git diff --cached --check` 与 `TMPDIR=/var/tmp bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"` 及必要只读比对。记录真实命令、适用范围及不能证明的项。本地小步提交 P518 / `Agent: dev2`；不要修改正式规格、现有配置、运行中 Pulse 或任一检出以外的东西，不推送、不合并、不发版。交付后另由非作者审阅。
+
+## 首轮退回，仅修方案
+
+保留首版 `2614167dc6ba`，原分支和原会话继续。读 main 的 `docs/team/reviews/pulse-actionable-notices-proposal.md` 及 `docs/team/reports/V210-dev3.md`（审阅提交 `031bd0d0456f`）：只修 R1–R3 及直接受影响的 W1–W3。让最常见的新版交付有诚实可执行的提示；无法确认是否已经直接投递的来信和会议消息保留原件，不因为“没有找到回执”再次发送；同项目不同临时目录重叠巡检和待命切换只允许一次普通发送决定。不要改派单或投递协议、要求用户额外登记字段、让子进程去读其它项目，或把一次已通过的实测变成两次。哪些例子有现有字段、哪些只能查原件，请用实际路径说清；三处旧规格只在受影响时改。继续只做任务书上面的短文档校验，不实现，不运行巡检/产品测试。在原报告追加定点修正与实际检查，交原审阅者核对。
