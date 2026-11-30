@@ -1,8 +1,33 @@
 # V211 · 普通巡检独立验证
 
-agent: verify · status: BLOCKED / FAIL（合并版只读检查；返修候选通过） · time: 2026-11-30T12:37:58Z（合并版原生记录）
+agent: verify · status: BLOCKED / FAIL（首次摘要定点补验） · time: 2026-11-30T12:50:47Z（原生记录）
 
 branch: `task/V211-pulse-actionable-notices-verify` · PR/MR: -
+
+**修正已消除空队列目录，但首次摘要仍不是完全只读。** 在 `86c4fdd1` 上，P914 仍列为可派，已放弃的 P913 不列为可派；没有发通知、入队或改任务。首次读取通知失败记录时仍创建了空的项目状态目录，前后快照不同，原生复验返回 1。
+
+## 首次摘要修正 · 固定候选 `86c4fdd1f254d39fe3918bcbacdfa55c4d429613`
+
+使用 `/var/tmp/v211-first.JJsmqW/` 的新普通 Git 仓，四份输入逐字节复制自上轮一次性项目，无旧状态、安装链接、作业或队列。`paths.json` 证实项目与文档均在私有根内。私有 tmux 用户目录按任务书预建，`sockets-before.log`、`sockets-after.log` 均为空，目录无条目，未启动终端服务器。候选前后检出干净。`repair.diff` 记录队列读取改走不建目录的函数、原 observers 检查调整；本轮没有重复比对 14 文件或运行 observers。
+
+```text
+$ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock TEAM_GATES='bash /var/tmp/v211-first.JJsmqW/run.sh' bash skills/teamsmith/scripts/team review P519 --dir /var/tmp/p519-review-86c4fdd1.Tcjvk8 --branch 86c4fdd1f254d39fe3918bcbacdfa55c4d429613
+Before digest: project state and outbox absent; private tmux user directory empty, no private listener.
+$ TEAM_PULSE_PENDING_BOARD=1 bash /var/tmp/p519-review-86c4fdd1.Tcjvk8/skills/teamsmith/scripts/team digest
+digest_rc=0 state_diff_rc=1
+- P914: Prerequisites are complete. Assign the task. Source: team status P914.
+✓ 门禁输出：docs/team/reviews/P519-verify.log（FAIL，1s）
+✓ 复验记录：docs/team/reviews/P519.md（FAIL）
+rc=1
+```
+
+- **这次修对了什么。** 上轮 `27f3e14b` 的 `state.diff` 同时出现了 `state/` 和空 `outbox/`；新 `before.jsonl`、`after.jsonl` 均明确记 `state/outbox` 不存在。通知为空，P914 事项与上轮逐字节相同，P913 只有 `dropped` 看板行；看板、任务书、收件箱、通知、派发、队列和私有终端均无变化。
+- **仍缺什么。** 本轮 `state.diff` 的实际新增对象仅 `project/.pi/team/state` 空目录，父目录条目和时间随之改变；`notify-knock.log` 未创建。`cmd-status.sh:1004` 调 `team_knock_pointer_failed_count`，其 `:159–166` 在判断日志存在前通过 `team_state_dir` 拼路径，而 `common.sh:2127` 会执行 `mkdir -p`。在没有通知日志的新项目，读摘要就能创建状态目录；修复需把这处读取换成不建目录的路径计算，同时保留已有失败记录的读取。
+- 完整原件：证据根中的 runner、`outer.log`、原生 `P519-native.md` / `P519-native-verify.log`、`digest.log` / `digest.rc`、`before.jsonl` / `after.jsonl` / `state.diff` 和对照事项文件。实际执行者 `verify`，默认超时 1800s、排队 0s、主体 1s。没有重复摘要、运行巡检或重跑已过场景。该结果只改变首次摘要的验收结论，不推翻候选的提醒、排序或投递证据，也不证明合入完成。
+
+**BLOCKED:** 交回 PM，请 dev 修正读取通知失败记录时建项目状态目录的路径。保留本轮原生 FAIL 和两个现场，不预建项目状态让检查绕过问题。
+
+## 历史 · 合并版首次摘要 FAIL
 
 **合并版 14 个交付文件与已验候选完全一致，摘要正确，但原生短核未通过。** P914 仍可派，已放弃的 P913 只在看板出现，不列为可派；没有发消息、写通知、入队或变更任务。首次打开摘要仍创建了空的发送队列目录和私有 tmux 目录，未达到本轮前后完全不变的检查。该目录创建路径在本次修改前已存在，不是合并引入的差异；不把原生 FAIL 改写成 PASS，不重跑。
 
