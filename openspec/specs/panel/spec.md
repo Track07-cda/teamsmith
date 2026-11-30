@@ -2549,13 +2549,13 @@ names and score alongside its file details. These controls SHALL NOT write label
 
 ### Requirement: Project settings manage the current project's task label definitions
 
-Task labels SHALL open a project-local definition list with name, color and weight. Users SHALL be able to add and edit a definition with one save, cancel without writing, and delete only after a separate confirmation. The view MUST use the same reads, identity and writes as `team board label`, not a board card's displayed data.
+Task labels SHALL open a project-local definition list with name, color and weight. Users SHALL be able to add and edit a definition with one save, cancel without writing, delete only after a separate confirmation, and add missing starter labels from the list. The view MUST use the same reads, identity and writes as `team board label`, not a board card's displayed data.
 
 #### Scenario: The first label can be saved from a normal form
 
 - **GIVEN** the current project's catalog is absent or valid and empty
 - **WHEN** Task labels is opened and a user fills Name, chooses a named color and saves Weight as an integer, initially zero
-- **THEN** the empty list had no prefilled labels; the saved row shows the exact name, the named color with a swatch and its weight; listing definitions through the CLI for that project shows that same row
+- **THEN** opening the empty list neither prefills nor writes labels; the saved row shows the exact name, the named color with a swatch and its weight; listing definitions through the CLI for that project shows that same row
 - **AND** no field asks for a color code, configuration expression, path or command
 
 #### Scenario: Editing one field preserves unedited fields and existing links
@@ -2596,3 +2596,11 @@ Task labels SHALL open a project-local definition list with name, color and weig
 - **WHEN** the user selects a row, uses the fields and color picker, and returns from the list
 - **THEN** text identifies the actions and colors, controls remain reachable, and the active list or picker, not the view behind it, receives its keys, clicks and scroll
 - **AND** returning restores the Task labels entry and then the original settings overlay position; no label entry is available on the top-level pages or in machine output
+
+#### Scenario: Common labels are added only from the Task labels list
+
+- **GIVEN** the existing project's Task labels list has a readable catalog with a custom exact-name starter and a task association
+- **WHEN** the list is opened and reloaded, and then the user activates `添加常用标签` / `Add common labels`
+- **THEN** neither read writes; the activation invokes one `team board label add-starters --json` write for that project and separately reads back the definitions, showing the missing names added and the existing definition and association unchanged
+- **AND** the action is available in the list in both supported languages, including for a missing or valid empty catalog, not on the top-level Project settings page, and existing names can still be edited or deleted
+- **AND** an unreadable catalog is not treated as empty; a refusal or an unconfirmed result is not shown as success or retried automatically, and a separate read shows what is currently visible or reports a read failure
