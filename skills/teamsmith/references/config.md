@@ -103,7 +103,7 @@ examples (seam documentation, not a support offer) are in [agent-adapters.md](ag
 
 | Guard | Default | Purpose |
 |---|---|---|
-| the pulse only "counts pending work + wakes the PM" (it only wakes when there is work); starting, stopping and resuming agents is the PM's job (`team resume`) |
+| Pulse reports current work to a running PM and uses pending counts for PM recovery. Starting, stopping and resuming agents is the PM's job (`team resume`). |
 | `TEAM_REQUIRE_MAGIC_CONTEXT` | `1` | `1` = magic-context (PM memory) is a hard dependency: `team doctor` fails without it, `dispatch` warns (never blocks). `0` downgrades it to a warning |
 | `TEAM_PI_SETTINGS_FILE` | `~/.pi/agent/settings.json` | where Pi extensions (magic-context) are detected, and where the package is resolved from (`<settings dir>/npm/node_modules/…`); overridable for tests/multi-user setups |
 | `TEAM_REQUIRE_OPENSPEC` | `1` | `1` = OpenSpec (the spec layer) is a hard dependency: `doctor` fails when the CLI or the spec dir is missing, `dispatch` warns. `0` downgrades it to a warning |
@@ -114,7 +114,7 @@ the effective value of each is `TEAM_PULSE_<NAME>` > `TEAM_WATCH_<NAME>` > the d
 `team doctor` name every legacy variable still in effect.
 
 | `TEAM_PULSE_INTERVAL` | `900` | patrol period (seconds): 15 minutes by default, 300~3600 recommended. This is the beat of "look for work on a timer", not a heartbeat |
-| `TEAM_PULSE_NUDGE_GAP` | `900` | the shortest interval before the same batch of pending work is reminded again (seconds) |
+| `TEAM_PULSE_NUDGE_GAP` | `900` | minimum interval to retry a notice proven refused before queueing or submission (seconds) |
 | `TEAM_PULSE_REBUILD_TMUX` | `0` | `0` = leave tmux alone (a missing session/window is only reported); `1` = allow rebuilding the session/PM window (self-recovery after a reboot) |
 | `TEAM_PULSE_MAX_RESTARTS` | `5` | maximum automatic PM starts per hour (guards against a crash loop). Counted from `state/pm-restarts.log` (real restarts) **and** `state/pm-start-attempts.log` (every attempt), so a start loop that never confirms is bounded too |
 | `TEAM_PULSE_WINDOW` | `pulse` | window name for the tmux backend. Alias period: a still-running legacy `watchdog` window is recognized as the backend; `team pulse restart` swaps it for the resolved name |
@@ -511,7 +511,7 @@ file's last 16 KiB and print at most N lines (default 10).
 | `TEAM_GUARD_FOREIGN_TARGET` | refuse | `1` | only type into windows of this session |
 | `TEAM_ALLOW_DESTRUCTIVE_TMUX` | refuse | `0` | **retired (M67)**: it grants nothing — the gate decides by the object a call targets, and the only in-band escape is the argv token `--teamsmith-allow-destructive`. The key stays as a non-writable tombstone so old configs keep loading; `team doctor` names the residue when a running server still carries it |
 | `TEAM_SMOKE_FAST` | refuse | `0` | skip the real-process smoke sections |
-| `TEAM_PULSE_PENDING_BOARD` | apply | `0` | 1 = board todo/wip count as a wake-up signal |
+| `TEAM_PULSE_PENDING_BOARD` | apply | `0` | 1 = offer ready `todo` tasks to the running PM and include `todo/wip/review` in counts and non-running recovery |
 | `TEAM_INBOX_WATCH_MAX_BYTES` | restart · export | `131072` | spool cap (bytes) |
 | `TEAM_INBOX_WATCH_PREVIEW` | restart · export | `160` | wake-up message preview length |
 | `TEAM_INBOX_WATCH_REPLAY_MAX` | restart · export | `20` | lines replayed after a shrink |

@@ -112,7 +112,7 @@ bash <skill>/scripts/team thread dev "add an RLS test to T1.1 acceptance" --from
 ## D. The PM loop (every 10~30 minutes)
 
 ```bash
-bash <skill>/scripts/team digest          # pending work: new notifications + reports to verify + board + capacity/liveness
+bash <skill>/scripts/team digest          # current PM actions, original messages, counts and capacity
 bash <skill>/scripts/team inbox --ack     # read and mark as read
 bash <skill>/scripts/team roster          # who is running, branch, dirty files, ahead of the protected branch, unpushed commits
 bash <skill>/scripts/team ps              # capacity (RAM/swap/how many more fit) + model concurrency + PM/pulse liveness
@@ -132,15 +132,10 @@ equals the tree of one of the last `TEAM_SQUASH_LOOKBACK` commits on the protect
 comparison); a squash older than that window, or one that changed something else as well, falls back to the honest
 `ahead N` — the safe direction.
 
-§[3] only points the PM at `team review <ID>` when the report is **committed on the task branch**, because the
-reviewer reads the report from a checkout of that branch. A report that still lives only in an agent's working tree
-is listed as "report not committed yet — wait for the agent to deliver" instead (the line stays visible; nothing is
-silently dropped).
-
-The same list is the pulse's wake-up counter — `pending verification N` is computed by the very function §[3]
-renders (board `done`/`closed` skipped, drafts listed but *not* counted), and a long-lived patrol process
-re-executes itself as soon as `scripts/lib/**` changes on disk, so the reason it wakes the PM is never older than
-the digest the PM then reads.
+§[3] separates work the PM can act on from its source records and drafts. A committed report does not by itself
+prove that a revised task was handed back. A clean independent result names the exact revision the verifier checked.
+The digest still lists an unresolved action after an ordinary notice attempt. The report and board counts are
+separate and remain available for status and non-running PM recovery.
 
 Notifications are the first prompt, but files decide the state. **Before repeating an unchanged waiting report**,
 reconcile `team digest`, BOARD, the task-branch report and the task worktree's `git log`/`status`. Read the report
@@ -453,12 +448,12 @@ The pulse *is* the `pulse` window in the same session: it runs `team monitor` (t
 `TEAM_PULSE_INTERVAL`. It is decoupled from the PM's **value dependencies** (it only looks at on-disk state and tmux
 panes) but does not try to leave tmux behind — since v1.12.0 it no longer needs podman/images/sockets.
 
-Every tick has three steps: ① append one capacity trend line to `state/capacity.log`; ② compute the pending work
-(unread notifications / reports to verify / board todo·wip / blocked / agents with an unfinished task that stopped);
-③ **only wake the PM when there is pending work** — while it is running, send one `[pulse] pending: …` line (the
-same batch is rate-limited by `TEAM_PULSE_NUDGE_GAP`), otherwise bring it up in its original window with `pi -c`;
-**with nothing pending it does nothing at all**.
-Standby pauses ordinary Pulse wake-ups; the backlog is still logged. See [Standby](#standby).
+Each tick records capacity and drains the existing delivery queue. A running PM gets one `[pulse]` notice for
+new work it can act on, in task priority order, with a next step and source for each task. Unread mail and meeting
+turns keep their original direct delivery and are not repeated by patrol. `TEAM_PULSE_NUDGE_GAP` applies only
+when delivery was refused before it could be queued or submitted. If the PM is not running, the existing pending
+counts, startup safeguards and restart quota still apply. Standby pauses ordinary notices and startup. See
+[Standby](#standby).
 
 ### Boundaries (deliberate)
 
@@ -487,8 +482,7 @@ bash <skill>/scripts/team standby status                        # see reason/sta
 bash <skill>/scripts/team standby off                          # human action: resume wake-ups
 ```
 
-Going on standby loses nothing: the backlog still lands in `state/watchdog.log` and
-`team digest` still shows it. A due PM self-Reminder is the narrow exception: it may start the built-in Pi PM
+`team digest` still shows current work in Standby. A due PM self-Reminder is the narrow exception: it may start the built-in Pi PM
 without the generic startup prompt, but ordinary backlog stays suppressed until the correlated wake. A newer
 Standby generation whose ordering is ambiguous stays on. See `skills/teamsmith/references/reminders.md`.
 

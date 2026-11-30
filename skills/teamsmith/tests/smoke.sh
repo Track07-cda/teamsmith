@@ -7041,18 +7041,29 @@ elif [ "$HAVE_TMUX" = "1" ]; then
   assert_not "$TMP/watch-quiet.log" "已拉起" "没待办时不会拉起 PM"
   assert_eq "没待办时 PM 没被启动" "$(pm_lines)" "$QUIET_BEFORE"
 
-  # 3) 有待办 + PM 在跑 → 只提醒，不重启；同批待办不重复叫
-  $TEAM notify dev "T2 的依赖审好了，等 PM 派单" >/dev/null 2>&1
+  # 3) Running PM: one ready task with a completed dependency, not unread traffic.
+  $TEAM paths >"$TMP/p519-11b-paths.json" || { bad "11b ③ cannot resolve fixture paths"; exit 1; }
+  grep -Fq -- "\"main_root\": \"$REPO\"" "$TMP/p519-11b-paths.json" &&
+    grep -Fq -- "\"session\": \"$SESSION\"" "$TMP/p519-11b-paths.json" &&
+    [ "$(tmux display-message -p -t "$SESSION:$PMW" '#{socket_path}')" = "${SMOKE_TMUX_SOCK:-none}" ] ||
+    { bad "11b ③ project or private socket mismatch"; exit 1; }
+  cp "$REPO/docs/team/BOARD.md" "$TMP/p519-11b-board.before"
+  printf '| ID | Task | Agent | Branch | Deps | Status |\n|---|---|---|---|---|---|\n' > "$REPO/docs/team/BOARD.md"
+  {
+    $TEAM task P519Base --title 'Completed prerequisite' --agent dev --category routine &&
+    TEAM_BOARD_DONE_FORCE=1 TEAM_BOARD_DONE_REASON='Private fixture prerequisite completed' $TEAM board set P519Base done &&
+    $TEAM task P519Ready --title 'Ready for assignment' --agent dev --category routine --deps P519Base
+  } >"$TMP/p519-11b-ready.log" 2>&1 || { bad "11b ③ ready-task preparation failed"; exit 1; }
   start_fake_pm
   rm -f "$REPO/.pi/team/state/nudges.log"
   NUDGE_BEFORE="$(pm_lines)"
-  $TEAM watch --once >"$TMP/watch-nudge.log" 2>&1 || bad "watch --once（有待办）失败"
-  assert_match "$TMP/watch-nudge.log" "已提醒 PM" "有待办时叫醒 PM"
-  assert_has "$REPO/.pi/team/state/nudges.log" "未读通知" "提醒内容写进 nudges.log"
+  TEAM_PULSE_PENDING_BOARD=1 $TEAM watch --once >"$TMP/watch-nudge.log" 2>&1 || bad "watch --once（ready task）失败"
+  assert_has "$TMP/watch-nudge.log" "P519Ready: Prerequisites are complete. Assign the task." "11b ③ ordinary notice names the ready task"
+  assert_has "$REPO/.pi/team/state/nudges.log" "Source: team status P519Ready" "11b ③ the attempt cites the task source"
   assert_eq "提醒不会重启 PM" "$(pm_lines)" "$NUDGE_BEFORE"
-  N1="$(wc -l < "$REPO/.pi/team/state/nudges.log" | tr -d ' ')"
-  $TEAM watch --once >/dev/null 2>&1
-  assert_eq "同一批待办不会反复叫" "$(wc -l < "$REPO/.pi/team/state/nudges.log" | tr -d ' ')" "$N1"
+  TEAM_PULSE_PENDING_BOARD=1 $TEAM watch --once >"$TMP/watch-nudge-repeat.log" 2>&1 || bad "11b ③ second tick failed"
+  assert_eq "11b ③ 同一事项仅记录一次" "$(awk 'END {print NR+0}' "$REPO/.pi/team/state/nudges.log")" "1"
+  cp "$TMP/p519-11b-board.before" "$REPO/docs/team/BOARD.md"
 
   # 3b) PM 归属校验：窗口被「不属于本项目」的进程占着时，不算 PM、也不许覆盖
   tmux respawn-pane -k -t "$SESSION:$PMW" "cd /tmp && exec bash -lc 'sleep 300'" >/dev/null 2>&1 || true
@@ -7069,8 +7080,9 @@ elif [ "$HAVE_TMUX" = "1" ]; then
   TEAM_REPLACE_FOREIGN_PM=1 $TEAM up >"$TMP/up-force.log" 2>&1 || true
   assert_match "$TMP/up-force.log" "PM 已启动|已在运行" "显式 TEAM_REPLACE_FOREIGN_PM=1 才允许覆盖"
 
-  # 4) 有待办 + PM 不在跑 → 拉起（记 inbox + 计数）
+  # 4) Non-running recovery still uses the original unread count signal.
   rm -f "$REPO/.pi/team/state/pm-restarts.log" "$REPO/docs/team/inbox/pm.md"
+  $TEAM notify dev 'Recovery count fixture' >"$TMP/p519-11b-recovery-input.log" 2>&1 || bad "11b ④ recovery notification setup failed"
   make_pm_idle
   DEAD_BEFORE="$(pm_lines)"
   watch_until_restart "$TMP/watch2.log" 3 || true
@@ -10349,15 +10361,132 @@ else
   assert_eq "12b-h ⑥ tick 之后队列空了" "$(find "$REPO/.pi/team/state/outbox" -maxdepth 1 -name '*.msg' 2>/dev/null | wc -l | tr -d ' ')" "0"
   : > "$OB_SUBMIT"
   tmux send-keys -t "$SESSION:pm" -l 'PM 又开始写草稿'; sleep 0.4
-  printf '%s\n' '- 2026-01-01T00:00:00Z [manual] agent:dev · ob-nudge-new-work' >> "$REPO/docs/team/inbox/pm.md"
-  # P251：旋钮名是 TEAM_PULSE_NUDGE_GAP（P8 改名 / P174 起提醒按类别集合）—— 旧的 TEAM_WATCH_NUDGE_GAP
-  # 已经退役、没有任何代码读它，所以这一拍实际上被 gap (=900s) 与「同一类别集合」双重重掉，
-  # 「脏框 → 入队」永远不会被走到（在 main 的干净克隆上同样红：本轮修复前的证据见报告）。
-  ob_live env TEAM_PM_BIN="$TMP/fake-pm-bin" TEAM_PULSE_NUDGE_GAP=0 $TEAM watch --once >"$TMP/ob-h-watch2.log" 2>&1 || true
-  assert_has "$TMP/ob-h-watch2.log" "已入队" "12b-h ⑥ 脏 PM 框：叫醒语入队而不是粘字"
-  assert_eq "12b-h ⑥ 脏 PM 框：nudge 没有提交" "$(ob_submits)" "0"
-  assert_has "$REPO/.pi/team/state/nudges.log" "未读通知" "12b-h ⑥ nudges.log 仍然照写（durable 记录不丢：队列只延后投递，不替代记录）"
-  assert_eq "12b-h ⑥ 队列里恰好一条叫醒语条目" "$(find "$REPO/.pi/team/state/outbox" -maxdepth 1 -name '*.msg' 2>/dev/null | wc -l | tr -d ' ')" "1"
+  OB_P519="$TMP/p519-guarded"; OB_S="$REPO/.pi/team/state"; OB_BOARD="$REPO/docs/team/BOARD.md"; OB_LABELS="$REPO/docs/team/task-labels.tsv"
+  mkdir -p "$OB_P519"/{shim,a,b}
+  $TEAM paths >"$OB_P519/paths.json" && grep -Fq -- "\"main_root\": \"$REPO\"" "$OB_P519/paths.json" &&
+    grep -Fq -- "\"session\": \"$SESSION\"" "$OB_P519/paths.json" &&
+    [ "$(tmux display-message -p -t "$SESSION:pm" '#{socket_path}')" = "${SMOKE_TMUX_SOCK:-none}" ] ||
+    { bad "12b-h ⑥ cannot prove fixture project, PM pane and private socket"; exit 1; }
+  cp "$OB_BOARD" "$OB_P519/board.before"
+  if [ -f "$OB_LABELS" ]; then mv "$OB_LABELS" "$OB_P519/labels.before"; fi
+  printf '| ID | Task | Agent | Branch | Deps | Status |\n|---|---|---|---|---|---|\n' > "$OB_BOARD"
+  ob_task() { $TEAM task "$1" --title "$2" --agent dev --category routine --deps "${3:-P519Dep}"; }
+  {
+    ob_task P519Dep 'Completed prerequisite' - &&
+    TEAM_BOARD_DONE_FORCE=1 TEAM_BOARD_DONE_REASON='Private fixture prerequisite completed' $TEAM board set P519Dep done &&
+    ob_task P519L 'Lower exact score first on board' && ob_task P519H 'Higher exact score second on board' &&
+    ob_task P519T 'Ties lower score' && ob_task P519Z 'Unlabelled zero score' && ob_task P519N 'Negative score' &&
+    $TEAM task P519V --title 'Verification still owned elsewhere' --agent verify --category verify --deps P519Dep &&
+    $TEAM board set P519V wip &&
+    $TEAM board label define high --weight 9007199254740993 --color '#123456' &&
+    $TEAM board label define low --weight 9007199254740992 --color '#123456' &&
+    $TEAM board label define negative --weight -1 --color '#123456' &&
+    $TEAM board label define verifier --weight 9007199254740994 --color '#123456' &&
+    $TEAM board label add P519H high && $TEAM board label add P519L low && $TEAM board label add P519T low &&
+    $TEAM board label add P519N negative && $TEAM board label add P519V verifier
+  } >"$OB_P519/prepare.log" 2>&1 || { bad "12b-h ⑥ could not prepare the ready tasks and exact label weights"; exit 1; }
+
+  # Meet at the real ordinary lock, not the earlier Outbox drain or a sleep-based race.
+  OB_FLOCK="$(command -v flock)"; OB_LOCK="$OB_S/watchdog.nudge.lock"
+  cat > "$OB_P519/shim/flock" <<'EOF'
+#!/usr/bin/env bash
+if [ "$#" -eq 3 ] && [ "$1" = -w ] && [ "$(readlink "/proc/$$/fd/$3")" = "$OB_LOCK" ]; then
+  printf '%s\t%s\n' "$TMPDIR" "$(stat -Lc '%d:%i' "/proc/$$/fd/$3")" >> "$OB_ARRIVALS"
+fi
+exec "$OB_FLOCK" "$@"
+EOF
+  chmod +x "$OB_P519/shim/flock"
+  ob_ordinary_tick() {
+    local temp="$1"; shift
+    ob_live env "TMPDIR=$temp" "PATH=$OB_P519/shim:$PATH" "OB_LOCK=$OB_LOCK" "OB_FLOCK=$OB_FLOCK" \
+      "OB_ARRIVALS=$OB_P519/arrivals.tsv" TEAM_PM_BIN="$TMP/fake-pm-bin" TEAM_PULSE_PENDING_BOARD=1 \
+      "$@" $TEAM watch --once
+  }
+  ob_arrived() {
+    local i
+    for i in $(seq 1 75); do
+      [ "$(awk 'END {print NR+0}' "$OB_P519/arrivals.tsv")" -ge "$1" ] && return 0
+      sleep 0.1
+    done
+    return 1
+  }
+  ob_queue() { find "$OB_S/outbox" -maxdepth 1 -name '*.msg' -type f | sort; }
+  ob_priority_ids() { awk '/^- P519[HLTZN]:/ {id=$2; sub(/:$/, "", id); print id}' "$1" | paste -sd ' ' -; }
+  : > "$OB_P519/arrivals.tsv"; : > "$OB_S/nudges.log"
+  tmux capture-pane -pe -t "$SESSION:pm" > "$OB_P519/draft.before"
+  exec {OB_FD}>>"$OB_LOCK"; "$OB_FLOCK" -x "$OB_FD" || { bad "12b-h ⑥ could not hold ordinary lock"; exit 1; }
+  ( ob_ordinary_tick "$OB_P519/a" ) {OB_FD}>&- >"$OB_P519/overlap-a.log" 2>&1 & OB_ONE=$!
+  ( ob_ordinary_tick "$OB_P519/b" ) {OB_FD}>&- >"$OB_P519/overlap-b.log" 2>&1 & OB_TWO=$!
+  ob_arrived 2 || bad "12b-h ⑥ both invocations must reach the ordinary lock"
+  assert_eq "12b-h ⑥ distinct TMPDIRs at same state lock" "$(cut -f1 "$OB_P519/arrivals.tsv" | sort -u | paste -sd ' ' -)" "$OB_P519/a $OB_P519/b"
+  assert_eq "12b-h ⑥ shared original lock inode" "$(cut -f2 "$OB_P519/arrivals.tsv" | sort -u)" "$(stat -c '%d:%i' "$OB_LOCK")"
+  "$OB_FLOCK" -u "$OB_FD"; exec {OB_FD}>&-
+  wait "$OB_ONE" || bad "12b-h ⑥ overlapping tick A failed"
+  wait "$OB_TWO" || bad "12b-h ⑥ overlapping tick B failed"
+  assert_eq "12b-h ⑥ one generated attempt" "$(awk 'END {print NR+0}' "$OB_S/nudges.log")" "1"
+  assert_eq "12b-h ⑥ five facts reserved once in that attempt" "$(grep -ac '^P519.*ready:task.*queued$' "$OB_S/watchdog.nudge")" "5"
+  assert_eq "12b-h ⑥ exactly one guarded ordinary entry" "$(ob_queue | wc -l | tr -d ' ')" "1"
+  OB_ENTRY="$(ob_queue | head -1)"
+  [ -n "$OB_ENTRY" ] || { bad "12b-h ⑥ no guarded payload to compare"; exit 1; }
+  cp "$OB_ENTRY" "$OB_P519/entry.before"
+  awk 'f{print} /^---$/{f=1}' "$OB_ENTRY" > "$OB_P519/payload.txt"
+  assert_eq "12b-h ⑥ guarded payload exact order, tie kept in board order" "$(ob_priority_ids "$OB_P519/payload.txt")" "P519H P519L P519T P519Z P519N"
+  assert_not "$OB_P519/payload.txt" "P519V:" "12b-h ⑥ higher verifier-owned score does not admit it"
+  TEAM_PULSE_PENDING_BOARD=1 $TEAM digest >"$OB_P519/digest.txt" 2>&1 || bad "12b-h ⑥ real digest failed"
+  assert_eq "12b-h ⑥ digest keeps already attempted work in exact priority order" "$(ob_priority_ids "$OB_P519/digest.txt")" "P519H P519L P519T P519Z P519N"
+  assert_not "$OB_P519/digest.txt" "P519V: Prerequisites" "12b-h ⑥ digest does not assign verifier-owned work"
+  cp "$OB_LABELS" "$OB_P519/labels.valid"
+  printf 'invalid label record\n' > "$OB_LABELS"
+  TEAM_PULSE_PENDING_BOARD=1 $TEAM digest >"$OB_P519/digest-invalid.txt" 2>&1 || bad "12b-h ⑥ invalid labels suppressed digest"
+  assert_has "$OB_P519/digest-invalid.txt" "Using board order" "12b-h ⑥ invalid catalog source is diagnosed"
+  assert_eq "12b-h ⑥ fallback leaves all eligible work in board order" "$(ob_priority_ids "$OB_P519/digest-invalid.txt")" "P519L P519H P519T P519Z P519N"
+  cp "$OB_P519/labels.valid" "$OB_LABELS"
+  ob_ordinary_tick "$OB_P519/a" >"$OB_P519/relabel.log" 2>&1 || bad "12b-h ⑥ tick after catalog recovery failed"
+  assert_eq "12b-h ⑥ label recovery does not send the same work" "$(awk 'END {print NR+0}' "$OB_S/nudges.log")" "1"
+
+  ob_task P519After 'Untouched ready action' >>"$OB_P519/prepare.log" 2>&1 || { bad "12b-h ⑥ untouched task not prepared"; exit 1; }
+  cp "$OB_S/watchdog.nudge" "$OB_P519/reminder.before"
+  : > "$OB_P519/arrivals.tsv"
+  exec {OB_FD}>>"$OB_LOCK"; "$OB_FLOCK" -x "$OB_FD" || { bad "12b-h ⑥ could not hold ordinary lock"; exit 1; }
+  ( ob_ordinary_tick "$OB_P519/b" ) {OB_FD}>&- >"$OB_P519/standby-tick.log" 2>&1 & OB_WAIT=$!
+  ob_arrived 1 || bad "12b-h ⑥ Standby comparison did not reach existing lock"
+  $TEAM standby on --reason 'Private guarded comparison' >"$OB_P519/standby-on.log" 2>&1 || bad "12b-h ⑥ could not set Standby"
+  "$OB_FLOCK" -u "$OB_FD"; exec {OB_FD}>&-
+  wait "$OB_WAIT" || bad "12b-h ⑥ Standby tick failed"
+  assert_has "$OB_S/watchdog.log" "Standby is on. Ordinary PM actions remain in digest." "12b-h ⑥ tick rechecks Standby after waiting"
+  cmp -s "$OB_P519/reminder.before" "$OB_S/watchdog.nudge" && cmp -s "$OB_P519/entry.before" "$OB_ENTRY" &&
+    [ "$(ob_queue | wc -l | tr -d ' ')" = 1 ] && ok "12b-h ⑥ Standby keeps prior reservation and queue bytes; reserves nothing new" ||
+    bad "12b-h ⑥ Standby changed the prior reservation or queue"
+  $TEAM standby off >"$OB_P519/standby-off.log" 2>&1 || bad "12b-h ⑥ could not leave Standby"
+  OB_JS="$(command -v node || command -v bun)"
+  cat > "$OB_P519/shim/$(basename "$OB_JS")" <<'EOF'
+#!/usr/bin/env bash
+case "${1:-}:${5:-}:${6:-}:${7:-}" in
+  */state-authority.mjs:standby-read:--print:on) printf 'fixture Standby read refused\n' >&2; exit 4 ;;
+esac
+exec "$OB_JS" "$@"
+EOF
+  chmod +x "$OB_P519/shim/$(basename "$OB_JS")"
+  ob_ordinary_tick "$OB_P519/a" "OB_JS=$OB_JS" "TEAM_JS_BIN=$OB_P519/shim/$(basename "$OB_JS")" >"$OB_P519/unreadable.log" 2>&1 || bad "12b-h ⑥ unreadable authority tick failed"
+  assert_has "$OB_S/watchdog.log" "Cannot read Standby before the ordinary notice." "12b-h ⑥ genuine in-lock authority failure is no-send"
+  cmp -s "$OB_P519/reminder.before" "$OB_S/watchdog.nudge" && cmp -s "$OB_P519/entry.before" "$OB_ENTRY" &&
+    [ "$(ob_queue | wc -l | tr -d ' ')" = 1 ] && ok "12b-h ⑥ failed Standby read reserves and queues nothing" ||
+    bad "12b-h ⑥ failed Standby read consumed or changed a notice"
+  rm "$OB_P519/shim/$(basename "$OB_JS")"
+  ob_ordinary_tick "$OB_P519/b" >"$OB_P519/released.log" 2>&1 || bad "12b-h ⑥ release tick failed"
+  assert_has "$OB_P519/released.log" "P519After: Prerequisites are complete" "12b-h ⑥ only untouched work notifies after release"
+  assert_eq "12b-h ⑥ release doesn't add previously attempted facts" "$(ob_priority_ids "$OB_P519/released.log")" ""
+  assert_eq "12b-h ⑥ exactly two generated attempts after release" "$(awk 'END {print NR+0}' "$OB_S/nudges.log")" "2"
+  assert_eq "12b-h ⑥ zero submissions while the draft remains" "$(ob_submits)" "0"
+  tmux capture-pane -pe -t "$SESSION:pm" > "$OB_P519/draft.after"
+  cmp -s "$OB_P519/draft.before" "$OB_P519/draft.after" && ok "12b-h ⑥ draft remains byte-identical" || bad "12b-h ⑥ PM draft changed"
+  tmux send-keys -t "$SESSION:pm" C-u; sleep 0.4
+  ob_live env TEAM_PM_BIN="$TMP/fake-pm-bin" $TEAM outbox flush >"$OB_P519/drain.log" 2>&1 || bad "12b-h ⑥ real drain failed"
+  assert_eq "12b-h ⑥ two guarded entries really submit after clearing the draft" "$(ob_submits)" "2"
+  assert_eq "12b-h ⑥ guarded queue drains" "$(ob_queue | wc -l | tr -d ' ')" "0"
+  cp "$OB_BOARD" "$OB_P519/board.after"
+  cp "$OB_P519/board.before" "$OB_BOARD"
+  if [ -f "$OB_P519/labels.before" ]; then mv "$OB_P519/labels.before" "$OB_LABELS"; else rm "$OB_LABELS"; fi
   fi
 
   # ⑦ 草稿窗口：回执 + 重填 + 永不被投递
@@ -24614,17 +24743,15 @@ assert_not "$P139/status-empty.log" "未读会议" "P139 1.3 没有未读时 sta
 assert_not "$P139/status-empty.log" "已过期未关闭" "P139 2.3 没有过期未关闭时 status 不打那条现场行"
 assert_not "$P139/status-empty.log" "条新 →" "P139 1.3 没有未读时 status 不打读位现场行"
 
-# ---------------------------------------------------------------- 56. meeting-liveness 真 tmux（敲门 / 排水 / 每方窗口 / 巡检拍）
-# P139 · change: meeting-liveness 的真进程面：1.4（巡检拍带未读会议）、3.1–3.3（敲门走投递守卫、脏框排队、
-# 清空排水）、3.4（载荷带轮次）、4.2/4.3（每方窗口、未解析窗口的现场诊断）。夹具仓库与会议共享区沿用
-# 54 段的 $P139/$P139_MEET（needs: 54），tmux 全部在本轮私有 socket 的私有 session 上。
+# §56 reuses the repositories and meeting state prepared by §55. The direct
+# delivery and ordinary no-resend comparisons use this run's private socket.
 section "56 · meeting-liveness 真 tmux：敲门 / 排水 / 每方窗口（P139）"
 if [ "$FAST" = "1" ]; then
-  fast_skip "55·会议真 tmux" "要真 tmux pane（假 TUI：脏框排队 / 清空排水 / 每方窗口 / 巡检拍）"
+  fast_skip "56·会议真 tmux" "要真 tmux pane（假 TUI：脏框排队 / 清空排水 / 每方窗口 / 巡检拍）"
 elif [ "$HAVE_TMUX" != "1" ] || ! command -v python3 >/dev/null 2>&1; then
-  cond_skip "55·会议真 tmux" "本机没有 tmux 或 python3"
+  cond_skip "56·会议真 tmux" "本机没有 tmux 或 python3"
 elif ! tmux_has_bracket_paste_format; then
-  cond_skip "55·会议真 tmux" "$(tmux -V)：没有 #{bracket_paste_flag} 格式（tmux ≥3.7 才有），投递判据测不了"
+  cond_skip "56·会议真 tmux" "$(tmux -V)：没有 #{bracket_paste_flag} 格式（tmux ≥3.7 才有），投递判据测不了"
 else
   live_mark
   # 每家夹具项目一个**自己的** tmux session：R1 起 session 也是身份轴，三个项目挤在同一个 session 名上
@@ -24632,7 +24759,7 @@ else
   P139_SESS="teamsmith-smoke-meet-$$"      # beta：alpha 的敲门对象（pi=脏框 / shell=裸壳）
   P139_ASESS="teamsmith-smoke-meet-a-$$"   # alpha：beta 反向敲门的目标（new）
   P139_NSESS="teamsmith-smoke-meet-n-$$"   # notify：通知的 PM 框（pi）
-  P139_TSESS="teamsmith-smoke-meet-t-$$"   # ticker：巡检叫醒的 PM 框（pi）
+  P139_TSESS="teamsmith-smoke-meet-t-$$"   # ticker：确认巡检不补发会议通知的 PM 框（pi）
   P139_FTUI="$SKILL_DIR/tests/fake-tui.py"
   P139_SUB_PI="$TMP/p139-submit-pi.log"; : > "$P139_SUB_PI"
   P139_SUB_NEW="$TMP/p139-submit-new.log"; : > "$P139_SUB_NEW"
@@ -24664,11 +24791,11 @@ else
       awk 'f { print } /^---$/ { f = 1 }' "$f"
     done
   }
-  p139_knock() { # <repo> <say|knock> <slug> <文本…>：TEAM_MEETING_KNOCK=1 的一次敲门
+  p139_knock() { # <repo> <say|knock> <slug> <text> (optional fixture intent)
     local repo="$1" kind="$2" slug="$3"; shift 3
     if [ "$kind" = "say" ]; then
       ( cd "$repo" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT -u TEAM_SESSION TEAM_MEETING_KNOCK=1 \
-          $TEAM meeting say "$slug" --intent info "$*" --knock )
+          $TEAM meeting say "$slug" --intent "${P139_INTENT:-info}" "$*" --knock )
     else
       ( cd "$repo" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT -u TEAM_SESSION TEAM_MEETING_KNOCK=1 \
           $TEAM meeting knock "$slug" )
@@ -24696,7 +24823,7 @@ else
   # ── 3.1 脏框：敲门排队，草稿一动不动，共享区只多了那一轮发言 ─────────────────────────────────
   P139_PI_BEFORE="$(p139_md5 "$P139_SESS" pi)"
   P139_TRANS_BEFORE="$(find "$P139_MEET/m-tmux/transcript" -type f -exec cksum {} \; | cksum | awk '{print $1":"$2}')"
-  p139_knock "$P139/alpha" say m-tmux "hello beta tiny" >"$P139/knock-queued.log" 2>&1
+  P139_INTENT=request p139_knock "$P139/alpha" say m-tmux "hello beta tiny" >"$P139/knock-queued.log" 2>&1
   assert_has "$P139/knock-queued.log" "queued" "P139 3.1 脏框敲门报 queued（不是 knocked）"
   assert_eq "P139 3.1 对方 pane 逐字节不变（草稿没被粘走）" "$(p139_md5 "$P139_SESS" pi)" "$P139_PI_BEFORE"
   assert_eq "P139 3.1 队列里恰好一条 meeting-knock" "$(p139_outbox_n alpha)" "1"
@@ -24707,7 +24834,7 @@ else
   else ok "P160 F1 enqueue writes the turn nowhere in the ledger (not yet delivered)"; fi
   assert_has_echo "$P139_PAYLOAD" "[meeting:m-tmux#1]" "P139 3.4 队列载荷带轮次标识 [meeting:m-tmux#1]"
   assert_has_echo "$P139_PAYLOAD" "有新发言" "P139 3.1 载荷就是那条单行通知（不是副本）"
-  assert_file "$P139_MEET/m-tmux/transcript/0001_alpha_info.md" "P139 3.1 say 的发言已经落在共享区"
+  assert_file "$P139_MEET/m-tmux/transcript/0001_alpha_request.md" "P139 3.1 native request is in the shared transcript"
   P139_TRANS_AFTER_SAY="$(find "$P139_MEET/m-tmux/transcript" -type f -exec cksum {} \; | cksum | awk '{print $1":"$2}')"
   if [ "$P139_TRANS_AFTER_SAY" != "$P139_TRANS_BEFORE" ]; then
     ok "P139 3.1 排队只多出那一轮发言（共享区不再有别的改动）"
@@ -24733,11 +24860,36 @@ else
   assert_has_echo "$(p139_outbox_payload notify)" "task=P9 tip=$P139_TIP" "P139 3.5 knock 载荷带 task/tip（不只是 inbox 行）"
   assert_has_echo "$(p139_outbox_payload notify)" "P9 交付：解析器已上线" "P139 3.5 knock 载荷里摘要逐字节仍在"
 
-  # ── 1.4 巡检拍：未读会议叫醒 PM（脏框 → 叫醒语入队）──────────────────────────────────────
+  # 1.4 Running patrol does not send additional notices for meeting originals.
+  printf 'TEAM_SESSION="%s"\nTEAM_PM_WINDOW="pi"\n' "$P139_SESS" >> "$P139/beta/.pi/team/config.sh"
+  p139 "$P139/beta" paths >"$P139/beta-paths.json" &&
+    grep -Fq -- "\"main_root\": \"$P139/beta\"" "$P139/beta-paths.json" &&
+    grep -Fq -- "\"session\": \"$P139_SESS\"" "$P139/beta-paths.json" &&
+    [ "$(tmux display-message -p -t "$P139_SESS:pi" '#{socket_path}')" = "${SMOKE_TMUX_SOCK:-none}" ] ||
+    { bad "P519 §56 beta project or private socket mismatch"; exit 1; }
+  mkdir -p "$P139/beta/.pi/team/state"
+  tmux display-message -p -t "$P139_SESS:pi" '#{pane_pid}' > "$P139/beta/.pi/team/state/pm.pid"
+  p139 "$P139/beta" digest >"$P139/beta-digest-queued.log" 2>&1 || bad "P519 §56 beta digest failed"
+  assert_has "$P139/beta-digest-queued.log" 'PM ● 在运行' "P519 §56 target is a running fixture PM"
+  p139 "$P139/beta" watch --once >"$P139/beta-tick-queued.log" 2>&1 || bad "P519 §56 beta tick failed"
+  assert_eq "P519 §56 recipient does not make a second entry" "$(p139_outbox_n beta)" "0"
+  [ ! -s "$P139/beta/.pi/team/state/nudges.log" ] && ok "P519 §56 queued peer request adds no ordinary attempt" || bad "P519 §56 queued peer request produced an ordinary attempt"
+  assert_eq "P519 §56 sender still has exactly its original route" "$(p139_outbox_n alpha)" "1"
+  assert_eq "P519 §56 queued request keeps draft byte-identical" "$(p139_md5 "$P139_SESS" pi)" "$P139_PI_BEFORE"
+  if grep -qaF -- '[meeting:m-tmux#1]' "$P139_MEET/m-tmux/knocks.log" 2>/dev/null; then
+    bad "P519 §56 recipient tick must not add a shared delivery receipt"
+  else ok "P519 §56 request is still queued without a shared receipt"; fi
+
+  # Peer turn without a proved direct route: still holds only the original.
   printf 'TEAM_SESSION="%s"\nTEAM_PM_WINDOW="pi"\n' "$P139_TSESS" >> "$P139/ticker/.pi/team/config.sh"
   p139_tui "$P139_TSESS" pi "$P139/ticker" 'ticker 的 PM 草稿 half' "$P139_SUB_TICK"
   p139_ready "$P139_TSESS" pi && ok "P139 夹具：ticker 的 PM 框（脏）已就绪" || bad "P139 夹具：ticker 的 PM 框没画出输入框"
   P139_TICKPANE_BEFORE="$(p139_md5 "$P139_TSESS" pi)"
+  p139 "$P139/ticker" paths >"$P139/ticker-paths.json" &&
+    grep -Fq -- "\"main_root\": \"$P139/ticker\"" "$P139/ticker-paths.json" &&
+    grep -Fq -- "\"session\": \"$P139_TSESS\"" "$P139/ticker-paths.json" &&
+    [ "$(tmux display-message -p -t "$P139_TSESS:pi" '#{socket_path}')" = "${SMOKE_TMUX_SOCK:-none}" ] ||
+    { bad "P519 §56 ticker project or private socket mismatch"; exit 1; }
   p139 "$P139/ticker" meeting open m-watch --with beta:"$P139_SESS" --topic t --yes >/dev/null 2>&1
   p139_turn m-watch 1 beta info
   ( cd "$P139/ticker" && exec sleep 600 ) &
@@ -24747,14 +24899,17 @@ else
   : > "$P139/ticker/.pi/team/state/nudges.log"
   p139 "$P139/ticker" watch --once >"$P139/tick1.log" 2>&1 \
     && ok "P139 1.4 watch --once 退出码 0" || bad "P139 1.4 watch --once 失败"
-  assert_has "$P139/ticker/.pi/team/state/watchdog.log" "未读会议 1" "P139 1.4(a) 巡检日志点名未读会议 1"
-  assert_eq "P139 1.4(a) 叫醒记录恰好一行" "$(grep -c . "$P139/ticker/.pi/team/state/nudges.log")" "1"
-  assert_eq "P139 1.4(e) 脏 PM 框：叫醒语进队列而不是粘字" "$(p139_outbox_n ticker)" "1"
-  assert_has_echo "$(p139_outbox_payload ticker)" "[pulse]" "P139 1.4(e) 队列载荷是叫醒语"
-  assert_has_echo "$(p139_outbox_payload ticker)" "未读会议 1" "P139 1.4(a) 叫醒语带未读会议数"
+  p139 "$P139/ticker" digest >"$P139/tick-digest.log" 2>&1 || bad "P519 §56 ticker digest failed"
+  assert_has "$P139/tick-digest.log" 'PM ● 在运行' "P519 §56 no-direct comparison is a running PM"
+  assert_has "$P139/tick-digest.log" "未读会议 1" "P519 §56 unread count stays available in digest"
+  assert_has "$P139/tick-digest.log" "m-watch" "P519 §56 digest keeps the original meeting source"
+  p139 "$P139/ticker" meeting read m-watch >"$P139/tick-original.log" 2>&1 || bad "P519 §56 original meeting reader failed"
+  assert_has "$P139/tick-original.log" "beta turn 1" "P519 §56 original turn remains readable"
+  assert_eq "P519 §56 no ordinary attempt from uncertain direct history" "$(awk 'END {print NR+0}' "$P139/ticker/.pi/team/state/nudges.log")" "0"
+  assert_eq "P519 §56 no ordinary queue item" "$(p139_outbox_n ticker)" "0"
   assert_eq "P139 1.4(e) 脏 PM pane 逐字节不变" "$(p139_md5 "$P139_TSESS" pi)" "$P139_TICKPANE_BEFORE"
 
-  # ── 3.2 清空后排水：三条通知各自投一次、队列清空、transcript 早已有那一轮 ────────────────────
+  # Two original direct notices actually submit after the drafts clear.
   P139_PI_SUBS0="$(p139_submits "$P139_SUB_PI")"
   tmux send-keys -t "$P139_SESS:pi" C-u
   tmux send-keys -t "$P139_NSESS:pi" C-u
@@ -24768,18 +24923,17 @@ else
   assert_has "$P139_SUB_PI" "[meeting:m-tmux#1]" "P139 3.2 敲门通知投递内容正确"
   assert_eq "P139 3.5 通知的 knock 投进 notify 自己的 PM 框（+1）" "$(p139_submits "$P139_SUB_NOTIFY")" "1"
   assert_has "$P139_SUB_NOTIFY" "task=P9 tip=$P139_TIP" "P139 3.5 通知的 knock 载荷逐字投递"
-  assert_eq "P139 1.4(e) 叫醒语投进 ticker 自己的 PM 框（+1）" "$(p139_submits "$P139_SUB_TICK")" "1"
-  assert_has "$P139_SUB_TICK" "[pulse]" "P139 1.4(e) 叫醒语清空后被投递"
+  assert_eq "P519 §56 ticker has nothing to submit after clearing its draft" "$(p139_submits "$P139_SUB_TICK")" "0"
   assert_eq "P139 3.2 alpha 队列清空" "$(p139_outbox_n alpha)" "0"
   assert_eq "P139 3.2 notify 队列清空" "$(p139_outbox_n notify)" "0"
   assert_eq "P139 1.4(e) ticker 队列清空" "$(p139_outbox_n ticker)" "0"
-  assert_file "$P139_MEET/m-tmux/transcript/0001_alpha_info.md" "P139 3.2 transcript 早在任何打字之前就有那一轮"
+  assert_file "$P139_MEET/m-tmux/transcript/0001_alpha_request.md" "P139 3.2 transcript 早在任何打字之前就有那一轮"
   assert_eq "P139 3.1/3.2 排水也不改共享区（transcript 逐字节仍是 say 之后那份）" \
     "$(find "$P139_MEET/m-tmux/transcript" -type f -exec cksum {} \; | cksum | awk '{print $1":"$2}')" "$P139_TRANS_AFTER_SAY"
 
   # ── 3.4 / 4.3 空框直投：alpha→beta 的 pi；beta→alpha 的 new ───────────────────────────────
   # P160 F1: after the box was cleared and the drain delivered the queued knock, the ledger must carry that turn.
-  assert_match "$P139_MEET/m-tmux/knocks.log" 'knocked beta by alpha intent=info \[meeting:m-tmux#1\]' \
+  assert_match "$P139_MEET/m-tmux/knocks.log" 'knocked beta by alpha intent=request \[meeting:m-tmux#1\]' \
     "P160 F1 the delivered queued knock is recorded with the same turn"
   assert_eq "P160 F1 the queued knock is recorded exactly once" \
     "$(grep -ac '\[meeting:m-tmux#1\]' "$P139_MEET/m-tmux/knocks.log" 2>/dev/null || true)" "1"
@@ -24794,6 +24948,21 @@ else
   P139_IDLE_SUBMIT="$(tail -n1 "$P139_SUB_NOTIFY")"
   assert_has_echo "$P139_IDLE_SUBMIT" "[manual] agent:idle56" "P160 F3 the knock payload names the idle sender"
   assert_not_echo "$P139_IDLE_SUBMIT" "task=" "P160 F3 an idle seat branch stamps no task= into the knock payload"
+  # Unstamped originals and stamped cleanup receipts with no direct evidence stay mail.
+  TEAM_NOTIFY_TMUX=0 p139 "$P139/notify" notify pm --from dev 'Fixture cleanup receipt' >"$P139/mail-cleanup.log" 2>&1 || bad "P519 §56 cleanup mail failed"
+  ( cd "$P139/notify/.worktrees/idle56" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT -u TEAM_SESSION \
+      TEAM_NOTIFY_TMUX=0 $TEAM notify pm --from idle56 'Fixture unstamped original' ) >"$P139/mail-original.log" 2>&1 || bad "P519 §56 unstamped mail failed"
+  P139_SUB_BEFORE="$(p139_submits "$P139_SUB_NOTIFY")"
+  p139 "$P139/notify" digest >"$P139/mail-digest.log" 2>&1 || bad "P519 §56 manual-mail digest failed"
+  assert_has "$P139/mail-digest.log" 'PM ● 在运行' "P519 §56 manual-mail comparison is a running PM"
+  p139 "$P139/notify" watch --once >"$P139/mail-tick.log" 2>&1 || bad "P519 §56 manual-mail tick failed"
+  p139 "$P139/notify" inbox pm --all >"$P139/mail-read.log" 2>&1 || bad "P519 §56 could not read originals"
+  assert_has "$P139/mail-read.log" 'Fixture cleanup receipt' "P519 §56 cleanup receipt remains readable"
+  assert_has "$P139/mail-read.log" 'Fixture unstamped original' "P519 §56 manual original remains readable"
+  assert_match "$P139/mail-read.log" "Fixture cleanup receipt.*task=P9 tip=$P139_TIP" "P519 §56 cleanup sample is stamped on the original route"
+  assert_not_echo "$(grep -F 'Fixture unstamped original' "$P139/mail-read.log")" 'task=' "P519 §56 other original has no task stamp"
+  [ ! -s "$P139/notify/.pi/team/state/nudges.log" ] && ok "P519 §56 mail with unknown direct history adds no ordinary attempt" || bad "P519 §56 patrol replayed manual mail"
+  assert_eq "P519 §56 no extra envelope or submission from ordinary patrol" "$(p139_outbox_n notify)/$(p139_submits "$P139_SUB_NOTIFY")" "0/$P139_SUB_BEFORE"
   P139_PI_SUBS="$(p139_submits "$P139_SUB_PI")"
   p139_knock "$P139/alpha" say m-tmux "second to beta" >"$P139/knock-pi.log" 2>&1
   assert_has "$P139/knock-pi.log" "已敲门" "P139 4.2 空框敲门成功"
@@ -24829,24 +24998,17 @@ else
   assert_has "$P139/knock-legacy.log" "$P139_SESS:pi" "P139 4.3 旧会议按 PM_WINDOW=pi 敲门"
   assert_eq "P139 4.3 旧会议也真的投到了（+1）" "$(p139_submits "$P139_SUB_PI")" "$((P139_PI_SUBS + 1))"
 
-  # ── 1.4(b)(c)：读完 / 只有自己的发言 → 下一拍不叫醒 ────────────────────────────────────────
-  p139 "$P139/ticker" meeting read m-watch >/dev/null 2>&1
-  P139_WD_N="$(grep -c . "$P139/ticker/.pi/team/state/watchdog.log")"
-  P139_NUDGE_N="$(grep -c . "$P139/ticker/.pi/team/state/nudges.log")"
-  p139 "$P139/ticker" watch --once >"$P139/tick2.log" 2>&1
-  P139_WD_NEW="$(tail -n "+$((P139_WD_N + 1))" "$P139/ticker/.pi/team/state/watchdog.log")"
-  assert_not_echo "$P139_WD_NEW" "未读会议" "P139 1.4(b) 读完的下一拍不再报未读会议"
-  assert_not_echo "$P139_WD_NEW" "叫醒 PM：" "P139 1.4(b) 读完的下一拍不叫醒"
-  assert_eq "P139 1.4(b) 读完的下一拍没有新叫醒记录" \
-    "$(grep -c . "$P139/ticker/.pi/team/state/nudges.log")" "$P139_NUDGE_N"
-  assert_eq "P139 1.4(b) 读完的下一拍队列仍空" "$(p139_outbox_n ticker)" "0"
+  # 1.4(b)(c): read position and own turns still affect counts, but do not start delivery.
+  p139 "$P139/ticker" watch --once >"$P139/tick2.log" 2>&1 || bad "P139 1.4(b) tick failed"
+  p139 "$P139/ticker" digest >"$P139/digest-after-read.log" 2>&1 || bad "P139 1.4(b) digest failed"
+  assert_not "$P139/digest-after-read.log" "未读会议" "P139 1.4(b) 读完后未读会议数消失"
+  assert_eq "P139 1.4(b) 读完没有普通提醒" "$(awk 'END {print NR+0}' "$P139/ticker/.pi/team/state/nudges.log")/$(p139_outbox_n ticker)" "0/0"
   p139 "$P139/ticker" meeting open m-watch-own --with beta:"$P139_SESS" --topic t --yes >/dev/null 2>&1
   p139 "$P139/ticker" meeting say m-watch-own --intent info "自己的发言" >/dev/null 2>&1
-  P139_WD_N="$(grep -c . "$P139/ticker/.pi/team/state/watchdog.log")"
-  p139 "$P139/ticker" watch --once >"$P139/tick3.log" 2>&1
-  P139_WD_NEW="$(tail -n "+$((P139_WD_N + 1))" "$P139/ticker/.pi/team/state/watchdog.log")"
-  assert_not_echo "$P139_WD_NEW" "未读会议" "P139 1.4(c) 只有自己的发言 → 不叫醒"
-  assert_not_echo "$P139_WD_NEW" "叫醒 PM：" "P139 1.4(c) 自己的发言不算未读（没有叫醒记录）"
+  p139 "$P139/ticker" watch --once >"$P139/tick3.log" 2>&1 || bad "P139 1.4(c) tick failed"
+  p139 "$P139/ticker" digest >"$P139/digest-own-turn.log" 2>&1 || bad "P139 1.4(c) digest failed"
+  assert_not "$P139/digest-own-turn.log" "未读会议" "P139 1.4(c) 自己的发言不算未读"
+  assert_eq "P139 1.4(c) 自己的发言没有普通提醒" "$(awk 'END {print NR+0}' "$P139/ticker/.pi/team/state/nudges.log")/$(p139_outbox_n ticker)" "0/0"
 
   # ── 收尾：只收自己 spawn 的进程与本轮私有 session ──────────────────────────────────────────
   kill "$P139_TICK_PID" "${P139_NOTIFY_PID:-}" 2>/dev/null || true
@@ -25010,27 +25172,20 @@ else
   printf '  \033[33mSKIP\033[0m 58 harness S13：没有可跑 TypeScript 的运行时（node 类型剥离 / bun / tsx）\n'
 fi
 
-# ---------------------------------------------------------------- 59. pulse-nudge-key（P174 · change: pulse-nudge-key）
-# 夹具本体五档全跑（tasks 2.1–3.1）：
-#   · keys/transitions/policy/migration 直接 source 真库，只影子化运行时边界（扫描/容量/死亡/排水/
-#     PM 判定/投递），不碰 tmux —— FAST 照跑
-#   · observers 在私有夹具仓库里跑真 CLI（monitor --print/--json、__panel-data --block pending），
-#     tmux 走私有 shim（只读）；没有 JS 运行时则显式 SKIP monitor 两条腿
-# 红侧 / 翻转：tests/pulse-nudge-key.sh 自己的模式（破实现 → 该模式必须红）+ P172 证据包的
-# run.sh --expect-current-red / --assert-fixed / --mutations（见 docs/team/reports/P174-dev.md）
-section "59 · pulse-nudge-key：叫醒键按类别集合（P174）"
+# §59: real CLI from isolated Git projects, plus the sourced timing/guarded-outcome boundary.
+section "59 · pulse-actionable-notices：实际事项、重试与只读计数（P519）"
 if [ -f "$SKILL_DIR/tests/pulse-nudge-key.sh" ]; then
-  P174_RC=0
-  bash "$SKILL_DIR/tests/pulse-nudge-key.sh" --all >"$TMP/p174-nudge-key.log" 2>&1 || P174_RC=$?
-  if [ "$P174_RC" -eq 0 ]; then
-    ok "59 pulse-nudge-key 五档全绿（$(grep -ac '✓' "$TMP/p174-nudge-key.log" || true) 条断言，$(grep -ac 'SKIP\b' "$TMP/p174-nudge-key.log" || true) 条可见跳过）"
-    grep -a 'SKIP\b' "$TMP/p174-nudge-key.log" | sed 's/^/      /'
+  P519_RC=0
+  bash "$SKILL_DIR/tests/pulse-nudge-key.sh" --all >"$TMP/p519-ordinary.log" 2>&1 || P519_RC=$?
+  if [ "$P519_RC" -eq 0 ]; then
+    ok "59 五档通过（$(grep -ac '^  ✓' "$TMP/p519-ordinary.log") 条检查）"
+    grep -aF '保留临时根：' "$TMP/p519-ordinary.log" || : # Printed only with TEAM_TMP_KEEP=1.
   else
-    bad "59 pulse-nudge-key 有失败（rc=$P174_RC）"
-    grep -a '✗' "$TMP/p174-nudge-key.log" | head -12 | sed 's/^/      /'
+    bad "59 普通巡检检查失败（rc=$P519_RC；完整日志 $TMP/p519-ordinary.log）"
+    awk '{print "      " $0}' "$TMP/p519-ordinary.log"
   fi
 else
-  bad "59 缺 tests/pulse-nudge-key.sh（P174 的聚焦夹具）"
+  bad "59 缺 tests/pulse-nudge-key.sh"
 fi
 
 # ---------------------------------------------------------------- 60. 账本禁令（P212 · D94 的机制）

@@ -422,12 +422,9 @@ team_report_primary_candidates() { # → 每行 "<id>\t<路径>"
   printf '%s' "$out"
 }
 
-# M9.8：唤醒判定的「待复验」= digest [3] **可行动**列表的行数：同一个函数、同一套过滤
-# （看板 done/closed/dropped 跳过、草稿标注但不计数、verify 任务按绑定 revision 判）。
-# 这是对 common.sh 同名实现的**覆盖**（cmd-status.sh 在它之后 source）：旧实现自己数一遍报告数，
-# M9.4 给清单加上看板/副本过滤之后就分家了 —— 现场 2026-09-15：watchdog 的唤醒理由「待复验 6」，
-# 同一时刻 digest [3] 的清单是空的（那 6 份全是看板已裁决的）。改这里的过滤 = 同时改唤醒理由与
-# digest 清单，这正是要的：一份判据，两个出口。
+# Keep the existing report statistic and its filters for observers and PM recovery.
+# Running-PM notices use the same current-action read as digest, not this count.
+. "${BASH_SOURCE[0]%/*}/pulse-actions.sh"
 team_reports_pending() { team_reports_pending_list --actionable | wc -l | tr -d ' '; }
 
 # <ID> → 0=这份报告在「看板没裁决」时会列为待复验（M6.2 的记录规则：没有记录 / 记录过期 / 没跑门禁）
@@ -967,17 +964,11 @@ team_cmd_digest() {
   local dbg; dbg="$(team_inbox_watch_degraded_line "$(team_pm_target)" "$pm" 2>/dev/null || true)"
   [ -n "$dbg" ] && team_warn "  $dbg"
 
-  # 待办：这是 pulse 判断“要不要叫醒 PM”的依据
   local pend; pend="$(team_pending_text || true)"
   if team_in_standby; then
     printf '  待命             on（原因：%s）→ pulse 不会叫醒 PM；%s standby off 恢复\n' "$(team_standby_reason || echo -)" "$TEAM_CLI"
   fi
-  if [ -n "$pend" ]; then
-    # 同一拍里 PM 行与待办行必须一致：suffix 由那**一次** team_pm_state 读取决定（M7.2）
-    printf '  待办             %s%s\n' "$pend" "$(team_pm_pending_suffix "$pm")"
-  else
-    printf '  待办             无（pulse 不会打扰 PM）\n'
-  fi
+  printf '  待办计数         %s\n' "${pend:-0}"
   # 会议现场（D4）：未读的会议与过期未关闭的会议（没有事项 → 一行都不加）
   local mtg=""
   if command -v team_meeting_status_lines >/dev/null 2>&1; then
@@ -1025,6 +1016,18 @@ team_cmd_digest() {
   [ -n "$ign" ] && team_dim "  忽略的非任务报告：$(printf '%s' "$ign" | tr '\n' ' ')（里程碑/结项类；要计为任务就让它出现在 BOARD 里）"
 
   printf '\n%s\n' "[3] 待复验（真任务报告：记录缺失 / 记录已过期（分支又动了）/ 没跑过门禁；草稿另标；看板已 done/closed/dropped 的不列）"
+  local facts actions kind fact_id fact_key fact_line sources=''
+  if facts="$(team_pulse_actions)"; then
+    actions="$(team_pulse_action_lines <<< "$facts")"
+    printf '  PM 当前事项\n%s\n' "${actions:-  （无）}"
+    while IFS=$'\x1f' read -r kind fact_id fact_key fact_line; do
+      case "$kind" in S|D) sources+="  - $fact_line"$'\n' ;; esac
+    done <<< "$facts"
+    [ -z "$sources" ] || printf '  事项来源\n%s' "$sources"
+  else
+    printf '  Cannot read current PM actions.\n'
+  fi
+  printf '  报告记录\n'
   any=0
   # M9.4：候选清单只解析一轮，列清单与被看板跳过的清单共用它（这个段落每次巡检都跑）
   local cands; cands="$(team_report_primary_candidates)"
@@ -1050,8 +1053,11 @@ team_cmd_digest() {
     if team_report_is_draft "$rep"; then
       act="report 未提交：先等 agent 交付（不指 review：这份报告还不在任务分支的 HEAD 里）"
     else
-      # M9.4：声明了 phase 的任务按 M9.2 的阶段证据给下一步（不是那句通用的 team review）
-      act="$(team_report_pending_action "${rid:-${disp%%-*}}")"
+      # Retain phase evidence as a source, not a conclusion about who owns the next step.
+      case "$(team_task_phase "${rid:-${disp%%-*}}")" in
+        explore|propose|archive) act="$(team_report_pending_action "${rid:-${disp%%-*}}")" ;;
+        *) act="已提交报告；是否需要处理见上方事项。" ;;
+      esac
     fi
     # M16：待复验清单的每个代号都要在同一行带名字。名字贴在**整条显示单元的最后**
     # （`<报告名> [标记]（归属）（名字）`）：前面的报告名/标记/归属是既有回归断言钉住的产物，

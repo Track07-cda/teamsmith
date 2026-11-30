@@ -376,12 +376,10 @@ The pulse (called `watchdog` before v1.36.0 — the old command/window/variable 
 fallbacks until v2.0.0) is not a keep-alive heartbeat but a **metronome**: on a timer it asks "is there work for
 the PM right now".
 
-- Every 15 minutes by default (`TEAM_PULSE_INTERVAL=900`, 300~3600 recommended) it computes the pending work: unread
-  notifications / reports awaiting verification / board todo·wip / blocked / agents with an unfinished task that
-  stopped.
-- **Pending work** → wake the PM (nudge it if it is running; if not, start it with `pi -c` and the kick-off prompt
-  `@state/pm-prompt.md`); **nothing pending** → do not wake it, do not start it — the PM is not required to run
-  continuously, and being quiet is a valid state.
+- Every 15 minutes by default (`TEAM_PULSE_INTERVAL=900`, 300~3600 recommended) it records capacity and checks the PM state.
+  A running PM gets an ordinary notice only for new, source-backed actions from the same reader as `team digest`.
+  If the PM is not running, the existing pending counts and startup safeguards decide whether to start it with
+  `pi -c` and the kick-off prompt `@state/pm-prompt.md`.
 - **Who resumes a stopped agent** (the one question this paragraph exists to settle): **the pulse never
   does.** A stopped agent with an unfinished task is *reported* as pending work; starting it is the PM's call
   (`team resume --agent <a>`, or `team resume` for all). The single exception is a human's rescue command:
@@ -402,8 +400,9 @@ the PM right now".
   sees it neither nudges nor starts a second PM — a second `respawn-pane` would kill the PM that is just coming up,
   and the restart quota would count one start twice. A stale marker (the starter crashed) is ignored: it is evidence,
   never a lock.
-- **One tick, one state read**: the patrol derives every conclusion (nudge / start / stay quiet) from a single
-  `team_pm_state` read, and `state/pm-restarts.log` records **real restarts only** — the quota is checked before
+- **One startup decision per tick**: `team_pm_state` selects either the running or non-running path. The ordinary
+  notice path rechecks the running identity and Standby under the project reminder lock. `state/pm-restarts.log`
+  records **real restarts only** — the quota is checked before
   starting, the line (epoch, timestamp, evidence) is written after a successful start. Every attempt is recorded in
   `state/pm-start-attempts.log` with the evidence, and the quota counts both files (`TEAM_PULSE_MAX_RESTARTS` per
   hour), so a start loop that spawns but never confirms cannot run away while "the PM was restarted N times in the
@@ -416,7 +415,7 @@ What each liveness state means and what the PM should do:
 
 | state | meaning | what to do |
 |---|---|---|
-| `running:<pid\|cmd>` | proof: the recorded pid is alive with an in-project cwd (`proof=spawn` / `proof=argv`), or the window's process is the configured agent binary | nothing; a nudge means "there is pending work" |
+| `running:<pid\|cmd>` | proof: the recorded pid is alive with an in-project cwd (`proof=spawn` / `proof=argv`), or the window's process is the configured agent binary | read the named action and source in the notice or `team digest` |
 | `starting:<age>` | a start is in flight (fresh `state/pm.pid.starting`) | nothing — the tick will not start a second PM; wait for `running` (the marker expires after `TEAM_PM_START_WAIT + 5s`) |
 | `idle:<shell>` | empty prompt | `team up`, or let the pulse start it when there is pending work |
 | `unknown:<cmd>` | in-project occupant that is not the agent (fresh pane, `sleep`, editor) | `team up` replaces it; it never suppresses a start |
@@ -427,13 +426,12 @@ What each liveness state means and what the PM should do:
 merely busy with something else in this project (the pre-`exec` start command, a `sleep`, an editor) is `unknown:<cmd>`
 — it does not suppress starting the PM. The internal pane-busy probe is only used to tell an empty prompt (`idle`) from
 an occupant (`unknown`).
-- Standby pauses ordinary Pulse wake-ups; the backlog is still logged. Follow **PM standby** in `AGENTS.md`.
-  See [Standby](workflows.md#standby) for commands and the Reminder exception.
-- Repeated reminders for the same batch are limited by `TEAM_PULSE_NUDGE_GAP`; a PM that is busy can simply ignore a
-  reminder.
-- Division of labour with instant notifications: the notification at the end of an agent's turn is **instant** (the
-  notify extension: write the inbox + knock on the PM window); the pulse's reminder is a **timed fallback**: as
-  long as that batch is unread/unhandled, the next round (or a change in pending work) raises it again.
+- Standby pauses ordinary notices and PM startup without taking new work out of digest. Follow **PM standby** in
+  `AGENTS.md`. See [Standby](workflows.md#standby) for commands and the Reminder exception.
+- `TEAM_PULSE_NUDGE_GAP` sets the minimum delay before retrying a proven refusal before queueing or submission.
+  Queued, submitted and uncertain attempts are not replayed. An attempt is not acceptance.
+- Turn notifications, manual mail, meetings, dedicated death notices and scheduled Reminders keep their original
+  delivery paths. Unread traffic by itself does not cause an ordinary running-PM notice.
 - Boundaries: it does not manage tmux layout by default (`TEAM_PULSE_REBUILD_TMUX=0`, a lost session/window is only
   reported; with the knob set to 1 it rebuilds the session and the PM window **when it notices they are gone** --
   which cannot help if the tmux *server* died, because the patrol itself lives in a pane of that server). It does
@@ -475,11 +473,9 @@ a human.
   It is off by default for a very practical reason: 6 agents ≈ ~9MB of JSONL read per render (measured 7MB→67MB RSS,
   refreshed every 3s), and the noise covers up the state you actually needed to see.
 - The panel refreshes every 5s by default while the patrol beat stays `TEAM_PULSE_INTERVAL` (900s by default).
-- **What counts as "pending work"**: unread notifications / reports awaiting verification / a `blocked` row / agents
-  that stopped (with a task that was never delivered).
-  The board's `todo/wip` **do not count by default** — a backlog is always there and knocking every 15 minutes would
-  be pure noise; to include the backlog in reminders set `TEAM_PULSE_PENDING_BOARD=1` (the panel and the digest always
-  show them anyway).
+- **Pending counts** include unread notifications and meetings, reports awaiting verification, blocked rows and
+  stopped seats with unfinished work. `TEAM_PULSE_PENDING_BOARD=1` includes the existing `todo/wip/review` counts
+  for display and recovery; for a running PM it offers only `todo` tasks that are ready to assign.
 
 ## 8d. Board and report parsing must tolerate human edits
 

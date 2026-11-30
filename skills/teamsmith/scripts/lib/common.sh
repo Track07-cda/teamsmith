@@ -181,9 +181,9 @@ _team_board_cache_load() { # 纪元内幂等；无 BOARD → _TEAM_BOARD_EXISTS=
   _TEAM_BOARD_EPOCH="$_TEAM_SCAN_EPOCH"
   _TEAM_BOARD_ROW=(); _TEAM_BOARD_STATUS=()
   _TEAM_BOARD_COLS=""; _TEAM_BOARD_IDS_OUT=""; _TEAM_BOARD_COUNTS_OUT="0 0 0 0"; _TEAM_BOARD_EXISTS=0; _TEAM_BOARD_BROKEN=0
-  local f="${TEAM_DOCS_ABS:-}/BOARD.md"
-  { [ -n "${TEAM_DOCS_ABS:-}" ] && [ -f "$f" ]; } || return 0
-  if [ ! -r "$f" ]; then
+  local f="${TEAM_DOCS_ABS:-}/BOARD.md" snapshot
+  { [ -n "${TEAM_DOCS_ABS:-}" ] && { [ -e "$f" ] || [ -L "$f" ]; }; } || return 0
+  if [ ! -f "$f" ] || ! snapshot="$(< "$f")"; then
     # 文件在但读不了（27-b 降级夹具）：缓存不冒充读者 —— 标 broken 返回，本纪元所有看板读者
     # 落回直读实现，把旧代码在坏源上的行为（含各自的失败位置与 rc）原样上交。
     #  loader 自己绝不能死：team_scan_warm 在 set -e 的顶层跑，一个优化层没资格弄死进程。
@@ -191,24 +191,25 @@ _team_board_cache_load() { # 纪元内幂等；无 BOARD → _TEAM_BOARD_EXISTS=
     return 0
   fi
   _TEAM_BOARD_EXISTS=1
-  _TEAM_BOARD_COLS="$(team_board_cols_direct || true)"   # 留：loader 不许弄死进程（纪律见 452 行）
-  _TEAM_BOARD_IDS_OUT="$(team_board_ids_direct || true)"   # 留：loader 不许弄死进程（纪律见 452 行）
-  _TEAM_BOARD_COUNTS_OUT="$(team_board_counts_direct || true)"   # 留：loader 不许弄死进程（纪律见 452 行）
+  # Derive every view from the same bytes even if a board writer renames the file.
   local idcol stcol k v
-  idcol="$(team_board_col id)"; stcol="$(team_board_col status)"
+  _TEAM_BOARD_COLS="$(team_board_cols_direct - <<< "$snapshot")" || { _TEAM_BOARD_BROKEN=1; return 0; }
+  read -r idcol _ _ _ _ stcol <<< "${_TEAM_BOARD_COLS:-2 3 4 5 6 7}"
+  _TEAM_BOARD_IDS_OUT="$(team_board_ids_direct - "$idcol" <<< "$snapshot")" || { _TEAM_BOARD_BROKEN=1; return 0; }
+  _TEAM_BOARD_COUNTS_OUT="$(team_board_counts_direct - "$stcol" <<< "$snapshot")" || { _TEAM_BOARD_BROKEN=1; return 0; }
   # 行文本里可能含制表符，分隔符用不可能出现在 markdown 里的 \x1f。
   # 原实现对同一个 id 取「第一个」匹配行（exit）：重复 key 只留第一行。
   while IFS=$'\x1f' read -r k v; do
     [ -n "$k" ] || continue
     [ -n "${_TEAM_BOARD_ROW[$k]+x}" ] || _TEAM_BOARD_ROW[$k]="$v"
   done < <(awk -v c="$idcol" 'BEGIN{FS="|"}
-    /^\|/ { v=$(c); gsub(/^[[:space:]]+|[[:space:]]+$/,"",v); if (v!="") print v "\x1f" $0 }' "$f")
+    /^\|/ { v=$(c); gsub(/^[[:space:]]+|[[:space:]]+$/,"",v); if (v!="") print v "\x1f" $0 }' <<< "$snapshot")
   while IFS=$'\x1f' read -r k v; do
     [ -n "$k" ] || continue
     [ -n "${_TEAM_BOARD_STATUS[$k]+x}" ] || _TEAM_BOARD_STATUS[$k]="$v"
   done < <(awk -v c="$idcol" -v sc="$stcol" 'BEGIN{FS="|"}
     /^\|/ { v=$(c); gsub(/^[[:space:]]+|[[:space:]]+$/,"",v); s=$(sc); gsub(/^[[:space:]]+|[[:space:]]+$/,"",s)
-            if (v!="") print v "\x1f" s }' "$f")
+            if (v!="") print v "\x1f" s }' <<< "$snapshot")
   return 0
 }
 
@@ -1088,7 +1089,7 @@ team_load_config() {
   # TEAM_PULSE_LEGACY_USED 必须在填默认之前抓（抓到的是 env/配置文件的原始值）；status/doctor 靠它点名旧变量。
   TEAM_PULSE_LEGACY_USED="$(team_pulse_legacy_vars)"
   TEAM_PULSE_INTERVAL="$(team_pulse_var INTERVAL 900)"         # 巡检周期（秒）
-  TEAM_PULSE_NUDGE_GAP="$(team_pulse_var NUDGE_GAP 900)"       # 同一批待办最快多久再提醒一次（秒）
+  TEAM_PULSE_NUDGE_GAP="$(team_pulse_var NUDGE_GAP 900)"       # Minimum retry interval after a proven refusal before handoff (seconds).
   TEAM_PULSE_MAX_RESTARTS="$(team_pulse_var MAX_RESTARTS 5)"   # PM 每小时最多自动拉起次数（防崩溃循环）
   TEAM_PULSE_REBUILD_TMUX="$(team_pulse_var REBUILD_TMUX 0)"   # 0=不管 tmux（session/窗口没了只告警）；1=允许重建 PM 窗口
   TEAM_PULSE_WINDOW="$(team_pulse_var WINDOW pulse)"           # tmux 后端的窗口名（旧窗口名 watchdog 的迁移见 team_pulse_legacy_window）
@@ -4681,10 +4682,10 @@ team_reports_ignored() { # 被上面规则排除掉的报告（供 digest 提示
   printf '%s' "$out"
 }
 
-team_board_counts_direct() { # → "todo wip review blocked"（直读实现）
-  local f="$TEAM_DOCS_ABS/BOARD.md"
-  [ -f "$f" ] || { printf '0 0 0 0\n'; return 0; }
-  awk -F'|' -v sc="$(team_board_col status)" 'NF>2 { st=$(sc); gsub(/^[ \t]+|[ \t]+$/, "", st);
+team_board_counts_direct() { # [file|- [status column]] → "todo wip review blocked"
+  local f="${1:-$TEAM_DOCS_ABS/BOARD.md}"
+  [ "$f" = - ] || [ -f "$f" ] || { printf '0 0 0 0\n'; return 0; }
+  awk -F'|' -v sc="${2:-$(team_board_col status)}" 'NF>2 { st=$(sc); gsub(/^[ \t]+|[ \t]+$/, "", st);
       if (st=="todo") t++; else if (st=="wip") w++; else if (st=="review") r++; else if (st=="blocked") b++ }
     END { printf "%d %d %d %d\n", t+0, w+0, r+0, b+0 }' "$f"
 }
@@ -4767,26 +4768,6 @@ team_pending_text() { # <counts> → 人类可读摘要（空字符串 = 无待�
 
 team_pending_sig() { team_hash "${1:-$(team_pending_counts)}"; }
 
-# P174（change: pulse-nudge-key）：叫醒批次的**身份** = 正类别集合；计数与文案不参与。
-# 与 team_pending_sig（计数签名，日志去重照用）分开：计数变、类别不变 → 不叫
-# （现场：未读 1→4 在 3600s 的 gap 里每 15 分钟被叫一次）。八字段按既有顺序序列化；
-# 七字段旧快照缺 meetings 按 0；空集合有明确表示（none）。
-TEAM_PENDING_NUDGE_KEY_EMPTY="pending:v1:none"
-team_pending_nudge_key() { # <counts|空=现读> → "pending:v1:<name,…>"（无正类别 = pending:v1:none）
-  local inbox reports todo wip review blocked stopped meetings
-  read -r inbox reports todo wip review blocked stopped meetings <<< "${1:-$(team_pending_counts)}"
-  local names=(inbox reports todo wip review blocked stopped meetings)
-  local values=("$inbox" "$reports" "$todo" "$wip" "$review" "$blocked" "$stopped" "${meetings:-0}")
-  local out="" i
-  for i in 0 1 2 3 4 5 6 7; do
-    if [ "${values[$i]:-0}" -gt 0 ]; then out="${out:+$out,}${names[$i]}"; fi
-  done
-  printf 'pending:v1:%s\n' "${out:-none}"
-}
-team_pending_nudge_empty() { # <counts|空=现读> → 0 = 没有正类别（空批次）
-  [ "$(team_pending_nudge_key "${1:-}")" = "$TEAM_PENDING_NUDGE_KEY_EMPTY" ]
-}
-
 # ---------------------------------------------------------------- 待命（PM 主动停工）
 # 读写都走项目状态权威（scripts/state-authority.mjs 的事务） —— 统一状态里的 standby 槽位是唯一真相，
 # 旧的 state/standby 标记只由迁移读一次，之后就不再被当成真相。这里没有第二个文件、第二把锁；
@@ -4800,25 +4781,6 @@ team_standby_reason() { team_authority_cli standby-read --print reason; }
 team_standby_status() { team_authority_cli standby-read; }        # 已渲染好的一行：standby: on（自 …，原因：…）
 team_standby_migrate() { team_authority_cli standby-import; }
 team_in_standby() { [ "$(team_authority_cli standby-read --print on)" = "true" ]; }
-
-# 提醒（叫醒）PM：只写记录 + 尽力敲一下窗口，不靠它保证送达
-# P174：第二个参数是**叫醒键**（类别集合，省略时按当前快照现算）——watchdog.nudge 与
-# _watch.env:nudge_sig 描述同一份快照；单参数旧调用照用（兼容路径）。
-team_nudge() { # <摘要文本> [<叫醒键>]
-  local text="$1" key="${2:-}" msg
-  [ -n "$key" ] || key="$(team_pending_nudge_key)"
-  mkdir -p "$TEAM_STATE_DIR"
-  printf '%s %s\n' "$(team_timestamp)" "$text" >> "$TEAM_STATE_DIR/nudges.log"
-  printf '%s %s\n' "$(date +%s)" "$key" > "$TEAM_STATE_DIR/watchdog.nudge"
-  msg="[pulse] 待办：$text → 跑 $TEAM_CLI digest 看详情"
-  # 叫醒语也走投递守卫（delivery-guard）：PM 输入框里有草稿时入队，不粘字。
-  # nudges.log / watchdog.nudge 的 durable 记录（state 文件名别名期不动，D22）已经在上面写完了，所以排队不会丢消息。
-  if team_pm_alive; then
-    team_send_guarded "$(team_pm_target)" "$msg" nudge --from pulse >/dev/null 2>&1 || team_warn "叫醒语投递失败（PM 是活的，但这条路没走通）：$TEAM_CLI outbox list 看队列（nudges.log 已记）"
-    [ "${TEAM_SEND_OUTCOME:-}" = "queued" ] && team_dim "  PM 输入框里有草稿：叫醒语已入队（$TEAM_CLI outbox list），清空后自动投递"
-  fi
-  return 0
-}
 
 # 模型并发守卫：TEAM_MODEL_LIMITS="kimi-coding/k3=2 openai-codex/gpt-5.6-sol=1"
 team_model_limit() {
@@ -4957,15 +4919,14 @@ team_append() { # <file> <block>
 team_timestamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 # BOARD.md 行更新：| ID | 任务 | Agent | 分支 | 依赖 | 状态 |
-team_board_ids_direct() { # → 表里现有的 id（每行一个，给「未知 id」的报错用）（直读实现）
-  local f="$TEAM_DOCS_ABS/BOARD.md" col
-  [ -f "$f" ] || return 0
-  col="$(team_board_col id)"
+team_board_ids_direct() { # [file|- [ID column]] → board IDs, one per line
+  local f="${1:-$TEAM_DOCS_ABS/BOARD.md}" col
+  [ "$f" = - ] || [ -f "$f" ] || return 0
+  col="${2:-$(team_board_col id)}"
   awk -v c="$col" 'BEGIN{FS="|"}
     /^\|/ { v=$(c); gsub(/^[ \t]+|[ \t]+$/,"",v)
             if (v=="" || v=="ID" || v=="编号" || v ~ /^-+$/) next
             print v }' "$f"
-  return 0
 }
 
 team_board_ids() { # → 表里现有的 id（每行一个，给「未知 id」的报错用）
@@ -5522,10 +5483,16 @@ team_proposal_verdict() { # <change>
 # 为什么 ② 需要它：「分支 tip 是保护分支的祖先」对**刚建出来、一个提交都没有**的分支同样成立
 # （`main..tip` 对「合并了」和「没动过」都是 0），git 分不出这两者。任务分支的提交树里有一份报告，
 # 才是「这个分支真的干过活」的形状（M4.3-C 的草稿规则 + F14 的「报告是交付物」）。
-# <ID> <rev> → 0=找到（stdout 分支里的路径）/1=没有
+# <ID> <rev> [strict] → 0=找到（stdout 分支里的路径）/1=没有；strict 时 2=Git 读取失败
 team_committed_report() {
-  local id="$1" rev="$2" p base
+  local id="$1" rev="$2" p base paths
   [ -n "$id" ] && [ -n "$rev" ] || return 1
+  if [ "${3:-}" = strict ]; then
+    paths="$(git -C "$TEAM_MAIN_ROOT" ls-tree -r --name-only "$rev" -- "$TEAM_DOCS_DIR/reports/")" || return 2
+  else
+    # Legacy callers use absence for a missing or unresolved revision.
+    paths="$(git -C "$TEAM_MAIN_ROOT" ls-tree -r --name-only "$rev" -- "$TEAM_DOCS_DIR/reports/" 2>/dev/null)" || return 1
+  fi
   while IFS= read -r p; do
     [ -n "$p" ] || continue
     base="${p##*/}"
@@ -5534,7 +5501,7 @@ team_committed_report() {
     case "$base" in *-closure*|*-summary*|*-milestone*) continue ;; esac
     printf '%s\n' "$p"
     return 0
-  done < <(git -C "$TEAM_MAIN_ROOT" ls-tree -r --name-only "$rev" -- "$TEAM_DOCS_DIR/reports/" 2>/dev/null || true)   # 留：查不到=空答案（不是故障）
+  done <<< "$paths"
   return 1
 }
 
@@ -6239,9 +6206,9 @@ team_main_dirty_external() {
 # ---------------------------------------------------------------- BOARD 列映射（②）
 # BOARD 的列必须可容忍额外列：按表头名字定位，而不是硬编码列号。
 # 输出 "<id> <task> <agent> <branch> <deps> <status>"（1-based 列号；缺表头时用默认 2 3 4 5 6 7）
-team_board_cols_direct() { #（直读实现；M50 缓存关掉/冷时走这里）
-  local f="$TEAM_DOCS_ABS/BOARD.md"
-  if [ -f "$f" ]; then
+team_board_cols_direct() { # [file|-]; uncached reader
+  local f="${1:-$TEAM_DOCS_ABS/BOARD.md}"
+  if [ "$f" = - ] || [ -f "$f" ]; then
     awk 'BEGIN{FS="|"}
       /^\|/ {
         line=$0
@@ -6281,9 +6248,9 @@ team_board_col() { # <name> → 列号（找不到时给默认）
   esac
 }
 
-team_board_field() { # <row-line> <name> → 值（去掉首尾空白）
+team_board_field() { # <row-line> <name> [column] → trimmed value
   local line="$1" name="$2" col
-  col="$(team_board_col "$name")"
+  col="${3:-$(team_board_col "$name")}"
   printf '%s\n' "$line" | awk -v c="$col" 'BEGIN{FS="|"} { v=$(c); gsub(/^[ \t]+|[ \t]+$/,"",v); print v }'
 }
 

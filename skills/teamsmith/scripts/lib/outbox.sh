@@ -1984,6 +1984,7 @@ team_send_guarded() { # <target> <payload> <kind> [--from F] [--dedup K] [--inbo
   TEAM_SEND_OUTCOME=""
   TEAM_SEND_ENTRY=""
   TEAM_SEND_REASON=""
+  TEAM_SEND_PRE_HANDOFF=""
   local entry="" rc=0 v="" watch_route="" default_direct=0 watch_only=0
 
   # M30 · pi 通道：目标装了 inbox-watch 扩展（活的注册）→ 不查输入框、不判 SHELL/NOPANE
@@ -2062,6 +2063,7 @@ team_send_guarded() { # <target> <payload> <kind> [--from F] [--dedup K] [--inbo
           return 0
         fi
         TEAM_SEND_OUTCOME="offline"
+        TEAM_SEND_PRE_HANDOFF="$v" # Only this branch proves no enqueue or submission was attempted.
         return 1 ;;
       UNKNOWN)
         # 形状未知：按今天的行为投递（一次警告），队列里不留条目 —— 守卫没有证据，就不假装有
