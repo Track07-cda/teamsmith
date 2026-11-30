@@ -1215,9 +1215,7 @@ A direct PM self-Reminder is not a spool preview: its full text, IDs, scheduled 
 
 #### Scenario: Identical text, two lines — distinguishable, and neither replayed
 
-- **GIVEN** two spool lines whose payload text is byte-identical (the pulse's `未读通知 N · 待复验 M` nudge
-  is written every `TEAM_PULSE_NUDGE_GAP` with unchanged counts, so this is the production shape) and whose
-  ids and timestamps differ
+- **GIVEN** two spool lines from two distinct existing-channel messages whose payload text is byte-identical and whose ids and timestamps differ
 - **WHEN** both are woken about and then one of them is rewritten into the spool
 - **THEN** the two wake texts differ by the identity and the source timestamp they print, and the rewrite
   produces no wake at all
@@ -1580,8 +1578,7 @@ what the PM reads.
 value and which notices they are — sender, task and count, at most three named and the rest summarised — and MUST
 print nothing when that count is zero. The count SHALL follow the section's unread rule (`team inbox --ack` on the
 PM's inbox clears it) and SHALL count one pointer line per run, never one per event. This line is a display surface:
-it MUST NOT add itself to the reasons the patrol wakes the PM with, because the notice it counts is already unread
-traffic in that reason set.
+it MUST NOT establish a reason for ordinary running-PM patrol on its own. An `asks=` marker counts text, not PM ownership, approval or receipt. Existing unread counts for status and non-running recovery are unchanged.
 
 #### Scenario: A delivery that ends in a decision request is countable
 

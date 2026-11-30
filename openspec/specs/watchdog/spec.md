@@ -39,142 +39,6 @@ Both shapes SHALL also own the lightweight Reminder due check in `agent-self-rem
   through the collapse, and `team pulse status` reported the headless shape and reports the console shape after
   the restore
 
-### Requirement: Pending work is defined, and no work means no wake-up
-
-A patrol tick SHALL append one line to `.pi/team/state/capacity.log` and then wake the PM only when there is pending
-work: an unread notification, a task report without a review record, a `blocked` board row, an agent whose recorded
-task is unfinished but whose window is gone, an unread peer turn in a meeting this project participates in and that
-is not closed (a meeting that is expired but not closed still counts; the count comes from the meeting's
-per-project read position and MUST NOT include this project's own turns), or (only with
-`TEAM_PULSE_PENDING_BOARD=1`) `todo`/`wip` board rows. The pending summary SHALL name the unread-meeting count
-(`未读会议 N`) so the nudge text carries it. With nothing pending it MUST do nothing beyond the log line: no message
-typed into the PM window and no PM start.
-
-This definition governs the ordinary patrol's pending work and its ordinary nudge/start. An eligible PM self-Reminder has the separate direct admission and Reminder-only recovery path in `agent-self-reminder`; its presence does not add other pending categories to that path.
-
-#### Scenario: Nothing pending is silent
-
-- **GIVEN** an empty inbox, no reports awaiting review, no blocked rows and no stopped agent with an unfinished task
-- **WHEN** `team watch --once` runs
-- **THEN** `state/capacity.log` gains one line and the PM window receives no new text
-
-#### Scenario: An unread notification wakes the PM
-
-- **GIVEN** `docs/team/inbox/pm.md` contains an unread line
-- **WHEN** `team watch --once` runs
-- **THEN** the tick logs the pending batch and the PM window receives one `[pulse] pending: …` line
-
-#### Scenario: A dirty PM input box holds the wake instead of gluing it
-
-- **GIVEN** `docs/team/inbox/pm.md` contains an unread line and the PM window's input box holds a draft
-- **WHEN** `team watch --once` runs
-- **THEN** the PM window still shows exactly that draft, `state/nudges.log` gained one line, and `state/outbox/` holds
-  one entry whose payload is the `[pulse] pending: …` text
-
-#### Scenario: An unread peer turn wakes the PM
-
-- **GIVEN** a meeting this project participates in with exactly one peer turn after this project's read position,
-  the inbox empty, no reports awaiting review, no blocked rows and no stopped agent with an unfinished task
-- **WHEN** `team watch --once` runs
-- **THEN** `state/capacity.log` gains one line, `state/watchdog.log` names the pending batch with `未读会议 1`, and
-  the PM window receives one `[pulse] pending: …` line
-
-#### Scenario: Reading the peer turn makes the next tick silent
-
-- **GIVEN** that meeting after `team meeting read <slug>` advanced this project's read position, with nothing else
-  pending
-- **WHEN** `team watch --once` runs
-- **THEN** `state/capacity.log` gains one line and the PM window receives no new text
-
-#### Scenario: This project's own turn is not pending
-
-- **GIVEN** a meeting whose only transcript turn was written by this project with `team meeting say`, and nothing
-  else pending
-- **WHEN** `team watch --once` runs
-- **THEN** `state/capacity.log` gains one line and the PM window receives no new text
-
-### Requirement: Repeated reminders for the same batch are rate limited
-
-The pulse SHALL NOT repeat a reminder for an unchanged pending batch more often than `TEAM_PULSE_NUDGE_GAP`
-seconds (default 900). For reminders to a running PM, a batch SHALL be identified by the set of positive pending
-categories: `inbox`, `reports`, `todo`, `wip`, `review`, `blocked`, `stopped` and `meetings`, after the existing
-pending-board policy has been applied. Counts and descriptive text MUST NOT affect that identity. While that set
-is nonempty and unchanged, a tick inside the gap MUST append no reminder to `state/nudges.log` and MUST submit no
-new pulse reminder to the delivery channel; suppression MUST NOT postpone the next allowed reminder. A changed
-nonempty set (addition or removal) SHALL allow a reminder immediately, regardless of the previous reminder's age.
-A tick that observes no pending categories SHALL rearm the next nonempty batch, including when emptiness is
-observed under standby. Standby MUST still suppress these ordinary pulse reminders and their PM startup; rearming MUST NOT itself send a
-message. PM startup and its quota, and the delivery guard's handling of a reminder, remain unchanged. The
-reminder text and `state/nudges.log` SHALL keep the current counts whenever a reminder is generated. Rationale
-for pending-only patrols and the gap configuration: `skills/teamsmith/references/workflows.md` §I and
-`skills/teamsmith/references/config.md`.
-
-These pulse pending-batch reminders are distinct from a PM self-Reminder. The self-Reminder exception is specified in `agent-self-reminder` and MUST NOT relax the ordinary nudge gap.
-
-#### Scenario: The second tick stays quiet
-
-- **GIVEN** a pending batch that was already nudged, less than `TEAM_PULSE_NUDGE_GAP` seconds ago
-- **WHEN** `team watch --once` runs again
-- **THEN** no new `[pulse] pending:` line is typed into the PM window
-
-#### Scenario: Standby suppresses the nudge
-
-- **GIVEN** `team standby on --reason "waiting for the user"` and a pending batch
-- **WHEN** `team watch --once` runs
-- **THEN** the PM window receives no nudge, the tick is logged in `state/watchdog.log`, and
-  `team standby status` reports standby on with that reason
-
-#### Scenario: Counts change without changing the batch
-
-- **GIVEN** a running fixture PM, `TEAM_PULSE_NUDGE_GAP=3600`, and one unread notification already reminded at time T
-- **WHEN** the unread count becomes four and `team watch --once` runs at T+900 with no other pending category
-- **THEN** `state/nudges.log` still has one reminder line and no additional pulse delivery is submitted
-- **AND** the same count-only suppression holds independently for every other positive pending category
-
-#### Scenario: An additional category wakes immediately
-
-- **GIVEN** the same fixture whose first reminder at T names only one unread notification
-- **WHEN** one report becomes pending for review and `team watch --once` runs at T+100
-- **THEN** `state/nudges.log` gains a second line containing `未读通知 1` and `待复验 1`, and exactly one new pulse
-  reminder is submitted to the guarded delivery channel
-
-#### Scenario: Removing a category also changes the batch
-
-- **GIVEN** the previous fixture reminded for inbox plus reports at T+100
-- **WHEN** the report stops being pending, the unread notification remains, and `team watch --once` runs at T+200
-- **THEN** `state/nudges.log` gains a third line containing `未读通知 1` without `待复验`, and exactly one new pulse
-  reminder is submitted
-
-#### Scenario: An empty tick rearms the returning batch
-
-- **GIVEN** a running fixture PM reminded for one unread notification at T and `TEAM_PULSE_NUDGE_GAP=3600`
-- **WHEN** all pending categories become zero, `team watch --once` runs at T+100, and the same category returns
-  with one unread notification before a tick at T+200
-- **THEN** the empty tick submits no reminder, and the returning tick appends a second `state/nudges.log` line and
-  submits exactly one new pulse reminder despite being inside the original gap
-
-#### Scenario: Emptiness under standby still rearms without waking
-
-- **GIVEN** the previous fixture reminded at T, followed by `team standby on --reason "waiting for the user"`
-- **WHEN** all pending categories become zero at T+100 and `team watch --once` runs, then one unread notification
-  returns, `team standby off` runs and another tick runs at T+200
-- **THEN** the standby tick generates no reminder or PM start, and the returning tick appends a second reminder
-  line and submits one new pulse reminder
-
-#### Scenario: The gap expires from the last actual reminder attempt
-
-- **GIVEN** a running fixture PM reminded for one unread notification at T and `TEAM_PULSE_NUDGE_GAP=3600`
-- **WHEN** unchanged-category ticks run at T+3599 and T+3600
-- **THEN** the first tick adds no reminder, and the second appends exactly one new `state/nudges.log` line and
-  submits one pulse reminder carrying the count at T+3600
-
-#### Scenario: Empty pending work remains silent with no PM running
-
-- **GIVEN** no pending categories and a fixture PM that is not running
-- **WHEN** `team watch --once` runs
-- **THEN** `state/capacity.log` gains one line, `state/nudges.log` gains no line, no pulse delivery is submitted
-  and no PM process is started
-
 ### Requirement: Standby stops the wake-ups but keeps the backlog visible
 
 With `team standby on --reason "…"`, ordinary pending work MUST NOT make patrol ticks nudge or start the PM; the pending work MUST still be
@@ -758,3 +622,82 @@ Session-side size/activity/death readers SHALL identify the complete current ass
 #### Scenario: Missing metadata and stopped workers stay honest
 - **WHEN** assignment/SID is missing or malformed and a stopped seat retains an unfinished task
 - **THEN** readers state unavailable identity, preserve task/evidence, count no running-model slot and patrol only notifies PM; explicit PM resume uses normal assignment guards
+
+### Requirement: Ordinary patrol distinguishes running-PM actions from recovery
+
+Each tick SHALL record capacity. For a running PM, only newly actionable PM items from the same current-action read as `team digest` qualify. A notice SHALL group only qualifying items, in plain English, naming each subject, change, next step and source. For a non-running PM, the existing pending-count decision, guarded startup and quota SHALL remain. Standby suppresses ordinary sending and startup; direct delivery, death knocks and scheduled self-Reminders remain separate.
+
+#### Scenario: Counts and running-PM actions can disagree in either direction
+
+- **GIVEN** unread traffic, an active worker with a running job, or stopped seats with no attributable action, and no current PM action
+- **WHEN** `team watch --once` runs with a running PM
+- **THEN** capacity is recorded and there is no ordinary notice
+- **AND** a later distinct PM action backed by an actual independent review result is noticed even if the count reader returns zero
+
+#### Scenario: A group contains only new PM items in task priority order
+
+- **GIVEN** two new PM task actions, an older unresolved action already noticed, a task still owned by a verifier, and manual mail or a meeting turn
+- **WHEN** the running-PM patrol runs
+- **THEN** it submits one `[pulse]` notice naming only the two new actions, each with a source, in the task order defined by `board-and-status`
+- **AND** the mail and meeting originals remain in their existing views, not in an ordinary notice; existing direct delivery is unchanged
+
+#### Scenario: A draft continues to hold an ordinary notice
+
+- **GIVEN** a new PM action and a running PM with a draft on the existing guarded terminal route
+- **WHEN** `team watch --once` runs
+- **THEN** the draft is unchanged, the ordinary notice is recorded and the existing Outbox holds the single payload naming the action; queued does not mean submitted or accepted
+
+#### Scenario: Non-running recovery does not use the running-PM action filter
+
+- **GIVEN** a fixture PM that is not running and no old pending signals
+- **WHEN** a tick runs
+- **THEN** it records capacity but neither submits an ordinary notice nor starts the PM
+- **AND WHEN** a legacy signal appears (unread notification, task report awaiting review, blocked board row, stopped worker with unfinished recorded work, unread peer meeting turn in a nonclosed meeting including an expired one, or board pending work admitted by `TEAM_PULSE_PENDING_BOARD`)
+- **THEN** the existing startup, identity, Standby and quota decision and the original count summary still apply, even if the running-PM action read would find nothing
+- **AND** a scheduled self-Reminder retains its separate admission and recovery behavior
+
+### Requirement: Ordinary reminders track individual facts and their delivery evidence
+
+For a running PM the patrol SHALL distinguish newly actionable facts from prior attempts, same-fact direct delivery and recipient processing. A fact already queued, held, submitted or of uncertain send outcome MUST NOT be submitted again by patrol. Retry is permitted only on positive evidence that the attempt never reached a delivery path, subject to `TEAM_PULSE_NUDGE_GAP` measured from that attempt. No notice record or delivery outcome is PM acceptance.
+
+#### Scenario: A replacement at the same count is noticed without replay
+
+- **GIVEN** an independent native review result for revision A was noticed, and a new independent run yields a result bound to materially different revision B with the same old counts
+- **WHEN** a tick runs inside the old gap with that result current and no same-fact direct attempt precluding an ordinary notice
+- **THEN** only the new result for B is named, with a next step to check the result, not to assign a verifier, assert a new handoff or approve a merge
+- **AND** before the run for B, a changed branch and report with a clean `[auto]` turn and an old `review` row do not prove handoff or qualify; later count-only changes, removals, label edits, same-score reorder, report-only corrections, replayed receipts and expiry of the gap do not produce another notice
+
+#### Scenario: Evidence, not silence in a log, controls another attempt
+
+- **GIVEN** one qualifying current fact without a direct notice, another for which a same-fact direct notice is queued or submitted, and another with an ambiguous send outcome
+- **WHEN** the patrol runs
+- **THEN** only the first is eligible and its own attempt is recorded before handing it to the existing delivery path
+- **AND** only an attempt positively refused for no eligible target before queueing or submission can be retried at the gap boundary without shifting it on silent ticks; a generic delivery failure or missing, rotated or ambiguous receipt does not give permission to retry
+- **AND** another new fact is not suppressed by the first fact's gap
+
+#### Scenario: Overlapping ordinary ticks decide once even with different temp roots
+
+- **GIVEN** two ordinary ticks for the same project overlap with different temporary directories and the same new fact
+- **WHEN** the running-PM ticks reach ordinary delivery
+- **THEN** only one reserves that fact and hands off one ordinary notice; the other uses the latest project state and does not repeat it
+- **AND** a tick that acquires its turn to decide after Standby was enabled, or cannot reliably read Standby at the decision, does not reserve or hand off a notice; a notice already queued by an earlier decision is not withdrawn
+- **AND** existing independent delivery and non-running recovery are not serialized by this ordinary decision.
+
+#### Scenario: Standby and observer reads do not spend an unsent reminder
+
+- **GIVEN** Standby is on, a new fact remains actionable, and a previous fact was already noticed
+- **WHEN** ticks and read-only digest or details views run, then Standby is turned off and a tick runs with the PM running
+- **THEN** no ordinary notice or startup occurs in Standby, the backlog remains visible, the observer reads change no delivery, read or reminder state, and only the still-actionable previously unattempted fact is noticed after Standby
+
+#### Scenario: An unavailable source is not an empty source, and a return needs evidence
+
+- **GIVEN** a previously noticed action is hidden by a source read failure while another source proves a new action
+- **WHEN** patrol and digest run, then the failed read recovers with the same action
+- **THEN** the failure is named, the other action is noticed, and recovery does not replay the first one
+- **AND** a reliably observed resolution or withdrawal can retire that action's current eligibility; a real return or reopening with a new PM step can qualify, but an empty result, edit to a timestamp, or return of a late receipt cannot alone establish a new occurrence
+
+#### Scenario: Upgrade does not map old category signatures to delivery receipts
+
+- **GIVEN** an old count or category reminder record, a still-current identifiable action with no matching attempted delivery and a second action demonstrably in the direct delivery path
+- **WHEN** the first ordinary running-PM tick with the new reader runs
+- **THEN** the first action can be noticed once and the second is not duplicated; old counts, stale traffic and unverifiable historic records are not imported as new actions or as proof an action was sent

@@ -95,10 +95,9 @@ standby as `{on, reason}`; `panel.capacity.disk` SHALL be one entry per judged f
 available bytes and free inodes, or `null` for a figure that cannot be read.
 
 The pending counts, their total and their human-readable text SHALL reflect the current pending snapshot rather
-than the last reminded snapshot, even when a count-only change was suppressed by `TEAM_PULSE_NUDGE_GAP`. The
+than the last reminded snapshot, even when the counts change but no new PM action qualifies for an ordinary reminder. The
 existing pending JSON fields (`inbox`, `reports`, `todo`, `wip`, `review`, `blocked`, `stopped`, `meetings`, `total`,
-`text`) SHALL retain their count/text meanings: a category-only wake identity MUST NOT replace counts with
-booleans. `team monitor --print`, `team monitor --json` and `team __panel-data --block pending` MUST remain
+`text`) SHALL retain their count/text meanings: current action selection MUST NOT replace counts with booleans or with action totals. `team monitor --print`, `team monitor --json` and `team __panel-data --block pending` MUST remain
 read-only and MUST NOT advance, clear or create reminder state. Rationale for observer modes and pending-only
 patrols: `skills/teamsmith/references/config.md` and `skills/teamsmith/references/workflows.md` §I.
 
@@ -142,8 +141,7 @@ patrols: `skills/teamsmith/references/config.md` and `skills/teamsmith/reference
 
 #### Scenario: A suppressed reminder does not freeze the displayed counts
 
-- **GIVEN** a running fixture PM reminded for one unread notification, `TEAM_PULSE_NUDGE_GAP=3600`, and a later
-  tick inside that gap after the count becomes four without another pending category
+- **GIVEN** a running fixture PM with a previously noticed action, and a later tick where the unread count rises from one to four without any new qualifying PM action
 - **WHEN** `team monitor --print`, `team monitor --json` and `team __panel-data --block pending` run
 - **THEN** the JSON and pending block carry `inbox=4`, `total=4` and text containing `未读通知 4`, and the print
   shows the current unread count rather than one

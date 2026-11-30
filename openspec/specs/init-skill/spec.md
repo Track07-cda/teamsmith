@@ -673,8 +673,8 @@ In the PM startup checklist, standby guidance SHALL only say to start Pulse if P
 - **THEN** the shared text clearly permits PM entry with a reason and no further approval under the adopted default when there is no work to advance and no task, verification or automatic result outstanding, but defers to the user where project rules reserve the decision
 - **AND** the text permits a wait only on a human decision under the same conditions, does not treat an empty board or a finished turn as sufficient, and distinguishes waiting for background completion from entering standby
 - **AND** the other passages do not grant competing authority; the startup checklist says to start Pulse only if it is down and the PM is not on standby, and the human exit, ordinary Pulse suppression and existing actual Reminder exception are unchanged
-- **AND** the ordinary Pulse message keeps its existing prefix, pending summary, digest instruction and language, dropping the standby command and wake-up promise with no replacement suffix
-- **AND** the final diff changes only the named instruction sources and that one message string, not generation, loading, or runtime behavior such as counts, delivery, queueing, deduplication, recovery or standby/Reminder handling; the adoption description does not promise unattended project, state or session changes
+- **AND** the running-PM ordinary notice retains its `[pulse]` marker and `team digest` source guidance, names new actions in plain English under `watchdog`, and gives no standby command or wake-up promise
+- **AND** the standby guidance itself changes only the named instruction sources and removes the old standby suffix; it changes no generation, loading, counts, delivery, queueing, recovery, or standby/Reminder handling. Ordinary notice selection and retry are governed by `watchdog`, not by standby guidance. The adoption description does not promise unattended project, state or session changes
 
 ### Requirement: Explicit init refreshes a well-formed managed AGENTS block and describes its other effects honestly
 
