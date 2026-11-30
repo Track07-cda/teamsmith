@@ -1,5 +1,44 @@
 # V208 · 常用任务标签独立验收
 
+agent: verify · 当前判定: **候选 PASS** · time: 2026-11-30T04:54:42Z（第二轮正式记录）
+
+**建议接收固定候选 `c9c127c877eb5`。** 两条旧看板检查已通过。用真正的 `v0.4.8` 源码建立的旧项目，换用首轮安装的新工具后，读取、再次初始化与 bootstrap 均未添加标签；仅显式添加才补出八项，不改配置、看板或任务关联。同输入故意覆盖 `Bug` 时，颜色及权重两项均按预期失败，恢复实现后两项通过。此结论由首轮已通过的安装、看板和设置操作与本轮三项补验共同支持，不是一次整套通过，也不是发布批准。
+
+## 第二轮：仅补三项，各一次
+
+| 项目 | 实际结果 | 证据 |
+|---|---|---|
+| `TEAM_SMOKE_KEEP=1 bash skills/teamsmith/tests/smoke.sh --select 6d </dev/null` | rc 0 / 35s，261 通过、0 失败、3 跳过；6d 自身 77 通过、0 失败 | `/var/tmp/v208-r2.vCSEU2/smoke-6d.log`，现场 `/var/tmp/teamsmith-smoke-pm_skills-deb708fe.OrqEcZ`、私有 socket `/var/tmp/.t-1000.9oOveY` |
+| 旧发行项目回放 | rc 0 / 2s；从真实旧初始化到补齐后的读回，七个命令均为 0 | `/var/tmp/v208-r2.vCSEU2/old-replay.log`、`old-replay/` |
+| 原设置数据：正常、同名覆盖、恢复 | rc 0 / 2s；三次 CLI 写入均为 0，颜色和权重断言分别为 0 → 1 → 0 | `/var/tmp/v208-r2.vCSEU2/flip.log`、`flip/{normal,broken,restored}-{add.rc,ls.tsv,assert.log,assert.rc}` |
+
+- **两处原失败已闭合。** §4 从状态列读到真实 `todo`，原 `branch:: command not found` 未出现。6d 的 `task-labels/after-task.md` 中 T1.1 仍是 `dev / todo / 2026-11-30T04:54:22Z`，`after-set.md` 是 `dev / wip / 2030-01-01T00:00:02Z`；`assign.log` 显示随后换为 `reviewer`，同步执行的原断言确认仅改负责人和时间 `2030-01-01T00:00:03Z`，其他列与其他行不变。测试保留新增任务的空 Issue 列和正确时间判断。首轮两个失败与改正后的通过均有原件。
+- **原安装不变，测试取新源码。** `install-vs-fixed.log` 比较了 npm 清单的 294 条路径，293 条逐字节相同，唯一差异 `skills/teamsmith/tests/smoke.sh`；它从 `c9c127c8` 的固定源运行，不从旧包运行。运行文件全部相同。原 tarball 校验通过，SHA-256 `5ee4fe83a98c90d177e2e460cf2d06b405e13f1efdc10d94dd4a7cd5260f485f`，本轮没有安装、改装或重打包。
+- **旧版项目。** 在另建 Git 项目调用从 `c34e1468ea2ab76bdff9cd2bbef0db650604d151` 导出的 Bash，`init --no-skills --docs work/old-ledger --task-models 'routine=example/light' --pm-model example/strong` 真实创建原配置和看板。再用首轮安装的 `starter-pack-prefix/bin/team` 依次执行 `board label ls`、`init --no-skills`、按原目录且带相同模型参数的 `init --force --no-skills`、`bootstrap --no-pulse`；每一步都检查 `work/old-ledger` 及 `docs/team` 无标签文件（`absence.tsv` 共 10 条，含旧初始化），首次读取为空。唯一一次 `board label add-starters --json` 返回 `{"result":"ok"}`，只在 `work/old-ledger` 生成八项、没有 `task` 行；`07-final-read.out` 可核八项名称、RGB 和权重，补齐前后配置/看板 SHA-256 相同，并逐文件 `cmp`。本次没有升级全局 npm，也不是复制用户项目。
+- **同名反例。** 三次都使用首轮设置里的实际 `before-starters.tsv`。正常与恢复时为 `#123456 / -9007199254740993`，匹配首轮面板的实际 CLI 读回，原两条任务关联也相同；只在另建副本把同名跳过改成覆盖，实际写入成功，但读回 `#cf222e / 0`，原颜色和权重断言均失败。恢复源文件后，两项重获通过；原设置前后样本的 SHA-256 复核相同，没有重开面板。
+- **执行隔离。** `env-names.txt` 显示私有子进程只传入所需环境，无 `TEAM_ROOT`、`TEAM_MAIN_ROOT`、`TEAM_PROJECT`、`TEAM_SESSION`、`TMUX` 或真实会话变量；外层保留共用锁。私有真实 Git 根和 `team paths` 对照记录在 `old-replay/*paths.json`、`flip/*paths.json`，没有身份冲突。固定源前后干净。
+
+```text
+$ TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock TEAM_GATES='bash /var/tmp/v208-r2.vCSEU2/run.sh /var/tmp/p514-review-c9c127c8.I8JFxg c9c127c877eb5e0283f8548046f38c2828655514' bash skills/teamsmith/scripts/team review P514 --dir /var/tmp/p514-review-c9c127c8.I8JFxg --branch c9c127c877eb5e0283f8548046f38c2828655514
+✓ 门禁输出：docs/team/reviews/P514-verify.log（PASS，40s）
+✓ 复验记录：docs/team/reviews/P514.md（PASS）
+后台作业退出 0；原共用锁 /var/tmp/teamsmith-smoke.lock；排队 1s。
+```
+
+### 当前 OpenSpec 判定
+
+| Dimension | Evidence |
+|---|---|
+| Completeness | 4.1 的候选行为证据已齐：首轮实装、看板及设置，第二轮看板断言、真实旧发行回放及反例。验收者未编辑原生任务清单。 |
+| Correctness | 首轮未通过的两条旧断言现在通过；原回放和反例的驱动问题分别由本轮真实 `01-old-init rc=0` 和 0 → 1 → 0 替代为有效证据。 |
+| Coherence | 两轮候选只改既有 `smoke.sh` 和作者报告；发行文件和面板运行文件一致，设置仍用同一 CLI，不靠新版重装来证明兼容性。 |
+
+当前 CRITICAL 0 · WARNING 0 · SUGGESTION 0；首轮失败作为历史原样保留。两个候选期间均未运行全量；第二轮只选 `6d` 和其自动带出的依赖段，`0b` 的三项 Pi 技能加载仍跳过，未跑的 131 个键见本轮日志末尾。未重跑首轮的安装、看板和设置，没有合并版证据。下一步由 PM 接受候选及安排合并版短核，非发布授权。
+
+---
+
+## 首轮记录（历史，不改原判定）
+
 agent: verify · status: BLOCKED · time: 2026-11-30T04:38:17Z（正式记录）
 
 branch: `task/V208-starter-labels-behaviour-verify` · PR/MR: —

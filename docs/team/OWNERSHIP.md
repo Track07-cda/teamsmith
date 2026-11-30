@@ -31,8 +31,8 @@
 | `docs/team/reports/P506-dev2.md` | PM（P506 已接受） | 项目设置的标签操作与唯一写入入口探索 |
 | `docs/team/reports/P512-dev2.md`、`docs/team/reviews/P512.md` | PM（P512 已接受） | 只读接入调查，不作安装验证 |
 | `openspec/changes/starter-task-labels/**`（实施清单另授）、`docs/team/reports/{P513-dev2,V207-dev3}.md`、`docs/team/reviews/starter-task-labels-proposal.md` | PM（P513/V207 方案已接受） | `2f4a0fca93e9` / `67e194a162db`，收回各自临时写权；不覆盖首轮退回记录 |
-| P514 已交付的实现、`skills/teamsmith/tests/smoke.sh` 和 `docs/team/reports/P514-dev-bob.md` | agent:dev-bob（P514 已交候选） | `c9c127c877eb` 较首轮仅改旧看板测试与报告；验收中不改候选 |
-| `docs/team/reports/V208-verify.md`，原生 `team review P514` 的 `docs/team/reviews/{P514.md,P514-verify.log}` | agent:verify（V208 临时） | 原会话在独立 `c9c127c877eb` 仅补三项；复用首轮安装，保留旧失败，不改仓库测试 |
+| P514 已交付的实现及 `docs/team/reports/P514-dev-bob.md` | agent:dev-bob（P514 已合并） | 独立候选 `c9c127c877eb` 已合入 `80d4077927f4`，不再改候选 |
+| `docs/team/reports/V208-verify.md`，原生 `team review P514` 的 `docs/team/reviews/{P514.md,P514-verify.log}` | agent:verify（V208 临时） | 原席位仅在合并版 `80d4077927f4` 比对交付文件、实际补缺一次；不重跑三组，保留首轮与候选记录 |
 | `docs/team/reports/{P507-dev2,V203-dev3}.md`、`openspec/changes/project-label-management/` 方案及需求正文 | PM（受审方案） | 项目设置原方案已独立接受，不改受审范围 |
 | `docs/team/reports/{P511-dev-bob,V206-dev3}.md`、`docs/team/reviews/{V206,P511}.md` 与 `P511-verify.log` | PM（P511/V206 已接受） | 合并后 284 文件一致与入口实测通过；候选/合并原件分存，收回临时写权 |
 | `openspec/changes/archive/2026-11-26-project-label-management/**`、正式 `board-and-status`、`panel` 五个目标条款及 `docs/team/reports/A21-dev2.md` | PM（A21 已接受） | 六份工件及现有标签定义不变，收回临时写权 |

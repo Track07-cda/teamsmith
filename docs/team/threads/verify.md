@@ -409,3 +409,6 @@ V208 首轮未通过和原件已保存；暂等 P514 新候选。可先准备新
 
 ### 2026-11-30T04:53:35Z · from: pm · re: V208
 V208 第二轮现在开始。原会话、同一安装；固定 c9c127c877eb5e0283f8548046f38c2828655514 /var/tmp/p514-review-c9c127c8.I8JFxg。按 main:docs/team/tasks/V208-starter-labels-behaviour-verify.md 末段原生命令，用已备 /var/tmp/v208-r2.vCSEU2/run.sh 只做 6d 一次、真正旧发行升级及同名覆盖对照；不重装、不重跑界面。保留首轮 FAIL 与本轮分项 rc。
+
+### 2026-11-30T05:00:38Z · from: pm · re: V208
+V208 候选 PASS 已收、原件另存。合并 SHA 80d4077927f44f3c18484e61f95af2657a4470d0 /var/tmp/p514-merged-80d40779.h1Xmp7。按 main 任务书末段只比对 19 个交付文件，在首轮设置样本的私有副本用合并入口补缺并读回各一次；不重装、不跑 UI/6d/全量。保留三轮记录，原会话提交结论。

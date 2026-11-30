@@ -66,3 +66,10 @@ TEAM_GATES='bash /var/tmp/v208-r2.vCSEU2/run.sh /var/tmp/p514-review-c9c127c8.I8
 ```
 
 只在本人后台作业运行以上一次；保留第一轮 FAIL、本轮分项结果和失败时的原件。不另跑 `pack`、界面、全量或更换安装；本轮完成不是发布授权。
+
+## 合并后：一次比对、一次真实补缺，不重做前三组
+
+候选通过：报告 `2f7542d80a21`，两份原生回执已另存并校验。合并版为 `80d4077927f44f3c18484e61f95af2657a4470d0`，PM 独立检出 `/var/tmp/p514-merged-80d40779.h1Xmp7`。原 V208 席位/SID 做一次 `team review P514 --dir /var/tmp/p514-merged-80d40779.h1Xmp7 --branch 80d4077927f44f3c18484e61f95af2657a4470d0`，通过 `TEAM_GATES='bash /var/tmp/<本人新目录>/run.sh'` 指向以下两项，不取默认 gates。自己开全新 `/var/tmp` 证据目录，保留外层身份及原生共享锁；私有操作沿用第二轮已成功的 `env -i`、cwd/Git 顶层与 `team paths` 的 `main_root` / `docs` 核对。不写原样本、真实团队或独立检出。
+
+1. 用 `git diff --name-only cb7cec8b..c9c127c8 -- README.md skills/teamsmith/` 的 19 个交付文件（含发行清单、界面 bundle、测试脚本）核对候选与合并版的 Git blob 全同，报告二者 SHA 和文件数。候选复用边界仍为第一轮包里只有旧 `smoke.sh`，不声称新包另做实装。
+2. 单独建私有 Git 项目，从已验设置样本复制 `settings/root/.pi/team/config.sh`、`settings/root/docs/team/BOARD.md`、`settings/before-starters.tsv` 到对应位置；私有配置仅用于该样本。确认路径和输入后，使用**合并版**的 Bash 入口 `board label add-starters --json` 一次，独立 `board label ls` 一次。对照首轮 `settings/starters-added.tsv`、原标签关联及配置/看板字节；记录确实只加七项，原 `Bug` 保留。不要重跑安装、6d、旧版回放、改坏对照、UI 或全量，不操作本项目 Pulse、不发布。原生记录和完整输出在自己的新目录各存一份，再在本人报告开头补合并版结论、证据、未跑项，只提交报告、保留前两轮原判。收取后由 PM 安排正式说明和清理。
