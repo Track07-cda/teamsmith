@@ -569,14 +569,31 @@ print("清单齐全（%d 项，含 %d 个技能的 SKILL.md）且不含账本/no
 PYPACK
 }
 
-chk_prefix_install() { # <tree> [private prefix]：npm 安装后与 bash 入口一致
-  local t="$1" tgz prefix="${2:-$tmp/prefix-$$}" v1 v2
-  tgz="$(cd "$tmp" && npm pack "$t" 2>/dev/null | tail -1)"
-  [ -n "$tgz" ] && [ -f "$tmp/$tgz" ] || { printf 'npm pack 没产出 tgz\n'; return 1; }
+prepare_prefix_install() { # <tree> <private prefix> <pack dir>：真实打包并安装，不做安装后的检查
+  local t="$1" prefix="$2" pack_dir="$3" tgz
+  # npm pack 的正常清单走 stderr；保留原有的 tarball 检查和安装失败记录。
+  tgz="$(cd "$pack_dir" && npm pack "$t" 2>/dev/null | tail -1)"
+  [ -n "$tgz" ] && [ -f "$pack_dir/$tgz" ] || { printf 'npm pack 没产出 tgz\n'; return 1; }
   rm -rf "$prefix"; mkdir -p "$prefix"
-  if ! npm install -g --prefix "$prefix" --no-audit --no-fund "$tmp/$tgz" >"$tmp/npm-i.log" 2>&1; then
+  if ! npm install -g --prefix "$prefix" --no-audit --no-fund "$pack_dir/$tgz" >"$tmp/npm-i.log" 2>&1; then
     printf 'npm install -g --prefix 失败：%s\n' "$(tail -1 "$tmp/npm-i.log")"; return 1
   fi
+}
+
+chk_prefix_install() { # <tree> [private prefix]：npm 安装后与 bash 入口一致
+  local t="$1" prefix="${2:-$tmp/prefix-$$}"
+  prepare_prefix_install "$t" "$prefix" "$tmp" || return 1
+  chk_installed_prefix "$t" "$prefix"
+}
+
+prepare_flip_prefix() { # <tree> <fresh private prefix>：不用其它样本留下的同名包
+  local pack_dir="$2-pack"
+  mkdir "$pack_dir" && prepare_prefix_install "$1" "$2" "$pack_dir" ||
+    fail_setup "npm 打包安装准备失败：$1"
+}
+
+chk_installed_prefix() { # <tree> <private prefix>：逐项检查已安装的包
+  local t="$1" prefix="$2" v1 v2
   if [ ! -x "$prefix/lib/node_modules/teamsmith/bin/team.mjs" ]; then printf 'npm 没把 bin 目标 chmod 成可执行\n'; return 1; fi
   v1="$("$prefix/bin/team" version 2>&1)"
   v2="$(bash "$t/skills/teamsmith/scripts/team" version 2>&1)"
@@ -1656,16 +1673,21 @@ for name in ("pkill", "killall", "pgrep", "pidof"):
     d["bin"][name] = "./skills/teamsmith/scripts/shim/" + name
 json.dump(d, open(p, "w"), indent=2)
 PYPACKBIN
-    check_holds "⑤c 对照：真实树安装后 prefix/bin 只有 team，普通 shell 的 pkill/pgrep 仍是系统可执行" chk_prefix_install "$tree"
-    check_breaks "⑤c 翻转：四个信号入口加回 bin（npm 又全局遮蔽这四个命令）" chk_prefix_install "$ft"
+    # 两次对照各自检查同一份本轮安装物；两个坏包各装到自己的 prefix。
+    flip_clean_prefix="$tmp/flip-clean-prefix"
+    prepare_flip_prefix "$tree" "$flip_clean_prefix"
+    check_holds "⑤c 对照：真实树安装后 prefix/bin 只有 team，普通 shell 的 pkill/pgrep 仍是系统可执行" chk_installed_prefix "$tree" "$flip_clean_prefix"
+    prepare_flip_prefix "$ft" "$ft-prefix"
+    check_breaks "⑤c 翻转：四个信号入口加回 bin（npm 又全局遮蔽这四个命令）" chk_installed_prefix "$ft" "$ft-prefix"
     # ⑥ P321：把四个信号入口改回 0.3.0 的软链形状 —— npm 的 tarball 丢掉它们，安装判据必须红
     ft="$tmp/f-pack-symlink"; scratch_tree "$ft"
     for _fs in pkill killall pgrep pidof; do
       rm -f "$ft/skills/teamsmith/scripts/shim/$_fs"
       ln -s signal-gate "$ft/skills/teamsmith/scripts/shim/$_fs"
     done
-    check_holds "⑥ 对照：真实树的安装物带着四个可执行信号入口且判定生效" chk_prefix_install "$tree"
-    check_breaks "⑥ 翻转：入口退回 0.3.0 的软链形状（npm 的 tarball 不携带软链）" chk_prefix_install "$ft"
+    check_holds "⑥ 对照：真实树的安装物带着四个可执行信号入口且判定生效" chk_installed_prefix "$tree" "$flip_clean_prefix"
+    prepare_flip_prefix "$ft" "$ft-prefix"
+    check_breaks "⑥ 翻转：入口退回 0.3.0 的软链形状（npm 的 tarball 不携带软链）" chk_installed_prefix "$ft" "$ft-prefix"
   fi
   # ⑦ P59：安装步的信任提示行 —— 去掉它 → 判据红；让它在 --no-skills 下出现 → 判据红
   ft="$tmp/f-trustline"; scratch_tree "$ft"
