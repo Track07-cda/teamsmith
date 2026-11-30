@@ -1191,3 +1191,6 @@ A20 原件包已逐份核对 573 个文件。请先核无占用，只清本人�
 
 ### 2026-11-26T04:12:26Z · from: pm · re: A21
 A21 的 554 个原件及包已核收；请查无占用后只清本人 /var/tmp/a21-project-label-archive.Gk0PLM，回执即可。
+
+### 2026-11-30T03:54:49Z · from: pm · re: P513
+P513 首轮退回。原任务/分支/会话继续，从 git show main:docs/team/tasks/P513-starter-labels-proposal.md 读末段 R1–R5，报告在 git show 5cddd537744e:docs/team/reports/V207-dev3.md。只修方案与本人的原报告，保留原版；不动产品、真实项目、安装或界面，不重开范围。
