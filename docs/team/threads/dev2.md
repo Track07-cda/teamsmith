@@ -1194,3 +1194,6 @@ A21 的 554 个原件及包已核收；请查无占用后只清本人 /var/tmp/a
 
 ### 2026-11-30T03:54:49Z · from: pm · re: P513
 P513 首轮退回。原任务/分支/会话继续，从 git show main:docs/team/tasks/P513-starter-labels-proposal.md 读末段 R1–R5，报告在 git show 5cddd537744e:docs/team/reports/V207-dev3.md。只修方案与本人的原报告，保留原版；不动产品、真实项目、安装或界面，不重开范围。
+
+### 2026-11-30T05:07:46Z · from: pm · re: A22
+A22 只同步 starter-task-labels 三份已验收的变更说明：1 新增、4 修改，7 份原文件原样移动。读本次任务书、D272、V208 合并版证据；用原生归档、只跑列出的文档检查，不重跑产品、不动 Pulse。

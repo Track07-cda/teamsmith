@@ -1,6 +1,29 @@
 # V208 · 常用任务标签独立验收
 
-agent: verify · 当前判定: **候选 PASS** · time: 2026-11-30T04:54:42Z（第二轮正式记录）
+agent: verify · 最终判定: **合并版 PASS** · time: 2026-11-30T05:01:59Z（正式记录）
+
+**合并版 `80d4077927f4` 通过两项独立短核。** 19 个交付文件与已接受候选相同；在一次性项目中，直接运行合并版命令补出七项常用标签，原 `Bug` 的颜色、完整权重、两条任务关联及看板和配置保持不变。
+
+## 合并版证据
+
+- **19/19 字节一致。** `git diff --name-only cb7cec8b..c9c127c8 -- README.md skills/teamsmith/` 列出的 19 个文件，在候选 `c9c127c877eb5e0283f8548046f38c2828655514` 与合并版 `80d4077927f44f3c18484e61f95af2657a4470d0` 的 Git blob 编号逐一相同，含发行清单、面板和测试脚本。逐项证据 `/var/tmp/v208-merged.ACWaYA/blobs.tsv`。首轮包仍只与候选的运行文件一致；包内测试 `smoke.sh` 是上一个版本，不声称本轮重装。
+- **实际运行合并版命令。** 私有 Git 根和命令解析的 `main_root` / `docs` 一致（`git-root.txt`、`paths.json`）。从已验设置样本复制配置、看板和补齐前的清单，用合并版 Bash 入口执行一次 `board label add-starters --json`（rc 0、`{"result":"ok"}`），再独立 `board label ls` 一次（rc 0）。读回与首轮 `starters-added.tsv` 逐字节相同：3 项变 10 项，`Bug` 仍为 `#123456 / -9007199254740993`，`bug` 仍为 `#abcdef / 7`。两条原任务关联、配置和看板用 `cmp` 核对不变；原样本四文件哈希复核通过。原始输出由 `/var/tmp/v208-merged.ACWaYA/{run.log,add.out,read.out,before.sha256,after.sha256}` 保留。
+
+```text
+$ export TMPDIR=/var/tmp
+$ TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock TEAM_GATES='bash /var/tmp/v208-merged.ACWaYA/run.sh' bash skills/teamsmith/scripts/team review P514 --dir /var/tmp/p514-merged-80d40779.h1Xmp7 --branch 80d4077927f44f3c18484e61f95af2657a4470d0
+✓ 门禁输出：docs/team/reviews/P514-verify.log（PASS，1s）
+✓ 复验记录：docs/team/reviews/P514.md（PASS）
+后台作业退出 0；原共用锁排队 1s。
+```
+
+两份原生记录按原字节另存于 `/var/tmp/v208-merged.ACWaYA/`，与完整输出、文件比对表一起通过 `record.sha256` 校验。**完整性**：合并后两项约定检查完成。**正确性**：真实写入和独立读回通过。**一致性**：合并件与候选 19/19 相同，原任务关联及其他文件未改。未重跑实装、6d、旧版回放、故意覆盖、界面或全量；没有发布或操作真实 Pulse。首轮和第二轮判定保留如下。
+
+---
+
+## 候选复验记录（历史）
+
+agent: verify · 判定: **候选 PASS** · time: 2026-11-30T04:54:42Z（第二轮正式记录）
 
 **建议接收固定候选 `c9c127c877eb5`。** 两条旧看板检查已通过。用真正的 `v0.4.8` 源码建立的旧项目，换用首轮安装的新工具后，读取、再次初始化与 bootstrap 均未添加标签；仅显式添加才补出八项，不改配置、看板或任务关联。同输入故意覆盖 `Bug` 时，颜色及权重两项均按预期失败，恢复实现后两项通过。此结论由首轮已通过的安装、看板和设置操作与本轮三项补验共同支持，不是一次整套通过，也不是发布批准。
 
