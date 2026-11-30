@@ -8,7 +8,8 @@
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |
 | `openspec/changes/pulse-actionable-notices/**`、`docs/team/reports/P518-dev2.md` | agent:dev2（P518 方案） | 只写普通巡检方案及必要的规格变更，不改正式规格、代码、测试或运行状态 |
 | `docs/team/reports/P516-dev3.md`、`docs/team/reviews/P516.md` | PM（P516 已接受） | 保留 `88c38bc91b7b`，只取安装检查的一次重复准备；不改锁检查 |
-| `skills/teamsmith/tests/install-shape.sh`、`docs/team/reports/P517-dev.md` | agent:dev（P517） | 只消去 flip ⑤c/⑥ 的一次重复正常打包与安装，保留两正例与两份真实坏包，其他行为不改 |
+| `skills/teamsmith/tests/install-shape.sh`、`docs/team/reports/P517-dev.md` | agent:dev（P517 候选固定） | `f2cba636e811` 已交 V209；未获返修前不改候选 |
+| `docs/team/reports/V209-verify.md`、`docs/team/reviews/P517.md`、`docs/team/reviews/P517-verify.log` | agent:verify（V209 独立验收） | 只核固定候选的一次 flip；中央两份记录只由原生 review 写，合并版按另给的固定源比对 |
 | `skills/teamsmith/tests/remind-tool-real.mjs` | agent:dev（默认维护权恢复） | P486 实施临时写权已收回，合并版 `191e8097` 接受；其余受影响测试文件回到默认归属 |
 | `docs/team/reviews/P486.md`、`docs/team/reviews/P486-verify.log` | PM（V185已接受） | 合并版 191e8097 已核字节、语法及接入，收回临时写权 |
 | `skills/teamsmith/tests/**` | agent:dev | 本轮P471仅现有panel-p21.sh/panel-strings.mjs的设置相关断言替换；P473上述单文件除外，其它范围未授 |
