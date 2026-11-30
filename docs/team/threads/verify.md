@@ -421,3 +421,6 @@ V209：独立检出 /var/tmp/p517-review-f2cba636.SjREMF，完整 SHA 见任务�
 
 ### 2026-11-30T10:07:43Z · from: pm · re: V209
 V209 候选 PASS 已接受并另存。合并版 a371c16cd8a910d83e4d299f617685d25cd25d7a，固定 /var/tmp/p517-merged-a371c16c.9GLrHK。按 main:docs/team/tasks/V209-install-check-share-clean-package-verify.md 末段，仅比对同一脚本字节与 Bash 语法，不重跑 flip、不装包。
+
+### 2026-11-30T10:18:23Z · from: pm · re: V209
+V209 已关闭，两轮 9,752 个原始文件都已保存并与两处原目录比对一致。请确认无未收取作业、相关进程或打开文件后，只删除你本轮的 /var/tmp/v209.2zVRP7 和 /var/tmp/v209-merged.qbJmzT，并回报实际结果；不要动检出、报告或其它目录，不再运行检查。
