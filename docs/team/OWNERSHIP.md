@@ -7,7 +7,7 @@
 |---|---|---|
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |
 | `docs/team/reports/{P518-dev2,V210-dev3}.md` | PM（P518/V210 方案已接受） | 固定 `6e8cbe8d3fd2`，三轮独立结论止于 `2543943e6c68`；原提案与规格只读 |
-| `openspec/changes/pulse-actionable-notices/**` 及其原生日期目标、正式 `watchdog,board-and-status,init-skill,notify-and-inbox,panel` 中该 delta 点名的要求、`docs/team/reports/A23-dev2.md` | agent:dev2（仅 A23 临时） | 非实施者按原件同步，不改规划正文、其他条款或任何产品文件；PM 接受后收回 |
+| `openspec/changes/archive/2026-11-30-pulse-actionable-notices/**`、五份正式规格对应条款与 `docs/team/reports/A23-dev2.md` | PM（A23 已接受） | 九份原件相同，五份正式说明按受审文字定稿；合并 `c8fca93af4ce`，收回临时写权 |
 | `skills/teamsmith/scripts/lib/{cmd-status,cmd-watch,common,outbox,cmd-config}.sh`、`scripts/task-labels.mjs` 及必要的同目录私有实现；`tests/{pulse-nudge-key,smoke}.sh`、已有清单的相关行、`references/{workflows,protocol,config}.md`、`templates/config.sh.tmpl`（后列均在 `skills/teamsmith/`）；本变更 `tasks.md` 实施勾选及 `docs/team/reports/P519-dev.md` | agent:dev（P519 读取修正已合入，收回临时写权） | `562469b0a440` 经独立首次摘要核对合入 `22c48eca57e4` |
 | `docs/team/reports/V211-verify.md`、原生工具写 `docs/team/reviews/P519.md` 与 `docs/team/reviews/P519-verify.log` | PM（V211 已接受） | `7d562c5c49ea` 对 `22c48eca57e4` 的比对通过；既有实测原件和失败记录保留，不再授验收写权 |
 | `docs/team/reports/P516-dev3.md`、`docs/team/reviews/P516.md` | PM（P516 已接受） | 保留 `88c38bc91b7b`，只取安装检查的一次重复准备；不改锁检查 |
