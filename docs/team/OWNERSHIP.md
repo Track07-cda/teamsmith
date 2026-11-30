@@ -30,7 +30,8 @@
 | `docs/team/reports/{P509-dev3,V202-verify}.md`、`docs/team/reviews/{P509.md,P509-verify.log}` | PM（P509/V202 已接受） | 候选与合并的实际帧结论已核，产品/测试和中央验证临时写权撤回 |
 | `docs/team/reports/P506-dev2.md` | PM（P506 已接受） | 项目设置的标签操作与唯一写入入口探索 |
 | `docs/team/reports/P512-dev2.md`、`docs/team/reviews/P512.md` | PM（P512 已接受） | 只读接入调查，不作安装验证 |
-| `openspec/changes/starter-task-labels/**`、`docs/team/reports/P513-dev2.md` | agent:dev2（P513 方案临时） | 仅正式方案、三份规格变更及报告；不改产品、正式规格或任何项目标签 |
+| `openspec/changes/starter-task-labels/**`、`docs/team/reports/P513-dev2.md` | agent:dev2（P513 方案临时） | `787221749611` 已交独立审阅；未退回前不改候选，不实施 |
+| `docs/team/reports/V207-dev3.md` | agent:dev3（V207 临时） | 只审 P513 的固定版本，不写方案、产品或标签 |
 | `docs/team/reports/{P507-dev2,V203-dev3}.md`、`openspec/changes/project-label-management/` 方案及需求正文 | PM（受审方案） | 项目设置原方案已独立接受，不改受审范围 |
 | `docs/team/reports/{P511-dev-bob,V206-dev3}.md`、`docs/team/reviews/{V206,P511}.md` 与 `P511-verify.log` | PM（P511/V206 已接受） | 合并后 284 文件一致与入口实测通过；候选/合并原件分存，收回临时写权 |
 | `openspec/changes/archive/2026-11-26-project-label-management/**`、正式 `board-and-status`、`panel` 五个目标条款及 `docs/team/reports/A21-dev2.md` | PM（A21 已接受） | 六份工件及现有标签定义不变，收回临时写权 |
