@@ -156,7 +156,7 @@ team_inbox_asks_summary() { # → "<N>\t<agent:x · P1 · asks=1；…>"；0 条
   printf '%s\t%s\n' "$total" "$out"
 }
 
-team_knock_ledger_path() { printf '%s/notify-knock.log\n' "$(team_state_dir)"; }
+team_knock_ledger_path() { printf '%s/notify-knock.log\n' "$TEAM_STATE_DIR"; }
 
 team_knock_pointer_failed_count() { # → 当前代的 pointer=failed 条数（轮转出去的那一代不计）
   local f n

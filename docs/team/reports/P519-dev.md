@@ -164,3 +164,43 @@ git diff --cached --check rc=0
 Change 'pulse-actionable-notices' is valid
 openspec validate rc=0
 ```
+
+## 合并版只读缺陷：摘要不再创建发送队列
+
+**修正的是查看时建目录，不是如何决定或投递提醒。** V211 的 `76c0e13ae2d3` 在合并版 `27f3e14b2ed4` 只运行一次摘要：`digest.rc` 为 `0`，`digest.log` 正确列 P914，但 `state.diff` 记录 `project/.pi/team/state/outbox` 从不存在变为空目录。原件保留在主检出 `.pi/team/state/evidence/P519/merged-first/`；本次只读核对，不改原件。
+
+- `ba9e6267`：`skills/teamsmith/scripts/lib/outbox.sh` 中，摘要和状态共用 `team_outbox_status_line → team_outbox_count → team_outbox_entries`，列目录改取已有的 `team_outbox_dir_ro`。没有目录即返回空清单，数量为零；已存在时仍按原规则合并活动与暂存条目、按文件名排序，状态行原有计数与诊断不改。入队仍在 `team_outbox_enqueue` 先用 `team_outbox_dir` 创建目录，再取队列锁、写文件和更名；排水也仍在 `team_outbox_reap_claims` 走原路径。发件、待命、巡检及终端操作不变。
+- `cbf5b5f6`：`skills/teamsmith/tests/pulse-nudge-key.sh` 保留 `--observers` 此前的非空队列与观察检查。在已有 `digest-withdrawn` 前，把本样本的队列保存到 `$O/outbox-before-withdrawn` 并确认原路径不存在；原有 P913 检查后，要求该路径读后仍不存在。没有增加一次摘要、测试组或等待。
+
+本人工作树在 `bash -lc` 执行原四条静态命令，仅将 Git 比较起点设为 `base=0a314fc31e97`；未调用产品命令、未跑行为测试、未移动合并版或实机。保留 V211 合并版 FAIL，冷启动读取由原验证者补验，不重跑之前通过的巡检和排序。
+
+```text
+candidate=cbf5b5f6
+syntax: skills/teamsmith/scripts/lib/outbox.sh
+syntax: skills/teamsmith/tests/pulse-nudge-key.sh
+syntax rc=0
+git diff --check base HEAD rc=0
+git diff --cached --check rc=0
+Change 'pulse-actionable-notices' is valid
+openspec validate rc=0
+```
+
+## 首次摘要继续返修：读取通知记录不再创建状态目录
+
+**只改通知记录的读取路径。** V211 的 `cded0419ba12` 实测 `86c4fdd1f254`：`cold-first/digest.rc` 为 `0`，摘要仍列 P914；`before.jsonl` 与 `after.jsonl` 显示发送队列始终不存在，`state.diff` 的唯一新增对象是空 `project/.pi/team/state`。原件在主检出 `.pi/team/state/evidence/P519/cold-first/`。
+
+`f8fa19ce` 只改 `skills/teamsmith/scripts/lib/cmd-status.sh` 一行：`team_cmd_digest → team_knock_pointer_failed_count → team_knock_ledger_path` 直接用 `TEAM_STATE_DIR` 取原 `notify-knock.log`，不再调用会建目录的 `team_state_dir`。日志不存在仍返回零，已有日志仍只统计当前文件里 `pointer=failed` 的通知。`cmd-agents.sh` 的 `team_notify_knock_ledger_append → team_notify_knock_ledger_path → team_state_dir` 保留原样；队列修正、测试、待命与投递都没改。
+
+静态追踪同一份无状态样本：队列清单在目录不存在时返回空；通知已读位置和任务状态直接查现有文件；后台作业只扫描现成记录；会议与投递通道诊断只查路径；没有状态定位文件时，待读取从 `readStandby` 转到 `unfiledStandby`，不会进入加锁分支。未在该样本的其余读取中找到另一处可证实的状态目录创建点；这不是首次读取补验结果。
+
+本人工作树在 `bash -lc` 沿用原四条静态命令，Git 比较起点为 `base=86c4fdd1f254`。未调用摘要、未改样本或预建目录、未运行或新增行为检查；实际首次摘要仍由原验证者定点补验。
+
+```text
+candidate=f8fa19ce
+syntax: skills/teamsmith/scripts/lib/cmd-status.sh
+syntax rc=0
+git diff --check base HEAD rc=0
+git diff --cached --check rc=0
+Change 'pulse-actionable-notices' is valid
+openspec validate rc=0
+```

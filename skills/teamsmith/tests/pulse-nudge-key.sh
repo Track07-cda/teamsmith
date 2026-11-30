@@ -471,9 +471,17 @@ pk_mode_observers() {
   rmdir "$R/docs/team/tasks/P913-fixture.md" && mv "$O/P913-original.md" "$R/docs/team/tasks/P913-fixture.md" || return 1
   run "$O/tick-recovered-source.log" pk_ready_cli watch --once || return 1
   eq 'recovered source does not replay old attempt' "$(lines "$S/nudges.log")" 2
-  run "$O/drop-action.log" pk_cli board set P913 dropped && run "$O/digest-withdrawn.log" pk_ready_cli digest || return 1
+  run "$O/drop-action.log" pk_cli board set P913 dropped || return 1
+  # Keep the earlier nonempty-queue checks, then read with no queue at all.
+  mv -T -- "$S/outbox" "$O/outbox-before-withdrawn" || return 1
+  if [ -e "$S/outbox" ] || [ -L "$S/outbox" ]; then
+    bad 'withdrawal digest requires the fixture outbox to be absent'; return 1
+  fi
+  run "$O/digest-withdrawn.log" pk_ready_cli digest || return 1
   not_has 'verified withdrawal is not a read failure' 'P913: Cannot identify' "$O/digest-withdrawn.log"
   not_has 'withdrawn task is no longer actionable' 'P913: Prerequisites are complete' "$O/digest-withdrawn.log"
+  if [ ! -e "$S/outbox" ] && [ ! -L "$S/outbox" ]; then
+    ok 'withdrawal digest leaves the outbox absent'; else bad 'withdrawal digest created the outbox'; fi
   run "$O/standby-on.log" pk_cli standby on --reason 'waiting for the user' && run "$O/standby.json" pk_cli monitor --json --no-activity || return 1
   if pk_json "$O/standby.json" 'p["standby"]["on"] is True and p["standby"]["reason"] == "waiting for the user"'; then ok 'band reflects original Standby reason'; else bad 'Standby flag or reason missing'; fi
   run "$O/standby-off.log" pk_cli standby off

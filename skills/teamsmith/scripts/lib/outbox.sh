@@ -887,9 +887,10 @@ team_outbox_payload() { # <entry> → payload（尾部换行会被命令替换 s
   LC_ALL=C awk 'seen { print } $0 == "---" { seen=1 }' "$1"
 }
 
-# 排队的条目（活动 + held，按文件名 FIFO 合并）
+# 排队的条目（活动 + held，按文件名 FIFO 合并）。没有队列时只返回空清单。
 team_outbox_entries() {
-  local dir; dir="$(team_outbox_dir)"
+  local dir; dir="$(team_outbox_dir_ro)"
+  [ -d "$dir" ] || return 0
   { find "$dir" -maxdepth 1 -name '*.msg' -type f 2>/dev/null
     find "$dir/held" -maxdepth 1 -name '*.msg' -type f 2>/dev/null
   } | LC_ALL=C awk -F/ '{print $NF"\t"$0}' | LC_ALL=C sort | cut -f2-
