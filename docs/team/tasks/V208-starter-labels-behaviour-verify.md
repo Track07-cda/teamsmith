@@ -40,3 +40,15 @@ TEAM_P21_KEEP=1 bash skills/teamsmith/tests/panel-p21.sh settings </dev/null
 - **一份反例**：按 4.1 末段，只在自己的临时副本让同名定义被覆盖，对同一设置场景留下的添加前数据使用同一精确颜色/权重判据做正常、改坏、恢复对照。可复用已验的正常结果；不必重开整页或重跑安装。错误必须实际来自该同名覆盖，不拿准备失败或未到达当作反例通过。无有效前提则明记未跑，不杜撰设置画面、不改固定检出。
 
 本人只本地提交 `docs/team/reports/V208-verify.md`（V208 / `Agent: verify`），原生工具可写主检出 `docs/team/reviews/P514.md` 与 `P514-verify.log`，其它不得写。报告先给结论、实测数据和每项原件路径，再给 Completeness/Correctness/Coherence 与未验证边界；只报告实际观察，不自行修复、重跑、勾选 4.1、合并、发布或动真实 Pulse。保留原件待 PM 接收。合并后由同一人另做绑定合并提交的短核，当前不做。
+
+## 首轮保留；只准备三项补验，等新版本固定再开跑
+
+首轮原生 FAIL（257s）及报告 `015c3638e557` 已接收，原生两份、分项输出、真实文件与候选原包等 31 份摘件已逐份比对保存在 `.pi/team/state/evidence/P514/round1/`。不要在旧根上覆盖任何东西。正常实装 57/0、看板 46/0、设置 67/0、两种并发和新增命令的有效结果复用。两个旧看板断言已交回实现者；本席**不改仓库测试/候选**。等 PM 给出新固定 SHA/检出后才用原会话做一次补验；现在可提前在自己的另一个空目录准备 runner，不运行产品、不重新打包。
+
+1. 用新源的 `TEAM_SMOKE_KEEP=1 bash skills/teamsmith/tests/smoke.sh --select 6d </dev/null` 一次同时覆盖两处真实失败（上轮这个入口共 35s）。不再单跑 §4，不跑 pack、board、settings、全量或构建。不把再次自动跑到的前导段当作其它功能的新验收。确认确实读到正确状态、改状态和改负责人时仅预期字段/行变化。
+2. 用原安装 `/var/tmp/teamsmith-install-shape-pm_skills-deb708fe.tkiY4W/starter-pack-prefix/bin/team` 和同次保留的 tarball（SHA-256 `5ee4fe83a98c90d177e2e460cf2d06b405e13f1efdc10d94dd4a7cd5260f485f`）做上一节完整旧项目路径。新建私有 Git 项目，若建立空提交请用 `git -c 'user.name=V208 fixture' -c 'user.email=verifier@example.invalid' commit ...`，不改全局 Git。本次须真的由旧代码初始化，再证明使用新版读取/刷新/已有 bootstrap 均不预置，直到显式补齐，并留最后八个值、无新关联及该次看板/配置不变的原件。
+3. 用首轮 `settings/before-starters.tsv`、实际旧自定义值、同一任务关系和已验的正常读回，仅在**另建副本**做原定正常→覆盖→恢复的颜色和权重判据；不需重开界面或另造样本。先确认正常命令实际成功，改坏后两断言应因 `Bug` 值确实变为预置值而失败，恢复后同输入通过；不以退出前身份错误代替。
+
+外层原生 `team review` 继续使用真实席位身份和原有锁；只在 runner 内的私有命令用 `env -i` 从空环境传所需的 PATH、私有 HOME/PI/TMUX_TMPDIR、TMPDIR 与原生共用锁等，保留二者职责，不用继承变量枚举或任何忽略冲突的开关。确认私有子进程里没有继承 TEAM_ROOT/MAIN_ROOT/PROJECT/SESSION、TMUX 等真实身份；写前同时检查实际 Git 根和 `team paths` 的 root/docs，诊断有身份冲突或不能确认目标就停，不执行后续写入。在新的 runner/输出目录按每项记录 rc，失败要计入最后退出，不改第一轮记录或多跑一次。
+
+包的 294 文件清单**含** `skills/teamsmith/tests/smoke.sh`：需比对旧安装的功能文件与新固定源一致，明确 smoke 测试脚本取新固定源；不能把旧 tarball 写成与新提交整包逐字节相同，不因脚本改动重装。补验通过才由 PM 综合本轮与首轮已实测部分决定能否接收。
