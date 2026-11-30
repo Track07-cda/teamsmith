@@ -57,6 +57,11 @@ instead (for an ephemeral source such as an `npx` cache, excluding `.git/` and `
 skips the step. Re-running is idempotent, `team bootstrap` runs the same step, and a conflict is announced rather
 than replaced (`--force` replaces only an entry recognised as this skill).
 
+The first `team init` or `team bootstrap` in a new project creates eight common labels next to its board without
+labeling any tasks. Existing projects can choose **Project settings → Task labels → Add common labels** or run
+`team board label add-starters`. Both add only missing names. An upgrade alone adds nothing: a linked skill uses
+its updated target, while a project with a copied skill must update that copy separately.
+
 ### As a Pi package (no global CLI)
 
 ```bash

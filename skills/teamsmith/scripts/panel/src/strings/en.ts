@@ -203,6 +203,8 @@ export const en = {
   settingsSave: 'Save',
   settingsLabelTitle: 'Task labels',
   settingsLabelAdd: 'Add label',
+  settingsLabelAddStarters: 'Add common labels',
+  settingsLabelStartersReady: 'Common labels are ready',
   settingsLabelEdit: 'Edit label',
   settingsLabelName: 'Name',
   settingsLabelColor: 'Color',

@@ -1323,13 +1323,16 @@ BTIMES
   local tty_idle='全部任务' title1='First' title2='Second' next='Neighbor' outside='Outside'
   local long_a='Shared label text beyond the control width A'
   local long_b='Shared label text beyond the control width B'
-  [ "$(git -C "$ROOT" rev-parse --show-toplevel)" = "$ROOT" ] &&
-    [ "$ROOT" = "$tmp/board/root" ] && [ "$(realpath "$ledger")" = "$ROOT/docs/team" ] &&
-    [ ! -e "$ledger/task-labels.tsv" ] && [ ! -L "$ledger/task-labels.tsv" ] ||
-    { bad "P497: board writes require the isolated initialized ledger"; return; }
+  # The real CLI's paths were verified above before any board setup.
+  [ "$ROOT" = "$tmp/board/root" ] && [ "$(realpath "$ledger")" = "$ROOT/docs/team" ] ||
+    { bad "P514: board writes require the isolated initialized ledger"; return; }
+  mkdir -p "$real" || { bad "P514: cannot prepare label evidence directory"; return; }
+  if [ -e "$ledger/task-labels.tsv" ] || [ -L "$ledger/task-labels.tsv" ]; then
+    mv -- "$ledger/task-labels.tsv" "$real/init.tsv" || { bad "P514: cannot save the initial catalog"; return; }
+  fi
   # M39's brief was created above for the nonempty detail assertion. Keep it as evidence
   # outside the ledger so the same ID now exercises the real no-file reply.
-  mkdir -p "$real" && mv -- "$ledger/tasks/M39-board.md" "$real/pre-label-M39-board.md" ||
+  mv -- "$ledger/tasks/M39-board.md" "$real/pre-label-M39-board.md" ||
     { bad "P497: cannot retire the earlier M39 brief before the empty-detail check"; return; }
   live_env="B3_REAL_READS='$real' FORCE_COLOR=3"
   lcli() { "$board_cli" --root "$ROOT" board "$@"; }

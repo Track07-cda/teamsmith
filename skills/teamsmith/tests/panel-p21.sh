@@ -139,6 +139,13 @@ server_up() { # <name> [agents] → fresh project + private tmux session + argv-
 # Only the settings label check needs to distinguish one argument from several words.
 if [[ "$1" == settings && \${3:-} == board && \${4:-} == label ]]; then
   printf '%s\n' "\$(printf '%q ' "\$@")" >> "$tmp/$1-argv.log"
+  # Only this settings scenario can substitute the receipt; keep the real write and readback.
+  if [[ \$# == 6 && \$1 == --root && \$2 == "$ROOT" && \$5 == add-starters && \$6 == --json &&
+        -f "$tmp/$1/unconfirmed" ]]; then
+    bash "$skill/scripts/team" "\$@" > "$tmp/$1/real-add.json" || exit \$?
+    printf '%s\n' '{"result":"unconfirmed"}'
+    exit 1
+  fi
 else
   printf '%s\n' "\$*" >> "$tmp/$1-argv.log"
 fi
@@ -490,6 +497,13 @@ scn_settings() {
   local -a project_cli=(bash "$skill/scripts/team" --root "$ROOT")
   local label='-用户 反馈' task_id=T21 label_file="$ROOT/docs/team/task-labels.tsv"
   local board_file="$ROOT/docs/team/BOARD.md" proof="$tmp/$current"
+  . "$here/lib/starter-labels.sh"
+  [ "$ROOT" = "$tmp/settings/root" ] && [ "$(realpath "$ROOT/docs/team")" = "$ROOT/docs/team" ] &&
+    starter_fixture_paths "$ROOT" "$ROOT/docs/team" "${project_cli[@]}" ||
+    { bad "P514: cannot prepare a missing catalog outside the isolated settings ledger"; return 1; }
+  if [ -e "$label_file" ] || [ -L "$label_file" ]; then
+    mv -- "$label_file" "$proof/init.tsv" || { bad "P514: cannot save the initial catalog"; return 1; }
+  fi
   "${project_cli[@]}" board add "$task_id" 'Label settings task' > "$proof-seed.log" || { bad "真实任务未创建"; return 1; }
   "${project_cli[@]}" board row "$task_id" > "$proof/task-before.txt" || { bad "无法读取种子任务"; return 1; }
   assert_match "$proof/task-before.txt" '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z' "真实任务已有更新时间"
@@ -533,7 +547,7 @@ scn_settings() {
   assert_eq "单击不改配置" "$(sha "$(cfg)")" "$before"
   y="$(cap_now | grep -n '› 任务标签' | head -1 | cut -d: -f1)"
   [ -n "$y" ] && click_at 8 "$y"
-  wait_row labels "第二击打开空标签目录" '╭─ 任务标签' '› 新增标签' '暂无标签' || { bad "空标签入口未打开"; return 1; }
+  wait_row labels "第二击打开空标签目录" '╭─ 任务标签' '› 新增标签' '暂无标签' '添加常用标签' || { bad "空标签入口未打开"; return 1; }
   [ ! -e "$label_file" ] && ok "读取不创建标签目录" || bad "首读创建了标签目录"
 
   keys Enter
@@ -589,7 +603,7 @@ scn_settings() {
   wait_row label-cancelled "取消后重新读取" '╭─ 任务标签' "$label  ● 自定义颜色  -9007199254740993" '!未保存草稿' || { bad "取消后没有原标签"; return 1; }
   assert_eq "取消不改标签文件" "$(sha "$label_file")" "$catalog_before"
   argv_since "$cancel_start" "$proof/label-cancel.argv"
-  assert_no_match "$proof/label-cancel.argv" ' board label (define|edit|delete|add|remove) ' "取消不调用写命令"
+  assert_no_match "$proof/label-cancel.argv" ' board label (define|edit|delete|add|remove|add-starters) ' "取消不调用写命令"
   assert_has "$proof/label-cancel.argv" ' board label ls ' "取消调用原读取命令"
   keys Enter
   wait_row label-reopen "再次打开没有取消的草稿" '╭─ 编辑标签' "名称  $label" '!未保存草稿' || { bad "重开仍有取消的草稿"; return 1; }
@@ -621,6 +635,87 @@ scn_settings() {
   wait_row label-leave-form "从拒绝的编辑页返回标签目录" '╭─ 任务标签' "$label  ● 自定义颜色  -9007199254740993" || { bad "编辑未返回目录"; return 1; }
   keys Escape
   wait_row label-leave "退出标签目录返回原入口" '› 任务标签' '╭─ 项目设置' || { bad "未返回标签入口"; return 1; }
+
+  # Keep the manually edited extra definition and its association, and create exact-name controls.
+  "${project_cli[@]}" board label define Bug --color '#123456' --weight -9007199254740993 &&
+    "${project_cli[@]}" board label define bug --color '#abcdef' --weight 7 &&
+    "${project_cli[@]}" board label add "$task_id" Bug || { bad "无法准备常用标签同名对照"; return 1; }
+  cp "$label_file" "$proof/before-starters.tsv" || { bad "无法保存补缺前的标签目录"; return 1; }
+  local starters_id starter_start
+  starters_id="$(stat -c '%d:%i' "$label_file")"
+  starter_start="$(argv_count)"
+  keys Enter
+  wait_row starter-read "读到三个原有标签和主动添加入口" '╭─ 任务标签' 'Bug  ● 自定义颜色  -9007199254740993' 'bug  ● 自定义颜色  7' '添加常用标签' ||
+    { bad "常用标签入口或原值不可见"; return 1; }
+  argv_since "$starter_start" "$proof/starter-read.argv"
+  assert_has "$proof/starter-read.argv" ' board label ls ' "打开任务标签调用真实读命令"
+  assert_no_match "$proof/starter-read.argv" ' board label (define|edit|delete|add|remove|add-starters) ' "读取不调用标签写命令"
+  cmp "$proof/before-starters.tsv" "$label_file" && [ "$(stat -c '%d:%i' "$label_file")" = "$starters_id" ] &&
+    ok "读取不改标签字节或文件身份" || bad "读取重写了标签"
+  assert_eq "读取不改看板或配置" "$(sha "$board_file"):$(sha "$(cfg)")" "$board_before:$before"
+
+  focus_row '^│ › 添加常用标签' || { bad "未聚焦添加常用标签"; return 1; }
+  starter_start="$(argv_count)"
+  keys Enter
+  wait_row starters-added "真实补缺后重新读取" '╭─ 任务标签' '常用标签已齐全' 'Blocks users' ||
+    { bad "常用标签结果未读回"; return 1; }
+  expected="$(printf '%q ' --root "$ROOT" board label add-starters --json)"
+  argv_since "$starter_start" "$proof/starters-added.argv"
+  assert_eq "选一次只为本项目调用一次补缺命令" "$(grep -F ' board label add-starters ' "$proof/starters-added.argv")" "$expected"
+  awk '/ board label add-starters /{write=1} write && / board label ls /{readback=1} END{exit !readback}' "$proof/starters-added.argv" &&
+    ok "写入后另起真实标签读取" || bad "未在写入后重新读取标签"
+  "${project_cli[@]}" board label ls >"$proof/starters-added.tsv" || { bad "补缺目录不可读"; return 1; }
+  assert_eq "精确同名 Bug 保留 RGB" "$(awk -F'\t' '$1=="Bug" {print $2}' "$proof/starters-added.tsv")" '#123456'
+  assert_eq "精确同名 Bug 保留完整权重" "$(awk -F'\t' '$1=="Bug" {print $3}' "$proof/starters-added.tsv")" '-9007199254740993'
+  {
+    awk -F'\t' '$1=="label"{print substr($0,7)}' "$proof/before-starters.tsv"
+    starter_rows | awk -F'\t' '$1!="Bug"'
+  } >"$proof/expected-starters.tsv"
+  diff -u "$proof/expected-starters.tsv" "$proof/starters-added.tsv" &&
+    ok "仅新增七项且所有原名称、颜色和权重不变" || bad "补缺后的定义与预期不同"
+  cmp <(grep $'^task\t' "$proof/before-starters.tsv") <(grep $'^task\t' "$label_file") &&
+    grep -Fxq -- "$(printf 'task\t%s\tBug' "$task_id")" "$label_file" &&
+    ok "原有真实任务关联保留，没有新关联" || bad "补缺改了任务关联"
+  assert_eq "补缺不改看板或配置" "$(sha "$board_file"):$(sha "$(cfg)")" "$board_before:$before"
+
+  keys Escape
+  wait_row starters-exit "返回任务标签入口" '╭─ 项目设置' '› 任务标签' || { bad "补缺后未返回任务标签入口"; return 1; }
+  "${project_cli[@]}" board label delete Feature && : >"$proof/unconfirmed" ||
+    { bad "无法准备未确认结果的缺项"; return 1; }
+  keys Enter
+  wait_row starter-missing "再次读取确认 Feature 缺失" '╭─ 任务标签' '添加常用标签' '!Feature' ||
+    { bad "未看到缺项的目录"; return 1; }
+  focus_row '^│ › 添加常用标签' || { bad "未聚焦再次添加"; return 1; }
+  starter_start="$(argv_count)"
+  keys Enter
+  wait_row starters-unconfirmed "未确认不能算成功，但重新读取可见的定义" '╭─ 任务标签' '保存结果未确认' 'Feature' '!常用标签已齐全' '!标签已保存' ||
+    { bad "未确认结果或真实读回不正确"; return 1; }
+  assert_eq "替换回执前确实写入成功" "$(< "$proof/real-add.json")" '{"result":"ok"}'
+  assert_eq "未确认写入不改看板或配置" "$(sha "$board_file"):$(sha "$(cfg)")" "$board_before:$before"
+  keys Escape
+  wait_row unconfirmed-exit "未确认后回到原入口" '╭─ 项目设置' '› 任务标签' || { bad "未确认后未返回任务标签入口"; return 1; }
+  argv_since "$starter_start" "$proof/starters-unconfirmed.argv"
+  assert_eq "未确认仍只有用户触发的这一次写入" "$(grep -F ' board label add-starters ' "$proof/starters-unconfirmed.argv")" "$expected"
+  awk '/ board label add-starters /{write=1} write && / board label ls /{readback=1} END{exit !readback}' "$proof/starters-unconfirmed.argv" &&
+    ok "未确认后有一次独立读回" || bad "未确认后没有读回"
+  rm -- "$proof/unconfirmed" || { bad "无法清除未确认模拟回执"; return 1; }
+
+  mv -- "$label_file" "$proof/complete.tsv" && printf 'bad record\n' >"$label_file" ||
+    { bad "无法准备读取失败对照"; return 1; }
+  catalog_before="$(sha "$label_file")"
+  starter_start="$(argv_count)"
+  keys Enter
+  wait_row starter-read-failed "损坏目录不可当空目录" '╭─ 任务标签' '无法读取任务标签' '重新读取' '!添加常用标签' '!暂无标签' ||
+    { bad "读取失败时仍展示可写状态"; return 1; }
+  argv_since "$starter_start" "$proof/starter-read-failed.argv"
+  assert_no_match "$proof/starter-read-failed.argv" ' board label (define|edit|delete|add|remove|add-starters) ' "读取失败未调用写命令"
+  assert_eq "失败的读取不改目录、看板或配置" "$(sha "$label_file"):$(sha "$board_file"):$(sha "$(cfg)")" "$catalog_before:$board_before:$before"
+  mv -- "$proof/complete.tsv" "$label_file" || { bad "无法恢复标签目录"; return 1; }
+  keys Enter
+  wait_row starter-reread "重新读取已恢复的目录" '╭─ 任务标签' 'Bug  ● 自定义颜色  -9007199254740993' '!无法读取任务标签' ||
+    { bad "重新读取没有恢复真实目录"; return 1; }
+  keys Escape
+  wait_row starter-leave "读回后返回任务标签入口" '› 任务标签' '╭─ 项目设置' || { bad "读回后未返回标签入口"; return 1; }
 
   open_secondary commands || return 1
   wait_row commands "键盘打开原命令内容" '╭─ 项目命令' '安装命令' '验收命令' '验收最长时间' || { bad "命令内容不可达"; return 1; }
@@ -696,6 +791,8 @@ PYCFG
   wait_row en-records-back "英文记录返回" "Project settings" "Model records" || bad "英文记录返回失败"
   filter_to 'Task labels'; keys Enter
   wait_row en-labels "英文窄屏键盘进入标签" '╭─ Task labels' 'Add label' 'Custom color' || { bad "英文标签入口失败"; return 1; }
+  focus_row '^│ › Add common labels' || { bad "英文添加常用标签入口不可达"; return 1; }
+  ok "英文窄屏可聚焦 Add common labels"
   keys Escape
   wait_row en-labels-back "英文窄屏返回过滤后的标签入口" '╭─ Project settings' '› Task labels' || bad "英文标签未返回原入口"
 }

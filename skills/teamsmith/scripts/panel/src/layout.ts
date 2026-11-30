@@ -1684,7 +1684,7 @@ export type SettingsRow =
   | { kind: 'assignment'; assignment: SettingsAssignment }
   | { kind: 'pm-launch'; launch: SettingsPmLaunch }
   | { kind: 'nav'; page: 'commands' | 'records' | 'labels'; label: string }
-  | { kind: 'label'; action: LabelField | 'add' | 'edit' | 'save' | 'cancel' | 'delete' | 'confirm' | 'reload'; label: string; value?: string; rgb?: string; definition?: LabelDefinition }
+  | { kind: 'label'; action: LabelField | 'add' | 'edit' | 'save' | 'cancel' | 'delete' | 'confirm' | 'reload' | 'add-starters'; label: string; value?: string; rgb?: string; definition?: LabelDefinition }
   | { kind: 'info'; text: string }
   | { kind: 'rule'; action: 'select' | 'add' | 'save' | 'model' | 'count' | 'delete'; index: number; label: string; value: string }
 
@@ -1710,6 +1710,7 @@ function labelSettingsRows(s: Strings, page: SettingsPage, state: LabelSettings,
       ...catalog.rows.filter((d) => match(d.name, labelColorName(s, d.color), d.weight))
         .map((d) => ({ kind: 'label' as const, action: 'edit' as const, label: d.name, definition: d,
           value: `${labelColorName(s, d.color)}  ${d.weight}`, rgb: d.color })),
+      ...(match(s.settingsLabelAddStarters) ? [{ kind: 'label', action: 'add-starters', label: s.settingsLabelAddStarters } as const] : []),
     ]
   }
   if (!draft) return []

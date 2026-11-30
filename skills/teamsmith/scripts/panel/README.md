@@ -94,6 +94,7 @@ first, followed by PM model, concurrent tasks by model, check interval, PM recov
 update check. **Project commands** contains install command, acceptance command and acceptance time limit;
 **Model records** contains committed assignments and the last PM startup, not live-process claims.
 **Task labels** lets you add or edit a name, color and weight, or delete an unused label after confirming.
+**Add common labels** fills missing names without changing existing labels or labeling any tasks.
 Esc returns to the originating entry, then the original overlay focus. No navigation is persisted.
 
 The settings read remains `team __panel-data --block settings` / `team config list --json`. The UI selects
@@ -194,8 +195,8 @@ The committed artifact at the time of writing:
 
 ```
 file:   skills/teamsmith/scripts/panel/panel.js
-size:   993434 bytes
-sha256: 9d23020a7c65c3ab3aeda43d3386638d9af83c0eadea94a61b57e083bf64840b
+size:   994051 bytes
+sha256: 7021c44ed3a9e5936aa94fb7fcffebc57db0ba37e6455a0d1eb3fd69fa65fbbe
 pins:   ink 7.1.1 · react 19.3.0 · runtime floor: node >= 20 | bun >= 1.3
 ```
 

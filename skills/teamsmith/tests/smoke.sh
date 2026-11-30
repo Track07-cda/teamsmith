@@ -1135,7 +1135,26 @@ state_fp() {
     find . -type f | sort | while IFS= read -r f; do printf '%s ' "$f"; md5sum "$f" | cut -d' ' -f1; done ) \
     | md5sum | awk '{print $1}'
 }
-board_status() { $TEAM board row "$1" 2>/dev/null | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/,"",$(NF-1)); print $(NF-1)}'; }
+board_status() {
+  $TEAM board row "$1" | awk -F'|' '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    FNR == NR {
+      if (!status && /^\|/) {
+        id = task = col = 0
+        for (i = 2; i < NF; i++) {
+          cell = trim($i)
+          if (cell == "ID" || cell == "编号") id = i
+          if (cell == "任务" || cell == "Task" || cell == "Title") task = i
+          if (cell == "状态" || cell == "Status") col = i
+        }
+        if (id && task && col) status = col
+      }
+      next
+    }
+    status && /^\|/ { print trim($status); found = 1; exit }
+    END { if (!found) exit 1 }
+  ' "$REPO/docs/team/BOARD.md" -
+}
 # M6.3 F16：dispatch 会拿工作树的分支与「本任务的规范分支」对照（team_branch_for_agent）。
 # 夹具必须真的建在规范分支上；这里用实现自己的函数算，避免测试再猜一次名字。
 canon_branch() { # <agent> <ID>
@@ -3183,9 +3202,9 @@ assert_file "$TASKFILE" "生成任务书"
 assert_has "$TASKFILE" "agent:  dev" "任务书含 agent 字段"
 # P140（dispatch-friction · R1）：任务书自己带 `branch:` 行 —— 名字在 worktree 存在之前就可见，
 # dispatch 按同一份推导检查（标题改了也不动它）。
-assert_has "$TASKFILE" "branch: $(canon_branch dev T1.1)" "P140：任务书写入 `branch:` 行（与 dispatch 的推导同源）"
+assert_has "$TASKFILE" "branch: $(canon_branch dev T1.1)" "P140：任务书写入 branch: 行（与 dispatch 的推导同源）"
 assert_has "$TASKFILE" "true" "任务书写入门禁命令"
-assert_eq "BOARD 建行（todo）" "$($TEAM board row T1.1 2>/dev/null | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/,"",$(NF-1)); print $(NF-1)}' || true)" "todo"
+assert_eq "BOARD 建行（todo）" "$(board_status T1.1)" "todo"
 
 # ---------------------------------------------------------------- 4b. 状态诚实（M6.1 F29/F1）
 section "4b · 状态诚实：未知 id 不假装写入 + done 要证据（M6.1 F29/F1）"
@@ -3928,9 +3947,13 @@ TL_BOARD="$REPO/docs/team/BOARD.md"
 TL_FILE="$REPO/docs/team/task-labels.tsv"
 TL_OUT="$TMP/task-labels"
 mkdir -p "$TL_OUT/old"
-[ "$(git -C "$REPO" rev-parse --show-toplevel)" = "$REPO" ] &&
-  [ "$(realpath "$REPO/docs/team")" = "$REPO/docs/team" ] && [ ! -e "$TL_FILE" ] && [ ! -L "$TL_FILE" ] ||
-  { bad "P497: expected an unused label file in the isolated smoke ledger"; exit 1; }
+. "$SKILL_DIR/tests/lib/starter-labels.sh"
+[ "$REPO" = "$TMP/repo" ] && [ "$(realpath "$REPO/docs/team")" = "$REPO/docs/team" ] &&
+  starter_fixture_paths "$REPO" "$REPO/docs/team" $TEAM --root "$REPO" ||
+  { bad "P514: cannot prepare a missing catalog outside the isolated smoke ledger"; exit 1; }
+if [ -e "$TL_FILE" ] || [ -L "$TL_FILE" ]; then
+  mv -- "$TL_FILE" "$TL_OUT/init.tsv" || { bad "P514: cannot save the initial catalog"; exit 1; }
+fi
 cp "$TL_BOARD" "$TL_OUT/old-layout.md"
 # Use the fixed pre-label recent-first baseline and the identical board bytes, preserving stderr and status.
 TL_BASE=d8968556689623e90231896340543d6ef45aa888
@@ -3943,11 +3966,17 @@ import sys
 p = Path(sys.argv[1])
 lines = p.read_text().splitlines()
 start = next(i for i, line in enumerate(lines) if line.startswith("| ID | Issue |"))
+state_col = [cell.strip() for cell in lines[start].split("|")].index("状态")
 lines[start] += " Teamsmith Updated UTC |"
 lines[start+1] += "---|"
 for i in range(start+2, len(lines)):
     if not lines[i].startswith("|"): break
     if lines[i].count("|") == 8: lines[i] += "  |"
+    # This private row must undergo todo -> wip, even when an earlier section left it in wip.
+    row = lines[i].split("|")
+    if row[1].strip() == "T1.1":
+        row[state_col] = " todo "
+        lines[i] = "|".join(row)
 lines[start+2:start+2] = ["| TL70 | - | First history | dev | - | - | todo |  |",
                          "| TL70 | - | Second history | dev | - | - | done |  |",
                          "| — | - | Placeholder | - | - | - | — |  |"]
@@ -4007,6 +4036,7 @@ before, added, status, assigned = map(read, ["before-task.md", "after-task.md", 
 new = [x for x in added if match(x, "T2.6")]
 assert [cells(x) for x in new] == [["T2.6", "", "third task", "dev", "-", "-", "todo", "2030-01-01T00:00:01Z"]], new
 assert [x for x in added if not match(x, "T2.6")] == before
+assert [cells(x)[6] for x in added if match(x, "T1.1")] == ["todo"]
 def changed(old, new, idx, expected, second):
     assert len(old) == len(new)
     for a, b in zip(old,new):
@@ -4070,9 +4100,24 @@ tl label ls >"$TL_OUT/absent-labels.tsv" && tl ls --sort priority >"$TL_OUT/abse
   [ "$(awk -F'\t' '$3==0{n++} END{print n+0}' "$TL_OUT/absent-priority.tsv")" = 6 ] &&
   ok "P497: absent file is empty catalog with six unlabelled scores and no write" ||
   bad "P497: absent catalog did not yield empty read with no file"
+starter_rows >"$TL_OUT/starters.tsv"
+tl_expect_starters() {
+  local phase="$1"
+  tl label add-starters --json >"$TL_OUT/$phase-add.json" &&
+    tl label ls >"$TL_OUT/$phase-ls.tsv" &&
+    cmp "$TL_OUT/starters.tsv" "$TL_OUT/$phase-ls.tsv" &&
+    cmp <(awk '{print "label\t"$0}' "$TL_OUT/starters.tsv") "$TL_FILE" &&
+    cmp "$TL_OUT/config.before" "$REPO/.pi/team/config.sh" && cmp "$TL_OUT/board-six.md" "$TL_BOARD" &&
+    [ "$(< "$TL_OUT/$phase-add.json")" = '{"result":"ok"}' ] &&
+    ok "P514: $phase adds exactly eight unattached labels without editing board or config" ||
+    bad "P514: incorrect starter result for $phase"
+}
+tl_expect_starters missing
+rm "$TL_FILE"
 : >"$TL_FILE"
 tl label ls >"$TL_OUT/valid-empty.tsv" && cmp "$TL_OUT/absent-labels.tsv" "$TL_OUT/valid-empty.tsv" ||
   bad "P497: readable empty catalog differs from missing catalog"
+tl_expect_starters empty
 rm "$TL_FILE"
 find "$REPO/docs/team" -mindepth 1 -printf '%P\n' | sort >"$TL_OUT/tree-before"
 tl label define '用户反馈' --color '#0969DA' || bad "P497: first definition failed"
@@ -4112,14 +4157,54 @@ else
   wait "$TL_TWO" 2>&1 # Still collect the second writer when the first failed.
 fi
 cp "$TL_FILE" "$TL_OUT/before-io.tsv"
-if TL_IO="$( (trap '' XFSZ; ulimit -f 0; tl label define Unpublished --color '#eeeeee') 2>&1 )"; then
-  bad "P497: file size limit did not prevent publication"
-fi
+TL_ID="$(stat -c '%d:%i' "$TL_FILE")"
+# Capture through a pipe: the file size limit also applies to regular stdout/stderr files.
+TL_RC=0
+TL_IO="$( (trap '' XFSZ; ulimit -f 0 && tl label add-starters --json) 2>&1 )" || TL_RC=$?
 printf '%s\n' "$TL_IO" >"$TL_OUT/io.log"
+assert_eq "P514: EFBIG exits nonzero" "$TL_RC" 1
+assert_has "$TL_OUT/io.log" '{"result":"rejected","reason":"not_written"}' "P514: EFBIG is a definite refusal"
 assert_has "$TL_OUT/io.log" "EFBIG" "P497: real file write fails before publication"
-cmp "$TL_OUT/before-io.tsv" "$TL_FILE" && ! compgen -G "$REPO/docs/team/.task-labels-*" >/dev/null &&
-  ok "P497: pre-publication failure leaves source bytes and no temporary file" ||
+cmp "$TL_OUT/before-io.tsv" "$TL_FILE" && [ "$TL_ID" = "$(stat -c '%d:%i' "$TL_FILE")" ] &&
+  ! compgen -G "$REPO/docs/team/.task-labels-*" >/dev/null &&
+  ok "P497: pre-publication failure leaves source bytes, identity and no temporary file" ||
   bad "P497: I/O failure changed catalog or left a temporary file"
+
+TL_NODE="$(command -v node)" || { bad "P514: directory sync fault requires Node"; exit 1; }
+cat >"$TL_OUT/fail-dir-sync.cjs" <<'P514SYNC'
+const fs = require('node:fs')
+const sync = fs.fsyncSync
+fs.fsyncSync = (fd) => {
+  if (fs.fstatSync(fd).isDirectory() && fs.realpathSync(`/proc/self/fd/${fd}`) === process.env.P514_SYNC_DIR) {
+    throw Object.assign(new Error('P514 fixture directory fsync failed'), { code: 'EIO' })
+  }
+  return sync(fd)
+}
+require('node:module').syncBuiltinESMExports()
+P514SYNC
+NODE_OPTIONS="--require=\"$TL_OUT/fail-dir-sync.cjs\"" TEAM_JS_BIN="$TL_NODE" P514_SYNC_DIR="$REPO/docs/team" \
+  tl_capture "$TL_OUT/sync-fault" tl label add-starters --json
+assert_eq "P514: directory sync failure exits nonzero" "$(< "$TL_OUT/sync-fault.rc")" 1
+assert_eq "P514: write after publication is unconfirmed" "$(< "$TL_OUT/sync-fault.out")" '{"result":"unconfirmed"}'
+assert_has "$TL_OUT/sync-fault.err" "P514 fixture directory fsync failed" "P514: only the catalog directory sync was broken"
+[ "$TL_ID" != "$(stat -c '%d:%i' "$TL_FILE")" ] &&
+  ok "P514: directory sync failure happens after a new file appears" || bad "P514: catalog never replaced"
+tl label ls >"$TL_OUT/visible.tsv" &&
+  awk -F'\t' 'NR==FNR {old[$2]=1; if ($1=="label") print substr($0,7); next} !($1 in old)' \
+    "$TL_OUT/before-io.tsv" "$TL_OUT/starters.tsv" >"$TL_OUT/expected-visible.tsv" &&
+  diff -u "$TL_OUT/expected-visible.tsv" "$TL_OUT/visible.tsv" &&
+  cmp <(awk '{print "label\t"$0}' "$TL_OUT/visible.tsv") "$TL_FILE" &&
+  ok "P514: separate read retains exact names and values, and adds only missing definitions with no attachments" ||
+  bad "P514: readback differs after unconfirmed publication"
+cp "$TL_FILE" "$TL_OUT/before-all-present.tsv"
+TL_ID="$(stat -c '%d:%i' "$TL_FILE")"
+tl_capture "$TL_OUT/all-present" tl label add-starters --json
+assert_eq "P514: all present exits zero" "$(< "$TL_OUT/all-present.rc")" 0
+assert_eq "P514: all present reports success" "$(< "$TL_OUT/all-present.out")" '{"result":"ok"}'
+cmp "$TL_OUT/before-all-present.tsv" "$TL_FILE" && [ "$TL_ID" = "$(stat -c '%d:%i' "$TL_FILE")" ] &&
+  ok "P514: all present keeps bytes and file identity" || bad "P514: all present replaced the catalog"
+cmp "$TL_OUT/config.before" "$REPO/.pi/team/config.sh" && cmp "$TL_OUT/board-six.md" "$TL_BOARD" &&
+  ok "P514: addition and its failure paths only touch the catalog" || bad "P514: addition wrote board or config"
 
 tl label add T2 Bug Urgent Bug && tl label add T9 Bug && tl label add T8 Security &&
 tl label add T5 Docs && tl label add T6 Urgent || bad "P497: attach by real ID and exact name failed"
@@ -4183,7 +4268,15 @@ cp "$TL_FILE" "$TL_OUT/repaired.tsv"
 printf 'bad\tdata\n' >"$TL_FILE"
 tl_refuse 'invalid label record' label ls
 tl_refuse 'invalid label record' ls --sort priority
+tl_capture "$TL_OUT/malformed" tl label add-starters --json
+assert_eq "P514: malformed catalog exits nonzero" "$(< "$TL_OUT/malformed.rc")" 1
+assert_eq "P514: malformed catalog is a read failure" "$(< "$TL_OUT/malformed.out")" '{"result":"rejected","reason":"read_failed"}'
+cmp "$TL_OUT/before-refusal.tsv" "$TL_FILE" && cmp "$TL_OUT/config.before" "$REPO/.pi/team/config.sh" &&
+  ok "P514: malformed catalog and config unchanged" || bad "P514: malformed catalog was changed"
 rm "$TL_FILE"
+if [ -e "$TL_OUT/init.tsv" ] || [ -L "$TL_OUT/init.tsv" ]; then
+  mv -- "$TL_OUT/init.tsv" "$TL_FILE" || { bad "P514: cannot restore initial catalog"; exit 1; }
+fi
 cp "$TL_OUT/later.md" "$TL_BOARD"
 
 # ③ 里程碑/结项报告不算待复验

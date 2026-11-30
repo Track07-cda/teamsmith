@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { closeSync, constants as C, fchmodSync, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, constants as C, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, openSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { sanitize } from './text-sanitize.mjs'
 
 class Usage extends Error {}
@@ -34,17 +35,16 @@ function idField(s) {
   return s
 }
 
-function load(dir) {
-  const entry = join(dir, fileName)
-  const catalog = { target: entry, mode: undefined, labels: new Map(), tasks: new Map() }
+function load(entry) {
+  const catalog = { target: entry, missing: false, mode: undefined, labels: new Map(), tasks: new Map() }
   let info
   try { info = lstatSync(entry) } catch (err) {
-    if (err.code === 'ENOENT') return catalog // a missing entry, not a failed target lookup
+    if (err.code === 'ENOENT') return { ...catalog, missing: true } // not a failed target lookup
     throw err
   }
   if (info.isSymbolicLink()) {
     const target = realpathSync(entry)
-    const path = relative(dir, target)
+    const path = relative(dirname(entry), target)
     if (!path || path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path)) refuse(`label target outside ledger: ${target}`)
     catalog.target = target
     info = lstatSync(target)
@@ -78,7 +78,7 @@ function load(dir) {
   return catalog
 }
 
-function publish({ target, mode, labels, tasks }, outcome) {
+function publish({ target, missing, mode, labels, tasks }, outcome) {
   const dir = openSync(dirname(target), C.O_RDONLY | C.O_DIRECTORY)
   const at = file => `/proc/self/fd/${dir}/${file}`
   const tmp = at(`.task-labels-${randomUUID()}`)
@@ -94,10 +94,24 @@ function publish({ target, mode, labels, tasks }, outcome) {
       if (mode !== undefined) fchmodSync(fd, mode)
       fsyncSync(fd)
     } finally { closeSync(fd) }
-    renameSync(tmp, at(basename(target)))
+    const final = at(basename(target))
+    if (missing) {
+      try { linkSync(tmp, final) } catch (err) {
+        if (err.code === 'EEXIST') refuse(`${target} appeared during the write; catalog not replaced. Re-read before retrying.`, 'not_written')
+        throw err
+      }
+    } else {
+      renameSync(tmp, final)
+      created = false
+    }
     outcome.replaced = true
-    created = false
-    try { fsyncSync(dir) } catch (err) {
+    try {
+      if (created) {
+        unlinkSync(tmp)
+        created = false
+      }
+      fsyncSync(dir)
+    } catch (err) {
       refuse(`${target} may already show the change; could not confirm persistence (${err.message}). Re-read before retrying.`)
     }
   } finally {
@@ -110,7 +124,7 @@ function write(dir, change, outcome) {
   try {
     const held = spawnSync('flock', ['-x', '3'], { stdio: ['ignore', 'ignore', 'pipe', lock] })
     if (held.error || held.status !== 0) refuse(`could not lock ledger ${dir}: ${held.error?.message ?? (held.stderr.toString().trim() || `flock exit ${held.status ?? held.signal}`)}`)
-    const catalog = readForWrite(() => load(dir), outcome)
+    const catalog = readForWrite(() => load(join(dir, fileName)), outcome)
     if (change(catalog)) publish(catalog, outcome)
   } finally { closeSync(lock) }
 }
@@ -154,10 +168,24 @@ function parse(args, allowed, structured) {
 }
 
 function changeFor(command, args, rows, outcome) {
-  const fields = { define: ['--color', '--weight'], edit: ['--name', '--color', '--weight'], delete: [], add: [], remove: [] }
-  if (!Object.hasOwn(fields, command)) throw new Usage('use board label define|ls|edit|delete|add|remove')
-  const structured = command === 'define' || command === 'edit' || command === 'delete'
+  const fields = { define: ['--color', '--weight'], edit: ['--name', '--color', '--weight'], delete: [], 'add-starters': [], add: [], remove: [] }
+  if (!Object.hasOwn(fields, command)) throw new Usage('use board label define|ls|edit|delete|add-starters|add|remove')
+  const structured = command !== 'add' && command !== 'remove'
   const [values, opts] = parse(args, fields[command], structured ? outcome : undefined)
+  if (command === 'add-starters') {
+    if (values.length) throw new Usage('board label add-starters takes no operands')
+    return ({ labels }) => {
+      const source = fileURLToPath(new URL('./starter-task-labels.tsv', import.meta.url))
+      let bundled
+      try {
+        bundled = load(source)
+        if (bundled.missing || bundled.tasks.size || bundled.labels.size !== 8) refuse('expected eight definitions and no task associations')
+      } catch (err) { refuse(`could not load bundled labels ${source}: ${err.message}`, 'not_written') }
+      const before = labels.size
+      for (const [n, definition] of bundled.labels) if (!labels.has(n)) labels.set(n, definition)
+      return labels.size !== before
+    }
+  }
   const [key, ...more] = values
   if (command === 'add' || command === 'remove') {
     if (!more.length) throw new Usage(`board label ${command} <ID> <name>...`)
@@ -213,7 +241,7 @@ function main([ledger, action, ...args], outcome) {
   // stdin is the board parser's output, not the label catalog.
   const rows = () => JSON.parse(readFileSync(0, 'utf8'))
   if (action === 'panel') {
-    const board = rows(), catalog = load(dir()), score = scores(catalog)
+    const board = rows(), catalog = load(join(dir(), fileName)), score = scores(catalog)
     board.labels = { catalog: [...catalog.labels.values()].map(({ name, color }) => ({ name, color })) }
     for (const row of board.rows) {
       if (row.taskTable) {
@@ -225,7 +253,7 @@ function main([ledger, action, ...args], outcome) {
   } else if (action === 'list') {
     const [hasLabel, label, priority] = args
     const filter = hasLabel === '1' ? name(label) : undefined
-    const catalog = load(dir())
+    const catalog = load(join(dir(), fileName))
     if (filter !== undefined && !catalog.labels.has(filter)) refuse(`unknown label: ${literal(filter)}`)
     const score = scores(catalog)
     const list = rows().map(row => ({ ...row, ...score(row.id) })).filter(row => filter === undefined || row.names.includes(filter))
@@ -235,7 +263,7 @@ function main([ledger, action, ...args], outcome) {
     const [command, ...rest] = args
     if (command === 'ls') {
       if (rest.length) throw new Usage('board label ls takes no arguments')
-      for (const d of load(dir()).labels.values()) console.log(`${d.name}\t${d.color}\t${d.weight}`)
+      for (const d of load(join(dir(), fileName)).labels.values()) console.log(`${d.name}\t${d.color}\t${d.weight}`)
     } else {
       const change = changeFor(command, rest, rows, outcome)
       write(readForWrite(dir, outcome), change, outcome)

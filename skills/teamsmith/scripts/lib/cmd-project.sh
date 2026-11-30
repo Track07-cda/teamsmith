@@ -346,6 +346,37 @@ team_init_protocol_skill_dir() { # <install-mode>
   fi
 }
 
+team_init_starter_labels() (
+  local dir="$1" target="$1/task-labels.tsv" source="$TEAM_SKILL_DIR/scripts/starter-task-labels.tsv" staged
+  if ! staged="$(mktemp -- "$dir/.task-labels-init.XXXXXXXX")"; then
+    team_err "init: cannot stage starter labels beside $target"
+    return 1
+  fi
+  trap 'if [ -n "$staged" ]; then rm -- "$staged"; fi' EXIT
+  if ! cp -- "$source" "$staged"; then
+    team_err "init: cannot read starter labels from $source for $target"
+    return 1
+  fi
+  if ! sync -- "$staged"; then
+    team_err "init: cannot sync staged starter labels for $target"
+    return 1
+  fi
+  if ! ln -T -- "$staged" "$target"; then
+    team_err "init: cannot establish starter labels at $target; an existing catalog was not replaced"
+    return 1
+  fi
+  if ! rm -- "$staged"; then
+    team_err "init: cannot remove $staged; starter labels at $target may already be visible"
+    return 1
+  fi
+  staged=""
+  if ! sync -- "$dir"; then
+    team_err "init: cannot confirm starter labels at $target; the file may already be visible"
+    return 1
+  fi
+  team_ok "write starter labels $target"
+)
+
 team_cmd_init() {
   local session="" agents="" vcs="" gates="" docs="" pmwin="" force=0 install_mode=""
   local task_models="" pm_model="" task_models_set=0 pm_model_set=0
@@ -391,7 +422,30 @@ team_cmd_init() {
   session="${session:-$project}"
   agents="${agents:-dev verify}"
   vcs="${vcs:-$(team_detect_vcs)}"
+  local create_labels=0 selecting_new_docs=0
+  if [ ! -e "$cfg" ] && [ ! -L "$cfg" ] && [ -z "${TEAM_CONFIG:-}" ]; then
+    selecting_new_docs=1
+    if [ "${_TEAM_INIT_DOCS_SET:-}" = x ]; then
+      if [ -n "$docs" ]; then
+        local flag_path env_path
+        flag_path="$(realpath -m -- "$TEAM_MAIN_ROOT/$docs")" || return 1
+        env_path="$(realpath -m -- "$TEAM_MAIN_ROOT/$_TEAM_INIT_DOCS_OVERRIDE")" || return 1
+        if [ "$flag_path" != "$env_path" ]; then
+          team_err "init: --docs '$docs' and TEAM_DOCS_DIR '$_TEAM_INIT_DOCS_OVERRIDE' select different directories"
+          return 1
+        fi
+      else
+        docs="$_TEAM_INIT_DOCS_OVERRIDE"
+      fi
+    fi
+  fi
   docs="${docs:-docs/team}"
+  local docs_abs="$TEAM_MAIN_ROOT/$docs"
+  if [ "$selecting_new_docs" = 1 ] &&
+     [ ! -e "$docs_abs/BOARD.md" ] && [ ! -L "$docs_abs/BOARD.md" ] &&
+     [ ! -e "$docs_abs/task-labels.tsv" ] && [ ! -L "$docs_abs/task-labels.tsv" ]; then
+    create_labels=1
+  fi
   pmwin="${pmwin:-pm}"
 
   # 0) 模型策略闸门（P235）：退休键 / 缺输入 / 非法值都在**任何写入之前**停住。
@@ -496,7 +550,7 @@ team_cmd_init() {
   # 2) 文档骨架
   local tdir; tdir="$(team_tmpl_dir)"
   local docs_skill_dir; docs_skill_dir="$(team_init_protocol_skill_dir "$install_mode")"
-  TEAM_DOCS_ABS="$TEAM_MAIN_ROOT/$docs"
+  TEAM_DOCS_ABS="$docs_abs"
   mkdir -p "$TEAM_DOCS_ABS"/{tasks,reports,threads,inbox,reviews}
   team_render_to "$tdir/BOARD.md.tmpl"          "$TEAM_DOCS_ABS/BOARD.md"          "$force" "PROJECT=$project" "TODAY=$(date +%F)"
   team_render_to "$tdir/ROADMAP.md.tmpl"        "$TEAM_DOCS_ABS/ROADMAP.md"        "$force" "PROJECT=$project"
@@ -543,6 +597,10 @@ team_cmd_init() {
   [ -n "$install_mode" ] && install_args+=("$install_mode")
   [ "$force" = "1" ] && install_args+=("--force")
   team_init_install_skills ${install_args[@]+"${install_args[@]}"} || return 1
+
+  if [ "$create_labels" = 1 ]; then
+    team_init_starter_labels "$docs_abs" || return $?
+  fi
 
   printf '\n'
   team_hdr "下一步"

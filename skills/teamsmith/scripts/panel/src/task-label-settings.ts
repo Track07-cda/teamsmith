@@ -11,6 +11,7 @@ export type LabelField = (typeof LABEL_FIELDS)[number]
 export type LabelWrite = { command: 'define'; value: LabelDefinition }
   | { command: 'edit'; name: string; changes: Partial<LabelDefinition> }
   | { command: 'delete'; name: string }
+  | { command: 'add-starters' }
 export type LabelOutcome = { result: 'ok' | 'unconfirmed' }
   | { result: 'rejected'; reason: 'duplicate' | 'not_found' | 'read_failed' | 'not_written' }
   | { result: 'rejected'; reason: 'invalid_field'; field: LabelField }
@@ -53,6 +54,7 @@ export function readLabelRows(output: string): LabelCatalog {
 
 export function labelWriteArgs(write: LabelWrite): string[] {
   const args = [write.command, '--json']
+  if (write.command === 'add-starters') return args
   if (write.command === 'define') args.push('--color', write.value.color, '--weight', write.value.weight)
   if (write.command === 'edit') for (const field of LABEL_FIELDS) {
     const value = write.changes[field]
@@ -87,7 +89,7 @@ export function labelOutcome(rc: number, output: string, completed: boolean): La
 export function labelNotice(s: Strings, notice: NonNullable<LabelSettings['notice']>): string {
   const { command, outcome } = notice
   if (outcome.result !== 'rejected') return outcome.result === 'ok'
-    ? command === 'delete' ? s.settingsLabelDeleted : s.settingsLabelSaved
+    ? command === 'add-starters' ? s.settingsLabelStartersReady : command === 'delete' ? s.settingsLabelDeleted : s.settingsLabelSaved
     : command === 'delete' ? s.settingsLabelDeleteUnconfirmed : s.settingsLabelSaveUnconfirmed
   switch (outcome.reason) {
     case 'duplicate': return s.settingsLabelDuplicate

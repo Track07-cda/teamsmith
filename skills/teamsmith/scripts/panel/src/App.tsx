@@ -1589,7 +1589,24 @@ export function App({
     overlayIndexRef.current = settingsOrigin
   }, [api, discardLabelForm, returnSettingsPage, settingsOrigin])
 
-  const saveLabel = useCallback(async (remove: boolean) => {
+  const submitLabel = useCallback(async (write: LabelWrite) => {
+    const { catalog, draft } = labelSettingsRef.current
+    if (catalog.state !== 'ready' || sendingRef.current) return
+    sendingRef.current = true
+    setBusy(true)
+    try {
+      const outcome = await api.writeLabel(write)
+      if (write.command === 'delete') returnSettingsPage() // close the separate confirmation
+      if (outcome.result === 'ok' && write.command !== 'add-starters') returnSettingsPage()
+      updateLabelSettings({ catalog, draft: outcome.result === 'ok' ? null : draft, notice: { command: write.command, outcome } })
+      await reloadLabels()
+    } finally {
+      sendingRef.current = false
+      setBusy(false)
+    }
+  }, [api, reloadLabels, returnSettingsPage, updateLabelSettings])
+
+  const saveLabel = useCallback((remove: boolean) => {
     const { draft, catalog } = labelSettingsRef.current
     if (!draft || catalog.state !== 'ready' || sendingRef.current) return
     const { original, value } = draft
@@ -1604,23 +1621,13 @@ export function App({
       if (!Object.keys(changes).length) { discardLabelForm(); return }
       write = { command: 'edit', name: original.name, changes }
     }
-    sendingRef.current = true
-    setBusy(true)
-    try {
-      const outcome = await api.writeLabel(write)
-      if (remove) returnSettingsPage() // the separate confirmation never stays open after a write
-      if (outcome.result === 'ok') returnSettingsPage()
-      updateLabelSettings({ catalog, draft: outcome.result === 'ok' ? null : draft, notice: { command: write.command, outcome } })
-      await reloadLabels()
-    } finally {
-      sendingRef.current = false
-      setBusy(false)
-    }
-  }, [api, discardLabelForm, reloadLabels, returnSettingsPage, updateLabelSettings])
+    void submitLabel(write)
+  }, [discardLabelForm, submitLabel])
 
   const openLabelRow = useCallback((row: Extract<SettingsFocusRow, { kind: 'label' }>, at: number) => {
     const state = labelSettingsRef.current
     if (row.action === 'reload') { void reloadLabels(); return }
+    if (row.action === 'add-starters') { void submitLabel({ command: 'add-starters' }); return }
     if (row.action === 'cancel') { closeSettingsView(); return }
     if (row.action === 'add' || row.action === 'edit') {
       const original = row.definition ?? null
@@ -1643,7 +1650,7 @@ export function App({
       index: Math.max(0, entries.findIndex((entry) => entry.value === color)), interval: null, labelColor: true }
     choicePickerRef.current = picker
     setChoicePicker(picker)
-  }, [closeSettingsView, enterSettingsPage, openCompose, reloadLabels, saveLabel, updateLabelSettings])
+  }, [closeSettingsView, enterSettingsPage, openCompose, reloadLabels, saveLabel, submitLabel, updateLabelSettings])
 
   /**
    * Builds the entries of a category picker (P232). The vocabulary is exactly the project's own:

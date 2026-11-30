@@ -558,7 +558,7 @@ files = [f["path"] for f in data[0]["files"]]
 names = sys.argv[2].split()
 if not names:
     print("源里一个技能都没找到"); sys.exit(1)
-want = ["bin/team.mjs", "install.sh"] + ["skills/%s/SKILL.md" % n for n in names]
+want = ["bin/team.mjs", "install.sh", "skills/teamsmith/scripts/starter-task-labels.tsv"] + ["skills/%s/SKILL.md" % n for n in names]
 missing = [p for p in want if p not in files]
 forbidden = [p for p in files if p.startswith(("docs/team/", ".pi/", "openspec/")) or "node_modules" in p]
 if missing:
@@ -569,11 +569,11 @@ print("清单齐全（%d 项，含 %d 个技能的 SKILL.md）且不含账本/no
 PYPACK
 }
 
-chk_prefix_install() { # <tree>：npm 私有 prefix 安装后与 bash 入口一致
-  local t="$1" tgz prefix v1 v2
+chk_prefix_install() { # <tree> [private prefix]：npm 安装后与 bash 入口一致
+  local t="$1" tgz prefix="${2:-$tmp/prefix-$$}" v1 v2
   tgz="$(cd "$tmp" && npm pack "$t" 2>/dev/null | tail -1)"
   [ -n "$tgz" ] && [ -f "$tmp/$tgz" ] || { printf 'npm pack 没产出 tgz\n'; return 1; }
-  prefix="$tmp/prefix-$$"; rm -rf "$prefix"; mkdir -p "$prefix"
+  rm -rf "$prefix"; mkdir -p "$prefix"
   if ! npm install -g --prefix "$prefix" --no-audit --no-fund "$tmp/$tgz" >"$tmp/npm-i.log" 2>&1; then
     printf 'npm install -g --prefix 失败：%s\n' "$(tail -1 "$tmp/npm-i.log")"; return 1
   fi
@@ -1182,6 +1182,267 @@ if want shell; then
   fi
 fi
 
+starter_in() { # <project> <receipt-name> <command...>
+  local project="$1" receipt="$2"; shift 2
+  ( cd "$project" && "$@" ) >"$starter_proof/$receipt.log" 2>&1
+}
+
+starter_require() { # same arguments, fail before dependent operations
+  starter_in "$@" || fail_setup "P514: $2 failed; see $starter_proof/$2.log"
+}
+
+starter_check_file() {
+  local project="$1" docs="$2" mode="$3"
+  cmp "$starter_proof/expected.tsv" "$project/$docs/task-labels.tsv" &&
+    ok "$mode: exact eight definitions, no attachments" || bad "$mode: initial catalog differs"
+  if [ "$docs" != docs/team ]; then
+    assert_not_file "$project/docs/team/task-labels.tsv" "$mode: no catalog in the default directory"
+  fi
+}
+
+starter_check_ls() { # <project> <receipt> <command...>
+  local project="$1" receipt="$2"; shift 2
+  starter_require "$project" "$receipt" "$@" board label ls
+  cmp "$starter_proof/rows.tsv" "$starter_proof/$receipt.log" &&
+    ok "$receipt: ordinary label ls reads the eight definitions" || bad "$receipt: label ls differs"
+}
+
+starter_hidden() ( # move only the private prefix asset, and restore it even if a test fails
+  local src="$1"; shift
+  mv -- "$src" "$src.hidden" || return 1
+  trap 'mv -- "$src.hidden" "$src" || exit 3' EXIT
+  "$@"
+)
+
+starter_restore() {
+  local project="$1" docs="$2" mode="$3" entry="$4"
+  diff -u <(sort "$starter_proof/expected.tsv") <(sort "$project/$docs/task-labels.tsv") &&
+    ok "$mode: exact eight definitions restored and no attachments" || bad "$mode: restored catalog differs"
+  starter_require "$project" "$mode-ls" "$BASH" "$entry" board label ls
+  diff -u <(sort "$starter_proof/rows.tsv") <(sort "$starter_proof/$mode-ls.log") &&
+    ok "$mode: ordinary label ls reads the restored catalog" || bad "$mode: restored label ls differs"
+}
+
+starter_publication_race() {
+  local winner="$1" dir="$starter_proof/race-$1" project="$starter_proof/$1" final identity ready
+  local a_ready a_go b_ready b_go init_pid writer_pid init_rc=0 writer_rc=0
+  final="$project/work/race/task-labels.tsv"
+  git_new "$project" && mkdir -p "$dir/bin" && mkfifo "$dir"/{init,writer}.{ready,go} ||
+    fail_setup "P514: cannot prepare private first-publication race $winner"
+  # Private read/write fds make opening a FIFO nonblocking; reads and both commands have deadlines.
+  exec {a_ready}<>"$dir/init.ready" {a_go}<>"$dir/init.go" {b_ready}<>"$dir/writer.ready" {b_go}<>"$dir/writer.go" ||
+    fail_setup "P514: cannot open race events in $dir"
+  cat >"$dir/bin/ln" <<'P514LN'
+#!/bin/bash
+set -eu
+if [[ "${@: -1}" == "$P514_CATALOG" ]]; then
+  printf 'init\n' >"$P514_EVENTS/init.ready"
+  read -r release <"$P514_EVENTS/init.go"
+fi
+exec "$P514_LN" "$@"
+P514LN
+  chmod +x "$dir/bin/ln" || fail_setup "P514: cannot make the private ln wrapper executable"
+  (
+    cd "$project" && exec timeout -k 2s 60s env -u TEAM_JS_BIN PATH="$dir/bin:$starter_bin" \
+      P514_EVENTS="$dir" P514_CATALOG="$final" P514_LN="$starter_bin/ln" \
+      "$BASH" "$starter_cli" init --no-skills --docs work/race "${starter_models[@]}"
+  ) >"$dir/init.log" 2>&1 & init_pid=$!
+  # Timeouts keep these particular children bounded even if fixture setup aborts here.
+  read -r -t 20 -u "$a_ready" ready && [ "$ready" = init ] ||
+    fail_setup "P514: init did not reach the final publication in $dir"
+  [[ -f "$project/.pi/team/config.sh" && -f "$(dirname "$final")/BOARD.md" && ! -e "$final" && ! -L "$final" ]] &&
+    ( cd "$project" && starter_fixture_paths "$project" "$(dirname "$final")" "$BASH" "$starter_cli" ) ||
+    fail_setup "P514: race must start with real config/board and an absent catalog in $project"
+
+  (
+    cd "$project" && exec timeout -k 2s 60s env TEAM_JS_BIN="$NODE_BIN" \
+      NODE_OPTIONS="--require=\"$starter_proof/pause-publish.cjs\"" P514_CATALOG="$final" P514_EVENTS="$dir" \
+      "$BASH" "$starter_cli" board label define Race --color '#123456'
+  ) >"$dir/writer.log" 2>&1 & writer_pid=$!
+  read -r -t 20 -u "$b_ready" ready && [ "$ready" = writer ] ||
+    fail_setup "P514: define did not reach publication after reading the absent catalog in $dir"
+  if [ "$winner" = init-first ]; then
+    printf 'release\n' >&"$a_go"
+    wait "$init_pid" || init_rc=$?
+    assert_eq "$winner: init publishes successfully" "$init_rc" 0
+    cmp "$starter_proof/expected.tsv" "$final" ||
+      fail_setup "P514: init did not publish the eight expected definitions in $dir"
+    identity="$(stat -c '%d:%i' "$final")" || fail_setup "P514: cannot identify $final"
+    printf 'release\n' >&"$b_go"
+    wait "$writer_pid" || writer_rc=$?
+    assert_eq "$winner: define exits nonzero" "$writer_rc" 1
+    assert_has "$dir/writer.log" 'appeared during the write' 'define names the first-publication conflict'
+    cmp "$starter_proof/expected.tsv" "$final" && [ "$(stat -c '%d:%i' "$final")" = "$identity" ] &&
+      ok 'define leaves the original eight definitions and file intact' || bad 'define changed the winning catalog'
+  else
+    printf 'release\n' >&"$b_go"
+    wait "$writer_pid" || writer_rc=$?
+    assert_eq "$winner: define publishes successfully" "$writer_rc" 0
+    printf 'label\tRace\t#123456\t0\n' >"$dir/expected.tsv"
+    cmp "$dir/expected.tsv" "$final" ||
+      fail_setup "P514: define did not publish exactly Race in $dir"
+    identity="$(stat -c '%d:%i' "$final")" || fail_setup "P514: cannot identify $final"
+    printf 'release\n' >&"$a_go"
+    wait "$init_pid" || init_rc=$?
+    assert_eq "$winner: init exits nonzero" "$init_rc" 1
+    assert_has "$dir/init.log" 'an existing catalog was not replaced' 'init names the first-publication conflict'
+    assert_not "$dir/init.log" 'write starter labels' 'losing init has no catalog success receipt'
+    cmp "$dir/expected.tsv" "$final" && [ "$(stat -c '%d:%i' "$final")" = "$identity" ] &&
+      ok 'init leaves the manual definition and file intact' || bad 'init changed the winning catalog'
+  fi
+  exec {a_ready}>&- {a_go}>&- {b_ready}>&- {b_go}>&-
+}
+
+starter_pack_checks() {
+  local prefix="$1" pkg="$1/lib/node_modules/teamsmith" entry="$1/bin/team"
+  local starter_proof="$tmp/starter" starter_bin="$tmp/starter/bash-only"
+  local starter_cli="$pkg/skills/teamsmith/scripts/team"
+  local source="$pkg/skills/teamsmith/scripts/starter-task-labels.tsv" tool tool_path docs rc=0
+  local -a starter_models=(--task-models 'routine=example/light' --pm-model example/strong)
+  local TMUX_TMPDIR="$starter_proof/tmux"
+  export TMUX_TMPDIR
+  mkdir -p "$starter_bin" "$TMUX_TMPDIR" || fail_setup "P514: cannot prepare starter fixtures"
+  . "$here/lib/starter-labels.sh"
+  starter_rows >"$starter_proof/rows.tsv"
+  awk '{print "label\t"$0}' "$starter_proof/rows.tsv" >"$starter_proof/expected.tsv"
+  cmp "$starter_proof/expected.tsv" "$source" || fail_setup "P514: packed catalog differs from the eight agreed definitions"
+
+  local copied="$starter_proof/copied" linked="$starter_proof/linked"
+  git_new "$copied" && git_new "$linked" || fail_setup "P514: cannot create installed CLI projects"
+  starter_require "$copied" copy-init "$entry" init --copy --docs work/ledger "${starter_models[@]}"
+  starter_check_ls "$copied" copy-entry "$entry"
+  starter_check_file "$copied" work/ledger copy-init
+  starter_require "$linked" link-preview env TEAM_DOCS_DIR=work/linked-ledger "$entry" \
+    bootstrap --no-pulse --print "${starter_models[@]}"
+  assert_not_file "$linked/.pi/team/config.sh" 'preview creates no config'
+  assert_not_file "$linked/work/linked-ledger/BOARD.md" 'preview creates no board'
+  assert_not_file "$linked/work/linked-ledger/task-labels.tsv" 'preview creates no catalog'
+  starter_require "$linked" link-bootstrap env TEAM_DOCS_DIR=work/linked-ledger "$entry" \
+    bootstrap --no-pulse "${starter_models[@]}"
+  starter_check_ls "$linked" link-entry "$entry"
+  starter_check_ls "$linked" link-override env TEAM_DOCS_DIR=work/linked-ledger "$entry"
+  starter_check_file "$linked" work/linked-ledger link-bootstrap
+
+  local link_entry="$linked/.pi/skills/teamsmith/scripts/team"
+  local copy_entry="$copied/.pi/skills/teamsmith/scripts/team"
+  [ "$(realpath "$link_entry")" = "$starter_cli" ] && [ "$(realpath "$copy_entry")" = "$copy_entry" ] ||
+    fail_setup "P514: expected a linked skill and an independent copied skill from $prefix"
+  local copy_asset="${copy_entry%/*}/starter-task-labels.tsv"
+  [ -f "$copy_asset" ] && [ ! -L "$copy_asset" ] || fail_setup "P514: copied asset is not a regular file"
+  starter_require "$linked" link-delete "$BASH" "$link_entry" board label delete Feature
+  assert_not "$linked/work/linked-ledger/task-labels.tsv" $'label\tFeature\t' 'linked project genuinely has a missing starter'
+  starter_require "$linked" link-add "$BASH" "$link_entry" board label add-starters --json
+  assert_eq 'linked Bash entry adds the missing definition' "$(< "$starter_proof/link-add.log")" '{"result":"ok"}'
+  starter_restore "$linked" work/linked-ledger link-restore "$link_entry"
+  starter_require "$copied" copy-delete "$BASH" "$copy_entry" board label delete Feature
+  assert_not "$copied/work/ledger/task-labels.tsv" $'label\tFeature\t' 'copied project genuinely has a missing starter'
+  # Report through the parent test process: assertions in the subshell would lose their counters.
+  starter_hidden "$source" starter_in "$copied" copy-restore "$BASH" "$copy_entry" board label add-starters --json ||
+    fail_setup "P514: copied Bash entry failed with its upstream asset hidden; see copy-restore.log"
+  assert_eq 'copied Bash entry added a missing definition without the upstream asset' \
+    "$(< "$starter_proof/copy-restore.log")" '{"result":"ok"}'
+  starter_restore "$copied" work/ledger copy-restored "$copy_entry"
+
+  # Keep JS runtimes/flock out of the Bash PATH. Both init routes render templates with cat.
+  for tool in awk basename bash cat chmod cp cut date diff dirname env find git grep head id ln mkdir mktemp mv \
+      od readlink realpath rm rmdir sed sha256sum sort stat sync tail tar touch tr uname wc xargs; do
+    tool_path="$(type -P "$tool")" && [ -f "$tool_path" ] && [ -x "$tool_path" ] &&
+      ln -s "$tool_path" "$starter_bin/$tool" && [ -x "$starter_bin/$tool" ] ||
+      fail_setup "P514: cannot provide executable $tool on the restricted PATH"
+  done
+  env -u TEAM_JS_BIN PATH="$starter_bin" "$BASH" -c '
+    for tool in node bun tsx flock; do if command -v "$tool"; then exit 1; fi; done
+  ' || fail_setup "P514: the restricted Bash PATH still resolves JS or flock"
+  ok "restricted Bash PATH has no JavaScript runner or flock"
+  local plain_init="$starter_proof/bash-init" plain_boot="$starter_proof/bash-boot" missing="$starter_proof/missing"
+  git_new "$plain_init" && git_new "$plain_boot" && git_new "$missing" || fail_setup "P514: cannot create direct Bash projects"
+  starter_require "$plain_init" bash-init env -u TEAM_JS_BIN TEAM_DOCS_DIR= PATH="$starter_bin" \
+    "$BASH" "$starter_cli" init --no-skills "${starter_models[@]}"
+  starter_check_file "$plain_init" docs/team bash-init
+  starter_require "$plain_boot" bash-bootstrap env -u TEAM_JS_BIN PATH="$starter_bin" \
+    "$BASH" "$starter_cli" bootstrap --no-pulse "${starter_models[@]}"
+  starter_check_file "$plain_boot" docs/team bash-bootstrap
+  # Capture the one expected failed bootstrap while the private asset is hidden.
+  starter_hidden "$source" starter_in "$missing" missing-asset env -u TEAM_JS_BIN PATH="$starter_bin" \
+    "$BASH" "$starter_cli" bootstrap --no-pulse "${starter_models[@]}" || rc=$?
+  assert_eq "first bootstrap fails if the asset is missing" "$rc" 1
+  assert_has "$starter_proof/missing-asset.log" 'starter-task-labels.tsv' 'failed bootstrap names the missing asset'
+  assert_has "$starter_proof/missing-asset.log" 'init: cannot read starter labels' 'failed bootstrap identifies the catalog step'
+  assert_not "$starter_proof/missing-asset.log" 'write starter labels' 'failed bootstrap has no catalog success receipt'
+  assert_not "$starter_proof/missing-asset.log" '③ 请 PM 执行' 'failed bootstrap never reaches worktree instructions'
+  assert_file "$missing/docs/team/BOARD.md" 'already written board remains after late failure'
+  assert_not_file "$missing/docs/team/task-labels.tsv" 'failed bootstrap did not expose any partial catalog'
+  [ -z "$(find "$missing/docs/team" -maxdepth 1 -name '.task-labels-init.*' -print -quit)" ] &&
+    ok 'failed bootstrap cleaned up the staged file' || bad 'failed bootstrap left a staged file'
+  assert_file "$source" 'the private prefix asset was restored'
+
+  local conflict="$starter_proof/conflict" old_board="$starter_proof/old-board" old_catalog="$starter_proof/old-catalog"
+  git_new "$conflict" && git_new "$old_board" && git_new "$old_catalog" || fail_setup "P514: cannot prepare previous-data cases"
+  rc=0
+  starter_in "$conflict" docs-conflict env TEAM_DOCS_DIR=work/env "$entry" init --no-skills --docs work/flag \
+    "${starter_models[@]}" || rc=$?
+  assert_eq 'conflicting --docs and environment exit nonzero' "$rc" 1
+  assert_has "$starter_proof/docs-conflict.log" "--docs 'work/flag' and TEAM_DOCS_DIR 'work/env'" 'both selected directories are named'
+  assert_not_file "$conflict/.pi/team/config.sh" 'directory conflict creates no config'
+  assert_not_file "$conflict/work" 'directory conflict creates neither selected board nor catalog'
+  assert_not_file "$conflict/docs" 'directory conflict does not fall back to the default directory'
+
+  docs=work/previous
+  mkdir -p "$old_board/$docs" "$old_catalog/$docs" || fail_setup "P514: cannot prepare prior ledger entries"
+  printf '# Existing board\n' >"$starter_proof/prior-board.md"
+  printf 'label\tProject only\t#123456\t9\n' >"$starter_proof/prior-catalog.tsv"
+  cp "$starter_proof/prior-board.md" "$old_board/$docs/BOARD.md" &&
+    cp "$starter_proof/prior-catalog.tsv" "$old_catalog/$docs/task-labels.tsv" || fail_setup "P514: cannot write prior ledger entries"
+  starter_require "$old_board" prior-board "$entry" init --no-skills --docs "$docs" "${starter_models[@]}"
+  cmp "$starter_proof/prior-board.md" "$old_board/$docs/BOARD.md" &&
+    ok 'init preserves a pre-existing board' || bad 'init altered the pre-existing board'
+  assert_not_file "$old_board/$docs/task-labels.tsv" 'prior board keeps its missing catalog'
+  starter_require "$old_catalog" prior-catalog "$entry" init --no-skills --docs "$docs" "${starter_models[@]}"
+  cmp "$starter_proof/prior-catalog.tsv" "$old_catalog/$docs/task-labels.tsv" &&
+    ok 'init preserves a pre-existing catalog' || bad 'init changed the pre-existing catalog'
+  ( cd "$old_catalog" && starter_fixture_paths "$old_catalog" "$old_catalog/$docs" "$entry" ) ||
+    fail_setup "P514: configured prior catalog is not in the expected private ledger"
+  : >"$old_catalog/$docs/task-labels.tsv"
+  starter_require "$old_catalog" empty-force "$entry" init --force --no-skills --docs "$docs" "${starter_models[@]}"
+  [ -f "$old_catalog/$docs/task-labels.tsv" ] && [ ! -s "$old_catalog/$docs/task-labels.tsv" ] &&
+    ok 'force init preserves a valid empty catalog' || bad 'force init did not leave the catalog empty'
+  mv -- "$old_catalog/$docs/task-labels.tsv" "$starter_proof/prior-empty.tsv" ||
+    fail_setup "P514: cannot prepare a deleted catalog"
+  cp "$old_catalog/$docs/BOARD.md" "$starter_proof/preview-board.md" &&
+    cp "$old_catalog/.pi/team/config.sh" "$starter_proof/preview-config.sh" || fail_setup "P514: cannot capture preview baseline"
+  starter_require "$old_catalog" existing-preview "$entry" bootstrap --no-pulse --print "${starter_models[@]}"
+  cmp "$starter_proof/preview-board.md" "$old_catalog/$docs/BOARD.md" &&
+    cmp "$starter_proof/preview-config.sh" "$old_catalog/.pi/team/config.sh" &&
+    ok 'existing-project preview preserves board and config' || bad 'existing-project preview changed board or config'
+  assert_not_file "$old_catalog/$docs/task-labels.tsv" 'existing-project preview preserves catalog absence'
+  starter_require "$old_catalog" existing-bootstrap "$entry" bootstrap --no-pulse "${starter_models[@]}"
+  assert_not_file "$old_catalog/$docs/task-labels.tsv" 'existing bootstrap preserves deleted catalog'
+  assert_not_file "$old_board/docs/team/task-labels.tsv" 'prior-board project has no fallback catalog'
+  assert_not_file "$old_catalog/docs/team/task-labels.tsv" 'prior-catalog project has no fallback catalog'
+
+  cat >"$starter_proof/pause-publish.cjs" <<'P514RACE'
+const fs = require('node:fs')
+const path = require('node:path')
+for (const method of ['linkSync', 'renameSync']) {
+  const publish = fs[method]
+  fs[method] = (from, to) => {
+    if (path.basename(to) === 'task-labels.tsv' &&
+        path.join(fs.realpathSync(path.dirname(to)), path.basename(to)) === process.env.P514_CATALOG) {
+      fs.writeFileSync(path.join(process.env.P514_EVENTS, 'writer.ready'), 'writer\n')
+      const fd = fs.openSync(path.join(process.env.P514_EVENTS, 'writer.go'), 'r')
+      try { fs.readSync(fd, Buffer.alloc(8), 0, 8, null) } finally { fs.closeSync(fd) }
+    }
+    return publish(from, to)
+  }
+}
+require('node:module').syncBuiltinESMExports()
+P514RACE
+  [ -x "$NODE_BIN" ] && command -v flock >/dev/null ||
+    fail_setup "P514: the separate writer PATH must have Node and flock"
+  starter_publication_race init-first
+  starter_publication_race writer-first
+}
+
 # ---------------------------------------------------------------- pack · R3
 if want pack; then
   section "pack · npm pack 清单 + 私有 prefix 安装后的真用户路径"
@@ -1189,8 +1450,14 @@ if want pack; then
     skip "本机没有 npm：打包清单与 prefix 安装都跳过（可见 SKIP，不是静默通过）"
   else
     check_holds "声明面：bin 只有 team→bin/team.mjs + files 带 bin/" chk_pack_manifest "$tree"
-    check_holds "打包清单：bin/team.mjs + 每个源的 SKILL.md + install.sh，不含账本" chk_pack_walk "$tree"
-    check_holds "私有 prefix 安装：version/help 一致、prefix/bin 不遮蔽信号命令、包内 shim 仍生效" chk_prefix_install "$tree"
+    check_holds "打包清单：入口、技能、安装器、常用标签清单，不含账本" chk_pack_walk "$tree"
+    # The four signal-control checks still use the original prefix/check only.
+    if prefix_out="$(NPM_CONFIG_CACHE="$tmp/npm-cache" chk_prefix_install "$tree" "$tmp/starter-pack-prefix" 2>&1)"; then
+      ok "私有 prefix 安装：$prefix_out"
+      starter_pack_checks "$tmp/starter-pack-prefix"
+    else
+      bad "私有 prefix 安装：$prefix_out"
+    fi
   fi
 fi
 

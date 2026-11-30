@@ -203,6 +203,8 @@ export const zh = {
   settingsSave: '保存',
   settingsLabelTitle: '任务标签',
   settingsLabelAdd: '新增标签',
+  settingsLabelAddStarters: '添加常用标签',
+  settingsLabelStartersReady: '常用标签已齐全',
   settingsLabelEdit: '编辑标签',
   settingsLabelName: '名称',
   settingsLabelColor: '颜色',

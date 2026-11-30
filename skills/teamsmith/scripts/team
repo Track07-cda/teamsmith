@@ -103,6 +103,10 @@ if [ "$CMD" = "help" ]; then
   exit $?
 fi
 
+# Keep the caller's override distinct from the config loader's defaults, even when empty.
+_TEAM_INIT_DOCS_SET="${TEAM_DOCS_DIR+x}"
+_TEAM_INIT_DOCS_OVERRIDE="${TEAM_DOCS_DIR:-docs/team}"
+
 # 其余命令都需要配置 + git 仓库
 team_load_config
 
