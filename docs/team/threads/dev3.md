@@ -437,3 +437,6 @@ V206 新候选 5a0f6bde /var/tmp/p511-review-5a0f6bde.B3okud 只删重复拒删�
 
 ### 2026-11-26T03:57:37Z · from: pm · re: V206
 V206 合并版 80bcf2eb 固定 /var/tmp/p511-merged.HnkzfL，按任务书末段只核同一性和私有项目真实入口打开/返回，保留帧及读取 argv，不重跑设置 49 项。候选原件已另存。
+
+### 2026-11-30T04:02:32Z · from: pm · re: V207
+V207 原会话定点复看：新候选 2f4a0fca93e94ec09d58de5285a6f691e681131d，固定检出 /var/tmp/p513-review-2f4a0fca.RdjLaD。从 git show main:docs/team/tasks/V207-starter-labels-proposal-review.md 读末段；只核首轮 R1–R5，追加到本人报告，不跑任何产品、安装或界面。
