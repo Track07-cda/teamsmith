@@ -31,7 +31,7 @@
 | `docs/team/reports/P506-dev2.md` | PM（P506 已接受） | 项目设置的标签操作与唯一写入入口探索 |
 | `docs/team/reports/P512-dev2.md`、`docs/team/reviews/P512.md` | PM（P512 已接受） | 只读接入调查，不作安装验证 |
 | `openspec/changes/starter-task-labels/**`（实施清单另授）、`docs/team/reports/{P513-dev2,V207-dev3}.md`、`docs/team/reviews/starter-task-labels-proposal.md` | PM（P513/V207 方案已接受） | `2f4a0fca93e9` / `67e194a162db`，收回各自临时写权；不覆盖首轮退回记录 |
-| P514 任务书明列的预置清单、初始化/标签命令、设置、帮助、安装说明、原四项测试及其定点支持、该 change 的 `tasks.md` 和 `docs/team/reports/P514-dev-bob.md` | agent:dev-bob（P514 实施临时） | 只实施已审 1.1–3.1；作者静态检查及构建，4.1 实装/界面等留非作者。其它现有项目数据、安装、发布和 Pulse 状态不动 |
+| P514 任务书原实施范围；本次续作仅 `skills/teamsmith/tests/{install-shape.sh,smoke.sh}` 与 `docs/team/reports/P514-dev-bob.md` | agent:dev-bob（P514 实施临时） | 已收 `45ed5df89b3d`，产品和 bundle 不动；修私有 PATH 缺 cat 和两处预期 TSV 分隔符，4.1 仍未运行 |
 | `docs/team/reports/{P507-dev2,V203-dev3}.md`、`openspec/changes/project-label-management/` 方案及需求正文 | PM（受审方案） | 项目设置原方案已独立接受，不改受审范围 |
 | `docs/team/reports/{P511-dev-bob,V206-dev3}.md`、`docs/team/reviews/{V206,P511}.md` 与 `P511-verify.log` | PM（P511/V206 已接受） | 合并后 284 文件一致与入口实测通过；候选/合并原件分存，收回临时写权 |
 | `openspec/changes/archive/2026-11-26-project-label-management/**`、正式 `board-and-status`、`panel` 五个目标条款及 `docs/team/reports/A21-dev2.md` | PM（A21 已接受） | 六份工件及现有标签定义不变，收回临时写权 |
