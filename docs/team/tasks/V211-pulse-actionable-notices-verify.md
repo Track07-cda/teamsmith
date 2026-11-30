@@ -49,3 +49,7 @@ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
 2. 新建 `mktemp -d -p /var/tmp v211-merged.XXXXXX` 私有环境和独立普通 Git 项目，从第二轮 `.../teamsmith-pulse-nudge-key-pm_skills-deb708fe.XrVtsU/observers/repo` **只复制**项目的配置、看板和 P913/P914 任务书（普通文件）。不复制 .git 指针、安装链接、旧作业、队列或凭据，不改旧样本。与首轮相同在 runner 内从空环境传必要 PATH、私有 HOME/短 socket、独立会议目录，实际 CLI 必须是合并检出的 `skills/teamsmith/scripts/team`。在私有仓库先核 `team paths` 的项目和文档绝对路径；沿用 `TEAM_PULSE_PENDING_BOARD=1`，只调用一次 `team digest`：P914 的可派动作应有并与原 `observers/digest-withdrawn.log` 对得上；已放弃的 P913 不得列为可派。留原输出与调用前后的看板、通知文件（包括原不存在）、派发/队列状态读数，确认摘要不发消息、不变任务。如环境/前提不成立即记录，不把无关页的正常退出算通过。
 
 只做这项合并版短核，不发真实消息、不启动 PM、不跑 `watch --once`、不重跑选段/旧规则。按原范围补本人报告，保留原始输出、回执和临时根供接收，之后等 PM 关单。
+
+## 合并版首次摘要 FAIL 已接受：现在不重跑
+
+`76c0e13ae2d3`、`27f3e14b2ed4` 的两份原生记录和实际前后状态已另存 `state/evidence/P519/merged-first/`。任务判断、无消息、14 文件一致均保留。首次读取创建了项目的空队列目录，这项不通过，已交回 P519。新候选固定前不执行。届时沿用该次一次性项目的四份原输入和同一检查，在另一处私有普通 Git 仓从**没有项目 state/outbox** 开始；不在旧现场重跑、也不预建项目 state。tmux 自身的私有 `tmux-$(id -u)` 运行目录可在取前照前按正常权限准备，不启动服务器、不删比较项。仍逐项比对项目路径、原件和队列的前后状态，只执行原失败的摘要读取；不重跑排序、投递或整组选段，不重跑旧对照。原生记录保留各轮各自的真实判定。

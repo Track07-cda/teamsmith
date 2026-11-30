@@ -1,10 +1,33 @@
 # V211 · 普通巡检独立验证
 
-agent: verify · status: PASS（返修候选，定点补验） · time: 2026-11-30T12:24:51Z（原生记录）
+agent: verify · status: BLOCKED / FAIL（合并版只读检查；返修候选通过） · time: 2026-11-30T12:37:58Z（合并版原生记录）
 
 branch: `task/V211-pulse-actionable-notices-verify` · PR/MR: -
 
-**返修候选通过，可交 PM 审阅合入。** 旧待办数同为 0 时，巡检现在分别提醒实际审核通过的 A 和 B；只有新提交、还没有审核结果时，摘要给出来源但不催派单。恢复旧计数决定后，B 的实际审核仍通过，但提醒消失。之前漏跑的私有终端检查实际走完：两次同时巡检只入队一次，草稿不变，清空后实际提交，标签按精确分值排序。合并后的固定版本尚未验证。
+**合并版 14 个交付文件与已验候选完全一致，摘要正确，但原生短核未通过。** P914 仍可派，已放弃的 P913 只在看板出现，不列为可派；没有发消息、写通知、入队或变更任务。首次打开摘要仍创建了空的发送队列目录和私有 tmux 目录，未达到本轮前后完全不变的检查。该目录创建路径在本次修改前已存在，不是合并引入的差异；不把原生 FAIL 改写成 PASS，不重跑。
+
+## 合并版 · `27f3e14b2ed43ea7c332f35dd06ceae4bf5942a4`
+
+- `/var/tmp/v211-merged.2zLiEG/object-and-byte-comparison.tsv`：按 `git diff --name-only 005dea56..0a314fc3 -- skills/teamsmith` 得到的 14 个交付文件，逐项比较了模式与 Git 对象、用 `cmp` 比较真实文件；14/14 一致。候选 `0a314fc31e97104ed2cdc88823f3ac2064b5227e` 与合并版两份检出前后均干净，无未跟踪或忽略文件。`openspec.diff` 只涉及 `tasks.md` 的 1.1、3.1、3.2 勾选和一段验收出处，仍明确未审核的正式交回缺少可验证来源，3.1 是两轮组合而非一次全过。此前候选证据可用于相同文件，不代替本轮原生结果。
+- `private-inputs.txt`、`paths.json`：新建普通 Git 仓，只复制配置、看板、P913/P914 两份任务书；项目与文档绝对路径都在该证据根。空环境使用私有 HOME、tmux、会议目录；实际 CLI 来自固定合并版。`digest.log` 是唯一一次摘要调用，`rc=0`，显示 `todo 1`、无未读通知。`merged-action.txt` 和 `prior-action.txt` 字节相同：`- P914: Prerequisites are complete. Assign the task. Source: team status P914.`。P913 只在看板行显示 `dropped`，没有 `- P913:` 事项。
+- `before.jsonl`、`after.jsonl`、`state.diff`：看板、任务书、收件箱、通知日志、派发文件均同前，原不存在的通知或派发文件仍不存在，没有队列条目或监听 socket。不同的是 `.pi/team/state/`、其中的空 `outbox/` 与私有 `tmux-1000/` 从无到有，因此 `state_diff_rc=1`。源码定位到 `cmd-status.sh:965` 的队列状态读取，经 `outbox.sh:1007–1013` 调用队列计数，最终用 `outbox.sh:840` 的 `mkdir -p` 取路径；基线 `005dea56` 同样有该调用链。未对基线额外运行摘要。私有 tmux 系统目录为空、滞留监听为零，不当成发消息或拉起 PM 的证据。
+
+```text
+$ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock TEAM_GATES='bash /var/tmp/v211-merged.2zLiEG/run.sh' bash skills/teamsmith/scripts/team review P519 --dir /var/tmp/p519-merged-27f3e14b.ihnMqh --branch 27f3e14b2ed43ea7c332f35dd06ceae4bf5942a4
+matched_git_objects_and_worktree_bytes=14
+digest_rc=0 state_diff_rc=1
+✓ 门禁输出：docs/team/reviews/P519-verify.log（FAIL，2s）
+✓ 复验记录：docs/team/reviews/P519.md（FAIL）
+rc=1
+```
+
+原生记录在该根另存 `P519-native.md`、`P519-native-verify.log`，runner、外层输出及完整快照同目录。默认超时 1800s，排队 0s，实际执行者 `verify`。未再运行摘要、巡检、选段或旧规则对照；未启动 PM，未动在用项目状态。
+
+**BLOCKED:** PM 接收此轮原生 FAIL，并决定把既有的空目录创建另行修正，或明确确认只读验收是否允许空目录初始化。本人不改产品、不重跑、不宣布关单。
+
+## 候选 · 第二轮 PASS（原结论保留）
+
+**返修候选通过，可交 PM 审阅合入。** 旧待办数同为 0 时，巡检现在分别提醒实际审核通过的 A 和 B；只有新提交、还没有审核结果时，摘要给出来源但不催派单。恢复旧计数决定后，B 的实际审核仍通过，但提醒消失。之前漏跑的私有终端检查实际走完：两次同时巡检只入队一次，草稿不变，清空后实际提交，标签按精确分值排序。此段为候选阶段结论；合并版短核见上。
 
 ## 第二轮 · 固定候选 `0a314fc31e97104ed2cdc88823f3ac2064b5227e`
 
