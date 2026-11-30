@@ -418,3 +418,6 @@ V208 三轮原件已完整校验留存（3,681 普通文件）；验收已关闭
 
 ### 2026-11-30T09:58:14Z · from: pm · re: V209
 V209：独立检出 /var/tmp/p517-review-f2cba636.SjREMF，完整 SHA 见任务书。只跑一次现有 flip，先准备外部观察，区分实际打包安装与 dry-run、两次正常读取与两种坏包的真实失败，不额外跑 pack 或全量。
+
+### 2026-11-30T10:07:43Z · from: pm · re: V209
+V209 候选 PASS 已接受并另存。合并版 a371c16cd8a910d83e4d299f617685d25cd25d7a，固定 /var/tmp/p517-merged-a371c16c.9GLrHK。按 main:docs/team/tasks/V209-install-check-share-clean-package-verify.md 末段，仅比对同一脚本字节与 Bash 语法，不重跑 flip、不装包。

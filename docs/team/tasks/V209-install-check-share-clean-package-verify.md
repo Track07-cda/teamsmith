@@ -30,3 +30,13 @@ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
 据同一次实际记录核对：(1) 排除既有 `--dry-run`，正常源码只真实 pack 一次、install 一次；(2) 两个具名正例在同一份当轮正常安装上实际分别执行版本、帮助和原有入口检查，而非复制结果；(3) 两种已知坏源各自成功打包并私有安装，⑤c 实际因普通命令被遮蔽而失败，⑥ 实际因安装物缺少可执行入口而失败，不能把安装没成功或跳过当成发现问题；(4) 保留其它 `flip` 用例结果并列出实际通过/失败/跳过。正常 `pack` 调用点/参数及标签路径只做源码比对，不另外跑。时间仅记本次实测，不推算全量。缺证据即如实报缺，本轮其它组不执行、不自行重试。
 
 原生工具只准写中央 `docs/team/reviews/P517.md`、`docs/team/reviews/P517-verify.log`；除此只在本人工作树提交 `docs/team/reports/V209-verify.md`，带 V209 / `Agent: verify`。不改代码、看板、运行中的 Pulse、真实标签或 npm 发布状态。候选和实际环境记录留给 PM 收存；合并后由同一验证者在另给的固定合并版只比对脚本字节和语法，不重跑 flip。
+
+## 已接受候选后的合并版核对
+
+候选报告 `5a68555f3a0f`、正式两份记录、实测 48/0/0、实际 npm 调用和额外原件均已另存；46 秒仅是本次读数。合并提交 `a371c16cd8a910d83e4d299f617685d25cd25d7a`，PM 的固定干净检出 `/var/tmp/p517-merged-a371c16c.9GLrHK`。同一验证者、工作树、模型和 SID 只执行一次下面短核；先确认两固定检出 HEAD 与干净状态。无需重建环境、安装 npm 或再次跑 flip。原中央记录允许由这一次新的原生核对替换；另存本次原生输出及 rc，更新本人原报告并提交，具体私有根留待 PM 收存后再清理。
+
+```bash
+TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
+ TEAM_GATES='cmp /var/tmp/p517-review-f2cba636.SjREMF/skills/teamsmith/tests/install-shape.sh skills/teamsmith/tests/install-shape.sh && bash -n skills/teamsmith/tests/install-shape.sh && sha256sum skills/teamsmith/tests/install-shape.sh' \
+ bash skills/teamsmith/scripts/team review P517 --dir /var/tmp/p517-merged-a371c16c.9GLrHK --branch a371c16cd8a910d83e4d299f617685d25cd25d7a
+```
