@@ -1,10 +1,32 @@
 # V211 · 普通巡检独立验证
 
-agent: verify · status: PASS（首次摘要候选定点补验） · time: 2026-11-30T12:59:28Z（原生记录）
+agent: verify · status: PASS（最终合并版文件与证据核对） · time: 2026-11-30T13:06:59Z（原生记录）
 
 branch: `task/V211-pulse-actionable-notices-verify` · PR/MR: -
 
-**首次摘要定点补验通过。** 在一个没有项目状态目录、也没有发送队列的新项目里，只读一次摘要；两个目录读前读后均不存在，完整快照逐字节一致。P914 仍列为可派，已放弃的 P913 没有被建议派发，未发通知、入队或改任务。该结论限修正候选，最终合并版尚未比对。
+**最终合并版 `22c48eca` 核对通过。** 它与实际通过首次摘要检查的候选 `562469b0` 拥有相同的 Teamsmith 技能树；相对初次合并版新增修改的三份文件也逐字节一致。候选实测证据仍适用于合并版，本轮没有重新运行摘要或巡检。
+
+## 最终合并版 · `22c48eca57e4ca1881c8754ebcae2b33a4f94cb6`
+
+两份固定检出 HEAD 符合任务书，均无已修改、未跟踪或忽略产物。被验候选 `562469b0a440ef95071c520fdae71b519fa0936f` 与最终合并版的 `skills/teamsmith` Git 树对象均为 `cdbaa2624ff0865149f02ec0af610ebc8ababc89`。相对初次合并 `27f3e14b2ed4` 只变这三份技能文件，实际文件 `cmp` 为 3/3：`scripts/lib/cmd-status.sh`、`scripts/lib/outbox.sh`、`tests/pulse-nudge-key.sh`。
+
+`.pi/team/state/evidence/P519/cold-pass/` 中 20 项 SHA-256 全通过；候选报告与 `c99f26540142` 的文件一致，两份候选原生记录和前后快照分别与原件逐字节一致。记录绑定候选完整 SHA、独立执行者 `verify`、原生 `PASS`、实际 `digest_rc=0 state_diff_rc=0`；前后快照逐字节一致、两目录始终不存在、`state.diff` 为空。保存的两次 FAIL 未被这份最终记录改写。
+
+```text
+$ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock TEAM_GATES='bash /var/tmp/v211-final.EW4VVy/run.sh' bash skills/teamsmith/scripts/team review P519 --dir /var/tmp/p519-final-22c48eca.wPMBe8 --branch 22c48eca57e4ca1881c8754ebcae2b33a4f94cb6
+skills/teamsmith candidate tree=cdbaa2624ff0865149f02ec0af610ebc8ababc89 final tree=cdbaa2624ff0865149f02ec0af610ebc8ababc89
+actual_bytes_match=3
+cold-pass manifest verified; original native receipts and full snapshots match; state.diff is empty
+✓ 门禁输出：docs/team/reviews/P519-verify.log（PASS，0s）
+✓ 复验记录：docs/team/reviews/P519.md（PASS）
+rc=0
+```
+
+原始记录和比对输出同存 `/var/tmp/v211-final.EW4VVy/`：`run.sh`、`outer.log`、`tree-and-byte-comparison.log`、`prior-evidence.log`、`changes-since-first-merge.tsv`、`P519-native.md` 和 `P519-native-verify.log`。默认超时 1800s，排队与执行的原生整秒读数均为 0。这里的 PASS 是合并文件和已有实测证据相符，不是合并版重新跑过产品。没有执行摘要、巡检、选段、整套或任何在用项目操作；交 PM 接收。
+
+## 候选 · 首次摘要定点补验 PASS
+
+**首次摘要定点补验通过。** 在一个没有项目状态目录、也没有发送队列的新项目里，只读一次摘要；两个目录读前读后均不存在，完整快照逐字节一致。P914 仍列为可派，已放弃的 P913 没有被建议派发，未发通知、入队或改任务。这段记录候选实测；最终合并版比对见上。
 
 ## 通知记录读取修正 · 固定候选 `562469b0a440ef95071c520fdae71b519fa0936f`
 
