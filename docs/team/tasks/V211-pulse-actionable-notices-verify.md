@@ -38,3 +38,5 @@ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
 - 一次 `TMPDIR=/var/tmp TEAM_SMOKE_KEEP=1 TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --select 12b-h0c </dev/null`，含必需前置段及首轮失败的 0c 入口检查。不再单跑 12b。保持真实审核锁父链；首轮 `/usr/bin/tmux` 为 3.7b，runner 清掉了真实项目的 TMUX，单建空 socket 目录并不会使 ⑤⑥ 可运行。保持 `env -i`，使用可核对、由本轮单独创建的私有终端身份使 suite 建立其自己的私有终端；不传入团队实际 socket、不捏造 TMUX 或关闭原有安全检查。核实 ⑥ 的命名断言、`p519-guarded/` 下入队原文、同时巡检、待命开关、草稿及排水均实际到达，不把 SKIP 当通过。外层已取锁时不要把实测交给失去原父链的另一台 tmux server 自行再排外层锁。
 - 用源码/选择清单比对恢复的 `56 → 55` 和首轮已过的会议样本；若除了段首和说明没有改过行为、准备和断言，复用首轮 168 项与原始私有终端记录，不重跑这组。若字节差异涉及行为，先列出，不擅自扩大范围。0b 的三项沿用原跳过，不修环境来扩大测试。
 - 正常 `--transitions` 实际通过原定 B 对照后，再按 3.2 在隔离副本做一次旧计数决定对照并还原；仍需到达 B，不把准备失败或早退当反例。逐项记录实际结果，任何未过如实交回，不自动重试。
+
+**第二轮已给固定版：** `0a314fc31e97104ed2cdc88823f3ac2064b5227e`，干净检出 `/var/tmp/p519-review-0a314fc3.WaZVYm`。原分支、模型、会话和执行者不变，按本节补验，不执行上面的首轮整批。原生 `team review P519 --dir /var/tmp/p519-review-0a314fc3.WaZVYm --branch 0a314fc31e97104ed2cdc88823f3ac2064b5227e` 可替换中央的旧两份：旧件已比对并另存。其余报告和源记录不得覆盖。作者读出旧 A/B 的字段成功不是新巡检提示的证据。
