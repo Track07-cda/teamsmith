@@ -40,3 +40,12 @@ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
 - 正常 `--transitions` 实际通过原定 B 对照后，再按 3.2 在隔离副本做一次旧计数决定对照并还原；仍需到达 B，不把准备失败或早退当反例。逐项记录实际结果，任何未过如实交回，不自动重试。
 
 **第二轮已给固定版：** `0a314fc31e97104ed2cdc88823f3ac2064b5227e`，干净检出 `/var/tmp/p519-review-0a314fc3.WaZVYm`。原分支、模型、会话和执行者不变，按本节补验，不执行上面的首轮整批。原生 `team review P519 --dir /var/tmp/p519-review-0a314fc3.WaZVYm --branch 0a314fc31e97104ed2cdc88823f3ac2064b5227e` 可替换中央的旧两份：旧件已比对并另存。其余报告和源记录不得覆盖。作者读出旧 A/B 的字段成功不是新巡检提示的证据。
+
+## 已接受候选；合并版只做文件比对和一次只读摘要
+
+接受 `e7c1fa629694`，三项正常结果 68/0、27/0、310/0/3；旧规则在真正审核过 B 后未发 B，首轮故障、第二轮正常结果及一次旧规则对照的原件均保留。本次固定合并版 `27f3e14b2ed43ea7c332f35dd06ceae4bf5942a4`，独立检出 `/var/tmp/p519-merged-27f3e14b.ihnMqh`；参考候选 `/var/tmp/p519-review-0a314fc3.WaZVYm`。中央候选记录与 64 份相关材料已比对另存，可以由新原生记录替换。仍由原会话从本人工作树调用 `team review P519 --dir /var/tmp/p519-merged-27f3e14b.ihnMqh --branch 27f3e14b2ed43ea7c332f35dd06ceae4bf5942a4`，原生锁与超时不改。
+
+1. 核实两份固定检出与干净状态。用 `git diff --name-only 005dea56..0a314fc3 -- skills/teamsmith` 取得 14 个交付文件，逐个比对 Git 对象与实际字节，报告两个 SHA 及计数。没有产品差异才复用此前证据。工件仅补勾与验收出处，3.1 由两轮组成，不声称最终版整批通过；1.1 保留原定不可证的未审核交回。
+2. 新建 `mktemp -d -p /var/tmp v211-merged.XXXXXX` 私有环境和独立普通 Git 项目，从第二轮 `.../teamsmith-pulse-nudge-key-pm_skills-deb708fe.XrVtsU/observers/repo` **只复制**项目的配置、看板和 P913/P914 任务书（普通文件）。不复制 .git 指针、安装链接、旧作业、队列或凭据，不改旧样本。与首轮相同在 runner 内从空环境传必要 PATH、私有 HOME/短 socket、独立会议目录，实际 CLI 必须是合并检出的 `skills/teamsmith/scripts/team`。在私有仓库先核 `team paths` 的项目和文档绝对路径；沿用 `TEAM_PULSE_PENDING_BOARD=1`，只调用一次 `team digest`：P914 的可派动作应有并与原 `observers/digest-withdrawn.log` 对得上；已放弃的 P913 不得列为可派。留原输出与调用前后的看板、通知文件（包括原不存在）、派发/队列状态读数，确认摘要不发消息、不变任务。如环境/前提不成立即记录，不把无关页的正常退出算通过。
+
+只做这项合并版短核，不发真实消息、不启动 PM、不跑 `watch --once`、不重跑选段/旧规则。按原范围补本人报告，保留原始输出、回执和临时根供接收，之后等 PM 关单。

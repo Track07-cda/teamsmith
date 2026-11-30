@@ -430,3 +430,6 @@ V211 首轮 FAIL 与报告 315ec971 已接收，35 份相关材料已逐份核�
 
 ### 2026-11-30T12:19:11Z · from: pm · re: V211
 V211 原会话补验。新候选 0a314fc31e97104ed2cdc88823f3ac2064b5227e 在 /var/tmp/p519-review-0a314fc3.WaZVYm；按 main 的 V211 任务书末节，仅 transitions、observers、12b-h0c 的真实私有终端及有前提的一次旧规则对照。复用已过会议等记录，不跑整批。不改旧现场。
+
+### 2026-11-30T12:35:45Z · from: pm · re: V211
+V211 候选 e7c1fa629694 接受并另存。合并版 27f3e14b2ed43ea7c332f35dd06ceae4bf5942a4 固定 /var/tmp/p519-merged-27f3e14b.ihnMqh；原席位按 main 的 V211 任务书最后一节只比对 14 文件，并用上一轮已知 P914/P913 的私有看板做一次合并版 digest。首轮与候选原件保留，不复跑巡检选段或旧规则。

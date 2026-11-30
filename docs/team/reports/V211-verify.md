@@ -1,8 +1,49 @@
 # V211 · 普通巡检独立验证
 
-agent: verify · status: BLOCKED / FAIL · time: 2026-11-30T12:03:11Z（原生记录）
+agent: verify · status: PASS（返修候选，定点补验） · time: 2026-11-30T12:24:51Z（原生记录）
 
 branch: `task/V211-pulse-actionable-notices-verify` · PR/MR: -
+
+**返修候选通过，可交 PM 审阅合入。** 旧待办数同为 0 时，巡检现在分别提醒实际审核通过的 A 和 B；只有新提交、还没有审核结果时，摘要给出来源但不催派单。恢复旧计数决定后，B 的实际审核仍通过，但提醒消失。之前漏跑的私有终端检查实际走完：两次同时巡检只入队一次，草稿不变，清空后实际提交，标签按精确分值排序。合并后的固定版本尚未验证。
+
+## 第二轮 · 固定候选 `0a314fc31e97104ed2cdc88823f3ac2064b5227e`
+
+候选前后均干净。相对首轮 `a5dc3a7d` 的六文件差异见 `/var/tmp/v211-r2.HZH8yF/round2.diff`；唯一产品差异为 `pulse-actions.sh:75–79` 的 awk 输出路径变量更名。`--transitions` 与其余三个初轮通过的模式正文没改，`--observers` 仅修正一条计数预期并明确验证事项分列。§11b 和 §12b-h ⑥ 的测试正文没改。原生工件的任务数仍为 7/10：`tasks.md` 只改 2.5/3.1 的测试位置与调用说明；未改勾选、方案或差异规格。
+
+| 本轮执行 | 结果 | 原件 |
+|---|---|---|
+| `TMPDIR=/var/tmp TEAM_TMP_KEEP=1 bash skills/teamsmith/tests/pulse-nudge-key.sh --transitions </dev/null` | 68/0，rc=0，18s | `transitions.log`；样本根 `/var/tmp/teamsmith-pulse-nudge-key-pm_skills-deb708fe.EnHLaa/` |
+| `TMPDIR=/var/tmp TEAM_TMP_KEEP=1 bash skills/teamsmith/tests/pulse-nudge-key.sh --observers </dev/null` | 27/0，rc=0，16s | `observers.log`；样本根 `/var/tmp/teamsmith-pulse-nudge-key-pm_skills-deb708fe.XrVtsU/` |
+| `TMPDIR=/var/tmp TEAM_SMOKE_KEEP=1 TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --select 12b-h0c </dev/null` | 310/0/3，rc=0，148s | `guarded.log`；样本根 `/var/tmp/teamsmith-smoke-pm_skills-deb708fe.KFFFiR/` |
+| 隔离副本恢复旧计数决定，再运行同一个 `--transitions` | 56/12，rc=1，18s；到达 B 具名断言且按预期漏报 | `contrast.log`、`old-rule.diff`、`restored.log`；样本根 `/var/tmp/teamsmith-pulse-nudge-key-old_rule-c0fbed6b.62t3kr/` |
+
+表内 `.log` 文件均在 `/var/tmp/v211-r2.HZH8yF/`，同目录保留 `run.sh`、`anchor.sh`、`anchor-proof.log`、`preflight.log`、`results.log`、各命令退出值和原生两文件私有副本。
+
+```text
+$ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock TEAM_GATES='bash /var/tmp/v211-r2.HZH8yF/run.sh' bash skills/teamsmith/scripts/team review P519 --dir /var/tmp/p519-review-0a314fc3.WaZVYm --branch 0a314fc31e97104ed2cdc88823f3ac2064b5227e
+✓ 门禁输出：docs/team/reviews/P519-verify.log（PASS，200s）
+✓ 复验记录：docs/team/reviews/P519.md（PASS）
+rc=0
+```
+
+原生执行者 `verify`，排队 1s、运行 200s、默认超时 1800s；后台总用时 207.2s。私有 tmux 中读出真实 `TMUX` 和 pane，只供测试套件判断调用者身份；套件另建实际终端 `/var/tmp/.t-1000.G94aFZ/tmux-1000/default`，并确认原生锁由同一父进程链持有。两个私有终端地址收尾后均无监听，未把真实项目身份、收件箱或 tmux 地址传入。`0c` 的段落一致性静态检查输出 `ok 141 bad 0`。实际运行 `0,0b,0c,0d,2,5,12b,12b-h0c`；`12b-h0c` 145/0/0，83s；`12b` 是依赖，未单跑。`0b` 仍是相同三项 Pi 解析器条件跳过；完整未选键清单在 `guarded.log`，不是全套运行。
+
+### 定点证据
+
+- **审核提醒和关闭清理。** `transitions/` 两份原生记录和 `output-A.log`、`output-B.log` 绑定实际受检 SHA：A `1be2dcef73d5a302a81d595692cd04dbdf5d83fb`，B `81ae865b9f2325135a0b2b9927974b20795f43df`，均为干净独立 `PASS`。两个 `counts-*.json` 字节相同、八项及总数为 0。`tick-A.log` 先报 A；`digest-unhanded.log` 给出未交回 B、旧 A 和报告来源、`tick-unhanded.log` 不增尝试；B 实际审核后 `tick-B.log` 只报 B 并指示核对审核结果，不代派或宣称交回。`transitions.log` 正常记录 3 次尝试（A、需接手作业、B），审核尝试关闭前存在、关闭后删除，修辞改动、稳定重排和迟到回执不重发；旧作业、已收取结果和专用停工通知断言均过。这里是实际 CLI 和原生审核，对话终端是替身，不算实际提交。`observers/zero.log` 显示读完后 `todo 1`、无未读通知、另列 P913；面板计数与事项不混用。
+- **旧规则对照。** `old-rule.diff` 只在一次性技能副本的 `cmd-watch.sh` 恢复历史空计数及正类别/间隔决定；保留现有审核解析和发送实现，输入与测试入口不变。对照的 A=`3d90a5ff69c1c161f8a4b92cd5c169187acef527`、B=`74eb1d5d65521a41d66f69877e99d194fbdd2bb8` 仍实际 `PASS`，两个计数 JSON 同为零且相同；`contrast.log:28` 在 `same-count B result is the new work inside the gap…` 明确报缺 B，B 的 CLI 已执行，整模式到达结果行。A 也被旧规则抑制，不把前面的失败当成 B 的证据。恢复后全技能目录 `diff -qr` 无差异，改动文件两份 SHA-256 均为 `ceda6b2a735c75b05d1351d95d512d89f9c4ae5af4d84f902f8bc3706be6dc63`；未重跑正常模式。
+- **普通巡检确实入队和实收。** `p519-guarded/` 内 `paths.json` 证实私有项目。两个临时目录抵达同一个状态锁，日志断言只生成一次尝试、只入一条、记五项。`entry.before`、`payload.txt` 与 `digest.txt` 的任务顺序都是 `P519H P519L P519T P519Z P519N`：相邻大整数区分，同分按看板，无标签零分，负分末尾，高分验证中任务不入列。`digest-invalid.txt` 给出错误并保留 `P519L P519H P519T P519Z P519N` 看板顺序，修好不重发。等待锁时打开待命、以及受控读取待命失败，各未增加尝试或改动旧队列；恢复后只报 `P519After`。`cmp draft.before draft.after` 为 0，保留草稿期间 0 次提交；清空后 `drain.log` 实际投递 2 条，终端替身收到 2 次提交、队列清空，不是模型已读或 PM 接受。
+- **会议和保留范围。** 源码恢复 `56` 段、索引明列 `56 → 55`；会议差异仅段首、注释、跳过或断言的说明编号，未改变准备、条件、载荷和比较值。复用首轮 168/0/0 及 `p139/` 私有终端样本，不重跑；首轮通过的 `keys`、`policy`、`migration` 与 §11b 同样保留。首轮真实失败与两份原生记录的私有副本均未覆盖。
+
+### 当前 OpenSpec 结论
+
+完整度：按 PM 定点范围，3.1 由首轮保留证据与本轮改动后的实测共同覆盖；3.2 已运行并证明旧决定漏报，非整套原样一次运行。正确性：首轮两份真审核漏报、新旧段号不一致、零计数错误预期和私有终端缺测均已关闭。保持原方案边界：不能从提交和报告证明未审核的正式交回，本轮没有造这个正例；原有同文通知身份/回放、真实模型与在用项目、§0b 的三项、其余未选段及合并版未验证。一致性：同一摘要和巡检读取、专用通知及原保护投递边界未改，检查范围符合新选择表。**当前 CRITICAL 0 · WARNING 0 · SUGGESTION 0**，限候选定点核对；不能据此宣告合并版或归档已通过。
+
+第二轮本人分支账本检查：下列同一命令 `files=3235 hits=0 names=ok user=resolved`，rc=0；`git diff --cached --check` rc=0。
+
+## 第一轮 · 历史 FAIL（原结论保留）
+
+原生记录时间：2026-11-30T12:03:11Z。
 
 **不建议合入。** 固定版 `a5dc3a7d321abea27b9562257e1cb99a68a38151` 漏报了两个实际独立审核的结果。A、B 都通过审核、旧待办数都为 0，但巡检读取审核记录时出错，两次均未报告结果。选段总计 **637 通过、2 失败、3 跳过**，原生 `team review P519` 返回 **1**。可派任务提醒、原有恢复路径和会议直达实测通过；并发巡检、普通提醒排队及标签排序所在的测试代码没有被本次命令选中。按任务书没有执行旧规则对照。
 
