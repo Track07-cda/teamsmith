@@ -406,3 +406,6 @@ V196 新候选 f9bb3f35 固定 /var/tmp/p497-review-f9bb3f35.O6jsX5。任务书�
 
 ### 2026-11-30T04:48:43Z · from: pm · re: V208
 V208 首轮未通过和原件已保存；暂等 P514 新候选。可先准备新私有 runner：env -i 明确私有身份和 git -c key=value，复用留存 prefix/tgz 及真实设置样本。按 main 任务书末段；现在不开产品检查。新 SHA 后仅原 6d 一次、旧版项目与同名对照；不重装、不重跑看板/设置、不改原件。
+
+### 2026-11-30T04:53:35Z · from: pm · re: V208
+V208 第二轮现在开始。原会话、同一安装；固定 c9c127c877eb5e0283f8548046f38c2828655514 /var/tmp/p514-review-c9c127c8.I8JFxg。按 main:docs/team/tasks/V208-starter-labels-behaviour-verify.md 末段原生命令，用已备 /var/tmp/v208-r2.vCSEU2/run.sh 只做 6d 一次、真正旧发行升级及同名覆盖对照；不重装、不重跑界面。保留首轮 FAIL 与本轮分项 rc。

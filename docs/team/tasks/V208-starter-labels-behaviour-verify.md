@@ -52,3 +52,17 @@ TEAM_P21_KEEP=1 bash skills/teamsmith/tests/panel-p21.sh settings </dev/null
 外层原生 `team review` 继续使用真实席位身份和原有锁；只在 runner 内的私有命令用 `env -i` 从空环境传所需的 PATH、私有 HOME/PI/TMUX_TMPDIR、TMPDIR 与原生共用锁等，保留二者职责，不用继承变量枚举或任何忽略冲突的开关。确认私有子进程里没有继承 TEAM_ROOT/MAIN_ROOT/PROJECT/SESSION、TMUX 等真实身份；写前同时检查实际 Git 根和 `team paths` 的 root/docs，诊断有身份冲突或不能确认目标就停，不执行后续写入。在新的 runner/输出目录按每项记录 rc，失败要计入最后退出，不改第一轮记录或多跑一次。
 
 包的 294 文件清单**含** `skills/teamsmith/tests/smoke.sh`：需比对旧安装的功能文件与新固定源一致，明确 smoke 测试脚本取新固定源；不能把旧 tarball 写成与新提交整包逐字节相同，不因脚本改动重装。补验通过才由 PM 综合本轮与首轮已实测部分决定能否接收。
+
+## 第二轮已固定：只执行上段三项，各一次
+
+PM 已核实 `c9c127c877eb5e0283f8548046f38c2828655514` 直接继承首轮 `34d657a996d7`，修正只涉及 `skills/teamsmith/tests/smoke.sh` 和作者报告；上一轮原生两份回执已逐字节另存。新的干净独立检出为 `/var/tmp/p514-review-c9c127c8.I8JFxg`。从原 V208 席位、模型、SID 和分支运行本人已准备的第二轮脚本：
+
+```sh
+TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
+TEAM_GATES='bash /var/tmp/v208-r2.vCSEU2/run.sh /var/tmp/p514-review-c9c127c8.I8JFxg c9c127c877eb5e0283f8548046f38c2828655514' \
+  bash skills/teamsmith/scripts/team review P514 \
+  --dir /var/tmp/p514-review-c9c127c8.I8JFxg \
+  --branch c9c127c877eb5e0283f8548046f38c2828655514
+```
+
+只在本人后台作业运行以上一次；保留第一轮 FAIL、本轮分项结果和失败时的原件。不另跑 `pack`、界面、全量或更换安装；本轮完成不是发布授权。
