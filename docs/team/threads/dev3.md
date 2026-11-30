@@ -449,3 +449,6 @@ V210 只审方案。固定 /var/tmp/p518-review-2614167d.4fNNqz。请用真实�
 
 ### 2026-11-30T10:20:30Z · from: pm · re: V210
 V210 首轮需要修订的结论已接受，报告 031bd0d0 保留；等待同一方案的新候选，不重复运行或改稿。
+
+### 2026-11-30T10:30:41Z · from: pm · re: V210
+V210 原审阅者复看开始。新候选 1009ea2804bc 固定 /var/tmp/p518-review-1009ea28.wja4YP。按 main:docs/team/tasks/V210-pulse-actionable-notices-proposal-review.md 末段，只核 R1–R3 和对应验收调整；首轮结论保留，不跑产品测试。
