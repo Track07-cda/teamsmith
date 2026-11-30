@@ -440,3 +440,6 @@ V206 合并版 80bcf2eb 固定 /var/tmp/p511-merged.HnkzfL，按任务书末段�
 
 ### 2026-11-30T04:02:32Z · from: pm · re: V207
 V207 原会话定点复看：新候选 2f4a0fca93e94ec09d58de5285a6f691e681131d，固定检出 /var/tmp/p513-review-2f4a0fca.RdjLaD。从 git show main:docs/team/tasks/V207-starter-labels-proposal-review.md 读末段；只核首轮 R1–R5，追加到本人报告，不跑任何产品、安装或界面。
+
+### 2026-11-30T09:39:30Z · from: pm · re: P516
+新任务 P516：仅用已有 V174 计时和当前代码找一处能安全省下的重复准备，不能区分则保留；不跑选段或整套，不动旧证据。

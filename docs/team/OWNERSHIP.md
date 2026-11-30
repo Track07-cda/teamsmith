@@ -5,6 +5,8 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
+| `docs/team/reports/P515-dev2.md` | agent:dev2（P515） | 仅调查普通巡检十种情况的真实来源、排序及与现有通道的边界，不改产品、配置或规格 |
+| `docs/team/reports/P516-dev3.md` | agent:dev3（P516） | 只读 V174 既有计时与现行调用，给一个可删候选或有据不删，不执行产品检查 |
 | `skills/teamsmith/tests/remind-tool-real.mjs` | agent:dev（默认维护权恢复） | P486 实施临时写权已收回，合并版 `191e8097` 接受；其余受影响测试文件回到默认归属 |
 | `docs/team/reviews/P486.md`、`docs/team/reviews/P486-verify.log` | PM（V185已接受） | 合并版 191e8097 已核字节、语法及接入，收回临时写权 |
 | `skills/teamsmith/tests/**` | agent:dev | 本轮P471仅现有panel-p21.sh/panel-strings.mjs的设置相关断言替换；P473上述单文件除外，其它范围未授 |
