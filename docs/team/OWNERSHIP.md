@@ -6,8 +6,7 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |
-| `openspec/changes/pulse-actionable-notices/**`、`docs/team/reports/P518-dev2.md` | agent:dev2（P518 窄修固定） | 固定 `6e8cbe8d3fd2`，没有产品改动 |
-| `docs/team/reports/V210-dev3.md` | agent:dev3（V210 独立方案复看） | 只核 `1009ea28..6e8cbe8d` 是否删尽两项无依据的推断并保持例子真实，其余结论保留 |
+| `openspec/changes/pulse-actionable-notices/**`、`docs/team/reports/{P518-dev2,V210-dev3}.md` | PM（P518/V210 方案已接受） | 固定 `6e8cbe8d3fd2`，三轮独立结论止于 `2543943e6c68`；原提案与规格只读 |
 | `docs/team/reports/P516-dev3.md`、`docs/team/reviews/P516.md` | PM（P516 已接受） | 保留 `88c38bc91b7b`，只取安装检查的一次重复准备；不改锁检查 |
 | `skills/teamsmith/tests/install-shape.sh`、`docs/team/reports/P517-dev.md` | agent:dev（P517 结束，恢复默认维护） | `a371c16c` 已合入并独立核对，没有额外实施范围 |
 | `docs/team/reports/V209-verify.md`、`docs/team/reviews/P517.md`、`docs/team/reviews/P517-verify.log` | PM（V209 已接受） | 候选 48/0/0 与合并版文件、语法核对均接受，原生记录另存 |

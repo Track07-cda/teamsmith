@@ -1,0 +1,1 @@
+- 2026-11-30T10:49:36Z · `team close P518 --status done` · OK：复验记录 docs/team/reviews/P518.md（判定 PASS）
