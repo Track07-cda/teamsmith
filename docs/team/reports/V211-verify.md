@@ -1,8 +1,28 @@
 # V211 · 普通巡检独立验证
 
-agent: verify · status: BLOCKED / FAIL（首次摘要定点补验） · time: 2026-11-30T12:50:47Z（原生记录）
+agent: verify · status: PASS（首次摘要候选定点补验） · time: 2026-11-30T12:59:28Z（原生记录）
 
 branch: `task/V211-pulse-actionable-notices-verify` · PR/MR: -
+
+**首次摘要定点补验通过。** 在一个没有项目状态目录、也没有发送队列的新项目里，只读一次摘要；两个目录读前读后均不存在，完整快照逐字节一致。P914 仍列为可派，已放弃的 P913 没有被建议派发，未发通知、入队或改任务。该结论限修正候选，最终合并版尚未比对。
+
+## 通知记录读取修正 · 固定候选 `562469b0a440ef95071c520fdae71b519fa0936f`
+
+`/var/tmp/v211-ledger.K6z6M4/repair.diff` 显示，相对 `86c4fdd1` 唯一产品变化是 `cmd-status.sh:159` 直接拼通知日志路径，不再调用会建目录的函数；没有改动已有日志的读取条件。固定检出前后干净。新普通 Git 仓仅逐字节复制上次同四份输入；`paths.json` 确认真实 CLI 解析到新私有项目和文档。空环境、私有 HOME、会议目录和预备的 tmux 用户目录沿用上一轮，前后无监听；未预建项目 `state/` 或 `outbox/`。
+
+```text
+$ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock TEAM_GATES='bash /var/tmp/v211-ledger.K6z6M4/run.sh' bash skills/teamsmith/scripts/team review P519 --dir /var/tmp/p519-review-562469b0.wtLA8k --branch 562469b0a440ef95071c520fdae71b519fa0936f
+$ TEAM_PULSE_PENDING_BOARD=1 bash /var/tmp/p519-review-562469b0.wtLA8k/skills/teamsmith/scripts/team digest
+digest_rc=0 state_diff_rc=0
+- P914: Prerequisites are complete. Assign the task. Source: team status P914.
+✓ 门禁输出：docs/team/reviews/P519-verify.log（PASS，1s）
+✓ 复验记录：docs/team/reviews/P519.md（PASS）
+rc=0
+```
+
+`before.jsonl` 与 `after.jsonl` 的 SHA-256 均为 `f5f8a83323ff456b26d7945f54d9607a4f390d2b2a98b66ec9e2d3e7d21167b0`；`state.diff` 0 字节。快照包括目录条目、文件内容和修改时间、缺失的状态/队列、通知与派发文件。没有清理后再取快照。P914 事项与 `86c4fdd1` 原件字节相同，P913 仅出现在看板的 `dropped` 行。原生 `verify`、排队 1s、计时 1s、默认超时 1800s。证据根留 `run.sh`、`digest.log`、`digest.rc`、`paths.json`、完整快照、`P519-native.md` 和 `P519-native-verify.log`；旧两轮 FAIL 原件未改。一次常规首次摘要，不重跑旧版、14 文件比对、选段、排序、投递或巡检，未改变在用项目；最终合并只按 PM 后续指令作文件与证据比对。
+
+## 历史 · 首次摘要定点补验 FAIL
 
 **修正已消除空队列目录，但首次摘要仍不是完全只读。** 在 `86c4fdd1` 上，P914 仍列为可派，已放弃的 P913 不列为可派；没有发通知、入队或改任务。首次读取通知失败记录时仍创建了空的项目状态目录，前后快照不同，原生复验返回 1。
 

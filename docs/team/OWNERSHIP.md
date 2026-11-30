@@ -7,8 +7,8 @@
 |---|---|---|
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |
 | `openspec/changes/pulse-actionable-notices/**`、`docs/team/reports/{P518-dev2,V210-dev3}.md` | PM（P518/V210 方案已接受） | 固定 `6e8cbe8d3fd2`，三轮独立结论止于 `2543943e6c68`；原提案与规格只读 |
-| `skills/teamsmith/scripts/lib/{cmd-status,cmd-watch,common,outbox,cmd-config}.sh`、`scripts/task-labels.mjs` 及必要的同目录私有实现；`tests/{pulse-nudge-key,smoke}.sh`、已有清单的相关行、`references/{workflows,protocol,config}.md`、`templates/config.sh.tmpl`（后列均在 `skills/teamsmith/`）；本变更 `tasks.md` 实施勾选及 `docs/team/reports/P519-dev.md` | agent:dev（P519 读取修正已交，暂停写入） | `562469b0a440` 仅再改一行通知记录读取与本人报告 |
-| `docs/team/reports/V211-verify.md`、原生工具写 `docs/team/reviews/P519.md` 与 `docs/team/reviews/P519-verify.log` | agent:verify（V211 首次摘要补验） | 固定 `562469b0a440`，复用原四份输入只读一次；之前的 FAIL 不覆盖 |
+| `skills/teamsmith/scripts/lib/{cmd-status,cmd-watch,common,outbox,cmd-config}.sh`、`scripts/task-labels.mjs` 及必要的同目录私有实现；`tests/{pulse-nudge-key,smoke}.sh`、已有清单的相关行、`references/{workflows,protocol,config}.md`、`templates/config.sh.tmpl`（后列均在 `skills/teamsmith/`）；本变更 `tasks.md` 实施勾选及 `docs/team/reports/P519-dev.md` | agent:dev（P519 读取修正已合入，收回临时写权） | `562469b0a440` 经独立首次摘要核对合入 `22c48eca57e4` |
+| `docs/team/reports/V211-verify.md`、原生工具写 `docs/team/reviews/P519.md` 与 `docs/team/reviews/P519-verify.log` | agent:verify（V211 最终合并比对） | 固定 `22c48eca57e4`，只比对技能文件与 `c99f26540142` 既有实测；不再读摘要 |
 | `docs/team/reports/P516-dev3.md`、`docs/team/reviews/P516.md` | PM（P516 已接受） | 保留 `88c38bc91b7b`，只取安装检查的一次重复准备；不改锁检查 |
 | `skills/teamsmith/tests/install-shape.sh`、`docs/team/reports/P517-dev.md` | agent:dev（P517 结束，恢复默认维护） | `a371c16c` 已合入并独立核对，没有额外实施范围 |
 | `docs/team/reports/V209-verify.md`、`docs/team/reviews/P517.md`、`docs/team/reviews/P517-verify.log` | PM（V209 已接受） | 候选 48/0/0 与合并版文件、语法核对均接受，原生记录另存 |
