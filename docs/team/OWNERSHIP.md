@@ -5,6 +5,7 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
+| `skills/teamsmith/scripts/lib/cmd-status.sh` 的 digest 任务板段、必要的 `common.sh` 共用读行、`skills/teamsmith/tests/pulse-nudge-key.sh` 已有摘要断言及 `docs/team/reports/P520-dev3.md` | agent:dev3（仅 P520） | 修正任务板计数与明细；不改其余读者、巡检或写入 |
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |
 | `docs/team/reports/{P518-dev2,V210-dev3}.md` | PM（P518/V210 方案已接受） | 固定 `6e8cbe8d3fd2`，三轮独立结论止于 `2543943e6c68`；原提案与规格只读 |
 | `openspec/changes/archive/2026-11-30-pulse-actionable-notices/**`、五份正式规格对应条款与 `docs/team/reports/A23-dev2.md` | PM（A23 已接受） | 九份原件相同，五份正式说明按受审文字定稿；合并 `c8fca93af4ce`，收回临时写权 |
