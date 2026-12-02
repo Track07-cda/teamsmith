@@ -31,3 +31,7 @@ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
 ## 首轮原生 FAIL 已保存：只读一次实跑的原件
 
 候选仍是 `0c828c9780aad76aa378f0c4f59e6ab64f86fc9d`，不改产品或测试。验证报告 `5bee99a7a714`、首次原生 FAIL 与 16 份原件已在私有 `.pi/team/state/evidence/P521/round1/` 校验。命令的确先后执行、原有 11 条均通过；验证末尾把 doctor 的失败汇总误算成第二条失败详情，导致外层退出 1。保留首轮 FAIL。只补一次原生只读记录，用原检出与原锁；核对旧报告的完整候选 SHA、实际席位、命令源和哈希，然后用已提交报告所指的只读 `inspect-saved.py`（先核内容与保存副本一致，不会调用产品）或相同的原件核对读原 `calls.tsv`、四份原始日志、阶段状态与前后快照。把两条真实原因及各自独立于详情的汇总分开，保留两次退出 1 和一次目录复制的事实。若需读取私有普通文件的模式以验证 0644，只读旧现场，不重建它。不能用准备步骤失败或仅翻 grep 输出代替。补读不 rerun 原片段、`paths`、`doctor`、其它测试或安装；不改原件。中央原生记录可替换，另存本轮原样输出及 rc；在本人分支补原报告再提交。
+
+## 已合入：一次合并版只比脚本
+
+已接受 `4950fcd07ad4e7713a9cb1834ed852f33be714e0` 的组合证据：先实跑 11 条通过，后只读原始证据 PASS；首轮 FAIL 保留。合并 SHA `c85cee7e8729ce0d7d7cbd79d70370b4c9e473d3`，独立干净检出 `/var/tmp/p521-merged-c85cee7e.Zj2mlV`；候选固定名称如首段。同一验证者用原生 `team review P521 --dir /var/tmp/p521-merged-c85cee7e.Zj2mlV --branch c85cee7e8729ce0d7d7cbd79d70370b4c9e473d3`，runner 只核固定的两个完整 SHA、干净检出、技能树及 `skills/teamsmith/tests/smoke.sh` 的原字节相同。保留 `cmp` 结果和 SHA-256（候选实测脚本为 `1212278ef3488a9536538fbd21e733e0497d7d8c8f443d9de0bd581c37e693c1`）；可只用 `bash -n` 复核该脚本。对原生报告不另写基于短号长度或符号格式的判定。已保存候选 PASS，中央记录可替换；本轮原件与 rc 另存。不得重新运行诊断、任何产品入口、试验片段、报告旧证据核对或测试。补本人原报告并提交。
