@@ -1,0 +1,1 @@
+- 2026-12-02T01:46:20Z · `team close P520 --status done` · OK：复验记录 docs/team/reviews/P520.md（判定 PASS）

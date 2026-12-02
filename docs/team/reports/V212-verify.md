@@ -1,6 +1,6 @@
 # V212 · 独立核对任务摘要的看板计数
 
-agent: verify · status: PASS（候选、限任务书两次读取） · time: 2026-12-01T06:29:33Z
+agent: verify · status: PASS（候选两次读取、合并版定点核对；保留首次合并核对失败） · time: 2026-12-02T01:44:38Z
 
 branch: `task/V212-digest-board-count-verify`   PR/MR: -
 
@@ -70,4 +70,45 @@ ledger-ban rc=0
 
 ## 偏离与下一步
 
-无偏离。没有运行 `watch`、`--observers`、其它选段、整套、真实项目的 `digest` 或 OpenSpec 校验；既有测试断言只用留存的两份输出对照，没有启动它所在的测试段。报告仅交付本地，未推送或合并。待 PM 固定合并版本，按新任务书做定点文件核对，不重复读取两份看板。
+无偏离。没有运行 `watch`、`--observers`、其它选段、整套、真实项目的 `digest` 或 OpenSpec 校验；既有测试断言只用留存的两份输出对照，没有启动它所在的测试段。报告仅交付本地，未推送或合并。
+
+## 合并版核对 · 2026-12-02
+
+**两份已验文件与候选逐字节一致，但本次原生核对为 FAIL，退出 1。** 检查脚本第 48 行把旧 PASS 记录里的短版本号限定为 8 位，实际记录为 9 位 `a4a451a6a`；完整候选 SHA 与 PASS 均匹配。该处提前终止，不是两份文件或留存哈希有差异。
+
+```text
+$ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock TEAM_GATES="bash /var/tmp/v212-merged.HtGGRL/run.sh" bash skills/teamsmith/scripts/team review P520 --dir /var/tmp/p520-merged-6fd46814.tMal8e --branch 6fd46814b21d27b1487fc5266bef5c9295a7b32e
+candidate HEAD=a4a451a6a8fcdb93a05a2bdf9f393dc1f98518d6
+candidate: clean, no untracked or ignored artifacts
+merged HEAD=6fd46814b21d27b1487fc5266bef5c9295a7b32e
+merged: clean, no untracked or ignored artifacts
+skills/teamsmith tree: candidate=5b7903a014e6b2a4093489763bf2b4ed23f3506e merged=5b7903a014e6b2a4093489763bf2b4ed23f3506e
+scripts/lib/cmd-status.sh: bytes identical; merged bash -n rc=0
+tests/pulse-nudge-key.sh: bytes identical; merged bash -n rc=0
+22 candidate evidence hashes verified
+merge integrity check failed: line=48 rc=1
+merge integrity check failed: line=62 rc=1
+review rc=1
+```
+
+候选留存清单 22 项均校验成功；其中原看板的前后快照同为 `c735efd49e4bc0cbf7756dff2bae9791e859a93ae5966939a191f046e98544a1`，旧格式样本的前后快照同为 `261d8f5f4c1187177a1104fef27ba3235ddb64fa9fbdde87b0b0f948c4f04157`。前后快照独立的 `cmp` 和缺失状态逐项断言未执行到。本轮未重新运行 `digest`、巡检、测试段或原生核对。
+
+本轮脚本、原生报告/输出、退出值与错配证据均在 `/var/tmp/v212-merged.HtGGRL/`；候选 PASS 原件仍保存在项目私有的 `P520/candidate/`。
+
+首次核对结论（当时）：BLOCKED，合并版原生记录未通过；保留该次 FAIL。PM 已保存这轮原件并授权下面的定点补核。
+
+### 合并版补核 · 2026-12-02
+
+**补核 PASS，退出 0。** 候选报告的完整 SHA、短号前缀、实际执行者和 PASS 均核实。两份留存摘要均退出 0；逐字节核实读前后快照相同，预期与实际看板段相同；两份快照所记录的项目内通知、状态目录、发送队列和收件箱均未创建。结合首次已通过的文件比对和 22 项哈希，合并版定点核对通过；首次 FAIL 原件与候选实测均保留，未运行产品命令。
+
+```text
+$ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock TEAM_GATES="bash /var/tmp/v212-merged-finish.izZmk2/run.sh" bash skills/teamsmith/scripts/team review P520 --dir /var/tmp/p520-merged-6fd46814.tMal8e --branch 6fd46814b21d27b1487fc5266bef5c9295a7b32e
+native review target (brief): 6fd46814b21d27b1487fc5266bef5c9295a7b32e
+saved candidate native record: full SHA=a4a451a6a8fcdb93a05a2bdf9f393dc1f98518d6 short prefix=a4a451a6a executor=verify verdict=PASS review_rc=0
+original: digest_rc=0 snapshots_equal=yes (32 rows) board_sections_equal=yes
+legacy: digest_rc=0 snapshots_equal=yes (30 rows) board_sections_equal=yes
+Continuation complete; earlier file/hash checks and product commands were not repeated.
+review rc=0
+```
+
+原生 PASS：`docs/team/reviews/P520.md` 与 `docs/team/reviews/P520-verify.log`。补核脚本、原生记录副本、完整输出及退出值在 `/var/tmp/v212-merged-finish.izZmk2/`；首次 FAIL 原件已存项目私有 `P520/merged-first/`，不以本轮替代。未重做文件/语法/哈希检查，未核查 P522。
