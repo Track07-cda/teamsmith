@@ -28,3 +28,9 @@ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
 3. 两次各自比较读取前后项目配置、看板、任务、通知和队列等的目录/内容（缺失也记录；不在项目根写日志），并核无新消息。只跑这两个独立项目各一次；不跑 `watch`、`--observers`、全段、整套、过往辅助任务或真实项目的 digest。前提失败或行为不符如实保留原件，不自行重试。
 
 只允许原生工具写主检出的 `docs/team/reviews/P520.md`、`docs/team/reviews/P520-verify.log`；本人报告 `docs/team/reports/V212-verify.md` 在自己分支提交，有 V212 和 `Agent: verify`。报告先写两个可核对的结论、实跑指令、退出值、原件和未覆盖面。不改产品、规格、看板、Pulse 或项目设置，不推送、不合并。合并后只按 PM 固定的新 SHA 定点核对，不重复以上两个样本。
+
+## 候选通过；现在只核对合并版文件
+
+候选报告 `b7020dd68e390df549f78df4e738dd92c3a6e8b4` 已接受，两份实测原件已保存在项目私有 `.pi/team/state/evidence/P520/candidate/`，22 项 SHA-256 校验通过。合并 SHA `6fd46814b21d27b1487fc5266bef5c9295a7b32e`，PM 固定干净检出 `/var/tmp/p520-merged-6fd46814.tMal8e`。同一验证者、原分支和会话，从本人工作树用同一原生锁执行一次 `team review P520 --dir /var/tmp/p520-merged-6fd46814.tMal8e --branch 6fd46814b21d27b1487fc5266bef5c9295a7b32e`。
+
+runner 只做三件事：确认候选和合并两个固定 SHA、工作树无未跟踪或忽略产物；比对 `skills/teamsmith` Git 树和两份已验文件（`scripts/lib/cmd-status.sh`、`tests/pulse-nudge-key.sh`）的实际字节；核对留存的候选原生 PASS、两份读前后快照和哈希清单。可对这两份脚本做语法检查，不再运行 digest、巡检或测试段。若不同，列差异即止，不扩大范围。不处理旧格式样本的 [1] 和 [3] 附带发现。留本轮脚本、原始输出与退出值；中央两份候选原件已保存，本轮可按原路径生成新的原生记录。补到原报告并提交，等待 PM 收存；不得改产品或主检出。
