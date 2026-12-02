@@ -1144,11 +1144,23 @@ team_cmd_digest() {
   [ "$sany" -eq 0 ] && team_dim "  （无：没有脏工作区，也没有相对 upstream 的未 push 提交）"
 
   printf '\n%s\n' "[5] 任务板"
-  grep -E '^\|' "$TEAM_DOCS_ABS/BOARD.md" 2>/dev/null | tail -n +3 | awk -F'|' 'NF>2{
-    st=$(NF-1); gsub(/^[ \t]+|[ \t]+$/,"",st);
-    if (st=="done") d++; else if (st=="wip") w++; else if (st=="review") r++; else if (st=="blocked") b++; else t++
-  } END{printf "  todo=%d wip=%d review=%d blocked=%d done=%d\n", t, w, r, b, d}' || true
-  grep -E '^\|' "$TEAM_DOCS_ABS/BOARD.md" 2>/dev/null | tail -n +3 | grep -Ev '\|[[:space:]]*done[[:space:]]*\|' | sed 's/^/  /' || true
+  # Resolve the columns and select task rows from the same board bytes.
+  local board="$TEAM_DOCS_ABS/BOARD.md" snapshot='' cols ic tc sc
+  if [ -f "$board" ]; then snapshot="$(< "$board")" || return; fi
+  cols="$(team_board_cols_direct - <<< "$snapshot")" || return
+  read -r ic tc _ _ _ sc <<< "${cols:-2 3 4 5 6 7}"
+  awk -F'|' -v ic="$ic" -v tc="$tc" -v sc="$sc" "$_team_board_label_awk"'
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    label_task(ic,tc,sc) {
+      st = trim($(sc))
+      if (st == "dropped") next
+      count[st]++
+      if (st != "done") row[++n] = $0
+    }
+    END {
+      printf "  todo=%d wip=%d review=%d blocked=%d done=%d\n", count["todo"], count["wip"], count["review"], count["blocked"], count["done"]
+      for (i=1; i<=n; i++) print "  " row[i]
+    }' <<< "$snapshot" || return
 
   printf '\n%s\n' "[5] 建议"
   local suggestion=0

@@ -478,8 +478,12 @@ pk_mode_observers() {
     bad 'withdrawal digest requires the fixture outbox to be absent'; return 1
   fi
   run "$O/digest-withdrawn.log" pk_ready_cli digest || return 1
-  not_has 'verified withdrawal is not a read failure' 'P913: Cannot identify' "$O/digest-withdrawn.log"
-  not_has 'withdrawn task is no longer actionable' 'P913: Prerequisites are complete' "$O/digest-withdrawn.log"
+  eq 'withdrawal has no read failure or assignment; the board counts and lists only P914' "$(awk '
+    /P913: (Cannot identify|Prerequisites are complete)/ { print; next }
+    /^\[5\] 任务板$/ { board=1; next }
+    /^\[/ { board=0 }
+    board && NF { print }' "$O/digest-withdrawn.log")" \
+    "$(printf '%s\n' '  todo=1 wip=0 review=0 blocked=0 done=0' "  $(grep -F '| P914 |' "$R/docs/team/BOARD.md")")"
   if [ ! -e "$S/outbox" ] && [ ! -L "$S/outbox" ]; then
     ok 'withdrawal digest leaves the outbox absent'; else bad 'withdrawal digest created the outbox'; fi
   run "$O/standby-on.log" pk_cli standby on --reason 'waiting for the user' && run "$O/standby.json" pk_cli monitor --json --no-activity || return 1
