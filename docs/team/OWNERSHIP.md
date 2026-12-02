@@ -6,8 +6,8 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `docs/team/reports/V213-verify.md`、`docs/team/reviews/P521.md` 与 `docs/team/reviews/P521-verify.log` | PM（V213 已接受） | 实际两种诊断及合并版文件核对通过；保留首轮 FAIL，收回临时写权 |
-| `docs/team/reports/V214-dev3.md` | agent:dev3（仅 V214） | 固定检出上的独立提案审阅；只写本人报告 |
-| `openspec/changes/scope-pending-to-task-table/**`、`docs/team/reports/P523-dev2.md` | agent:dev2（仅 P523） | 方案与定点验收设计；不写现行代码、测试或正式规格 |
+| `docs/team/reports/V214-dev3.md`、`docs/team/reviews/V214.md` | PM（V214 已接受） | 保留固定方案两轮独立审阅记录 |
+| `openspec/changes/scope-pending-to-task-table/**`、`docs/team/reports/P523-dev2.md` | PM（P523 方案已接受） | 固定 `8e21bfb614f2`；实施前冻结为只读，不授予产品写权 |
 | `docs/team/reports/V212-verify.md`、`docs/team/reviews/P520.md` 与 `docs/team/reviews/P520-verify.log` | PM（V212 已接受） | 候选实测和合并版定点核对已接受；三份原生记录分别保留，收回临时写权 |
 | `skills/teamsmith/scripts/lib/cmd-status.sh`、`skills/teamsmith/tests/pulse-nudge-key.sh`、`docs/team/reports/P520-dev3.md` | 默认归属（P520 已完成） | `6fd46814` 已合入、只变更摘要的任务板与原验收断言；收回临时写权 |
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |

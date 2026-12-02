@@ -1,0 +1,1 @@
+- 2026-12-02T02:19:21Z · `team close P523 --status done` · OK：复验记录 docs/team/reviews/P523.md（判定 PASS）
