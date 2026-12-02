@@ -5,6 +5,7 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
+| `docs/team/reports/V213-verify.md`、原生 `docs/team/reviews/P521.md` 与 `docs/team/reviews/P521-verify.log` | agent:verify（仅 V213） | 私有执行既有两种 flock 诊断并独立核对目录复制次数 |
 | `openspec/changes/scope-pending-to-task-table/**`、`docs/team/reports/P523-dev2.md` | agent:dev2（仅 P523） | 方案与定点验收设计；不写现行代码、测试或正式规格 |
 | `docs/team/reports/V212-verify.md`、`docs/team/reviews/P520.md` 与 `docs/team/reviews/P520-verify.log` | PM（V212 已接受） | 候选实测和合并版定点核对已接受；三份原生记录分别保留，收回临时写权 |
 | `skills/teamsmith/scripts/lib/cmd-status.sh`、`skills/teamsmith/tests/pulse-nudge-key.sh`、`docs/team/reports/P520-dev3.md` | 默认归属（P520 已完成） | `6fd46814` 已合入、只变更摘要的任务板与原验收断言；收回临时写权 |
