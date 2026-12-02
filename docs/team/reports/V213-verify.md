@@ -1,19 +1,21 @@
 # V213 · 两种 flock 故障仍能分别发现
 
-agent: verify   status: PASS（候选一次实跑证据；原生只读补核通过）   time: 2026-12-02T02:01:18Z
+agent: verify   status: PASS（候选实跑证据与合并版字节核对）   time: 2026-12-02T02:04:32Z
 branch: `task/V213-reuse-diagnostic-test-directory-verify`   PR/MR: -
 
 ## 结论
 
 候选 `0c828c9780aad76aa378f0c4f59e6ab64f86fc9d` 的一次实际执行只复制了一次目录。原片段 11 项均通过；缺失和不可执行两种状态用同一个副本、在同一个私有项目中先后运行。两次 `doctor` 都退出 `1`，但分别提示安装 `util-linux` 和给实际文件执行 `chmod +x`。原始目录和它指向的真实 `flock` 前后不变。
 
-**02:01 原生只读补核 PASS，退出 `0`；01:55 首轮 FAIL 原样留存，退出 `1`。** 首轮原片段结束后，本席的取证代码把输出末尾的 `✗ doctor: 1 项失败` 汇总也计为一条详情，误数成两条。两种诊断已在报错前完成，退出值及日志都已落盘。第二轮只读原件，确认两份日志各只有一条失败详情和一条汇总；没有重新执行候选。
+**合并版 `c85cee7e8729ce0d7d7cbd79d70370b4c9e473d3` 的整套技能文件与实测候选一致，`smoke.sh` 逐字节相同，合并版核对退出 `0`。**
+
+**02:01 候选只读补核 PASS，退出 `0`；01:55 首轮 FAIL 原样留存，退出 `1`。** 首轮原片段结束后，本席的取证代码把输出末尾的 `✗ doctor: 1 项失败` 汇总也计为一条详情，误数成两条。两种诊断已在报错前完成，退出值及日志都已落盘。第二轮只读原件，确认两份日志各只有一条失败详情和一条汇总；没有重新执行候选。
 
 ## Deliverables
 
 | Path | What |
 |---|---|
-| `docs/team/reviews/P521.md`、`docs/team/reviews/P521-verify.log` | `verify` 对同一固定候选的原生只读补核 PASS。首轮 FAIL 原生记录、11 条原断言和实跑材料在私有 `.pi/team/state/evidence/P521/round1/` 保留。 |
+| `docs/team/reviews/P521.md`、`docs/team/reviews/P521-verify.log` | `verify` 的合并版原生核对 PASS；前两轮候选记录独立留存。首轮 FAIL、11 条原断言和实跑材料在私有 `.pi/team/state/evidence/P521/round1/` 保留。 |
 | `/var/tmp/v213.zcfXxd/{run.sh,source.log,nojs-prepare.sh,flock-scenes.sh,calls.tsv}` | 原始 runner、完整脚本摘要、按标记取出的两段原字节和专用 FD 记录。 |
 | `/var/tmp/v213.zcfXxd/tmp/p10-{paths,paths-noflock,doctor-noflock,doctor-badflock}.log` | 一次正常对照，两种故障的实际输出；未把记录混入候选断言消费的输出。 |
 | `/var/tmp/v213.zcfXxd/{nojs.before.tsv,nojs.after.tsv,inspect-saved.py,inspect-saved.log}` | 原始目录前后记录和只读复读命令及其输出。 |
@@ -30,7 +32,7 @@ branch: `task/V213-reuse-diagnostic-test-directory-verify`   PR/MR: -
 
 - CRITICAL 0（本轮已执行的候选范围）。
 - WARNING 0（首轮本席 runner 的汇总误计经只读补核澄清，原始 FAIL 仍保存；非候选缺陷）。
-- SUGGESTION 0。候选定点验收通过；不声明整套通过，合并版未验。
+- SUGGESTION 0。候选定点行为和合并版字节一致均已确认；不声明对合并版重新执行行为或整套检查。
 
 ## Verification evidence — 首轮实际执行（历史）
 
@@ -95,6 +97,26 @@ read-only evidence PASS; no diagnosis, candidate fragment, installation, or suit
 
 本轮原样证据：`/var/tmp/v213.zcfXxd/{P521-round2.md,P521-round2-verify.log,review-saved-command.log,review-saved-command.rc,review-saved.sh}`。
 
+## 02:04 · 合并版只比对固定脚本
+
+```bash
+e=/var/tmp/v213.zcfXxd
+TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
+  TEAM_GATES="bash $e/review-merged.sh" bash skills/teamsmith/scripts/team review P521 \
+  --dir /var/tmp/p521-merged-c85cee7e.Zj2mlV --branch c85cee7e8729ce0d7d7cbd79d70370b4c9e473d3
+```
+
+实际退出 `0`，原生记录为 PASS，执行者 `verify`。固定候选 `0c828c9780aad76aa378f0c4f59e6ab64f86fc9d` 与合并版 `c85cee7e8729ce0d7d7cbd79d70370b4c9e473d3` 均为干净检出；`skills/teamsmith` 的 Git 树对象相同。
+
+```text
+skills/teamsmith tree candidate=5f79676eadc2ccac1f5868480064e3d39f1fadc9 merged=5f79676eadc2ccac1f5868480064e3d39f1fadc9 (identical)
+cmp skills/teamsmith/tests/smoke.sh rc=0
+bash -n skills/teamsmith/tests/smoke.sh rc=0 (syntax only)
+merged comparison only; no product command, fragment, diagnosis, or test executed
+```
+
+两份脚本的 SHA-256 都是 `1212278ef3488a9536538fbd21e733e0497d7d8c8f443d9de0bd581c37e693c1`，与候选实际执行时一致。本轮未执行诊断、原测试片段、其它入口或测试，也未复读旧诊断材料。本轮原样证据：`/var/tmp/v213.zcfXxd/{review-merged.sh,review-merged-command.log,review-merged-command.rc,P521-merged.md,P521-merged-verify.log}`。
+
 ## Suggested next steps
 
-交 PM 接收候选。合入后同一席位只比对固定脚本，不再执行两个诊断。
+交 PM 接收合并版核对并结案；无需再次执行诊断。

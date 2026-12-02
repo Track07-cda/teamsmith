@@ -5,7 +5,7 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `docs/team/reports/V213-verify.md`、原生 `docs/team/reviews/P521.md` 与 `docs/team/reviews/P521-verify.log` | agent:verify（仅 V213） | 私有执行既有两种 flock 诊断并独立核对目录复制次数 |
+| `docs/team/reports/V213-verify.md`、`docs/team/reviews/P521.md` 与 `docs/team/reviews/P521-verify.log` | PM（V213 已接受） | 实际两种诊断及合并版文件核对通过；保留首轮 FAIL，收回临时写权 |
 | `docs/team/reports/V214-dev3.md` | agent:dev3（仅 V214） | 固定检出上的独立提案审阅；只写本人报告 |
 | `openspec/changes/scope-pending-to-task-table/**`、`docs/team/reports/P523-dev2.md` | agent:dev2（仅 P523） | 方案与定点验收设计；不写现行代码、测试或正式规格 |
 | `docs/team/reports/V212-verify.md`、`docs/team/reviews/P520.md` 与 `docs/team/reviews/P520-verify.log` | PM（V212 已接受） | 候选实测和合并版定点核对已接受；三份原生记录分别保留，收回临时写权 |

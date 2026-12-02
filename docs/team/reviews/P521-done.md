@@ -1,0 +1,1 @@
+- 2026-12-02T02:06:13Z · `team close P521 --status done` · OK：复验记录 docs/team/reviews/P521.md（判定 PASS）
