@@ -20,3 +20,9 @@ branch: task/V214-scope-pending-to-task-table-proposal-review
 - 写清真正可见变化（摘要顶部数字和事项、Pulse 待办数字／巡检判断），与不变的卡片、列表、写入；只确认实施通过合并后的本项目 Pulse 重启边界，不执行重启。
 
 确认两个 Git 身份和固定树干净；只在固定检出执行一次 `PATH="$HOME/.bun/bin:$PATH" TMPDIR=/var/tmp CI=1 OPENSPEC_TELEMETRY=0 openspec validate --all --strict`，其余只读源码和已存证据。不启动真实项目、测试、提醒、终端、验收或 npm。不改固定检出、主检出或方案。在本人工作树提交 `docs/team/reports/V214-dev3.md`，以 ACCEPT / NEEDS-CHANGES 开头；每处指出哪个用例、实际后果和最小纠正，不为空填问题。记录真实命令和输出，V214 / `Agent: dev3`，不推送或合并。结论不等于实施授权。
+
+## 第二轮：原人、原分支，只核 R1–R3
+
+首轮 `a10ec2b77ae3` 原始报告保留，PM 判定仍是 NEEDS-CHANGES。修订固定 `8e21bfb614f2741bca56afe316af7cb9f79a2c0b`，独立干净检出 `/var/tmp/p523-review-8e21bfb6.wXTs2u`。读 `git diff b303c85bc832..8e21bfb614f2`，应只变 `tasks.md` 与作者报告。只复看三条：纯中文换序如何与旧 [5] 分开；同一份带 ID 的输入怎样明确两种版本、缓存、开关与无误写；真表重复、有效空表和分开候选表头是否能互相区分。核对预计读数、状态准备时序、脚本入口/环境与所声称来源、旧 CLI 只在一次独立对照中使用。指出哪处确实不可能按计划达到，不再审已接受设计或添加新行为。
+
+在该固定检出仅运行 `PATH="$HOME/.bun/bin:$PATH" TMPDIR=/var/tmp CI=1 OPENSPEC_TELEMETRY=0 openspec validate scope-pending-to-task-table --type change --strict --no-interactive` 及本仓既有 D226 的 `openspec validate --all`（同环境，不带 strict）。第一次全库 strict 失败记录保留；正式规格的 Git 树未变，不再次跑全库 strict 或改工具版本。其余只读，不执行真实 `digest`、试验、终端、巡检或测试，不改候选。原报告追加三项实质结论和命令/输出，原会话与模型、分支不变；报告更新后本地提交。
