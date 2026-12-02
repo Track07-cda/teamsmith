@@ -1,0 +1,1 @@
+- 2026-12-02T01:49:30Z · `team close P522 --status done` · OK：复验记录 docs/team/reviews/P522.md（判定 PASS）
