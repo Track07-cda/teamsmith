@@ -1,6 +1,6 @@
 # V217 · Pulse 会话忙闲与后台作业独立验收
 
-**当前结论：固定候选 `92a5c247` 的独立验收通过，合并后尚未核对。** 第六轮真实 Pi 回放已完整通过；第七轮用原六张画面重现旧测试的四条失败，修正选行后六张均通过，停止作业检查 76/0。产品和真实回放未改，没有重跑原选段；第六轮 1008/1/3 及前轮失败记录仍保留。
+**当前结论：合并版 `d7d8b866` 核对通过。** 合并的 19 个文件都在任务范围内；其中 18 个 Teamsmith/OpenSpec 文件与已通过验收的候选逐字节一致，另一个是作者报告。候选实测与保留原件校验通过，可用于合并版；本轮没重新运行产品，也没操作当前 Pulse。
 
 ## 第一轮 · `bfcb4617`
 
@@ -205,4 +205,15 @@ CRITICAL 1：由 PM 交 `dev` 修私有回放的退出观察。发出终止信�
 | 100 列中英文 | 各 1 / 0 | 英文 `Open · Jobs 1` 而不是 `Background jobs`；中文会话已打开与后台作业数，`P16` 未消失，真实 `verify` 行保存 `P77`、`quota`。 |
 | 120 列中英文 | 各 1 / 0 | 英文 `Session open · Background jobs 1`，中文全称、作业数 1；`P16`、`P77` 和 `quota` 均保留。 |
 
-覆盖结论：1.3 与 2.2 的画面问题由未改变产品输出的真实原帧验证；2.1 的 S4 故意改坏及恢复、§26 和实际执行的 §41，以及 2.4 的连续真实回放均引用第六轮；停止作业入口用本轮证据。3.1 的单变更严格及引用检查只引用第一轮，从未声称运行全库；隐私沿用第六轮候选 3291 文件 0 命中、当时本席报告 3292 文件 0 命中的原回执，本轮按限定仅做六帧与停止作业，未另运行隐私扫描。前置三条 `skill-load` 跳过、第六轮未跑的 124 段与真实模型重试仍未覆盖；没有重跑真实 Pi、选段、完整快照或全套。候选评估无未处置的本范围失败；合并后的版本仍需按另行派单验证。本席未改代码、正式说明、看板或运行中的 Pulse，未推送或合并。
+覆盖结论：1.3 与 2.2 的画面问题由未改变产品输出的真实原帧验证；2.1 的 S4 故意改坏及恢复、§26 和实际执行的 §41，以及 2.4 的连续真实回放均引用第六轮；停止作业入口用本轮证据。3.1 的单变更严格及引用检查只引用第一轮，从未声称运行全库；隐私沿用第六轮候选 3291 文件 0 命中、当时本席报告 3292 文件 0 命中的原回执，本轮按限定仅做六帧与停止作业，未另运行隐私扫描。前置三条 `skill-load` 跳过、第六轮未跑的 124 段与真实模型重试仍未覆盖；没有重跑真实 Pi、选段、完整快照或全套。候选评估无未处置的本范围失败；这一轮只对候选负责，合并版核对另见下节。本席未改代码、正式说明、看板或运行中的 Pulse，未推送或合并。
+
+## 合并版定点核对 · `d7d8b866` · 2026-12-08T10:08:17Z
+
+**PASS（合并文件与既有证据同一性；不是又一次行为实测）。** 合并相对首父 `b67937525ce32cee16e79bed3fe9246426b0cc19` 恰改 19 个文件，逐项命中 `OWNERSHIP.md` 给 P527 的范围。18 个 Teamsmith/OpenSpec 路径的文件内容和 Git 模式逐项等于候选；唯一账本文件 `docs/team/reports/P527-dev.md` 也是候选原字节。候选到合并的其余差异仅有 `docs/team/` 下 9 个看板、任务与协作记录；P527、V217 任务书均与合并首父逐字节一致，采用主分支版本。没有丢失或带入其它产品改动。
+
+- 实际执行席仍为 `verify`，工作树仍是 V217 分支，开始提交为 `8ad8b5da`。合并检出 `/var/tmp/p527-merged.FpoNOT`，完整 SHA `d7d8b866bcaf6c56693670b84b6b22abc98a957f`；独立候选 `/var/tmp/p527-review-6d264cd0.BXKT5t`，完整 SHA `92a5c247e3ac0916de437e809545f7eb9ebf88b6`。前后 `HEAD` 均未附分支、未移动，且无未提交、未跟踪或忽略文件；原件 `seat.txt`、`before.txt`、`after.txt`。
+- 只执行一次 `TMPDIR=/var/tmp TEAM_GATES='bash /var/tmp/v217-merged.nnmtJk/compare.sh /var/tmp/v217-merged.nnmtJk' bash skills/teamsmith/scripts/team review P527 --dir /var/tmp/p527-merged.FpoNOT --branch d7d8b866bcaf6c56693670b84b6b22abc98a957f`。退出 **0**，`review.stderr` 为空；共用锁排队 1 秒、实际比对 1 秒。`docs/team/reviews/P527.md` 与 `P527-verify.log` 绑定合并 SHA，原生记录 PASS；仅脚本比较文件和验证证据。
+- `/var/tmp/v217-merged.nnmtJk/merged-first-parent.txt` 保留全部 19 项及新增/修改类型，`affected-bytes.tsv` 列出逐文件候选/合并的 SHA-256 与模式，`candidate-to-merged.txt`、空的 `task-brief-diff.txt` 及 `task-briefs.sha256` 证明其余差异和任务书归属。核心文件两端相同：`skills/teamsmith/scripts/panel/panel.js` 为 `aa5e79d8f1a6c963ead463d3e71c3f13714e3f34d8c0792c9c28229ab8b1c362`；`skills/teamsmith/extension/team-bg.ts` 为 `d804ccf69cac3f81bf82309ac1e21db3921cd501653c02875511f5ae3fee938a`。
+- 重新核验 `.pi/team/state/evidence/P527/{verify-round6,candidate,implementer-first,verify-round1}/` 的 51 项留存文件/归档 SHA，加上第六轮和候选的 36 项原件 SHA，均一致；候选归档六张画面的 SHA 也逐张等于第六轮留存原件。各 `*-checks.txt`、`shared-six-frames.sha256` 及 `prior-results.txt` 留证：第六轮真 Pi **1/0**，选段 **1008/1/3**（§28 子套件 **59/4** 原样），S4 故意改坏失败及恢复保留；候选旧断言 **2/4**、修订后 **6/0**、停止作业 **76/0**；实施首轮 **1011/1** 与独立首轮 **0/1** 的原失败不变。
+
+可重放的仅是上述读取步骤：同席用 `review.sh` 调用 `compare.sh`，命令 `review.command`、退出值 `steps.tsv`、完整 stdout/stderr 和收据的 `used-originals.sha256` 都在同目录。本轮未重跑真 Pi、选段、快照、停止作业、隐私或规格检查，未启动私有项目，未查看或重启当前 Pulse，本席也未推送。当前进程加载情况及后续归档由 PM 按另行流程处理；本报告只接受这一个合并 SHA。
