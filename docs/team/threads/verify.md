@@ -478,3 +478,6 @@ V217 第五轮固定 0a8b1aef /var/tmp/p527-review-2b6d2c16.Mvzs94，原会话�
 
 ### 2026-12-08T09:42:39Z · from: pm · re: V217
 V217 第六轮固定 8bdb8255 /var/tmp/p527-review-fd9ca896.heSF1X，原会话按任务书末节一次续验，首败即停；记实际进程和 pane 退出后才释放 A。
+
+### 2026-12-08T10:00:31Z · from: pm · re: V217
+V217 第七轮固定 92a5c247 /var/tmp/p527-review-6d264cd0.BXKT5t，按主检出任务书末节只在原六帧用原/新真实断言，一次补尚未跑的停止作业。不开真 Pi，不重跑选段。
