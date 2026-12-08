@@ -61,14 +61,19 @@ TEAM_BG_ID_MAX=128
 #   ② 记录是本项目 bg 目录里的**正规文件**（软链、FIFO、设备、目录都拒 —— FIFO 在读之前就拒，不会挂住）；
 #   ③ realpath 之后父目录仍是本项目的 bg 目录（拒绝穿越；两侧都取实路径，home 的两种拼写不算越界）。
 # bg 目录**自身**是否在项目内由 team_bg_dir_resolve 先行证明（P187）—— 这里只判「记录落在它里面」。
-team_bg_record_resolve() { # <id> <bg-dir> → 记录路径；1=没有记录 2=id 不是平坦名字 3=不是正规记录/越界
-  local _id="$1" _d="$2" _f _dreal _freal
+team_bg_record_child() { # <id> <record path> → 1=没有记录 2=id 不是平坦名字 3=不是正规记录
+  local _id="$1" _f="$2"
   [ -n "$_id" ] && [ "${#_id}" -le "$TEAM_BG_ID_MAX" ] || return 2
   case "$_id" in .|..) return 2 ;; *[!A-Za-z0-9._-]*) return 2 ;; esac
-  _f="$_d/$_id.job"
   [ -L "$_f" ] && return 3
   [ -e "$_f" ] || return 1
   [ -f "$_f" ] || return 3
+}
+
+team_bg_record_resolve() { # <id> <bg-dir> → 记录路径；1=没有记录 2=id 不是平坦名字 3=不是正规记录/越界
+  local _id="$1" _d="$2" _f _dreal _freal
+  _f="$_d/$_id.job"
+  team_bg_record_child "$_id" "$_f" || return "$?"
   _dreal="$(realpath -- "$_d" 2>/dev/null)" || return 3
   _freal="$(realpath -- "$_f" 2>/dev/null)" || return 3
   [ "$(dirname -- "$_freal")" = "$_dreal" ] || return 3
@@ -125,23 +130,30 @@ team_bg_ledger() { # <id> <signal> <result> <pid> <pgid>
 # 出口：0 可收（holds/gone）｜2 id 不是平坦名字｜3 没有记录｜4 记录畸形/读不了｜5 身份对不上。
 # 出口变量（读面渲染 / 写面执行）：TEAM_BG_VERDICT（holds|gone|unusable|mismatch，词表封闭）、
 #   TEAM_BG_REASON（人话理由 —— **读写两侧打印的是同一个字符串**）、TEAM_BG_PID/PGID/START/CMD。
-team_bg_check_record() { # <id> <bg-dir> [resolved state root]
-  local _id="$1" _d="$2" _drc=0 _rrc=0 _f="" snapshot key line pid pgid start now_start now_pgid stat
+team_bg_check_record() { # <id> <bg-dir> [state root] [already validated bg directory fd, Pulse reads only]
+  local _id="$1" _d="$2" _drc=0 _rrc=0 _f="" _dir_fd="${4:-}" snapshot key line pid pgid start now_start now_pgid stat
   local -A record=()
   local -a fields=()
   TEAM_BG_VERDICT="unusable"; TEAM_BG_REASON=""
   TEAM_BG_PID=""; TEAM_BG_PGID=""; TEAM_BG_START=""; TEAM_BG_CMD=""
   TEAM_BG_SESSION_CWD=""; TEAM_BG_PROC_STATE=""
 
-  # ① 目录边界（P187）：bg 目录自身在项目 state 内，才谈它里面的记录
-  team_bg_dir_resolve "$_d" "${3:-}" >/dev/null || _drc=$?
-  case "$_drc" in
-    0) ;;
-    1) TEAM_BG_REASON="bg 目录 $_d 还不存在 —— 没有记录可谈"; return 3 ;;
-    *) TEAM_BG_REASON="state/bg 目录自身解析到了本项目 state 之外（$_d → $(realpath -- "$_d" 2>/dev/null || printf '解析不了')）—— 记录畸形，什么都没发"; return 4 ;;
-  esac
-  # ② 状态边界（P169）：平坦 id + 正规记录且解析后仍在 bg 目录里
-  _f="$(team_bg_record_resolve "$_id" "$_d")" || _rrc=$?
+  if [ -n "$_dir_fd" ]; then
+    # The reader holds the directory it validated. A flat, non-symlink regular
+    # child of that directory needs no further path resolution.
+    _f="/proc/self/fd/$_dir_fd/$_id.job"
+    team_bg_record_child "$_id" "$_f" || _rrc=$?
+  else
+    # ① 目录边界（P187）：bg 目录自身在项目 state 内，才谈它里面的记录
+    team_bg_dir_resolve "$_d" "${3:-}" >/dev/null || _drc=$?
+    case "$_drc" in
+      0) ;;
+      1) TEAM_BG_REASON="bg 目录 $_d 还不存在 —— 没有记录可谈"; return 3 ;;
+      *) TEAM_BG_REASON="state/bg 目录自身解析到了本项目 state 之外（$_d → $(realpath -- "$_d" 2>/dev/null || printf '解析不了')）—— 记录畸形，什么都没发"; return 4 ;;
+    esac
+    # ② 状态边界（P169）：平坦 id + 正规记录且解析后仍在 bg 目录里
+    _f="$(team_bg_record_resolve "$_id" "$_d")" || _rrc=$?
+  fi
   case "$_rrc" in
     0) ;;
     1) TEAM_BG_REASON="本项目 state 里没有作业 '$_id' 的记录（找过：$_d/$_id.job）—— 不按名字/命令行/进程树找进程"; return 3 ;;

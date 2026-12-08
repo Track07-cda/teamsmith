@@ -947,19 +947,23 @@ team_panel_work_status() { # <seat> <physical worktree> <live proof>
 }
 
 team_panel_job_counts() { # populate job_counts for the caller's registered worktree map
-  local wt root dir f id origin identity seat
+  local wt root dir dir_fd f id origin identity seat
   local -A seen=() owners=()
   local -a roots=("$TEAM_STATE_DIR")
   for wt in "${!origins[@]}"; do roots+=("$wt/.pi/team/state"); done
   for root in "${roots[@]}"; do
-    # Missing/invalid roots contain no observable job; do not create or repair them.
-    dir="$(team_bg_dir_resolve "$root/bg" "$root")" || continue
-    [ -z "${seen[$dir]:-}" ] || continue
+    # Missing/invalid roots contain no observable job. Hold the directory open
+    # while scanning so an alias changing later cannot redirect the reads.
+    [ -d "$root/bg" ] || continue
+    { exec {dir_fd}<"$root/bg"; } 2>/dev/null || continue
+    if ! dir="$(team_bg_dir_resolve "/proc/self/fd/$dir_fd" "$root")" || [ -n "${seen[$dir]:-}" ]; then
+      exec {dir_fd}<&-
+      continue
+    fi
     seen[$dir]=1
-    for f in "$dir"/*.job; do
-      [ -f "$f" ] || continue
+    for f in /proc/self/fd/"$dir_fd"/*.job; do
       id="${f##*/}"
-      team_bg_check_record "${id%.job}" "$dir" "$root" || continue
+      team_bg_check_record "${id%.job}" "$dir" "$root" "$dir_fd" || continue
       [ "$TEAM_BG_VERDICT" = holds ] || continue
       case "$TEAM_BG_PROC_STATE" in ''|Z|X|x) continue ;; esac
       [[ "$TEAM_BG_SESSION_CWD" = /* ]] && [ -d "$TEAM_BG_SESSION_CWD" ] || continue
@@ -972,6 +976,7 @@ team_panel_job_counts() { # populate job_counts for the caller's registered work
         owners[$identity]='' # Once conflicting, no later copy restores the count.
       fi
     done
+    exec {dir_fd}<&-
   done
   for origin in "${owners[@]}"; do
     [ -n "$origin" ] || continue
