@@ -1,6 +1,6 @@
 # V217 · Pulse 会话忙闲与后台作业独立验收
 
-**当前结论：第三轮仍未通过。** 本轮实测 Pulse 显示 `Busy · Background jobs 1`，取消后显示 `Idle · Background jobs 1`。重载后，现有通知确实启动了一个新请求；测试在请求尚未结束时要求读到 `Idle`，因此中止。后续切换会话、退出后画面与选段仍未验证。三轮各自的结果保留在下方。
+**当前结论：第四轮仍未通过，但退出后的正常刷新已实测通过。** 已看到重载、切换及恢复会话时作业数不变；代理退出后，新读取被 Pulse 采用，旧忙碌状态消失，作业数仍为 1。首败是故意让读取失败后，脚本没等到代理区显示不可用；同会话 ID 的替代进程和后续选段未执行。四轮结果及边界如下。
 
 ## 第一轮 · `bfcb4617`
 
@@ -109,3 +109,24 @@ CRITICAL 1：由 PM 交回 `dev`，在真实终端回放中，等待指定代理
 CRITICAL 1：交 `dev` 只修私有 `work-status` 回放。候选未改的 `team-notify.ts:790–813` 在 `session_start(reason=reload)` 用 `triggerTurn: true` 发送 `[teamsmith-reloaded]`；实际请求和 Pi 事件证明原有通知启动了这次工作。测试现在只按请求序号安排答复，把第 3 条留给以后故意保持忙碌的退出场景（`remind-tool-real.mjs:384–396,632–635`），但重载通知先用掉这一条。应在私有 loopback 分辨重载通知和后来的退出请求，观察通知请求实际完成并结算后再验 `Idle` 与作业数，另把退出请求按其实际内容保持住。保留新实例、真实事件、按键和画面断言；不移除正常通知、不改产品、不把清理阶段当作通过。按任务书首败即停，未重试、不合并、不重启 Pulse。
 
 第三轮本席账本扫描：在含第三轮报告的本席树执行原 `ledger-ban.sh` 命令，`scope=published files=3292 hits=0 names=ok user=resolved`，退出 0，09:03:43 UTC；原件 `ledger-seat.stdout`、`ledger-seat.stderr`、`ledger-seat.tsv`。
+
+## 第四轮 · `bd0fbc27` · 2026-12-08T09:16:25Z
+
+**BLOCKED: 重载和实际退出后的成功读数均已到达终端，故意失败的 F 未观察到代理区不可用的画面。** F 后还发生了两次成功读取；留下的是退出行，不足以判断 Pulse 在这两次成功读取之前曾否采用不可用画面。不能据此认定产品没处理失败，也不能把 F 算通过。
+
+- 固定检出 `/var/tmp/p527-review-8a81044a.DO0vjP`，完整 SHA `bd0fbc271fc863db9a33f5b379cc2cf47b9444a6`；原 `verify`、原 V217 分支。检出前后干净，`git diff --check 1edc6776..bd0fbc27` 退出 0。与第三轮只有 `remind-tool-real.mjs` 的实际输入识别、重载结算等待及作者报告变更；与作者交付 `8a81044a` 只差任务书去名。规格和产品文件未变，未重复严格校验或引用检查；前三轮原生 FAIL 分别保留在 `.pi/team/state/evidence/P527/verify-round{1,2,3}/`。
+- 正式复验一次：`TMPDIR=/var/tmp TEAM_GATES='bash /var/tmp/v217-r4.Tl4v4r/gates.sh /var/tmp/v217-r4.Tl4v4r' bash skills/teamsmith/scripts/team review P527 --dir /var/tmp/p527-review-8a81044a.DO0vjP --branch bd0fbc271fc863db9a33f5b379cc2cf47b9444a6`。共用锁排队 1 秒、实际执行 145 秒、退出 **1**，`docs/team/reviews/P527.md` 和 `P527-verify.log` 记录第四轮 FAIL。原件根 `/var/tmp/v217-r4.Tl4v4r/`，`review.sh`、`gates.sh` 为重放命令，另有 `steps.tsv`、各步完整 stdout/stderr 与 `used-originals.sha256`。候选隐私扫描退出 0，3291 文件、0 命中，沿用项目原名单。
+- 行为只运行一次 `env -u TMUX -u TMUX_PANE TMPDIR=/var/tmp P442_EVIDENCE=/var/tmp/v217-r4.Tl4v4r/pi P442_KEEP=1 bash skills/teamsmith/tests/remind-tool-real.sh --select=work-status`；私有 HOME/终端/项目及 loopback，09:14:01–09:16:24 UTC，退出 **1**，`passed=0 failed=1`。保存的私有项目 `pi/run-OFGJb0/`、帧和真实读数 `pi/work-status/`，以下均为此次连续运行所得，时刻均为 UTC。
+
+| 阶段 | 第四轮实测 |
+|---|---|
+| 启动、作业和取消 | `original-argv.bin`、`events.jsonl`、`timeline.jsonl` 对齐 PID `1722496`、启动刻度 `129399330`、pane `%0`、SID `p527-assigned-session` 与已传入的发布扩展。工作开始前和开始后有 `Session open`、`Idle`、`Busy` 实际帧；工具启动作业 PID `1839542`、启动刻度 `129402459`，发起工作树和执行目录不同；`busy-with-job.frame`、`cancelled-idle.frame` 分别显示忙、空闲和同一作业数 1，实际取消结算为 `aborted=true`。 |
+| 重载、切换、恢复 | 同一 PID/SID 在 09:14:55.099 撤旧快照、09:14:55.314 新实例绑定、09:14:55.323 通知引发实际 `agent_start`、09:14:55.719 正常结算。`requests.jsonl` 第 3 条是重载通知，第 4 条才是后来输入的 `P527_EXIT_WHILE_BUSY`。`reload.frame` 为 `Idle`，`new.frame` 是另一 SID 的 `Session open`，`resume.frame` 回到原 SID 的 `Idle`；三帧均有 `Background jobs 1`，对应 `.txt` 读数与 `.jsonl` 时序一致。 |
+| A 等待中及采用旧回应 | 按 `r` 09:15:27.698，A `request-7jhfia` 于 09:15:28.125 采得 `busy, dirty=true, background_jobs=1`，暂不返回；`A-pending.frame` 仍是 `Busy` 和干净分支 `wrk`。09:15:28.218 证实原 Pi 进程退出、pane 已死，旧快照原字节留下。A 于 09:15:28.227 退出 0 后，`A-adopted.frame` 真的出现 `Busy`、作业 1 和 `wrk *`，证明旧回应被采用，不是跳过 A 直接拍到 B。 |
+| B 退出后成功读取及采用 | 09:15:37.913 再按 `r`；B `request-4cb58x` 09:15:37.948 开始，是 A 之后第一条在退出后发起的读取，09:15:38.570 返回 0，`exited, dirty=false, pane_exit=signal=9, background_jobs=1`，没有 `work_status`。`B-adopted.frame` 的 `wrk` 无星号、显示 `exited · unknown · Background jobs 1`，没有 `Busy`、`Idle` 或 `Session open` 字样。成功新读数去除旧忙态这一项已实测通过。 |
+| F 首败：没有取得不可用画面 | 09:15:48.313 按 `r`；F `request-j1mLpw` 实际 CLI 返回 0，测试转发器在 09:15:48.980 记录其回给面板的退出码 23，两个退出值不是同一层。`F-degraded.frame` 及 `pty-scene-091624-2165725.txt` 的代理区仍有 `dev … exited … wrk`；画面其他区的 `—` 不作证。等待耗尽退出 1（`real-pi.stderr` 第 699 行的调用），不是总门禁超时。F 之后普通请求 `request-AH8e60`、`request-GH16Gp` 又在 09:15:54.852、09:16:12.792 成功返回；原件没有证明 F 的失败结果曾被采用。因此只证实“F 已送出失败、未捕捉到代理区不可用”，没有证实产品收到失败后仍长期停在旧行。终端辅助脚本对缺 `pty_pane_state` 的调用也会打印“窗口已经不在”，而其后有完整 `panel-final.frame`；不将该诊断当作窗口退出证据。 |
+| 未到达 | 未启动同 SID、不发新值的替代 Pi；`dead-original-snapshot` 与清理后的原记录逐字节相同，但这不是替代进程拒用旧记录的证据。未执行选段 `13c,26,28,41` 或 `team-bg-stop.sh`，无本轮 S4 改坏/恢复、59/100/120 列、§26/§41 或停止作业回执。 |
+
+CRITICAL 1：请 PM 将 F 的取证问题交回 `dev`。`data.ts` 自实施前至候选逐字节相同，现有失败路径按非零退出把该区记为不可用，并没有“失败照用旧值”的规则；`layout.ts:570–576` 为不可用代理区画 `—`。同次回放应为 F 单独确认代理区的实际采用过程，区别于随后恢复的成功回复；可在现有测试转发器隔离后续返回并保存确切采用的目标区画面，或按工件用现有数据检查做失败对照。若仍失败，先查明失败结果是否被采用，不放宽为看见任意 `—`、不改产品刷新节奏、不将末帧当中间帧。沿用已过的重载及 A/B 判断；完整 2.4、合并版及归档条件未满足。首败即停，未重试、不合并或重启 Pulse。
+
+第四轮本席账本扫描：在含第四轮报告的本席树执行原 `ledger-ban.sh` 命令，`scope=published files=3292 hits=0 names=ok user=resolved`，退出 0，09:20:32 UTC；原件 `ledger-seat.stdout`、`ledger-seat.stderr`、`ledger-seat.tsv`。
