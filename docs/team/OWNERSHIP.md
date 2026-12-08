@@ -12,6 +12,7 @@
 | `docs/team/reports/V215-verify.md`；原生工具 `docs/team/reviews/P524.md`、`docs/team/reviews/P524-verify.log` | agent:verify（仅 V215） | 固定候选，独立验收两处现有场景；不得修改候选或活动状态 |
 | `docs/team/reports/P525-dev3.md`、`docs/team/reviews/P525.md` | PM（P525 已接受） | 固定只读调查 |
 | `openspec/changes/pulse-agent-work-status/**`、`docs/team/reports/P526-dev3.md` | agent:dev3（仅 P526） | 用户选择真实忙闲，只写方案，不改规格正文或产品 |
+| `docs/team/reports/V216-dev-bob.md` | agent:dev-bob（仅 V216） | 固定方案的独立审阅；只写本人报告，不执行产品 |
 | `docs/team/reports/V212-verify.md`、`docs/team/reviews/P520.md` 与 `docs/team/reviews/P520-verify.log` | PM（V212 已接受） | 候选实测和合并版定点核对已接受；三份原生记录分别保留，收回临时写权 |
 | `skills/teamsmith/scripts/lib/cmd-status.sh`、`skills/teamsmith/tests/pulse-nudge-key.sh`、`docs/team/reports/P520-dev3.md` | 默认归属（P520 已完成） | `6fd46814` 已合入、只变更摘要的任务板与原验收断言；收回临时写权 |
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |
