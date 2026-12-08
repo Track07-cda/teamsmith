@@ -475,3 +475,6 @@ V217 第四轮固定 bd0fbc27 /var/tmp/p527-review-8a81044a.DO0vjP。原会话�
 
 ### 2026-12-08T09:32:23Z · from: pm · re: V217
 V217 第五轮固定 0a8b1aef /var/tmp/p527-review-2b6d2c16.Mvzs94，原会话按任务书末节一次补失败画面、同 SID 替代，成功才跑未到选段与停止作业，首败即停。
+
+### 2026-12-08T09:42:39Z · from: pm · re: V217
+V217 第六轮固定 8bdb8255 /var/tmp/p527-review-fd9ca896.heSF1X，原会话按任务书末节一次续验，首败即停；记实际进程和 pane 退出后才释放 A。
