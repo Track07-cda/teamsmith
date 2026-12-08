@@ -6,8 +6,7 @@ deps: P526,V216
 category: analysis
 phase: opsx-explore
 change: -
-specs: panel
-anchor: openspec/specs/panel/spec.md#Frame assembly is asynchronous, cached and never blocks input
+specs: panel#Frame assembly is asynchronous, cached and never blocks input
 branch: task/P528-pulse-agent-list-live-read-explore
 ---
 
