@@ -114,3 +114,19 @@ all_rc=0
 ```
 
 全库常规校验有 223 行 warning，未跑全库 strict。本人工作树复跑首轮同一账本隐私扫描：`scope=published files=3279 hits=0 names=ok user=resolved`，退出 0。未启动 Pi、Pulse、模型、tmux、容器或产品测试，未读实际会话文件，未修改固定检出。
+
+## 三轮 · 2026-12-08 · ACCEPT（仅方案）
+
+**R3 最后一项通过。** `design.md` §4 删除 `B/I/O` 等极窄缩写：图标和短词一起放不下时，先移掉图标及相邻空格，保留完整的 `Busy / Idle / Open` 及对应中文；连短词也放不下才沿用原来的超窄布局。按二轮 27 列的对照，状态格剩 5 列时仍保得住 4 列的英文短词；修订没有降低任务编号、退出或死因的可见优先级。
+
+```text
+$ git -C /var/tmp/p526-review-db63a223.aR3AWn status --short --branch
+## HEAD (no branch)
+$ git -C /var/tmp/p526-review-db63a223.aR3AWn rev-parse HEAD
+db63a2233568b0691338813f5d5c0d96e98f8d00
+$ git -C /var/tmp/p526-review-db63a223.aR3AWn diff 08b49947..HEAD
+diff --git a/openspec/changes/pulse-agent-work-status/design.md b/openspec/changes/pulse-agent-work-status/design.md
+@@ -121,11 +121,13 @@
+```
+
+差异只有上述一段，规格正文、任务清单及 R1/R2/R4/R5 未改。沿用二轮结构校验，不重跑校验或产品、真实验证；本结论不等于实施授权。
