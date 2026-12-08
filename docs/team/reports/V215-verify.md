@@ -94,4 +94,24 @@ rc=0
 
 ## Decisions and next step
 
-**BLOCKED:** P524 作者修正纯中文样本中未改变的待复验报告预期；PM 再指定新固定候选和定点复验范围。首次比较脚本错误由本席位承担，若需再执行，按含 `Source:` 的完整原行比对；本轮仅核原件，不绕过失败重新运行。无推送、合并、重启或归档。
+**BLOCKED（首轮）:** P524 作者修正纯中文样本中未改变的待复验报告预期；PM 再指定新固定候选和定点复验范围。首次比较脚本错误由本席位承担，若需再执行，按含 `Source:` 的完整原行比对；首轮仅核原件，不绕过失败重新运行。无推送、合并、重启或归档。
+
+## 第二轮 · 修正版预期与原始输出一致
+
+**只读核对 PASS。** PM 指定的修正版 `f1aa57611ef55fb41e261ea44048f073adef9d8b` 仅修正现有测试的一行预期；未改产品。两个固定检出均无跟踪、未跟踪或忽略文件差异。Git 树共 4,148 个文件，只 `skills/teamsmith/tests/pulse-nudge-key.sh` 和 `docs/team/reports/P524-dev.md` 不同；其余 288 个 `skills/teamsmith/` 路径还在两份检出逐字节核过。对测试文件排除第 498 行后逐行相同，输入、后续 P913/P915 断言及所有其余测试保持不变。
+
+第二轮不是产品重跑。脚本从第 498 行读取实际候选的 `pk_observer_pending chinese …` 参数，与首轮原始 `chinese.json` 的全部字段和 `chinese.digest` 的完整正文逐项相等：`inbox=4 reports=2 todo=1 wip=0 review=0 blocked=1 stopped=0 meetings=0 total=8`，两处都显示 `未读通知 4 · 待复验 2 · todo 1 · blocked 1 · 需 PM 处理`。原摘要建议派 P913、不报 P915；同一看板校验值和读前读后看板、通知、状态的文件摘要、修改时间及路径清单相同。
+
+```text
+$ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
+    TEAM_GATES='bash /var/tmp/v215-r2.4dmd1e/read-only.sh' bash skills/teamsmith/scripts/team review P524 \
+    --dir /var/tmp/p524-review-f1aa5761.Y36rCl --branch f1aa57611ef55fb41e261ea44048f073adef9d8b
+✓ review checkout: … @ f1aa57611（…，干净）
+✓ 门禁输出：docs/team/reviews/P524-verify.log（PASS，0s）
+✓ 复验记录：docs/team/reviews/P524.md（PASS）
+rc=0（只读脚本 rc=0；用时 0.42s）
+```
+
+`/var/tmp/v215-r2.4dmd1e/` 保留 `correction.diff`、`check.{stdout,stderr,result}`、`review.{stdout,stderr,result}` 和两份原生记录副本。`check.stdout` 记录首轮本地原件与 `.pi/team/state/evidence/P524/round1/V215-raw.tar.gz` 中 24 份同名文件逐字节一致，包括首轮正式 `FAIL`、带 ID 的 `id-readback-final.stdout`、P914 实际生成的单条提醒及 §11b 的 `watch-quiet.log`、`watch-nudge.log`、`watch2.log` 和退出值，来源均未改。首轮 `83/3` 与 §11b `62/0` 保留，不把这两轮合称为修正版产品行为全绿或 `86/0`。
+
+首轮唯一需作者处理的预期已纠正；交 PM 评估两轮证据。本轮未执行产品、旧 CLI、终端、任何行为测试，未验证合并提交、未合并或推送。最终分支账本扫描仍为 `files=3278 hits=0 names=ok user=resolved`，`rc=0`。
