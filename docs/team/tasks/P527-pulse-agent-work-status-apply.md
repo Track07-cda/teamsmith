@@ -21,7 +21,7 @@ branch: task/P527-pulse-agent-work-status-apply
 - 按工件 1.3 用本仓 `bash skills/teamsmith/scripts/panel/build.sh` 重建实际提交的 bundle；用既定依赖和 panel 既有类型检查；记录精确命令、退出值。不得修改依赖版本或安装全局包。
 - 按 2.1/2.2 替换受影响的现有断言、保留原覆盖，故意改坏一处只能在私有副本。有授权的实测仅 `TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --select 13c,26,28,41 </dev/null`（含原前置）和一次 `bash skills/teamsmith/tests/team-bg-stop.sh`，同一时间只跑一个；经现有锁与后台作业收割，保留完整输出在 `/var/tmp`。若失败先报告实际失败点及原件，不擅自反复跑、加范围或改先前已经通过的无关断言。
 - 2.3 只把 `--select=work-status` 接入原测试入口。原有提醒或恢复套件用原选择和默认选择执行时，不能选进新用例或改变既有汇总。实际真 Pi 回放 2.4 留给另一席在固定独立检出只执行一次；所有计划之内的进程终止、分支标记和状态写入仅在私有运行环境，不碰实际团队，不访问外部模型。按现有仓库发布政策的真实本地 PM 检查若涉及发布，另在发布前记录，不能用发布或别的项目试代替。
-- 用锁定工具执行单变更严格校验 `openspec validate pulse-agent-work-status --type change --strict --no-interactive`、`bash skills/teamsmith/tests/spec-refs.sh --check`、`git diff --check` 和本仓账本隐私检查。不跑全库严格或完整产品套件。只勾自己完成且有证据的条目，不抢勾验证、合并或发布。不改看板、不重启当前 Pulse/PM、不动 CRM 或其他项目、不推送。
+- 用锁定工具执行单变更严格校验 `openspec validate pulse-agent-work-status --type change --strict --no-interactive`、`bash skills/teamsmith/tests/spec-refs.sh --check`、`git diff --check` 和本仓账本隐私检查。不跑全库严格或完整产品套件。只勾自己完成且有证据的条目，不抢勾验证、合并或发布。不改看板、不重启当前 Pulse/PM、不访问或改动其他项目、不推送。
 
 报告 `docs/team/reports/P527-dev.md`：先答交付范围、行为、限制及缺口；附完整记录路径、使用的 Pi 版本、选段/跳过的边界、正反证据、候选提交、分支状态。可验证的步骤分别本地提交（P527 与 `Agent: dev`）。若无法在约定边界内完成，不改其它人的文件，明示 BLOCKED 待 PM 处置。
 
