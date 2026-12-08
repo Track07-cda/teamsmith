@@ -390,7 +390,17 @@ pk_mode_migration() (
 )
 
 pk_observer_state() {
-  ( cd "$S" && find . -type f -printf '%P %T@\n' | sort && find . -type f -exec sha256sum {} + | sort )
+  ( cd "$R" && find docs/team .pi/team -printf '%y %p %T@\n' | LC_ALL=C sort &&
+    find docs/team .pi/team -type f -exec sha256sum {} + | LC_ALL=C sort )
+}
+pk_observer_unchanged() {
+  local tag="$1"
+  pk_observer_state > "$O/$tag.after" || return 1
+  if diff -u "$O/$tag.before" "$O/$tag.after"; then
+    ok "$tag: reads leave board, notices and state unchanged"
+  else
+    bad "$tag: observer changed the fixture"
+  fi
 }
 pk_json() {
   python3 - "$1" "$2" <<'PY'
@@ -400,10 +410,27 @@ p = obj.get('panel', obj)
 sys.exit(not eval(sys.argv[2]))
 PY
 }
+pk_observer_pending() { # <tag> <board flag> <cached|direct> <inbox> <todo> <blocked> <total> <text> [reports]
+  local tag="$1" pending="$2" path="$3" inbox="$4" todo="$5" blocked="$6" total="$7" expected="$8" reports="${9:-0}"
+  local -a scan=()
+  if [ "$path" = direct ]; then scan=(TEAM_SCAN_CACHE=0); fi
+  pk_observer_state > "$O/$tag.before" || return 1
+  run "$O/$tag.digest" pk_in "$R" env "TEAM_PULSE_PENDING_BOARD=$pending" "${scan[@]}" bash "$SKILL_DIR/scripts/team" digest &&
+    run "$O/$tag.json" pk_in "$R" env "TEAM_PULSE_PENDING_BOARD=$pending" "${scan[@]}" bash "$SKILL_DIR/scripts/team" __panel-data --block pending || return 1
+  pk_observer_unchanged "$tag" || return 1
+  eq "$tag: digest pending text ($path, board=$pending, rc=0)" "$(grep -F '待办计数' "$O/$tag.digest")" \
+    "  待办计数         ${expected:-0}"
+  if pk_json "$O/$tag.json" "tuple(p[k] for k in ('inbox', 'reports', 'todo', 'wip', 'review', 'blocked', 'stopped', 'meetings', 'total')) == ($inbox, $reports, $todo, 0, 0, $blocked, 0, 0, $total) and p['text'] == '$expected'"; then
+    ok "$tag: panel pending counts and text ($path, board=$pending, rc=0)"
+  else
+    bad "$tag: unexpected panel pending fields: $O/$tag.json"
+  fi
+}
 pk_mode_observers() {
   printf '\n== observers: current counts, original mail, partial source failure ==\n'
   pk_cli_init "$TMP/observers" || { bad 'observer CLI setup failed'; return 1; }
-  local i back before after
+  local i back board="$R/docs/team/BOARD.md" path tag before_nudges before_diagnostics
+  local p914='| P914 | todo | dev | task/P914-observer | P912 | Other action |'
   for i in $(seq 1 40); do
     printf '2026-01-01T00:00:%02dZ RAM 可用 %sMB ｜ 磁盘 swap 空闲 31306MB，zram 用 50%%/物理 6145MB ｜ 估算可再加 5 个 agent\n' "$i" "$((4000 + i))" >> "$S/capacity.log"
   done
@@ -433,6 +460,7 @@ pk_mode_observers() {
   eq 'missing job proof spends no assignment attempt' "$(lines "$S/nudges.log")" 0
   rm -- "$S/bg" || return 1
   run "$O/tick-action.log" pk_ready_cli watch --once || return 1
+  has 'first tick creates the ordinary notice' '[pulse] New work for the PM' "$O/tick-action.log"
   has 'first tick names the action instead of original mail' 'P913: Prerequisites are complete' "$O/tick-action.log"
   not_has 'ordinary payload does not include original mail' 'Original observer mail' "$O/tick-action.log"
   back="$(< "$S/watchdog.nudge")"
@@ -440,12 +468,11 @@ pk_mode_observers() {
   run "$O/tick-count.log" pk_ready_cli watch --once || return 1
   eq '4 unread lines do not create another action attempt' "$(lines "$S/nudges.log")" 1
   eq 'count-only tick does not change reminder bytes' "$(< "$S/watchdog.nudge")" "$back"
-  before="$(pk_observer_state)"
+  pk_observer_state > "$O/original-observers.before" || return 1
   run "$O/digest.log" pk_ready_cli digest && run "$O/detail.log" pk_cli status P913 &&
     run "$O/pending.json" pk_cli __panel-data --block pending && run "$O/monitor.json" pk_cli monitor --json --no-activity &&
     run "$O/monitor.txt" pk_cli monitor --print --no-activity || return 1
-  after="$(pk_observer_state)"
-  eq 'all observer reads preserve state bytes and mtimes' "$after" "$before"
+  pk_observer_unchanged original-observers || return 1
   has 'digest still lists the already attempted actionable task' 'P913: Prerequisites are complete' "$O/digest.log"
   # The existing inbox preview is three lines: verify separation against the original source as well.
   has 'digest shows unread originals in the notification section' 'Fourth line' "$O/digest.log"
@@ -453,39 +480,138 @@ pk_mode_observers() {
   if pk_json "$O/pending.json" 'p["inbox"] == p["total"] == 4 and "未读通知 4" in p["text"]' &&
      pk_json "$O/monitor.json" 'p["pending"]["inbox"] == p["pending"]["total"] == 4'; then ok 'observers expose the current four counts'; else bad 'pending counts are not fresh'; fi
   has 'print also shows four unread' '未读通知 4' "$O/monitor.txt"
-  run "$O/ack.log" pk_cli inbox --ack && run "$O/zero.log" pk_ready_cli digest || return 1
+
+  # Keep the dropped report IDs so the existing report readers still exclude them.
+  pk_brief P912 dev - - - - || return 1
+  cat > "$board" <<'EOF' || return 1
+| 编号 | 状态 | Agent | 分支 | 依赖 | 任务
+| --- | --- | --- | --- | --- | --- |
+| P910 | dropped | dev | - | - | Observer P910 |
+| P911 | dropped | dev | - | - | Observer P911 |
+| P912 | blocked | dev | - | - | Observer blocked |
+| P913 | todo | dev | - | - | Observer action |
+
+| Record | Phase | Owner | Ref | Notes | Item |
+| --- | --- | --- | --- | --- | --- |
+| P915 | todo | verify | - | - | Unrelated record |
+EOF
+  pk_observer_pending chinese 1 cached 4 1 1 8 '未读通知 4 · 待复验 2 · todo 1 · blocked 1 · 需 PM 处理' 2 || return 1
+  has 'reordered Chinese heading still permits P913 assignment' '- P913: Prerequisites are complete. Assign the task.' "$O/chinese.digest"
+  not_has 'reordered Chinese heading excludes P915 from current actions' 'P915:' "$O/chinese.digest"
+
+  # Restore the trailing pipe for the shared old/new input and legacy [5] reader.
+  sed -i '1s/编号/ID/;1s/$/ |/' "$board" || return 1
+  for path in cached direct; do
+    tag="id-$path-on"
+    pk_observer_pending "$tag" 1 "$path" 4 1 1 6 '未读通知 4 · todo 1 · blocked 1 · 需 PM 处理' || return 1
+    has "$tag: real todo is assignable" '- P913: Prerequisites are complete. Assign the task.' "$O/$tag.digest"
+    not_has "$tag: external row supplies no action or diagnostic" 'P915:' "$O/$tag.digest"
+    tag="id-$path-off"
+    pk_observer_pending "$tag" 0 "$path" 4 0 1 5 '未读通知 4 · blocked 1 · 需 PM 处理' || return 1
+    not_has "$tag: disabled todo is not assignable" 'P913: Prerequisites are complete' "$O/$tag.digest"
+    not_has "$tag: external row supplies no action or diagnostic" 'P915:' "$O/$tag.digest"
+  done
+  sed -i 's/^| P912 | blocked /| P912 | dropped /' "$board" || return 1
+  run "$O/ack.log" pk_cli inbox --ack && pk_observer_state > "$O/acknowledged.before" &&
+    run "$O/zero.log" pk_ready_cli digest || return 1
+  pk_observer_unchanged acknowledged || return 1
   eq 'after acknowledging mail, one todo contributes to the count' "$(grep -F '待办计数' "$O/zero.log")" '  待办计数         todo 1'
   has 'digest still lists P913 separately from the count' '- P913: Prerequisites are complete. Assign the task.' "$O/zero.log"
+  not_has 'after acknowledging mail, the external row is still not a task' 'P915:' "$O/zero.log"
   not_has 'the count line does not predict ordinary notices' 'pulse 不会打扰 PM' "$O/zero.log"
 
   # Make just the previously-read brief source unavailable. The same loader,
   # project, board and PM still work; a second brief proves an unrelated action.
   mv "$R/docs/team/tasks/P913-fixture.md" "$O/P913-original.md" || return 1
   mkdir "$R/docs/team/tasks/P913-fixture.md" || return 1
-  pk_brief P914 dev - - - - || return 1
-  run "$O/add-second.log" pk_cli board add P914 'Other action' dev - || return 1
-  run "$O/digest-failed-source.log" pk_ready_cli digest && run "$O/tick-failed-source.log" pk_ready_cli watch --once || return 1
+  pk_brief P914 dev - - task/P914-observer P912 || return 1
+  cat > "$board" <<EOF || return 1
+| Record | Phase | Owner | Ref | Notes | Item |
+| --- | --- | --- | --- | --- | --- |
+| P914 | blocked | verify | other-branch | P915 | External same-ID row |
+| P915 | todo | verify | - | - | Unrelated record |
+
+| ID | 状态 | Agent | 分支 | 依赖 | 任务 |
+| --- | --- | --- | --- | --- | --- |
+| P910 | dropped | dev | - | - | Observer P910 |
+| P911 | dropped | dev | - | - | Observer P911 |
+| P912 | closed | dev | - | - | Observer blocked |
+| P913 | todo | dev | - | - | Observer action |
+$p914
+EOF
+  cp "$board" "$O/board-single.md" && pk_observer_state > "$O/single-task.before" &&
+    run "$O/digest-failed-source.log" pk_ready_cli digest || return 1
+  pk_observer_unchanged single-task || return 1
+  eq 'reports and external rows do not inflate true todo counts' "$(grep -F '待办计数' "$O/digest-failed-source.log")" '  待办计数         todo 2'
+  has 'same-ID external row cannot hide the real P914 assignment' '- P914: Prerequisites are complete. Assign the task.' "$O/digest-failed-source.log"
+  awk -v row="$p914" '{ print; if ($0 == row) print }' "$O/board-single.md" > "$board" || return 1
+  pk_observer_state > "$O/duplicate-task.before" && run "$O/digest-duplicate-task.log" pk_ready_cli digest || return 1
+  pk_observer_unchanged duplicate-task || return 1
+  eq 'two rows inside the task table both count' "$(grep -F '待办计数' "$O/digest-duplicate-task.log")" '  待办计数         todo 3'
+  has 'in-table duplicate keeps its diagnostic' 'P914: More than one task row' "$O/digest-duplicate-task.log"
+  not_has 'in-table duplicate cannot be assigned' 'P914: Prerequisites are complete' "$O/digest-duplicate-task.log"
+
+  cp "$O/board-single.md" "$board" || return 1
+  before_nudges="$(lines "$S/nudges.log")"; before_diagnostics="$(lines "$S/watchdog.log")"
+  run "$O/tick-failed-source.log" pk_ready_cli watch --once || return 1
+  tail -n "+$((before_nudges + 1))" "$S/nudges.log" > "$O/p914-nudge.log" &&
+    tail -n "+$((before_diagnostics + 1))" "$S/watchdog.log" > "$O/p914-watchdog.log" || return 1
   has 'source diagnostic from live digest reader' 'P913: Cannot identify one readable task brief' "$O/digest-failed-source.log"
-  has 'source diagnostic from live patrol reader' 'P913: Cannot identify one readable task brief' "$S/watchdog.log"
-  has 'different source still yields a new action' 'P914: Prerequisites are complete' "$O/tick-failed-source.log"
+  has 'source diagnostic from this patrol tick' 'P913: Cannot identify one readable task brief' "$O/p914-watchdog.log"
+  for i in digest-failed-source p914-watchdog; do
+    not_has "$i: unrelated row supplies no diagnostic" 'P915:' "$O/$i.log"
+    eq "$i: same-ID external row supplies no duplicate or field diagnostic" \
+      "$(awk '/P914:/ && !/P914: Prerequisites are complete[.] Assign the task[.]/ { print }' "$O/$i.log")" ''
+  done
+  eq 'this tick records exactly one new ordinary attempt' "$(lines "$O/p914-nudge.log")" 1
+  has 'that record names only P914 and its source' '[pulse] New work for the PM | - P914: Prerequisites are complete. Assign the task. Source: team status P914. | Details: team digest' "$O/p914-nudge.log"
+  has 'patrol emits the ordinary notice body' '[pulse] New work for the PM' "$O/tick-failed-source.log"
+  eq 'the notice body names only P914' "$(awk '/^\[pulse\] New work for the PM$/ { notice=1; next } /^Details:/ { notice=0 } notice { print }' "$O/tick-failed-source.log")" \
+    '- P914: Prerequisites are complete. Assign the task. Source: team status P914.'
   rmdir "$R/docs/team/tasks/P913-fixture.md" && mv "$O/P913-original.md" "$R/docs/team/tasks/P913-fixture.md" || return 1
   run "$O/tick-recovered-source.log" pk_ready_cli watch --once || return 1
   eq 'recovered source does not replay old attempt' "$(lines "$S/nudges.log")" 2
-  run "$O/drop-action.log" pk_cli board set P913 dropped || return 1
+  sed -i 's/^| P913 | todo /| P913 | dropped /' "$board" || return 1
   # Keep the earlier nonempty-queue checks, then read with no queue at all.
   mv -T -- "$S/outbox" "$O/outbox-before-withdrawn" || return 1
   if [ -e "$S/outbox" ] || [ -L "$S/outbox" ]; then
     bad 'withdrawal digest requires the fixture outbox to be absent'; return 1
   fi
-  run "$O/digest-withdrawn.log" pk_ready_cli digest || return 1
+  pk_observer_state > "$O/withdrawn.before" && run "$O/digest-withdrawn.log" pk_ready_cli digest || return 1
+  pk_observer_unchanged withdrawn || return 1
   eq 'withdrawal has no read failure or assignment; the board counts and lists only P914' "$(awk '
     /P913: (Cannot identify|Prerequisites are complete)/ { print; next }
     /^\[5\] 任务板$/ { board=1; next }
     /^\[/ { board=0 }
     board && NF { print }' "$O/digest-withdrawn.log")" \
-    "$(printf '%s\n' '  todo=1 wip=0 review=0 blocked=0 done=0' "  $(grep -F '| P914 |' "$R/docs/team/BOARD.md")")"
+    "$(printf '%s\n' '  todo=1 wip=0 review=0 blocked=0 done=0' "  $p914")"
+
+  cp "$board" "$O/board-withdrawn.md" || return 1
+  # Without their dropped rows, P910/P911 still have briefs and reports. The old
+  # report reader counts both again; only the four board counts must be zero here.
+  cat > "$board" <<'EOF' || return 1
+| ID | Task | Owner | Ref | Notes | Phase |
+| --- | --- | --- | --- | --- | --- |
+
+| ID | Item | Owner | Ref | Notes | Status |
+| --- | --- | --- | --- | --- | --- |
+| P915 | Unrelated record | verify | - | - | todo |
+EOF
+  pk_observer_pending split-header 1 cached 0 0 0 2 '待复验 2' 2 || return 1
+  has 'split headings cannot establish a task table' 'Cannot read task rows' "$O/split-header.digest"
+  printf '| ID | 任务 | Agent | Branch | Deps | Status |\n| --- | --- | --- | --- | --- | --- |\n' > "$board" || return 1
+  pk_observer_pending empty-table 1 cached 0 0 0 2 '待复验 2' 2 || return 1
+  rm -- "$board" || return 1
+  pk_observer_pending missing-board 1 cached 0 0 0 2 '待复验 2' 2 || return 1
+  for i in split-header empty-table missing-board; do
+    not_has "$i: no task can be assigned" 'Assign the task.' "$O/$i.digest"
+  done
+  for i in empty-table missing-board; do
+    not_has "$i: not reported as an unreadable source" 'Cannot read task rows' "$O/$i.digest"
+  done
+  cp "$O/board-withdrawn.md" "$board" || return 1
   if [ ! -e "$S/outbox" ] && [ ! -L "$S/outbox" ]; then
-    ok 'withdrawal digest leaves the outbox absent'; else bad 'withdrawal digest created the outbox'; fi
+    ok 'withdrawal and source observers leave the outbox absent'; else bad 'observer created the absent outbox'; fi
   run "$O/standby-on.log" pk_cli standby on --reason 'waiting for the user' && run "$O/standby.json" pk_cli monitor --json --no-activity || return 1
   if pk_json "$O/standby.json" 'p["standby"]["on"] is True and p["standby"]["reason"] == "waiting for the user"'; then ok 'band reflects original Standby reason'; else bad 'Standby flag or reason missing'; fi
   run "$O/standby-off.log" pk_cli standby off

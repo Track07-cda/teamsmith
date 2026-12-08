@@ -162,25 +162,28 @@ team_pulse_phase_ready() {
 
 team_pulse_actions() {
   local board="$TEAM_DOCS_ABS/BOARD.md" id st brief fields bid owner phase change branch deps bdeps dep seat
-  local agentcol branchcol depscol row pending nonce pid status wt configured assigned_branch
+  local view agentcol branchcol depscol row pending nonce pid status wt configured assigned_branch
   local pulse_ids='' pulse_jobs_ok=1 pulse_launch_iso='' pulse_deaths_read=0
-  local -A pulse_state=() pulse_duplicate=() pulse_author=() pulse_phase=() pulse_change=() pulse_branch=() pulse_subjects=() \
+  local -A pulse_row=() pulse_state=() pulse_duplicate=() pulse_author=() pulse_phase=() pulse_change=() pulse_branch=() pulse_subjects=() \
     pulse_brief_deps=() pulse_brief_branch=() pulse_brief_path=() pulse_block=() pulse_live=() pulse_worktree=() pulse_seat=() \
     pulse_assigned=() pulse_assigned_count=() pulse_spawn=() pulse_nonce=() pulse_exit=() pulse_exit_source=() \
     pulse_launch_time=() pulse_launch_branch=() pulse_job_unknown=() pulse_job_actions=() pulse_pending=() pulse_death_source=()
-  if [ ! -e "$board" ] && [ ! -L "$board" ]; then return 0; fi
-  _team_board_cache_load
-  if [ "$_TEAM_BOARD_BROKEN" = 1 ] || [ "$_TEAM_BOARD_EXISTS" != 1 ] || [ -z "$_TEAM_BOARD_COLS" ]; then
+  if ! view="$(_team_board_task_view)"; then
     team_pulse_fact D - '' "Cannot read task rows: $board"; return 0
   fi
-  read -r _ _ agentcol branchcol depscol _ <<< "$_TEAM_BOARD_COLS"
-  while IFS= read -r id; do
-    team_task_token_ok "$id" || continue
-    st="${_TEAM_BOARD_STATUS[$id]:-}"
-    case "$st" in todo|wip|review|blocked|done|closed|dropped) ;; *) continue ;; esac
-    if [ -n "${pulse_state[$id]+x}" ]; then pulse_duplicate[$id]=1; continue; fi
-    pulse_state[$id]="$st"; pulse_ids+=" $id"
-  done <<< "$_TEAM_BOARD_IDS_OUT"
+  [ -n "$view" ] || return 0  # Missing board.
+  {
+    read -r _  # Pending counts; actions use the ordered physical rows below.
+    if ! read -r _ _ agentcol branchcol depscol _; then
+      team_pulse_fact D - '' "Cannot read task rows: $board"; return 0
+    fi
+    while IFS=$'\x1f' read -r id st row; do
+      team_task_token_ok "$id" || continue
+      case "$st" in todo|wip|review|blocked|done|closed|dropped) ;; *) continue ;; esac
+      if [ -n "${pulse_state[$id]+x}" ]; then pulse_duplicate[$id]=1; continue; fi
+      pulse_state[$id]="$st"; pulse_row[$id]="$row"; pulse_ids+=" $id"
+    done
+  } <<< "$view"
 
   for id in $pulse_ids; do
     st="${pulse_state[$id]}"
@@ -199,7 +202,7 @@ team_pulse_actions() {
     IFS=$'\x1f' read -r bid owner phase change branch deps <<< "$fields"
     phase="${phase#opsx-}"
     [ "$st" != done ] || [ "$phase" = verify ] || continue
-    row="${_TEAM_BOARD_ROW[$id]}"
+    row="${pulse_row[$id]}"
     if [ "$agentcol" != 0 ]; then
       seat="$(team_board_field "$row" agent "$agentcol")"
       case "$seat" in ''|-|—) ;; *)
@@ -324,7 +327,7 @@ team_pulse_actions() {
        [ -z "$report" ] && { [ -z "$tip" ] || [ "$report_known" = 1 ]; }; then
       bdeps="${pulse_brief_deps[$id]}"
       if [ "$depscol" != 0 ]; then
-        deps="$(team_board_field "${_TEAM_BOARD_ROW[$id]}" deps "$depscol")"
+        deps="$(team_board_field "${pulse_row[$id]}" deps "$depscol")"
         if [ "$(team_pulse_deps "$bdeps")" != "$(team_pulse_deps "$deps")" ]; then
           team_pulse_fact D "$id" '' "$id: Prerequisites disagree. Source: $source."; continue
         fi

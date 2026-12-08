@@ -7028,26 +7028,53 @@ elif [ "$HAVE_TMUX" = "1" ]; then
   $TEAM up >"$TMP/up2.log" 2>&1
   assert_match "$TMP/up2.log" "PM 在运行|视为存活" "up 不会重复启动已跑的 PM"
 
-  # 2) 没待办：不叫醒、不启动（不要求 PM 一直运行）
-  $TEAM inbox --ack >/dev/null 2>&1
-  $TEAM pulse status >"$TMP/wd-idle.log" 2>&1
-  assert_match "$TMP/wd-idle.log" "待办 *无" "尚无待办：watchdog 不会打扰"
+  # 2) 只有表外记录：不算待办、不启动。②、③ 共用这个已确认的私有项目和 socket。
+  $TEAM paths >"$TMP/p519-11b-paths.json" || { bad "11b ②/③ cannot resolve fixture paths"; exit 1; }
+  grep -Fq -- "\"main_root\": \"$REPO\"" "$TMP/p519-11b-paths.json" &&
+    grep -Fq -- "\"session\": \"$SESSION\"" "$TMP/p519-11b-paths.json" &&
+    [ "$(tmux display-message -p -t "$SESSION:$PMW" '#{socket_path}')" = "${SMOKE_TMUX_SOCK:-none}" ] ||
+    { bad "11b ②/③ project or private socket mismatch"; exit 1; }
+  cp "$REPO/docs/team/BOARD.md" "$TMP/p519-11b-board.before" || { bad "11b ② cannot save fixture board"; exit 1; }
+  # In the full suite, earlier sections leave reports whose done rows suppress them.
+  # Keep those reports out of this empty-board sample, then restore them for §11b ③ onward.
+  QUIET_REPORTS=()
+  for report in "$REPO/docs/team/reports/"*.md "$REPO/.worktrees/"*/docs/team/reports/*.md; do
+    [ -f "$report" ] || continue
+    mv -- "$report" "$TMP/p524-11b-report-${#QUIET_REPORTS[@]}" || { bad "11b ② cannot save $report"; exit 1; }
+    QUIET_REPORTS+=("$report")
+  done
+  cat > "$REPO/docs/team/BOARD.md" <<'EOF' || { bad "11b ② cannot prepare fixture board"; exit 1; }
+| ID | Task | Agent | Branch | Deps | Status |
+| --- | --- | --- | --- | --- | --- |
+
+| Record | Item | Owner | Ref | Notes | Phase |
+| --- | --- | --- | --- | --- | --- |
+| P524OtherTodo | External record | dev | - | - | todo |
+| P524OtherBlocked | External record | dev | - | - | blocked |
+EOF
+  $TEAM inbox --ack >"$TMP/p524-11b-ack.log" 2>&1 || { bad "11b ② cannot acknowledge fixture inbox"; exit 1; }
   make_pm_idle
+  case "$(pm_state_now)" in idle:*) ;; *) bad "11b ② fixture PM is not idle before the tick"; exit 1 ;; esac
+  QUIET_PANE="$(tmux display-message -p -t "$SESSION:$PMW" '#{pane_id} #{pane_pid}')" && [ -n "$QUIET_PANE" ] ||
+    { bad "11b ② cannot identify the idle fixture pane"; exit 1; }
+  TEAM_PULSE_PENDING_BOARD=1 $TEAM pulse status >"$TMP/wd-idle.log" 2>&1 || bad "11b ② pulse status failed"
+  assert_match "$TMP/wd-idle.log" "待办 *无" "只有表外记录：pulse status 无待办"
   QUIET_BEFORE="$(pm_lines)"
-  $TEAM watch --once >"$TMP/watch-quiet.log" 2>&1 || bad "watch --once 失败"
+  TEAM_PULSE_PENDING_BOARD=1 $TEAM watch --once >"$TMP/watch-quiet.log" 2>&1 || bad "watch --once 失败"
   assert_file "$REPO/.pi/team/state/capacity.log" "写了容量趋势日志"
   assert_file "$REPO/.pi/team/state/watchdog.last" "写了巡检时间戳"
   assert_match "$TMP/watch-quiet.log" "无待办" "明确说了“无待办”"
   assert_not "$TMP/watch-quiet.log" "已拉起" "没待办时不会拉起 PM"
+  assert_not "$TMP/watch-quiet.log" "[pulse] New work for the PM" "表外记录不会产生普通提醒"
   assert_eq "没待办时 PM 没被启动" "$(pm_lines)" "$QUIET_BEFORE"
+  assert_eq "巡检保留同一个空闲 pane 和进程" "$(tmux display-message -p -t "$SESSION:$PMW" '#{pane_id} #{pane_pid}')" "$QUIET_PANE"
+  case "$(pm_state_now)" in idle:*) ok "只有表外记录时 PM 仍在空提示符" ;; *) bad "11b ② fixture PM is no longer idle" ;; esac
+  cp "$TMP/p519-11b-board.before" "$REPO/docs/team/BOARD.md" || { bad "11b ② cannot restore fixture board"; exit 1; }
+  for i in "${!QUIET_REPORTS[@]}"; do
+    mv -- "$TMP/p524-11b-report-$i" "${QUIET_REPORTS[$i]}" || { bad "11b ② cannot restore ${QUIET_REPORTS[$i]}"; exit 1; }
+  done
 
   # 3) Running PM: one ready task with a completed dependency, not unread traffic.
-  $TEAM paths >"$TMP/p519-11b-paths.json" || { bad "11b ③ cannot resolve fixture paths"; exit 1; }
-  grep -Fq -- "\"main_root\": \"$REPO\"" "$TMP/p519-11b-paths.json" &&
-    grep -Fq -- "\"session\": \"$SESSION\"" "$TMP/p519-11b-paths.json" &&
-    [ "$(tmux display-message -p -t "$SESSION:$PMW" '#{socket_path}')" = "${SMOKE_TMUX_SOCK:-none}" ] ||
-    { bad "11b ③ project or private socket mismatch"; exit 1; }
-  cp "$REPO/docs/team/BOARD.md" "$TMP/p519-11b-board.before"
   printf '| ID | Task | Agent | Branch | Deps | Status |\n|---|---|---|---|---|---|\n' > "$REPO/docs/team/BOARD.md"
   {
     $TEAM task P519Base --title 'Completed prerequisite' --agent dev --category routine &&
@@ -7088,6 +7115,8 @@ elif [ "$HAVE_TMUX" = "1" ]; then
   watch_until_restart "$TMP/watch2.log" 3 || true
   assert_match "$TMP/watch2.log" "已拉起" "watchdog 在有待办时把 PM 拉起来"
   assert_has "$REPO/.pi/team/state/watchdog.log" "→ 已拉起" "日志记录拉起动作"
+  assert_has "$TMP/watch2.log" "未读通知" "启动理由保留原未读通知计数"
+  assert_has "$REPO/docs/team/inbox/dev.md" "Recovery count fixture" "恢复后仍保有原未读通知正文"
   assert_has "$REPO/docs/team/inbox/pm.md" "pulse" "给 PM 留了收件箱消息（[pulse] 待办）"
   assert_eq "拉起计数已记录" "$(wc -l < "$REPO/.pi/team/state/pm-restarts.log" | tr -d ' ')" "1"
   if [ "$(pm_lines)" -gt "$DEAD_BEFORE" ]; then ok "PM 参数已写入（$DEAD_BEFORE → $(pm_lines)）"

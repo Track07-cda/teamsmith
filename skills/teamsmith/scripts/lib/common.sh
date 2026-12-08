@@ -124,7 +124,7 @@ team_scan_cache_on() { # 关联数组可用（bash≥4）且没被显式关掉
 
 _TEAM_SCAN_EPOCH=0
 declare -A _TEAM_DIR_ROOTS_MEMO=()      # 进程级：目录 → "wt\tmain"（目录的 git 归属在进程内不变）
-_TEAM_BOARD_EPOCH=-1; _TEAM_BOARD_EXISTS=0; _TEAM_BOARD_BROKEN=0; _TEAM_BOARD_COLS=""; _TEAM_BOARD_IDS_OUT=""; _TEAM_BOARD_COUNTS_OUT=""
+_TEAM_BOARD_EPOCH=-1; _TEAM_BOARD_EXISTS=0; _TEAM_BOARD_BROKEN=0; _TEAM_BOARD_COLS=""; _TEAM_BOARD_IDS_OUT=""
 declare -A _TEAM_BOARD_ROW=(); declare -A _TEAM_BOARD_STATUS=()
 _TEAM_WT_EPOCH=-1; _TEAM_WT_KEYS_NL=""
 declare -A _TEAM_WT_BRANCH=(); declare -A _TEAM_WT_SEEN=()
@@ -180,9 +180,13 @@ _team_board_cache_load() { # 纪元内幂等；无 BOARD → _TEAM_BOARD_EXISTS=
   [ "${_TEAM_BOARD_EPOCH:-}" = "$_TEAM_SCAN_EPOCH" ] && return 0
   _TEAM_BOARD_EPOCH="$_TEAM_SCAN_EPOCH"
   _TEAM_BOARD_ROW=(); _TEAM_BOARD_STATUS=()
-  _TEAM_BOARD_COLS=""; _TEAM_BOARD_IDS_OUT=""; _TEAM_BOARD_COUNTS_OUT="0 0 0 0"; _TEAM_BOARD_EXISTS=0; _TEAM_BOARD_BROKEN=0
+  _TEAM_BOARD_COLS=""; _TEAM_BOARD_IDS_OUT=""; _TEAM_BOARD_EXISTS=0; _TEAM_BOARD_BROKEN=0
+  unset _TEAM_BOARD_TASK_VIEW
   local f="${TEAM_DOCS_ABS:-}/BOARD.md" snapshot
-  { [ -n "${TEAM_DOCS_ABS:-}" ] && { [ -e "$f" ] || [ -L "$f" ]; }; } || return 0
+  if [ -z "${TEAM_DOCS_ABS:-}" ] || { [ ! -e "$f" ] && [ ! -L "$f" ]; }; then
+    _TEAM_BOARD_TASK_VIEW=""  # Missing is distinct from a readable board without a task header.
+    return 0
+  fi
   if [ ! -f "$f" ] || ! snapshot="$(< "$f")"; then
     # 文件在但读不了（27-b 降级夹具）：缓存不冒充读者 —— 标 broken 返回，本纪元所有看板读者
     # 落回直读实现，把旧代码在坏源上的行为（含各自的失败位置与 rc）原样上交。
@@ -192,11 +196,12 @@ _team_board_cache_load() { # 纪元内幂等；无 BOARD → _TEAM_BOARD_EXISTS=
   fi
   _TEAM_BOARD_EXISTS=1
   # Derive every view from the same bytes even if a board writer renames the file.
+  # If the scoped parse fails, only its readers fall back to direct reads.
+  _TEAM_BOARD_TASK_VIEW="$(_team_board_task_view_direct - <<< "$snapshot")" || unset _TEAM_BOARD_TASK_VIEW
   local idcol stcol k v
   _TEAM_BOARD_COLS="$(team_board_cols_direct - <<< "$snapshot")" || { _TEAM_BOARD_BROKEN=1; return 0; }
   read -r idcol _ _ _ _ stcol <<< "${_TEAM_BOARD_COLS:-2 3 4 5 6 7}"
   _TEAM_BOARD_IDS_OUT="$(team_board_ids_direct - "$idcol" <<< "$snapshot")" || { _TEAM_BOARD_BROKEN=1; return 0; }
-  _TEAM_BOARD_COUNTS_OUT="$(team_board_counts_direct - "$stcol" <<< "$snapshot")" || { _TEAM_BOARD_BROKEN=1; return 0; }
   # 行文本里可能含制表符，分隔符用不可能出现在 markdown 里的 \x1f。
   # 原实现对同一个 id 取「第一个」匹配行（exit）：重复 key 只留第一行。
   while IFS=$'\x1f' read -r k v; do
@@ -4682,12 +4687,12 @@ team_reports_ignored() { # 被上面规则排除掉的报告（供 digest 提示
   printf '%s' "$out"
 }
 
-team_board_counts_direct() { # [file|- [status column]] → "todo wip review blocked"
-  local f="${1:-$TEAM_DOCS_ABS/BOARD.md}"
+team_board_counts_direct() { # [file|-] → "todo wip review blocked"
+  local f="${1:-$TEAM_DOCS_ABS/BOARD.md}" view
   [ "$f" = - ] || [ -f "$f" ] || { printf '0 0 0 0\n'; return 0; }
-  awk -F'|' -v sc="${2:-$(team_board_col status)}" 'NF>2 { st=$(sc); gsub(/^[ \t]+|[ \t]+$/, "", st);
-      if (st=="todo") t++; else if (st=="wip") w++; else if (st=="review") r++; else if (st=="blocked") b++ }
-    END { printf "%d %d %d %d\n", t+0, w+0, r+0, b+0 }' "$f"
+  view="$(_team_board_task_view_direct "$f")" || return
+  local counts="${view%%$'\n'*}"
+  printf '%s\n' "${counts:-0 0 0 0}"
 }
 
 # M50：带缓存的公共读口（列布局/ids/计数在纪元内只读一次；输出去自重命名前的直读实现）
@@ -4705,8 +4710,9 @@ team_board_cols() {
 team_board_counts() { # → "todo wip review blocked"
   if team_scan_cache_on; then
     _team_board_cache_load
-    if [ "$_TEAM_BOARD_BROKEN" != "1" ]; then   # 坏源落回直读（M50/27-b）
-      printf '%s\n' "$_TEAM_BOARD_COUNTS_OUT"
+    if [ "${_TEAM_BOARD_TASK_VIEW+x}" ]; then
+      local counts="${_TEAM_BOARD_TASK_VIEW%%$'\n'*}"
+      printf '%s\n' "${counts:-0 0 0 0}"
       return 0
     fi
   fi
@@ -4970,17 +4976,76 @@ team_board_duplicate_line() { # → "BOARD 有重复 ID：M4.3 ×2、M6.3 ×2"�
   printf '%s' "$dups" | awk 'NR>1{printf "、"} {printf "%s", $0} END{printf "\n"}'
 }
 
-# Shared awk source for the opted-in board/label views. The legacy inspection still scans all pipe rows.
-_team_board_label_awk='
-    function label_task(ic, tc, sc,    id, title, st) {
-      if (label_table == 2) return 0
-      if ($0 !~ /^\|/) { if (label_table == 1) label_table = 2; return 0 }
-      id = trim($(ic)); title = trim($(tc)); st = trim($(sc))
-      if ((id == "ID" || id == "编号") && title ~ /^(任务|标题|Title|Task)$/ && st ~ /^(状态|Status)$/) {
-        label_table = label_table == 1 ? 2 : 1
-        return 0
+# The first task table: look for the three headings together, then stop at its end.
+# Legacy label/display callers supply their existing columns; pending locates them on one row.
+_TEAM_BOARD_TASK_AWK='
+    function task_column(s) {
+      if (s == "ID" || s == "编号") return "id"
+      if (s ~ /^(任务|标题|Title|Task)$/) return "task"
+      if (s ~ /^(状态|Status)$/) return "status"
+      if (s ~ /^[Aa]gent$/) return "agent"
+      if (s == "Branch" || s == "分支") return "branch"
+      if (s ~ /^(Deps|Depends|依赖)$/) return "deps"
+      return ""
+    }
+    function task_table_row(ic, tc, sc,    i, name, col, header) {
+      if (task_table == 2) return 0
+      if ($0 !~ /^\|/) { if (task_table == 1) task_table = 2; return 0 }
+      if (ic) {
+        header = task_column(trim($(ic))) == "id" && task_column(trim($(tc))) == "task" && task_column(trim($(sc))) == "status"
+      } else {
+        for (i=2; i<=NF; i++) {
+          name = task_column(trim($i))
+          if (name != "") col[name] = i
+        }
+        header = col["id"] && col["task"] && col["status"]
+        if (header && !task_table) {
+          task_id = col["id"]; task_status = col["status"]
+          task_cols = sprintf("%d %d %d %d %d %d", task_id, col["task"], col["agent"], col["branch"], col["deps"], task_status)
+        }
       }
-      return label_table == 1 && id != "" && id !~ /^[-–—: ]+$/ && st ~ /^(todo|wip|review|done|blocked|dropped)$/
+      if (header) { task_table = task_table == 1 ? 2 : 1; return 0 }
+      return task_table == 1
+    }
+    function task_has_id(id) { return id != "" && id !~ /^[-–—: ]+$/ }'
+
+_team_board_task_view_direct() { # counts, then layout (if recognized), then ID/US/status/US/row
+  local f="${1:-$TEAM_DOCS_ABS/BOARD.md}"
+  if [ "$f" != - ]; then
+    if [ ! -e "$f" ] && [ ! -L "$f" ]; then return 0; fi
+    [ -f "$f" ] || return 1
+  fi
+  awk -F'|' "$_TEAM_BOARD_TASK_AWK"'
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    task_table_row(0,0,0) {
+      id = trim($(task_id)); st = trim($(task_status))
+      if (!task_has_id(id) || id == "ID" || id == "编号") next
+      count[st]++
+      row[++n] = id "\037" st "\037" $0
+    }
+    task_table == 2 { exit }
+    END {
+      printf "%d %d %d %d\n", count["todo"], count["wip"], count["review"], count["blocked"]
+      if (task_cols != "") print task_cols
+      for (i=1; i<=n; i++) print row[i]
+    }' "$f"
+}
+
+_team_board_task_view() {
+  if team_scan_cache_on; then
+    _team_board_cache_load
+    if [ "${_TEAM_BOARD_TASK_VIEW+x}" ]; then
+      printf '%s' "$_TEAM_BOARD_TASK_VIEW"
+      return 0
+    fi
+  fi
+  _team_board_task_view_direct
+}
+
+# The label/display row rules stay separate from pending and current actions.
+_team_board_label_awk="$_TEAM_BOARD_TASK_AWK"'
+    function label_task(ic, tc, sc) {
+      return task_table_row(ic,tc,sc) && task_has_id(trim($(ic))) && trim($(sc)) ~ /^(todo|wip|review|done|blocked|dropped)$/
     }
     function label_json(s,    i, j, ch, out) {
       for (i=1; i<=length(s); i++) {
