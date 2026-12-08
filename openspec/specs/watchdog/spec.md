@@ -625,7 +625,7 @@ Session-side size/activity/death readers SHALL identify the complete current ass
 
 ### Requirement: Ordinary patrol distinguishes running-PM actions from recovery
 
-Each tick SHALL record capacity. For a running PM, only newly actionable PM items from the same current-action read as `team digest` qualify. A notice SHALL group only qualifying items, in plain English, naming each subject, change, next step and source. For a non-running PM, the existing pending-count decision, guarded startup and quota SHALL remain. Standby suppresses ordinary sending and startup; direct delivery, death knocks and scheduled self-Reminders remain separate.
+Each tick SHALL record capacity. For a running PM, only newly actionable PM items from the same current-action read as `team digest` qualify. A notice SHALL group only qualifying items, in plain English, naming each subject, change, next step and source. For a non-running PM, the existing pending-count decision, guarded startup and quota SHALL remain. The board inputs to both decisions SHALL use the task table defined in `board-and-status`. Standby suppresses ordinary sending and startup; direct delivery, death knocks and scheduled self-Reminders remain separate.
 
 #### Scenario: Counts and running-PM actions can disagree in either direction
 
@@ -647,10 +647,16 @@ Each tick SHALL record capacity. For a running PM, only newly actionable PM item
 - **WHEN** `team watch --once` runs
 - **THEN** the draft is unchanged, the ordinary notice is recorded and the existing Outbox holds the single payload naming the action; queued does not mean submitted or accepted
 
+#### Scenario: A running PM does not lose a real action to another table
+
+- **GIVEN** a running PM, board actions enabled, a new assignable task, a real task with no readable brief, and external rows using the assignable task's ID and an unrelated ID
+- **WHEN** ordinary patrol reads the board
+- **THEN** it records the real missing-brief diagnostic and attempts an ordinary notice naming the assignable task, without a diagnostic or notice from the external rows
+
 #### Scenario: Non-running recovery does not use the running-PM action filter
 
-- **GIVEN** a fixture PM that is not running and no old pending signals
-- **WHEN** a tick runs
+- **GIVEN** a fixture PM that is not running and no old pending signals, with an empty task table and only `todo` and `blocked` rows in a separate table
+- **WHEN** a tick runs with board pending counts enabled
 - **THEN** it records capacity but neither submits an ordinary notice nor starts the PM
 - **AND WHEN** a legacy signal appears (unread notification, task report awaiting review, blocked board row, stopped worker with unfinished recorded work, unread peer meeting turn in a nonclosed meeting including an expired one, or board pending work admitted by `TEAM_PULSE_PENDING_BOARD`)
 - **THEN** the existing startup, identity, Standby and quota decision and the original count summary still apply, even if the running-PM action read would find nothing
