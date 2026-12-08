@@ -461,3 +461,6 @@ V210 第三轮：6e8cbe8d3fd2 固定 /var/tmp/p518-review-6e8cbe8d.S3TAJ0。按 
 
 ### 2026-12-02T02:14:27Z · from: pm · re: V214
 P523 修订固定 8e21bfb6 /var/tmp/p523-review-8e21bfb6.wXTs2u。按主检出任务书末节用原会话只复看 R1–R3，保留首轮全库严格结果；不运行产品或终端。
+
+### 2026-12-08T06:18:27Z · from: pm · re: P526
+V216 首轮 NEEDS-CHANGES。按主检出 P526 任务书末节与 pulse-agent-work-status-proposal 审阅记录，仅修 R1–R5；不做产品、真实测试或启动，修完还给原审阅者。
