@@ -520,3 +520,6 @@ P519 合并后实测：首次 digest 正确列 P914，没发消息，但会建�
 
 ### 2026-11-30T12:55:05Z · from: pm · re: P519
 V211 cded0419ba12：队列一直不存在，唯一新增空 state/。每次 digest 都调用 cmd-status.sh 的 team_knock_pointer_failed_count → team_knock_ledger_path → team_state_dir（建目录）。按 main 任务书末节从 86c4fdd1 只改这处读取及本人报告；不改通知写入或队列、不重跑测试。
+
+### 2026-12-08T05:54:59Z · from: pm · re: P524
+P524 候选静态核对发现新读法跳过最后一格（没有尾竖线时）。按主检出任务书末节只修这一处和现有中文样本，不运行行为测试；仍用原会话、原分支。
