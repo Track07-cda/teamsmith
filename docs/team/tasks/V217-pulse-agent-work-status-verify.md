@@ -20,3 +20,9 @@ branch: task/V217-pulse-agent-work-status-verify
 - 先做工件 2.3–2.4 的**一次** `env -u TMUX -u TMUX_PANE TMPDIR=/var/tmp P442_EVIDENCE="$evidence" P442_KEEP=1 bash skills/teamsmith/tests/remind-tool-real.sh --select=work-status`。按 2.4 核完整原件：真实开始、继续、取消至空闲、重载与真实会话切换；工作进程退出时作业仍继续；同 SID 但不发新值的替代进程不借旧读数；真实请求 A 的旧画面被采用、B 明确在退出与按 r 之后读取并采用，旧忙状态消失、作业仍在；待新读数与读取失败的画面按工件区分。只有实际采样的真记录，不用模拟事件或独立 JSON 代替真实画面。记录每个阶段，实际重试不在这轮范围。
 - 然后按 2.1/2.2 各一次：`TEAM_SMOKE_FAST=0 TEAM_SMOKE_KEEP=1 bash skills/teamsmith/tests/smoke.sh --select 13c,26,28,41 </dev/null`（保留 §13c 内部 `bg-harness.log` 的 S4 变异命中、恢复和 §28 的 `p28-snapshots.log` 及相关多个真实快照，不能只截尾巴、不能把前置记成额外授权）；`bash skills/teamsmith/tests/team-bg-stop.sh </dev/null`。§13c 已在同一用例内用私有副本变更结束边界，不另外造一份实现和重跑；原始日志要核确有 S4 修改失效与原行为还原。保留 §41 的实跑无跳过、只读与背景身份对照、§26 无活动列、§28 的 59/100/120 中英文及原列。索引原件若未保留或子脚本未真正执行，明确标未覆盖而非通过。
 - 首个任一行为入口失败即停止，不重试、不扩大，不改输入或产品，不运行剩下行为入口。已通过、首败、未到达三者分别报告；终态不冒称所有实测执行。只写 `docs/team/reports/V217-verify.md`，另有原生 P527 记录；报告给完整身份、命令、退出值和原件路径，附未验证限制、可重放步骤。V217 /`Agent: verify` 本地提交，不推送、不合并、不重启 Pulse；合并版另任务书指令。
+
+## 第二轮 · 启动取证修正后只补未到达的实测
+
+原验证者原会话、模型、分支不变。首轮 `bfcb4617` 的原生 FAIL 与 `39ac775d` 原报告保留，原件校验在 `.pi/team/state/evidence/P527/verify-round1/`。固定修正版 `a7340c481a414dc4e820809eb2e19d7b07494f71`、独立干净检出 `/var/tmp/p527-review-2831b7df.TrA55Z`，原作者报告 `2831b7df`，同样只补任务书去名。对照首轮、候选，只应多出 `remind-tool-real.mjs` 的私有启动取证及作者报告。只读核改动，不重复通过的规格与引用检查；账本扫描可确认已变化的报告/任务说明，没有改名单或扫描。
+
+按本单原顺序从新固定检出只执行一次原生 `team review P527 --dir /var/tmp/p527-review-2831b7df.TrA55Z --branch a7340c481a414dc4e820809eb2e19d7b07494f71`。先一次真实 `work-status` 路径：新 argv 原件是私有 Bash 即将交给 `exec` 的**实际参数**；运行时 PID、进程启动刻度、pane 和真实 SID 都与之相配；原 Pi、同 SID 替代 Pi 都有各自记录，并能分辨发布器加载与否。仍核原定全条真实事件/终端帧 A/B/作业证据；若通过才各执行之前没到的四个选段与停止作业。原真 Pi 的启动段必须连接到同一个新运行，不能拼首轮启动与第二轮画面来冒充连续证据。再遇失败当即停，不改脚本、不重试。保留每步完整 stdout/stderr、rc、真实帧及日志路径；报告明确哪些实测、哪些没到，不补造结果。
