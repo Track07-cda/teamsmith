@@ -115,3 +115,21 @@ rc=0（只读脚本 rc=0；用时 0.42s）
 `/var/tmp/v215-r2.4dmd1e/` 保留 `correction.diff`、`check.{stdout,stderr,result}`、`review.{stdout,stderr,result}` 和两份原生记录副本。`check.stdout` 记录首轮本地原件与 `.pi/team/state/evidence/P524/round1/V215-raw.tar.gz` 中 24 份同名文件逐字节一致，包括首轮正式 `FAIL`、带 ID 的 `id-readback-final.stdout`、P914 实际生成的单条提醒及 §11b 的 `watch-quiet.log`、`watch-nudge.log`、`watch2.log` 和退出值，来源均未改。首轮 `83/3` 与 §11b `62/0` 保留，不把这两轮合称为修正版产品行为全绿或 `86/0`。
 
 首轮唯一需作者处理的预期已纠正；交 PM 评估两轮证据。本轮未执行产品、旧 CLI、终端、任何行为测试，未验证合并提交、未合并或推送。最终分支账本扫描仍为 `files=3278 hits=0 names=ok user=resolved`，`rc=0`。
+
+## 第三轮 · 合并版只读核对通过
+
+**PASS，限文件及既有证据核对。** 固定合并 `ee54f78c0c25f6e94a2cff9355238614447e143c` 与固定候选 `f1aa57611ef55fb41e261ea44048f073adef9d8b` 均为干净检出。相对合并父提交 `0d9d1c89d01b6e7591950f7c3b66227c67798551`，4 个 `skills/teamsmith/` 路径和 `openspec/changes/scope-pending-to-task-table/tasks.md` 是全部非账本差异；这 5 个文件在候选与合并版中 Git 条目及磁盘字节均相同。其余合并变化只有作者报告与 PM 的验证记录。
+
+```text
+$ TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
+    TEAM_GATES='bash /var/tmp/v215-merged.y87fHy/receipt.sh' bash skills/teamsmith/scripts/team review P524 \
+    --dir /var/tmp/p524-merged-ee54f78c --branch ee54f78c0c25f6e94a2cff9355238614447e143c
+✓ review checkout: … @ ee54f78c0（…，干净）
+✓ 门禁输出：docs/team/reviews/P524-verify.log（PASS，0s）
+✓ 复验记录：docs/team/reviews/P524.md（PASS）
+rc=0（只读脚本 rc=0，用时 0.10s）
+```
+
+`.pi/team/state/evidence/P524/{round1,candidate}/SHA256SUMS` 分别 11/11、15/15 校验通过：首轮 `643a5a0a` 原生 FAIL、第二轮 `f1aa5761` 原生只读 PASS 保留。实际行为仍引用首轮 `id-readback-final.stdout`、`p914-nudge.log` 及 §11b 的 `watch-quiet.log`、`watch-nudge.log`、`watch2.log`：带 ID 摘要 `todo 2→1`，真任务 P914 生成一条提醒，只有表外记录时不启动 PM、原未读通知仍能启动。第三轮未重新执行这些行为，未检查或改动正在运行的 Pulse、PM、看板或配置，也未运行静态校验或整套测试。
+
+最终原件在 `/var/tmp/v215-merged.y87fHy/`（`check.*`、`review.*`、两份原生记录副本）；两轮前件保留在原处。交 PM 按已核范围关闭。

@@ -9,7 +9,8 @@
 | `docs/team/reports/V214-dev3.md`、`docs/team/reviews/V214.md` | PM（V214 已接受） | 保留固定方案两轮独立审阅记录 |
 | `openspec/changes/scope-pending-to-task-table/**`（`tasks.md` 的 P524 实施勾选除外）、`docs/team/reports/P523-dev2.md` | PM（P523 方案已接受） | 固定 `8e21bfb614f2`，方案正文只读 |
 | `skills/teamsmith/scripts/lib/{common,pulse-actions}.sh`、`skills/teamsmith/tests/{pulse-nudge-key,smoke}.sh` 原指定段、`openspec/changes/scope-pending-to-task-table/tasks.md`、`docs/team/reports/P524-dev.md` | agent:dev（仅 P524） | 已审待办取行与原验收断言；不写正式规格，与代理状态调查分开 |
-| `docs/team/reports/V215-verify.md`；原生工具 `docs/team/reviews/P524.md`、`docs/team/reviews/P524-verify.log` | agent:verify（仅 V215） | 固定候选，独立验收两处现有场景；不得修改候选或活动状态 |
+| `docs/team/reports/V215-verify.md`；原生工具 `docs/team/reviews/P524.md`、`docs/team/reviews/P524-verify.log` | PM（V215 已接受） | 保留首轮、修正后的核对及合并核对记录 |
+| `openspec/changes/{scope-pending-to-task-table,archive/*-scope-pending-to-task-table}/**`、`openspec/specs/{board-and-status,watchdog}/spec.md` 的两条目标需求、`docs/team/reports/A24-dev2.md` | agent:dev2（仅 A24） | 原生同步已验收的两份文字，不写 panel 或产品 |
 | `docs/team/reports/P525-dev3.md`、`docs/team/reviews/P525.md` | PM（P525 已接受） | 固定只读调查 |
 | `openspec/changes/pulse-agent-work-status/**`、`docs/team/reports/P526-dev3.md` | agent:dev3（仅 P526） | 用户选择真实忙闲，只写方案，不改规格正文或产品 |
 | `docs/team/reports/V216-dev-bob.md` | agent:dev-bob（仅 V216） | 固定方案的独立审阅；只写本人报告，不执行产品 |
