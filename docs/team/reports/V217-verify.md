@@ -1,5 +1,9 @@
 # V217 · Pulse 会话忙闲与后台作业独立验收
 
+**当前结论：第二轮仍未通过。** 启动取证已修好，实测看到 `Session open → Idle → Busy`。首次后台作业已被实际读取为 1，但终端检查在刷新回复返回前就把旧 `Busy` 画面当成新画面，随即中止；作业数能否在新画面显示、退出后如何显示仍未验。第二轮详情见下方，首轮原判保留。
+
+## 第一轮 · `bfcb4617`
+
 **BLOCKED: 首项实测止于测试脚本的启动参数断言，尚未打开 Pulse。** 固定候选的 Pi 1.8.0 已启动，实际会话 ID 正确，扩展写出了初始 `idle`。测试却在 Pi 启动后再从 `/proc/<pid>/cmdline` 取启动参数；当时只读到 `pi` 和空字段，断言失败。这个结果阻止验收，不是已证实的 Pulse 显示缺陷。按任务书首败即停，未重试，未执行选段及停止作业检查；不能据此合并或重启 Pulse。
 
 agent: verify · status: BLOCKED · time: 2026-12-08T08:13:11Z（正式复验结束）
@@ -65,3 +69,24 @@ TMPDIR=/var/tmp bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git re
 ```
 
 `ledger-ban: root=<verify-worktree> scope=published files=3292 hits=0 names=ok user=resolved`；退出 0，08:18:52 UTC，原件 `ledger-seat.stdout`、`ledger-seat.stderr`、`ledger-seat.tsv`。本轮固定候选的 0 命中与历史首轮的 1 命中均保留，互不替代。
+
+## 第二轮 · `a7340c48` · 2026-12-08T08:39:19Z
+
+**BLOCKED: 真 Pi 和 Pulse 已实际运行，作业计数的界面检查在新答复回来前停止。** 这次修复解决了第一轮的启动参数问题；这次失败不能证明产品在成功读取新值后漏显示作业数。需要修正测试等待的画面，而不是借本次失败修改产品刷新或放宽作业数断言。
+
+- 同一 `verify` 席位和 V217 分支，独立检出 `/var/tmp/p527-review-2831b7df.TrA55Z`，完整 SHA `a7340c481a414dc4e820809eb2e19d7b07494f71`，运行前后干净。与 `bfcb4617` 比较只改 `skills/teamsmith/tests/remind-tool-real.mjs` 的启动取证及 `docs/team/reports/P527-dev.md`；与作者交付 `2831b7df` 比较仅 PM 修正的一份任务书。`git diff --check bfcb4617..a7340c48` 退出 0，产品、规格、扫描器均未改。首轮中央 FAIL 和原件已另存于 `.pi/team/state/evidence/P527/verify-round1/`；下面所有实测证据都来自第二轮，不拼接首轮结果。
+- 正式复验执行一次：`TMPDIR=/var/tmp TEAM_GATES='bash /var/tmp/v217-r2.BmqEen/gates.sh /var/tmp/v217-r2.BmqEen' bash skills/teamsmith/scripts/team review P527 --dir /var/tmp/p527-review-2831b7df.TrA55Z --branch a7340c481a414dc4e820809eb2e19d7b07494f71`。共用锁 `/var/tmp/teamsmith-smoke.lock`，排队 1 秒、执行 35 秒，退出 **1**。记录 `docs/team/reviews/P527.md` 与 `P527-verify.log`。实际入口、分步时刻/退出码、完整 stdout/stderr 在 `/var/tmp/v217-r2.BmqEen/`；`review.sh`、`gates.sh` 可供重放，主要原件校验值见 `used-originals.sha256`。本轮没有再次执行 OpenSpec 严格校验和引用检查；两项沿用上一轮，并以本次文件差异确认相应输入未变。
+- 候选 `ledger-ban.sh --names-file <项目已有名单路径>` 退出 0，`ledger-candidate.stdout`：`scope=published files=3291 hits=0 names=ok user=resolved`；沿用原名单，不读取、输出或修改名单内容。
+- 唯一行为入口执行一次：`env -u TMUX -u TMUX_PANE TMPDIR=/var/tmp P442_EVIDENCE=/var/tmp/v217-r2.BmqEen/pi P442_KEEP=1 bash skills/teamsmith/tests/remind-tool-real.sh --select=work-status`；环境、HOME、终端及模型 loopback 隔离方式同第一轮，08:38:44–08:39:18 UTC，退出 **1**，`passed=0 failed=1`。原始回执 `real-pi.stdout` / `real-pi.stderr`；原始运行目录 `pi/run-w2ToA6/`，实测帧和读取记录 `pi/work-status/`。
+
+| 阶段 | 第二轮实测 |
+|---|---|
+| 真实启动及身份 | `original-argv.bin` 为同一个 Bash 即将交给 `exec` 的 21 个以 NUL 分隔的参数，包含 `--session-id p527-assigned-session` 与一个 `-e …/team-bg.ts`；`original-start.txt`、`timeline.jsonl`、`events.jsonl` 和私有项目 `original.pid` 同证 PID `3996633`、启动刻度 `129187611`、pane `%0`、相同实际 SID，启动快照是 `idle`。原进程的参数取证通过；替代 Pi 未启动，未观察到其取证。 |
+| 未提交派单、提交后、实际开始 | `pending-open.{txt,frame}` 同时记录无 `work_status` / `Session open`；`committed-idle.{txt,frame}` 记录 `idle` / `Idle`；`events.jsonl` 的 `agent_start` 在 08:39:06.959 写出 `busy`，`busy-before-tool.{txt,frame}` 记录 `busy` / `Busy`。`requests.jsonl` 保留两次发给私有假模型的真实请求。 |
+| 真工具结束且作业继续 | 08:39:17.613 的 `tool_end` 无错、快照仍为 `busy`。`job-record.txt` 的作业 PID `4117852`、启动刻度 `129190839` 已获活进程核对，发起目录是代理工作树、执行目录是其上级项目。随后独立真实读取 `busy-with-job.txt` 得 `work_status=busy, background_jobs=1`。这一条验证了读数，不等于验证 Pulse 采用了该读数。 |
+| 第一个失败 | `remind-tool-real.mjs:544–547,580` 在按 `r` 后只等待能在旧画面找到的 `Busy`，而 `Background jobs 1` 是等完才检查。两张原始图 `busy-before-tool.frame` 和 `busy-with-job.frame` 经 `cmp` 退出 0、逐字节相同。`agents-requests/order.jsonl` 显示旧 `request-F312Hl` 在 08:39:07.644 返回 0，只含 Busy、无作业数；按键在 08:39:17.956，新 `request-diqepk` 于 08:39:18.009 启动，未留下 sampled/return 或 stdout/rc。故界面检查拿到未更新的图后报 `false !== true`；没有成功返回却没有显示的证据。 |
+| 首败后未到达 | 未发送 Escape；只见清理产生 `agent_settled(aborted=false)` 和 `session_shutdown(reason=quit)`，不计取消或忙时退出。未执行重载、会话切换及恢复；未采样或采用 A/B/F、未测试失败后显示不可用、未测试退出时作业仍继续或同 SID 替代 Pi 拒用旧值。其余选段 `13c,26,28,41` 与 `team-bg-stop.sh` 仍未执行；无本轮 S4 改坏/恢复、59/100/120 列画面、§26/§41 或停止作业证据。 |
+
+CRITICAL 1：由 PM 交回 `dev`，在真实终端回放中，等待指定代理行同时满足新的状态与作业数再取帧，不要让上一张只有 `Busy` 的稳定画面满足下一步条件；保留真实读数、对应返回和实际采用的画面。继续保留 A/B 的脏分支标记和先后顺序，不能用独立 JSON 代替画面。当前只能接受启动取证修复、前三张画面和继续时的真实读数，不能接受 2.4 或准备合并。按任务书首败即停，未加跑其他行为、未改候选或重启 Pulse。
+
+本席账本扫描：在含第二轮报告的本席树重复原 `ledger-ban.sh` 命令，`scope=published files=3292 hits=0 names=ok user=resolved`，退出 0，08:43:44 UTC；原件 `ledger-seat.stdout`、`ledger-seat.stderr`、`ledger-seat.tsv`。
