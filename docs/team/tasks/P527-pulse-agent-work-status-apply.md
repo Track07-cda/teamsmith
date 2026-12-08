@@ -24,3 +24,7 @@ branch: task/P527-pulse-agent-work-status-apply
 - 用锁定工具执行单变更严格校验 `openspec validate pulse-agent-work-status --type change --strict --no-interactive`、`bash skills/teamsmith/tests/spec-refs.sh --check`、`git diff --check` 和本仓账本隐私检查。不跑全库严格或完整产品套件。只勾自己完成且有证据的条目，不抢勾验证、合并或发布。不改看板、不重启当前 Pulse/PM、不动 CRM 或其他项目、不推送。
 
 报告 `docs/team/reports/P527-dev.md`：先答交付范围、行为、限制及缺口；附完整记录路径、使用的 Pi 版本、选段/跳过的边界、正反证据、候选提交、分支状态。可验证的步骤分别本地提交（P527 与 `Agent: dev`）。若无法在约定边界内完成，不改其它人的文件，明示 BLOCKED 待 PM 处置。
+
+## 首轮选段失败：只修新快照入口
+
+`6df0f2da0e5c` 首轮选段 1011/1；§13c 74/0、§26 156/0、§41 121/0，§28-c 子脚本 58/5；总记录已留，子失败详情与帧未保留。新增 `work` 矩阵调用 `--print`；这个出口不按 zh/en 画实际 TUI 布局。只更正 `panel-snapshots.sh` 中新增比较，让它使用本脚本原有的 `--snapshot` 与去色处理；仍须核真实 `59/100/120` 的中英文、状态和独立作业、59 会话值及宽屏原任务/退出原因。不能更改产品、缩小断言或增加用例；若正确入口暴露真实产品错，保留原件、停止，不顺手修其它处。收完原允的一次独立作业停止检查与静态检查，保存状态及原失败；不要重跑选段、快照行为或真 Pi。小步本地提交候选，补本人报告；等独立验收实测。
