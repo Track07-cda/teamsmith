@@ -17,6 +17,7 @@
 | `docs/team/reports/P528-dev2.md` | agent:dev2（仅 P528） | 只读调查重启后代理卡无读数，使用私有样本；不改产品和真实状态 |
 | `skills/teamsmith/scripts/lib/{cmd-bg,cmd-watch}.sh` 的相关读取、`skills/teamsmith/tests/smoke.sh` 现有 §41 作业读取、`docs/team/reports/P529-dev-bob.md` | agent:dev-bob（仅 P529） | 减少读取普通历史记录的重复工作，不改作业停止行为、超时或运行现场 |
 | `docs/team/reports/V218-dev3.md`；原生工具只写 `docs/team/reviews/P529.md`、`docs/team/reviews/P529-verify.log` | agent:dev3（仅 V218） | 独立大样本页面与相关回归复验；不写产品或真实环境 |
+| `openspec/changes/{pulse-agent-work-status,archive/*-pulse-agent-work-status}/**`、`openspec/specs/panel/spec.md` 的原批准条款、`docs/team/reports/A25-dev2.md` | agent:dev2（仅 A25） | 核对证据、同步原说明和移档，不改产品或运行现场 |
 | `docs/team/reports/V212-verify.md`、`docs/team/reviews/P520.md` 与 `docs/team/reviews/P520-verify.log` | PM（V212 已接受） | 候选实测和合并版定点核对已接受；三份原生记录分别保留，收回临时写权 |
 | `skills/teamsmith/scripts/lib/cmd-status.sh`、`skills/teamsmith/tests/pulse-nudge-key.sh`、`docs/team/reports/P520-dev3.md` | 默认归属（P520 已完成） | `6fd46814` 已合入、只变更摘要的任务板与原验收断言；收回临时写权 |
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |
