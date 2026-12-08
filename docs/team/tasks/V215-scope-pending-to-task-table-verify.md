@@ -1,0 +1,30 @@
+---
+id: V215
+title: 独立实测摘要和巡检只统计任务表
+agent: verify
+deps: P523,V214
+category: verify
+phase: opsx-verify
+change: scope-pending-to-task-table
+specs: board-and-status,watchdog
+deltas: -
+branch: task/V215-scope-pending-to-task-table-verify
+---
+
+# V215 · 同一份看板，新旧代码分别读取
+
+实现者 dev，本席未参与。PM 固定候选 `643a5a0ab582919c9535bab9501e0349e4ae89ea` 的干净独立检出 `/var/tmp/p524-review-643a5a0a.05T9ux`，受检产品提交 `e7338d96ef60`，相差仅作者报告。基线 `0e720133f5a253c67ee166ebd2887deecada87b3`，旧读法固定 `305166b7f381aaa07f8fa747aac33b6ee44e5df1`，不是历史摘要那份旧输入。读 AGENTS、本人线程、归属、P524 末段、固定的作者报告和已经接受的设计；用 OpenSpec status、instructions apply 读取工件指向。未勾 2.3 是本次独立验证，不编辑候选。
+
+只执行已审的 2.1、2.2、2.3，由本人从席位工作树用一次原生 `team review P524`。新建 `e=$(mktemp -d -p /var/tmp v215.XXXXXX)`，证据根和脚本只属于本次；完整输出写磁盘，保留各命令 stdout/stderr、exit、时间和私有现场。runner 保持原生共用锁及超时、真实 PATH 与子进程父链，隔离 HOME、Git、TMUX、临时目录及所有 TEAM 根、Pi 身份和实际项目；不从外层真实 tmux 带 socket。不联网、不启动模型。传 `TEAM_TMP_KEEP=1`／`TEAM_SMOKE_KEEP=1` 保存实际证据；验证缺项记失败或未验证，不盲重试。
+
+```bash
+TMPDIR=/var/tmp TEAM_SMOKE_LOCK=/var/tmp/teamsmith-smoke.lock \
+ TEAM_GATES="bash $e/run.sh" bash skills/teamsmith/scripts/team review P524 \
+ --dir /var/tmp/p524-review-643a5a0a.05T9ux \
+ --branch 643a5a0ab582919c9535bab9501e0349e4ae89ea
+```
+
+1. 按 2.1/2.3 从固定检出的 `pulse-nudge-key.sh --observers` 运行一次。为在同一次测试的同一带 ID 输入时段读旧 CLI，允许只在证据目录复制候选脚本：将 `SELF_DIR` 定向固定检出的原 tests 路径以加载同一 helper、产品和输入，只在 `id-*` 比较结束、恢复 P912/确认已读之前插入一次旧 CLI 读取对照。保留原脚本与私有副本精确 diff。用 `git archive` 解包精确旧 `skills/teamsmith/scripts` 至本次私有 `$O/old-cli`，候选始终取固定检出；旧版只用 `pk_in` 同一 `$R`、HOME、tmux shim、未读、看板及状态调用真实 `digest` 与 `__panel-data --block pending`，覆盖缓存默认/关闭和待办开关开/关。读取前后核字节、时间与目录集合，留双方的同一份输入、数字、文本及退出值；旧版开启应为 2、候选 1，关闭两者不算 todo。对照完成即回到原执行，不改候选检出或降低原断言，不额外再跑一遍观察模式；不运行旧巡检。新纯中文无尾竖线的正例独立于旧版带 ID 对照。保存 P914 真表内重复的反例，实际生成的唯一 P914 提醒/来源、P913 真缺说明、无 Outbox 的只读证据、空/坏/缺表区分及原 [5] 输出。
+2. 一次 `TEAM_SMOKE_KEEP=1 TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --select 11b </dev/null`，含选择器必要前置；校验独立路径和私有 tmux socket 证据。空任务表只剩表外 todo/blocked 的 ② 必须实际停在同一个空闲 pane、无普通提醒、未启动、原容量/巡检记录写出。③ 的真任务普通提醒保留，④ 真实未读仍正常启动私有假 PM，保留新进程或参数痕迹、启动记录与原通知。只跑这一段，不重跑 §59 全部模式、27-b、面板或整套。旧启动未实测不能声称观察到；历史 P520 样本仅证明原摘要计数错误。
+
+两项串行，保持任一失败非零；准备失败如实报告首个未达步骤，不用缺执行或历史材料算本次通过。长任务用 `team_bg_run` 启动后结束本轮，完成通知再收取。原生工具唯一可写主项目 `docs/team/reviews/P524.md` 与 `docs/team/reviews/P524-verify.log`；本人分支只写 `docs/team/reports/V215-verify.md`，按完整度、正确性、一致性和实际未测边界交回。无推送、合并、重启、归档或其他项目写入。候选与合并版是两阶段；等后续另给合并提交。
