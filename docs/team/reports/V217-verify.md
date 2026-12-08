@@ -1,6 +1,6 @@
 # V217 · Pulse 会话忙闲与后台作业独立验收
 
-**当前结论：第二轮仍未通过。** 启动取证已修好，实测看到 `Session open → Idle → Busy`。首次后台作业已被实际读取为 1，但终端检查在刷新回复返回前就把旧 `Busy` 画面当成新画面，随即中止；作业数能否在新画面显示、退出后如何显示仍未验。第二轮详情见下方，首轮原判保留。
+**当前结论：第三轮仍未通过。** 本轮实测 Pulse 显示 `Busy · Background jobs 1`，取消后显示 `Idle · Background jobs 1`。重载后，现有通知确实启动了一个新请求；测试在请求尚未结束时要求读到 `Idle`，因此中止。后续切换会话、退出后画面与选段仍未验证。三轮各自的结果保留在下方。
 
 ## 第一轮 · `bfcb4617`
 
@@ -90,3 +90,22 @@ TMPDIR=/var/tmp bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git re
 CRITICAL 1：由 PM 交回 `dev`，在真实终端回放中，等待指定代理行同时满足新的状态与作业数再取帧，不要让上一张只有 `Busy` 的稳定画面满足下一步条件；保留真实读数、对应返回和实际采用的画面。继续保留 A/B 的脏分支标记和先后顺序，不能用独立 JSON 代替画面。当前只能接受启动取证修复、前三张画面和继续时的真实读数，不能接受 2.4 或准备合并。按任务书首败即停，未加跑其他行为、未改候选或重启 Pulse。
 
 本席账本扫描：在含第二轮报告的本席树重复原 `ledger-ban.sh` 命令，`scope=published files=3292 hits=0 names=ok user=resolved`，退出 0，08:43:44 UTC；原件 `ledger-seat.stdout`、`ledger-seat.stderr`、`ledger-seat.tsv`。
+
+## 第三轮 · `1edc6776` · 2026-12-08T08:59:17Z
+
+**BLOCKED: 作业数和取消阶段实测已通过；首败在重载后对新请求的预期。** 实际重载撤回旧值，在同一 Pi 进程绑定新记录；原有重载通知随即发起新的真实请求，新记录变成 `busy`。测试在私有假模型尚未答复时就要求 `idle`，实际读到 `busy` 和作业数 1。这是本轮“新工作一开始就显示忙”的正向读数，不是旧忙状态残留，也没有核实重载后新请求结算并更新画面。
+
+- 固定独立干净检出 `/var/tmp/p527-review-b07a4aeb.Trvo5V`，完整 SHA `1edc6776401fca296e26f29c4572266d710488f2`，原 `verify` 席位和 V217 分支。`a7340c48..1edc6776` 仅测试 `panelRow` 和作者报告，`b07a4aeb..1edc6776` 仅任务书去名；`git diff --check a7340c48..1edc6776` 退出 0，产品、规格未变。新等待把状态、作业数及分支脏标记都放进同一代理行的判定，继续保存稳定后的完整终端帧。第二轮旧帧仅作只读对照，未重跑旧版；两轮原生 FAIL 及原件均在 `.pi/team/state/evidence/P527/verify-round{1,2}/`。
+- 原生复验一次：`TMPDIR=/var/tmp TEAM_GATES='bash /var/tmp/v217-r3.4ClX0t/gates.sh /var/tmp/v217-r3.4ClX0t' bash skills/teamsmith/scripts/team review P527 --dir /var/tmp/p527-review-b07a4aeb.Trvo5V --branch 1edc6776401fca296e26f29c4572266d710488f2`。`docs/team/reviews/P527.md` 与 `P527-verify.log` 为第三轮 FAIL；共用机器锁，排队 0 秒、执行 60 秒、退出 **1**，非超时。本轮实际入口、分步时刻/退出码、完整 stdout/stderr 及校验值在 `/var/tmp/v217-r3.4ClX0t/`，其中 `review.sh` / `gates.sh` 是重放入口。候选隐私检查退出 0（3291 文件、0 命中、名单和用户名检查均执行）；沿用最初通过的单变更及引用检查，没有重跑。
+- 仅运行一次 `env -u TMUX -u TMUX_PANE TMPDIR=/var/tmp P442_EVIDENCE=/var/tmp/v217-r3.4ClX0t/pi P442_KEEP=1 bash skills/teamsmith/tests/remind-tool-real.sh --select=work-status`，使用私有 HOME、tmux、项目和 loopback，08:58:18–08:59:17 UTC，退出 **1**，`passed=0 failed=1`；`real-pi.stdout` / `.stderr`、私有项目 `pi/run-l1qpBi/` 及 `pi/work-status/` 原件保留。以下证据全部来自这一次连续运行。
+
+| 阶段 | 第三轮实测 |
+|---|---|
+| 真实启动到 Busy | `original-argv.bin`、`original-start.txt`、`timeline.jsonl` 与 `events.jsonl` 对齐 PID `3171600`、启动刻度 `129304986`、pane `%0`、实际 SID `p527-assigned-session`，发给 `exec` 的参数含指定 SID 和 `-e …/team-bg.ts`。`pending-open.frame`、`committed-idle.frame`、`busy-before-tool.frame` 再次分别看到 `Session open`、`Idle`、`Busy`。 |
+| 作业 1 及取消 | 08:58:54.132 工具成功结束，Pi 仍忙，真正的作业 PID `3320976`、启动刻度 `129308472` 见 `job-record.txt`，发起工作树和执行目录不同；新请求 `request-6hrWSj` 于 08:58:54.891 成功返回 `busy, background_jobs=1`，`busy-with-job.frame` 是新画面，同一行出现 `Busy · Background jobs 1`。08:59:04.119 按 Escape，08:59:05.162 实际 `agent_settled(aborted=true)` 写 `idle`；`request-23DdMV` 成功返回 `idle, background_jobs=1`，`cancelled-idle.frame` 显示 `Idle · Background jobs 1`。这更正了第二轮的旧画面问题。 |
+| 重载时确有新工作 | `events.jsonl`：08:59:16.037 `session_shutdown(reload)` 时无旧快照，08:59:16.236 同 PID、同 SID 以新实例绑定时记录无读数，08:59:16.245 新 `agent_start` 写 `busy`。`worker-final.frame` 有重载通知与 `Working`；`requests.jsonl` 的第三条 loopback 请求携带该通知；`reload-snapshot` 明示是新实例的 `busy`，`reload.txt` 由实际 agents 入口成功读得 `busy, background_jobs=1`。第 628 行立即预期 `idle`，在此报错。没有 `reload.frame`，不能把 `panel-final.frame` 中仍显示的取消后的 `Idle` 算成重载的结果。清理释放第三条请求后才产生非取消的 `agent_settled` 和正常退出，不是按顺序完成的重载后观察或忙时退出。 |
+| 未到达 | 未完成 `/reload` 新请求结算后的重新读取和终端帧，未到 `/new`、`/resume`、忙时退出仍有作业、A 旧回包实际采用、退出且按 `r` 后的 B、F 不可用或同 SID 替代 Pi。没有运行 `13c,26,28,41` 或 `team-bg-stop.sh`，不补勾，不声称已完成 S4 改坏/恢复、只读对照、宽度或停止作业验收。 |
+
+CRITICAL 1：交 `dev` 只修私有 `work-status` 回放。候选未改的 `team-notify.ts:790–813` 在 `session_start(reason=reload)` 用 `triggerTurn: true` 发送 `[teamsmith-reloaded]`；实际请求和 Pi 事件证明原有通知启动了这次工作。测试现在只按请求序号安排答复，把第 3 条留给以后故意保持忙碌的退出场景（`remind-tool-real.mjs:384–396,632–635`），但重载通知先用掉这一条。应在私有 loopback 分辨重载通知和后来的退出请求，观察通知请求实际完成并结算后再验 `Idle` 与作业数，另把退出请求按其实际内容保持住。保留新实例、真实事件、按键和画面断言；不移除正常通知、不改产品、不把清理阶段当作通过。按任务书首败即停，未重试、不合并、不重启 Pulse。
+
+第三轮本席账本扫描：在含第三轮报告的本席树执行原 `ledger-ban.sh` 命令，`scope=published files=3292 hits=0 names=ok user=resolved`，退出 0，09:03:43 UTC；原件 `ledger-seat.stdout`、`ledger-seat.stderr`、`ledger-seat.tsv`。
