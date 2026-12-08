@@ -13,6 +13,7 @@
 | `docs/team/reports/P525-dev3.md`、`docs/team/reviews/P525.md` | PM（P525 已接受） | 固定只读调查 |
 | `openspec/changes/pulse-agent-work-status/**`（`tasks.md` 的实施勾选除外）、`docs/team/reports/P526-dev3.md`、`docs/team/reports/V216-dev-bob.md` | PM（P526/V216 已接受） | 固定方案 `db63a223` 只读 |
 | `skills/teamsmith/extension/team-bg.ts`、`skills/teamsmith/scripts/lib/{common,cmd-watch,cmd-bg,cmd-status}.sh` 的相关读取、`skills/teamsmith/scripts/panel/{src/**,panel.js}` 的代理状态读取与展示、`skills/teamsmith/tests/{team-bg-harness.mjs,smoke.sh,panel-snapshots.sh,panel-b3-stub.sh,remind-tool-real.sh,remind-tool-real.mjs,fixtures/remind-tool-provider.ts}` 的现有相关场景、`openspec/changes/pulse-agent-work-status/tasks.md` 实施勾选、`docs/team/reports/P527-dev.md` | agent:dev（仅 P527） | 只实施已审的代理工作状态和后台作业显示，测试沿用原入口；不改调度、恢复、通知、项目配置及现行规格 |
+| `docs/team/reports/V217-verify.md`；原生工具只写 `docs/team/reviews/P527.md`、`docs/team/reviews/P527-verify.log` | agent:verify（仅 V217） | 固定候选独立验证；不写候选产品或真实项目 |
 | `docs/team/reports/V212-verify.md`、`docs/team/reviews/P520.md` 与 `docs/team/reviews/P520-verify.log` | PM（V212 已接受） | 候选实测和合并版定点核对已接受；三份原生记录分别保留，收回临时写权 |
 | `skills/teamsmith/scripts/lib/cmd-status.sh`、`skills/teamsmith/tests/pulse-nudge-key.sh`、`docs/team/reports/P520-dev3.md` | 默认归属（P520 已完成） | `6fd46814` 已合入、只变更摘要的任务板与原验收断言；收回临时写权 |
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |
