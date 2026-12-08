@@ -464,3 +464,6 @@ P523 修订固定 8e21bfb6 /var/tmp/p523-review-8e21bfb6.wXTs2u。按主检出�
 
 ### 2026-12-08T06:18:27Z · from: pm · re: P526
 V216 首轮 NEEDS-CHANGES。按主检出 P526 任务书末节与 pulse-agent-work-status-proposal 审阅记录，仅修 R1–R5；不做产品、真实测试或启动，修完还给原审阅者。
+
+### 2026-12-08T06:39:04Z · from: pm · re: P526
+V216 第二轮仅余极窄文案：按 P526 末节，只改 §4 一段，先省图标和空格、保留 Busy/Idle/Open，不使用 B/I/O，不增加测试。

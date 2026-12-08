@@ -81,3 +81,36 @@ $ TMPDIR=/var/tmp bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git 
 ledger-ban: root=…/.worktrees/dev-bob scope=published files=3279 hits=0 names=ok user=resolved
 ledger_rc=0
 ```
+
+## 二轮 · 2026-12-08 · NEEDS-CHANGES，仅余 R3 的极窄文案
+
+同一审阅席位和分支，首轮记录原样保留。本轮在干净的独立检出 `/var/tmp/p526-review-08b49947.Sp1Jxx` 核对 `08b49947a65dbd47aaf9ad67246428d03498d59b`；`git diff 7ac9194ca5c0..08b49947a65d` 仅涉及 `design.md`、`specs/panel/spec.md`、`tasks.md` 与作者报告，两提交均为 `Agent: dev3`。只复看 R1–R5。
+
+| 项目 | 二轮结论及证据 |
+|---|---|
+| R1 · 实际开始与结束 | **通过。** `design.md` §1 和规格都只在 `agent_start` 写忙，`agent_settled` 才清除；`before_agent_start` 后准备失败、工具结束、内部继续不分别写忙或清忙。对应 Pi `_startRun` 的准备异常分支和运行 `finally`，以及新任务 2.1 的既有 S4/S7 正反例。没有把未观测的准备时间承诺成实时读数。 |
+| R2 · 启动与换代 | **通过。** `design.md` §2 从同一次定向 pane/进程证明绑定，从 Pi 上下文取实际 SID；只读已提交 `.env` 并要求 SID 已交付，自定义启动不能用历史默认冒充交付，`.pending` 不提供身份。成功撤销或替换才是同进程换代正证据；新实例无忙闲也先令旧值失效。若两种写法均失败且 PID、pane、SID 未变，正式规格只承诺报告失败；不再承诺读取方能识别旧字节。旧进程退出或替代进程 PID/启动身份不符仍可明确拒绝。 |
+| R3 · 可见空间与文案 | **部分通过。** `design.md` §4 和 2.2 现在用代理表的实际宽度，在 100/120 列对照保护原任务及死因，59 列保留会话值并查 `Busy / Idle / Open` 与 `Jobs`。但 §4 仍要求在更窄时引入没有说明的 `B/I/O`，不是任务书要求的一般英文词；也并非几何上必须。按 `layout.ts:187,325–355,547–552,2875–2881`，27 列带边框时表内有 23 列，沿用原样例名称 10、会话值 8，状态尚有 5 列：带图标和空格的 `● Open` 要 6，单独的 `Open` 只要 4，`Busy`、`Idle` 亦然。**最小改动：窄到需要让位时先省掉活会话标签旁的图标/空格，保留短词；连短词都放不下时沿用现有超窄降级，不引入 `B/I/O`。** 不加档位、图例或新测试段。 |
+| R4 · 后台作业的归属和只读 | **通过。** 新 §3 明确已知根、同份记录取发起目录/身份、同份进程采样取启动时间/组/终止态；同 `(pid,start)` 聚合，同归属副本只数一次，冲突无归属，不用执行目录或旧记录兜底，不改变 list/stop 输出和动作。2.1 把同一活作业的副本、改归属、退出未领结果及缺失根放入同一 §41 用例；比较路径/类型、内容和 mtime，能发现原 `state_fp` 漏掉的空目录及另一根写入。 |
+| R5 · 一次独立真实回放 | **可实施，未执行。** `remind-tool-real.sh:120–159` 已把持久证据目录、私有运行环境与 `"$@"` 传给 `.mjs`；后者已有 `--select=` 分流与本地响应放行。选定 `work-status` 要在既有入口实际增加并检查确实执行，不能以空选择通过。实施时将 `.mjs:73–83` 只发 `team_remind` 的 SSE 工具名参数化或在这个用例发实际 `team_bg_run`，确认返回作业记录后才进入下一步；按现有 `res` 关闭/放行方式处理被取消的请求，不用伪造 settle。`cmd-agents.sh:1205–1219` 的准备函数可生成 `.pending` 和可独立提交的临时记录；现有 Pi PTY 支持 `/reload` 和 `/resume`，可查真实 SID。2.3–2.4 现在先保存真实 A 的旧响应，等退出后放行并查同一行的 `*`，再按 `r` 记录 B 的新请求、真实退出 JSON 和已去掉 `*` 的退出帧；B 未发/未采纳及单块失败分别判定。替代 Pi 用同 SID 但不发布，检查旧文件逐字节未变，拒绝证据不再依赖覆盖后的 Idle。主动 Pi 重试明确未覆盖，现有刷新周期不改。 |
+
+二轮结论只剩一处文案修改；不要求重做已闭合的 R1、R2、R4、R5，也不要求新增真实运行或扩大选段。通过方案审阅仍不等于授权实施。
+
+### 二轮实际命令
+
+```text
+$ cd /var/tmp/p526-review-08b49947.Sp1Jxx
+$ export PATH="$HOME/.bun/bin:$PATH" TMPDIR=/var/tmp CI=1 OPENSPEC_TELEMETRY=0
+$ openspec --version
+1.16.0
+$ openspec validate pulse-agent-work-status --type change --strict --no-interactive
+Change 'pulse-agent-work-status' is valid
+change_rc=0
+$ openspec validate --all
+✓ change/pulse-agent-work-status
+✓ change/scope-pending-to-task-table
+Totals: 22 passed, 0 failed (22 items)
+all_rc=0
+```
+
+全库常规校验有 223 行 warning，未跑全库 strict。本人工作树复跑首轮同一账本隐私扫描：`scope=published files=3279 hits=0 names=ok user=resolved`，退出 0。未启动 Pi、Pulse、模型、tmux、容器或产品测试，未读实际会话文件，未修改固定检出。
