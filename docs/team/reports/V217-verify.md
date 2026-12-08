@@ -1,6 +1,6 @@
 # V217 · Pulse 会话忙闲与后台作业独立验收
 
-**当前结论：第四轮仍未通过，但退出后的正常刷新已实测通过。** 已看到重载、切换及恢复会话时作业数不变；代理退出后，新读取被 Pulse 采用，旧忙碌状态消失，作业数仍为 1。首败是故意让读取失败后，脚本没等到代理区显示不可用；同会话 ID 的替代进程和后续选段未执行。四轮结果及边界如下。
+**当前结论：第五轮仍未通过，没到达失败画面和替代进程。** 测试确认原进程已不再运行后立即查询终端，但该次查询尚未报告窗口里的进程已退出，测试在这里先失败。第四轮已经实测成功的退出后刷新证据仍保留，不能替代第五轮新增步骤。
 
 ## 第一轮 · `bfcb4617`
 
@@ -130,3 +130,21 @@ CRITICAL 1：交 `dev` 只修私有 `work-status` 回放。候选未改的 `team
 CRITICAL 1：请 PM 将 F 的取证问题交回 `dev`。`data.ts` 自实施前至候选逐字节相同，现有失败路径按非零退出把该区记为不可用，并没有“失败照用旧值”的规则；`layout.ts:570–576` 为不可用代理区画 `—`。同次回放应为 F 单独确认代理区的实际采用过程，区别于随后恢复的成功回复；可在现有测试转发器隔离后续返回并保存确切采用的目标区画面，或按工件用现有数据检查做失败对照。若仍失败，先查明失败结果是否被采用，不放宽为看见任意 `—`、不改产品刷新节奏、不将末帧当中间帧。沿用已过的重载及 A/B 判断；完整 2.4、合并版及归档条件未满足。首败即停，未重试、不合并或重启 Pulse。
 
 第四轮本席账本扫描：在含第四轮报告的本席树执行原 `ledger-ban.sh` 命令，`scope=published files=3292 hits=0 names=ok user=resolved`，退出 0，09:20:32 UTC；原件 `ledger-seat.stdout`、`ledger-seat.stderr`、`ledger-seat.tsv`。
+
+## 第五轮 · `0a8b1aef` · 2026-12-08T09:34:34Z
+
+**BLOCKED: 私有回放在确认窗口退出的早一步断言先失败；修订后的 F 未执行。** 同一次回放走过重载、切换、恢复和 A 等待，但 `remind-tool-real.mjs:683–686` 先等待原进程不再活跃，再只查询一次 tmux 窗格状态，立即要求 `pane_dead=1`。实际返回 `%0 951412 0 951286`，`0 !== 1`。内核进程检测先达成，不等于 tmux 已更新窗口状态；本轮没有观察到这个更新或采用 A 的画面，不应称 Pulse 误报。第四轮对 A/B 采用的成功证据仍有效。
+
+- 同一 `verify`、同一 V217 分支；固定独立检出 `/var/tmp/p527-review-2b6d2c16.Mvzs94`，完整 SHA `0a8b1aef4c29920e64a902c81a0fb531a8ea08d9`，前后干净。`bd0fbc27..0a8b1aef` 仅私有回放 F 及作者报告，`2b6d2c16..0a8b1aef` 仅任务书去名；`git diff --check bd0fbc27..0a8b1aef` 退出 0。原 A/B 测试、产品、结构及引用输入均未变；结构和引用不重跑。前四轮 FAIL 和原件保留在 `.pi/team/state/evidence/P527/verify-round{1,2,3,4}/`。
+- 原生复验一次：`TMPDIR=/var/tmp TEAM_GATES='bash /var/tmp/v217-r5.8ZJ1cb/gates.sh /var/tmp/v217-r5.8ZJ1cb' bash skills/teamsmith/scripts/team review P527 --dir /var/tmp/p527-review-2b6d2c16.Mvzs94 --branch 0a8b1aef4c29920e64a902c81a0fb531a8ea08d9`。`docs/team/reviews/P527.md` 与 `P527-verify.log` 为第五轮 FAIL：共用锁排队 1 秒、执行 85 秒、退出 **1**。候选隐私扫描退出 0，3291 文件、0 命中，名单和用户名检查均实际执行。入口 `review.sh`、`gates.sh`、完整 `.stdout`/`.stderr`、`steps.tsv` 和 `used-originals.sha256` 均在 `/var/tmp/v217-r5.8ZJ1cb/`。
+- 单次行为入口 `env -u TMUX -u TMUX_PANE TMPDIR=/var/tmp P442_EVIDENCE=/var/tmp/v217-r5.8ZJ1cb/pi P442_KEEP=1 bash skills/teamsmith/tests/remind-tool-real.sh --select=work-status`，使用同样的私有 HOME/终端/项目及本地假模型。09:33:09–09:34:33 UTC，退出 **1**，`passed=0 failed=1`；原件 `real-pi.stdout` / `.stderr`、`pi/run-bkTw5s/` 及 `pi/work-status/`。
+
+| 阶段 | 第五轮实测 |
+|---|---|
+| 启动、会话切换、作业 | `timeline.jsonl` 的实际 PID `951412`、启动刻度 `129514173`、pane `%0`、SID `p527-assigned-session`；`reload.frame`、`new.frame`、`resume.frame` 分别显示 `Idle`、`Session open`、`Idle`，均有作业数 1。作业 PID `1063517`、启动刻度 `129517178` 见 `job-record.txt`。 |
+| A 等待及首败 | 09:34:33.203 按 `r`；A `request-46c2bV` 09:34:33.592 确认 `running, busy, dirty=true, background_jobs=1`，`A-pending.frame` 仍显示 Busy、作业 1、无星号。原 Pi 的进程退出判据先满足，但读取 pane 已退出的断言仍得到 0。未写 `worker-exited` 时序事件；A 于 09:34:33.634 返回 0，是失败后 `finally` 的释放，不是成对验收的采用证明。没有 `A-adopted.frame`，旧快照字节与清理后原记录仍相同。 |
+| 未到达 | 无 B、F 请求或画面，无替代进程、无验证后的作业结束；`release-F` 是 `finally` 的空文件，不表示 F 已执行。未运行 `13c,26,28,41` 或 `team-bg-stop.sh`。原定顺序首败停止，未重试、未改任何测试、候选或真实 Pulse。 |
+
+CRITICAL 1：由 PM 交 `dev` 修私有回放的退出观察。发出终止信号后继续用现有有界条件等待，既确认原 PID/启动刻度已不活跃，也确认同一 pane 的退出标志为 1，保存两项实际读数后再释放 A。不能用固定等待代替证据、移除 pane 断言、放宽响应时限或改产品。本轮 F 修改范围经静态核对未碰 A/B，但未实测；只保留第四轮 A/B 已达到的结论，不能宣布完整 2.4 通过。
+
+第五轮本席账本扫描：在含第五轮报告的本席树执行原 `ledger-ban.sh` 命令，`scope=published files=3292 hits=0 names=ok user=resolved`，退出 0，09:36:32 UTC；原件 `ledger-seat.stdout`、`ledger-seat.stderr`、`ledger-seat.tsv`。
