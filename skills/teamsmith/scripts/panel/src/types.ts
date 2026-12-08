@@ -100,6 +100,8 @@ export interface PanelCapacity {
 export interface PanelAgent {
   name: string
   state: AgentState
+  work_status?: 'busy' | 'idle'
+  background_jobs?: number
   task: string
   branch: string
   dirty: boolean

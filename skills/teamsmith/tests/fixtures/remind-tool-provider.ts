@@ -37,6 +37,21 @@ export default function (pi: ExtensionAPI) {
       log({ type: 'command_done', action })
     },
   })
+  if (process.env.P527_WORK_STATUS === '1') {
+    const record = (type: string, ctx: any, extra = {}) => {
+      const file = join(ctx.cwd, '.pi/team/state/panel-work')
+      log({ type, at: Date.now(), pid: process.pid, sessionId: ctx.sessionManager.getSessionId(),
+        snapshot: existsSync(file) ? readFileSync(file, 'utf8') : null, ...extra })
+    }
+    pi.on('session_start', (event, ctx) => record('session_start', ctx, { reason: event.reason }))
+    pi.on('agent_start', (_event, ctx) => record('agent_start', ctx))
+    pi.on('tool_execution_end', (event, ctx) => {
+      if (event.toolName === 'team_bg_run') record('tool_end', ctx, { isError: event.isError, result: event.result })
+    })
+    pi.on('agent_settled', (event, ctx) => record('agent_settled', ctx, { aborted: event.aborted }))
+    pi.on('session_shutdown', (event, ctx) => record('session_shutdown', ctx, { reason: event.reason }))
+    return
+  }
   const state = (ctx: any) => ({
     sessionId: ctx.sessionManager.getSessionId(), sessionFile: ctx.sessionManager.getSessionFile(),
     reminderTools: pi.getAllTools().filter((tool: any) => tool.name === 'team_remind')

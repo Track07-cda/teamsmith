@@ -1586,8 +1586,8 @@ team_p55_wrap() { # <原名> <保存名>：把 <原名> 的当前定义复制成
 # 唯一席位读取器：一行 `running` | `exited` | `dead <证据>` | `absent`。顺序即语义：
 # 窗口不在 → absent；pane 已死（pane_dead=1，tmux census 铁证）→ dead（带退出证据）；
 # 都不是再按 M6.5/M37 的证明规则判 running；剩下才是 exited（窗口与 pane 活着、里面没有 agent）。
-team_seat_condition() { # <agent> → 见上
-  local a="${1:-}" w f dead status signal dtime
+team_seat_condition() { # <agent> [--identity] → existing state; optional live proof on a second line
+  local a="${1:-}" w f dead status signal dtime proof
   [ -n "$a" ] || { printf 'absent\n'; return 0; }
   w="$(team_state_get "$a" window "$a")"
   team_tmux_has_window "$TEAM_SESSION" "$w" || { printf 'absent\n'; return 0; }
@@ -1598,7 +1598,13 @@ team_seat_condition() { # <agent> → 见上
     printf 'dead %s\n' "$(team_pane_evidence_text "${status:-}" "${signal:-}")"
     return 0
   fi
-  if team_agent_alive_in_pane "$TEAM_SESSION:$w"; then printf 'running\n'; return 0; fi
+  if [ "${2:-}" = --identity ]; then
+    if proof="$(team_agent_alive_in_pane "$TEAM_SESSION:$w" --identity)"; then
+      printf 'running\n%s\n' "$proof"; return 0
+    fi
+  elif team_agent_alive_in_pane "$TEAM_SESSION:$w"; then
+    printf 'running\n'; return 0
+  fi
   printf 'exited\n'
 }
 

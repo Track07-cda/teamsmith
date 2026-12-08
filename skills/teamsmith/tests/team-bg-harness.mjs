@@ -16,7 +16,8 @@
  * 每个用例打印一行 `TEAM-BG-CASE PASS|FAIL <name> [:: detail]`，任一 FAIL → 退出码 1。
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { join, resolve, basename } from 'node:path'
 
@@ -79,7 +80,8 @@ const api = {
   getAllTools: () => Object.keys(tools),
 }
 const emit = async (name, ...rest) => { for (const fn of handlers[name] ?? []) await fn(...rest) }
-const ctx = { cwd: ROOT }
+let sessionIdle = true
+const ctx = { cwd: ROOT, isIdle: () => sessionIdle, sessionManager: { getSessionId: () => 's4-session' } }
 const turnStart = () => emit('agent_start', {}, ctx)
 const turnEnd = () => emit('agent_settled', {}, ctx)
 
@@ -90,7 +92,18 @@ if (!existsSync(EXT)) {
 }
 let factory
 try {
-  factory = (await import(EXT)).default
+  // Isolate the writer from tmux here; §41 checks the real tmux/process proof.
+  const fixture = join(TMP, 'publisher'), copy = join(fixture, 'extension/team-bg.ts')
+  mkdirSync(join(fixture, 'extension'), { recursive: true })
+  mkdirSync(join(fixture, 'scripts'))
+  copyFileSync(EXT, copy)
+  const socket = join(TMP, 'fake-socket')
+  if (!recordOnly) {
+    process.env.TMUX = `${socket},12345,0`
+    process.env.TMUX_PANE = '%1'
+  }
+  writeFileSync(join(fixture, 'scripts/team'), `printf '%s\\n' 'project=${ROOT}' 'worktree=${ROOT}' 'seat=dev' 'pid=${process.pid}' 'pane=%1' 'session=$1' 'server=12345' 'socket=${socket}' 'boot=test' 'start=1'\n`)
+  factory = (await import(pathToFileURL(copy).href)).default
 } catch (error) {
   check('import', false, String(error?.stack ?? error))
   console.log('TEAM-BG-HARNESS FAIL (import)')
@@ -211,9 +224,32 @@ if (recordOnly) {
 }
 
 // ── S4：agent 跑着时完成 → 等 settled 再合并投递（不插队） ─────────────────────
+const workFile = join(STATE, 'panel-work')
+const work = () => existsSync(workFile) ? readFileSync(workFile, 'utf8') : ''
+const value = () => /^value=(.*)$/m.exec(work())?.[1]
+function instanceHost(implementation) {
+  const hooks = {}
+  implementation({ ...api, on: (name, fn) => { (hooks[name] ||= []).push(fn) }, registerTool: () => {} })
+  return async (name, event = {}) => { for (const fn of hooks[name] ?? []) await fn(event, ctx) }
+}
+async function intermediate(host) {
+  await host('tool_execution_end', {}, ctx)
+  await host('agent_end', {}, ctx)
+  return value() === 'busy'
+}
 {
   const before = sent.length
+  check('S4 initialized worker publishes idle', value() === 'idle')
+  const opening = work()
+  await emit('before_agent_start', {}, ctx)
+  await emit('before_agent_start', {}, ctx) // Failed preparation: no start or settle follows.
+  check('S4 preparation including failure without settlement stays idle', value() === 'idle' && work() === opening)
   await turnStart()
+  check('S4 actual start publishes busy', value() === 'busy')
+  check('S4 intermediate end keeps busy', await intermediate(emit))
+  const busy = work()
+  await turnStart()
+  check('S4 continuation does not replace busy evidence', value() === 'busy' && work() === busy)
   const { id: a } = await run('sleep 0.15; echo N1', 'n1')
   const { id: b } = await run('sleep 0.2; echo N2', 'n2')
   await sleep(800) // 两条都在回合内结束
@@ -224,6 +260,32 @@ if (recordOnly) {
   const body = String(merged[0]?.msg?.content ?? '')
   check('S4 merged message names both jobs', body.includes(a) && body.includes(b))
   await wait(a); await wait(b) // 收尾：清掉未收割状态
+  check('S4 final settlement publishes idle', value() === 'idle')
+  await turnStart()
+  check('S4 abort is not inferred from intermediate end', await intermediate(emit))
+  await emit('agent_settled', { aborted: true }, ctx)
+  check('S4 aborted settlement publishes idle', value() === 'idle')
+
+  // Change only the display's boundary in a private copy. Run the same assertion
+  // against that copy, then restore the original implementation and assert again.
+  const copy = join(TMP, 'publisher/extension/team-bg.ts')
+  const original = readFileSync(copy, 'utf8')
+  const changed = original.replace("    publishWork('update', 'idle')\n", '')
+    .replace("  pi.on('agent_settled'", "  pi.on('agent_end', () => publishWork('update', 'idle'))\n\n  pi.on('agent_settled'")
+  const mutant = join(TMP, 'publisher/extension/intermediate.ts')
+  try {
+    writeFileSync(mutant, changed)
+    const shadow = instanceHost((await import(pathToFileURL(mutant).href)).default)
+    await shadow('session_start'); await shadow('agent_start')
+    const busyBefore = value()
+    const staysBusy = await intermediate(shadow)
+    check('S4 private source flip makes “intermediate end keeps busy” FAIL', changed !== original && busyBefore === 'busy' && !staysBusy && value() === 'idle',
+      `start=${busyBefore} intermediate=${value()}`)
+    await shadow('session_shutdown')
+  } finally { rmSync(mutant, { force: true }) }
+  await emit('session_start', {}, ctx); await turnStart()
+  check('S4 restored source: intermediate end keeps busy', await intermediate(emit))
+  await turnEnd()
 }
 
 // ── S5：账本格式（state/bg.log：每回合一行 settled-with-unharvested=<n>） ───────
@@ -362,7 +424,18 @@ if (recordOnly) {
   check('S7 team_bg_run returns immediately while the job runs', elapsed < 1500, `${elapsed}ms`)
   const status = await wait(id, 0)
   check('S7 timeout_ms=0 just reports that it is still running', /still running/.test(status))
+  const oldOwner = work()
+  const successor = instanceHost(factory)
+  sessionIdle = false
+  await successor('session_start', { reason: 'reload' })
+  const newOwner = work()
+  check('S7 proven new owner invalidates the previous value even without idle evidence', newOwner !== oldOwner && value() === '')
+  await turnStart()
+  check('S7 replaced owner cannot publish', work() === newOwner)
   await emit('session_shutdown', { reason: 'quit' }, ctx)
+  check('S7 replaced owner cannot revoke its successor', work() === newOwner)
+  await successor('session_shutdown')
+  check('S7 current owner revokes on shutdown', !existsSync(workFile))
   let threw = false
   try { await wait(id) } catch { threw = true }
   check('S7 session_shutdown clears the job table (old ids are unknown)', threw)

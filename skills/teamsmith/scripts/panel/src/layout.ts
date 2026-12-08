@@ -322,12 +322,24 @@ interface AgentCol {
   width: number
 }
 
-function stateCellText(a: PanelAgent, s: Strings, minimal: boolean): string {
-  if (minimal) {
-    const stateText = a.state === 'running' ? s.agentRunning : a.state === 'exited' ? s.agentExited : s.agentAbsent
-    return `${GLYPH[a.state] ?? '?'}${[...stateText][0] ?? ''}`
-  }
-  return agentStateText(a, s)
+function stateCellText(a: PanelAgent, s: Strings, minimal: boolean, budget: number): string {
+  const glyph = GLYPH[a.state] ?? '?'
+  const live = a.state === 'running'
+  const short = a.work_status === 'busy' ? s.agentBusyShort : a.work_status === 'idle' ? s.agentIdle : s.agentOpenShort
+  const full = a.work_status === 'busy' ? s.agentBusy : a.work_status === 'idle' ? s.agentIdle : s.agentOpen
+  const old = oldAgentStateText(a, s, minimal)
+  const count = typeof a.background_jobs === 'number' && a.background_jobs > 0 ? a.background_jobs : 0
+  const fullJobs = count ? ` · ${s.agentJobs} ${count}` : ''
+  const jobs = count ? ` · ${s.agentJobsShort} ${count}` : ''
+  const wide = live ? `${glyph} ${full}` : old
+  const compact = live ? `${glyph} ${short}` : old
+  const choices = minimal ? [] : [wide + fullJobs]
+  choices.push(compact + jobs)
+  if (live) choices.push(short + jobs)
+  choices.push(compact)
+  if (live) choices.push(short)
+  // If even the unadorned word cannot fit, show the existing unavailable token.
+  return choices.find(text => dispWidth(text) <= budget) ?? (live ? s.dash : old)
 }
 
 /**
@@ -336,38 +348,43 @@ function stateCellText(a: PanelAgent, s: Strings, minimal: boolean): string {
  * value is never truncated. When the table cannot fit, columns drop in order: branch → task
  * → session last (a time-format column is not part of this table; clocks live on other blocks).
  */
-function agentColumnPlan(width: number, minimal: boolean, agents: PanelAgent[], s: Strings): AgentCol[] {
+function agentColumnPlan(width: number, minimal: boolean, agents: PanelAgent[], s: Strings) {
   const nameW = Math.max(10, dispWidth(s.agentsHeader))
-  let stateW = dispWidth(s.tableState)
-  for (const a of agents) stateW = Math.max(stateW, dispWidth(stateCellText(a, s, minimal)))
+  const stateHeaderW = dispWidth(s.tableState)
+  let oldStateW = stateHeaderW
   let sessionW = dispWidth(s.tableSession)
-  for (const a of agents) sessionW = Math.max(sessionW, dispWidth(String(a.session_text || s.dash)))
+  for (const a of agents) {
+    oldStateW = Math.max(oldStateW, dispWidth(oldAgentStateText(a, s, minimal)))
+    sessionW = Math.max(sessionW, dispWidth(String(a.session_text || s.dash)))
+  }
   const taskW = Math.max(7, dispWidth(s.tableTask))
+  const available = width - nameW - sessionW
+  const taskReserve = !minimal && available - oldStateW >= taskW ? taskW : 0
+  const labels = agents.map(a => stateCellText(a, s, minimal, available - taskReserve))
+  const stateW = Math.max(stateHeaderW, ...labels.map(dispWidth))
   const name: AgentCol = { id: 'name', header: s.agentsHeader, width: nameW }
   const state: AgentCol = { id: 'state', header: s.tableState, width: stateW }
   const session: AgentCol = { id: 'session', header: s.tableSession, width: sessionW }
   const reserved = nameW + stateW + sessionW
   const rest = width - reserved
-  if (minimal || rest < 7) return [name, state, session]
-  const task: AgentCol = { id: 'task', header: s.tableTask, width: taskW }
-  if (rest >= taskW + 8) {
-    return [name, state, task, { id: 'branch', header: s.tableBranch, width: rest - taskW }, session]
+  const plan: AgentCol[] = [name, state]
+  if (!minimal && rest >= taskW) {
+    plan.push({ id: 'task', header: s.tableTask, width: taskW })
+    if (rest >= taskW + 8) plan.push({ id: 'branch', header: s.tableBranch, width: rest - taskW })
   }
-  if (rest >= taskW) return [name, state, task, session]
-  return [name, state, session]
+  plan.push(session)
+  return { plan, labels }
 }
 
 function agentLine(plan: AgentCol[], cells: { text: string; tone: Tone }[]): Line {
   return ln(...plan.map((c, i) => seg(cell(cells[i]?.text ?? '', c.width), cells[i]?.tone ?? 'text')))
 }
 
-function agentStateText(a: PanelAgent, s: Strings): string {
+function oldAgentStateText(a: PanelAgent, s: Strings, minimal: boolean): string {
   const glyph = GLYPH[a.state] ?? '?'
   const text = a.state === 'running' ? s.agentRunning : a.state === 'exited' ? s.agentExited : s.agentAbsent
-  // agent-death-reason: the full state cell carries the classified cause (`▲ 已死 signal=9 · quota`);
-  // the minimal layout drops it together with the state text (stateCellText's minimal branch).
-  const cause = a.cause ? ` · ${a.cause}` : ''
-  return `${glyph} ${text}${cause}`
+  if (minimal) return `${glyph}${[...text][0] ?? ''}`
+  return `${glyph} ${text}${a.cause ? ` · ${a.cause}` : ''}`
 }
 
 function pmStateText(pm: PanelData['pm'], s: Strings): string {
@@ -549,7 +566,7 @@ function agentsBlock(ctx: Ctx): Block | null {
   const agents = !panel.agents || deg.has('agents') ? [] : (panel.agents ?? [])
   const framed = isFramed(ctx)
   const tableW = framed && width > 8 ? width - 4 : width
-  const plan = agentColumnPlan(tableW, minimal, agents, s)
+  const { plan, labels } = agentColumnPlan(tableW, minimal, agents, s)
   if (!panel.agents || deg.has('agents')) {
     return {
       id: 'agents',
@@ -562,13 +579,13 @@ function agentsBlock(ctx: Ctx): Block | null {
   const header = plan.map((c) => ({ text: c.header, tone: 'heading' as Tone }))
   const lines: PlacedLine[] = [{ line: agentLine(plan, header) }]
   if (!agents.length) lines.push({ line: ln(seg(` ${s.agentEmpty}`, 'dim')) })
-  for (const a of agents) {
+  for (const [index, a] of agents.entries()) {
     const cells = plan.map((c) => {
       switch (c.id) {
         case 'name':
           return { text: String(a.name ?? '?'), tone: 'text' as Tone }
         case 'state':
-          return { text: stateCellText(a, s, minimal), tone: stateTone(a.state) }
+          return { text: labels[index], tone: stateTone(a.state) }
         case 'task':
           return { text: String(a.task || s.dash), tone: 'text' as Tone }
         case 'branch': {

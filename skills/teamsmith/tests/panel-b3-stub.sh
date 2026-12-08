@@ -51,6 +51,17 @@ json_str_ml() {
   printf '"%s"' "$(printf '%s' "$1" | sed -e ':a' -e 'N' -e '$!ba' -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\r//g' -e 's/\t/\\t/g' -e 's/\n/\\n/g')"
 }
 agents_json() {
+  if [ "${B3_STUB_WORK_STATUS:-0}" = 1 ]; then
+    cat <<'JSON'
+[
+ {"name":"dev","state":"running","work_status":"busy","task":"P14","branch":"task/P14-apply-pulse-console-b3","dirty":true,"ahead":3,"session_text":"41k/272k"},
+ {"name":"ws-idle","state":"running","work_status":"idle","task":"P15","session_text":"-"},
+ {"name":"ws-open","state":"running","background_jobs":1,"task":"P16","session_text":"-"},
+ {"name":"verify","state":"exited","task":"P77","cause":"quota","session_text":"-"}
+]
+JSON
+    return
+  fi
   if [ "${B3_STUB_AGENTS:-2}" != "2" ]; then
     # N deterministic agent rows (the tall-overview fixture); row 1 is the base fixture's running
     # dev, the rest are idle fixture agents.

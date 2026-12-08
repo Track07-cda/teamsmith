@@ -898,18 +898,113 @@ team_panel_capacity_json() {
   [ "$degraded" = "0" ]
 }
 
+# Work evidence is shared by the publisher binding and the agents reader. The
+# process and tmux coordinates come from the same live-pane observation.
+team_panel_work_owner() { # <seat> <physical worktree> <live proof>
+  local seat="$1" wt="$2" pid pane session server socket boot start
+  IFS=$'\t' read -r pid pane session server socket <<< "$3"
+  [[ "$pid" =~ ^[1-9][0-9]*$ && "$pane" =~ ^%[0-9]+$ && "$session" =~ ^\$[0-9]+$ && "$server" =~ ^[1-9][0-9]*$ && "$socket" = /* ]] || return 1
+  start="$(team_bg_start_of "$pid")" || return 1
+  [[ "$start" =~ ^[0-9]+$ ]] || return 1
+  # Missing boot identity (e.g. on a host without Linux /proc) cannot prove work.
+  IFS= read -r boot 2>/dev/null < /proc/sys/kernel/random/boot_id || return 1
+  printf 'project=%s\nworktree=%s\nseat=%s\npid=%s\npane=%s\nsession=%s\nserver=%s\nsocket=%s\nboot=%s\nstart=%s\n' \
+    "$(team_identity_norm_dir "$TEAM_MAIN_ROOT")" "$wt" "$seat" "$pid" "$pane" "$session" "$server" "$socket" "$boot" "$start"
+}
+
+team_panel_work_binding() { # invoked from the worker's own checkout, including before commit
+  local seat wt w proof
+  wt="$(team_identity_norm_dir "$TEAM_ROOT")"
+  seat="$(team_sender_from_dir)"
+  [ "$seat" != pm ] && team_agent_known "$seat" || return 1
+  [ "$wt" = "$(team_identity_norm_dir "$(team_agent_worktree "$seat")")" ] || return 1
+  _team_wt_cache_load
+  [ "${_TEAM_WT_SEEN[$wt]:-}" = 1 ] || return 1
+  w="$(team_state_get "$seat" window "$seat")"
+  proof="$(team_agent_alive_in_pane "$TEAM_SESSION:$w" --identity)" || return 1
+  team_panel_work_owner "$seat" "$wt" "$proof"
+}
+
+team_panel_work_status() { # <seat> <physical worktree> <live proof>
+  local seat="$1" wt="$2" owner file body
+  file="$wt/.pi/team/state/panel-work"
+  [ -n "$wt" ] && [ -f "$file" ] && [ -O "$file" ] || return 1
+  # Read one replaceable snapshot. Missing, corrupt or undelivered evidence is open-only.
+  # A new owner may revoke the snapshot between the file check and this open.
+  body="$(cat -- "$file" 2>/dev/null)" || return 1
+  team_assignment_load "$seat" || return 1
+  if [ -n "${TEAM_AGENT_CMD:-}" ]; then
+    [[ $'\n'"$TEAM_IDENTITY_DATA" == *$'\nidentity_via='* ]] || return 1
+  fi
+  team_identity_delivered session_id || return 1
+  [ "$(team_identity_norm_dir "${TEAM_ASSIGN[worktree]}")" = "$wt" ] || return 1
+  owner="$(team_panel_work_owner "$seat" "$wt" "$3")" || return 1
+  owner+=$'\n'"sid=${TEAM_ASSIGN[sid]}"$'\ninstance='
+  [[ "$body" == "$owner"* ]] || return 1
+  body="${body#"$owner"}"
+  [[ "${body%%$'\n'*}" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ && "$body" == *$'\n'* ]] || return 1
+  case "${body#*$'\n'}" in value=busy) printf busy ;; value=idle) printf idle ;; *) return 1 ;; esac
+}
+
+team_panel_job_counts() { # populate job_counts for the caller's registered worktree map
+  local wt root dir f id origin identity seat
+  local -A seen=() owners=()
+  local -a roots=("$TEAM_STATE_DIR")
+  for wt in "${!origins[@]}"; do roots+=("$wt/.pi/team/state"); done
+  for root in "${roots[@]}"; do
+    # Missing/invalid roots contain no observable job; do not create or repair them.
+    dir="$(team_bg_dir_resolve "$root/bg" "$root")" || continue
+    [ -z "${seen[$dir]:-}" ] || continue
+    seen[$dir]=1
+    for f in "$dir"/*.job; do
+      [ -f "$f" ] || continue
+      id="${f##*/}"
+      team_bg_check_record "${id%.job}" "$dir" "$root" || continue
+      [ "$TEAM_BG_VERDICT" = holds ] || continue
+      case "$TEAM_BG_PROC_STATE" in ''|Z|X|x) continue ;; esac
+      [[ "$TEAM_BG_SESSION_CWD" = /* ]] && [ -d "$TEAM_BG_SESSION_CWD" ] || continue
+      origin="$(team_identity_norm_dir "$TEAM_BG_SESSION_CWD")"
+      [ -n "$origin" ] && [ -n "${origins[$origin]+x}" ] || continue
+      identity="$((10#$TEAM_BG_PID)):$TEAM_BG_START"
+      if [ -z "${owners[$identity]+x}" ]; then
+        owners[$identity]="$origin"
+      elif [ "${owners[$identity]}" != "$origin" ]; then
+        owners[$identity]='' # Once conflicting, no later copy restores the count.
+      fi
+    done
+  done
+  for origin in "${owners[@]}"; do
+    [ -n "$origin" ] || continue
+    seat="${origins[$origin]}"
+    [ -n "$seat" ] || continue
+    job_counts[$seat]="$(( ${job_counts[$seat]:-0} + 1 ))"
+  done
+}
+
 # agent 表：状态/任务（state 文件）+ 分支/脏/领先（team_git_cols）+ 会话规模（team_session_*）。
 # elapsed/idle/事件数来自数据层（panel.js 合并，JSON 里保留，表格不显示 uptime）。
 team_panel_agents_json() {
   local out="[" first=1 a state task wt cols branch dirty ahead upahead
-  local model mtok mwin mbytes mfile size dirty_json ahead_json
+  local model mtok mwin mbytes mfile size dirty_json ahead_json known physical proof work_json value
+  local -A origins=() job_counts=() registered=()
+  _team_wt_cache_load
+  for a in $(team_agents); do
+    known="$(team_agent_worktree "$a")"
+    [ -d "$known" ] || continue
+    physical="$(team_identity_norm_dir "$known")"
+    [ -n "$physical" ] && [ "${_TEAM_WT_SEEN[$physical]:-}" = 1 ] || continue
+    if [ -n "${origins[$physical]+x}" ]; then origins[$physical]=''; else origins[$physical]="$a"; fi
+    registered[$a]="$physical"
+  done
+  team_panel_job_counts
   for a in $(team_agents); do
     # M50：窗口存在性每个 agent 只问一次 tmux（原：live 一次 + window_exists 又一次，同一个 tmux 答案问两遍）
     # P55：座位状况统一走唯一读取器（team_seat_condition）。机器面 state 词表不变（三态）——
     # 死 pane 落在新增的 pane/pane_exit 键上；running 的证据规则不变（M6.5/M37），遗体绝不出现成 running。
-    local w_live cond_seat pane_json="" pane_exit="" cause_json="" c_fields c_cat c_src c_time c_raw
-    w_live="$(team_state_get "$a" window "$a")"
-    cond_seat="$(team_seat_condition "$a")"
+    local cond_seat pane_json="" pane_exit="" cause_json="" c_fields c_cat c_src c_time c_raw
+    cond_seat="$(team_seat_condition "$a" --identity)"
+    proof="${cond_seat#*$'\n'}"
+    cond_seat="${cond_seat%%$'\n'*}"
     case "$cond_seat" in
       running) state="running"; pane_json=", \"pane\": \"live\"" ;;
       dead*)   state="exited";  pane_json=", \"pane\": \"dead\""
@@ -918,6 +1013,11 @@ team_panel_agents_json() {
       *)       state="absent" ;;
     esac
     [ -n "$pane_exit" ] && pane_json="$pane_json, \"pane_exit\": $(team_panel_json_str "$pane_exit")"
+    work_json=""
+    if [ "$state" = running ] && value="$(team_panel_work_status "$a" "${registered[$a]:-}" "$proof")"; then
+      work_json=", \"work_status\": \"$value\""
+    fi
+    if [ -n "${job_counts[$a]:-}" ]; then work_json+=", \"background_jobs\": ${job_counts[$a]}"; fi
     # agent-death-reason：异常死亡的席位带 cause/cause_source/cause_line/cause_time；没有可读来源
     # 的 unknown 不带键（cause_source 的闭集是 pane|session|recorded，没有 "none"）。state/pane/pane_exit 不动。
     if [ "$state" != "running" ]; then
@@ -950,7 +1050,7 @@ team_panel_agents_json() {
 \"task\": $(team_panel_json_str "$task"), \"branch\": $(team_panel_json_str "$branch"), \
 \"dirty\": $dirty_json, \"ahead\": $ahead_json, \"upstream_ahead\": $(team_panel_json_str "$upahead"), \
 \"model\": $(team_panel_json_str "$model"), \"session_tokens\": $(team_panel_num "$mtok"), \
-\"session_window\": $(team_panel_num "$mwin"), \"session_text\": $(team_panel_json_str "$size")$pane_json$cause_json}"
+\"session_window\": $(team_panel_num "$mwin"), \"session_text\": $(team_panel_json_str "$size")$pane_json$cause_json$work_json}"
   done
   printf '%s]' "$out"
 }
@@ -1991,6 +2091,7 @@ team_panel_block() { # <块名> <activity 1|0> <events> [id] [file] [before] [no
     outbox)   team_panel_outbox_json ;;
     capacity) team_panel_capacity_json ;;
     agents)   team_panel_agents_json ;;
+    work_binding) team_panel_work_binding ;;
     recent)   team_panel_recent_json ;;
     board)    team_panel_board_json "${9:-0}" ;;
     changes)  team_panel_changes_json ;;
@@ -2038,7 +2139,7 @@ team_cmd_panel_data() {
   if [ -n "$block" ]; then
     # 关键回复三块直接进只读 helper（不预热扫描）；其余块照旧共享扫描缓存。
     case "$block" in
-      reply_summary|reply_list|reply_body) ;;
+      reply_summary|reply_list|reply_body|work_binding) ;;
       pending) team_scan_warm --reports ;;
       *) team_scan_warm ;;
     esac

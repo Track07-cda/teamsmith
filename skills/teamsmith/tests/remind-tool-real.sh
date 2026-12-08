@@ -66,6 +66,22 @@ remind_tool_real_cleanup() {
     wait "$remind_driver" || :
   fi
 
+  # The optional work-status replay owns one detached command. Release it even
+  # if the driver was interrupted before its finally ran, then wait by recorded identity.
+  local work_state="$remind_work/work-status/.pi/team/state" job writers_job='' job_id
+  if [[ -n "$remind_work" && -d "$remind_work/work-status" ]]; then
+    : > "$remind_work/work-status/release-job" || uncertain=1
+    source "$TESTS/../scripts/lib/cmd-bg.sh"
+    for job in "$work_state"/bg/*.job; do
+      [[ -f "$job" ]] || continue
+      job_id="${job##*/}"
+      if team_bg_check_record "${job_id%.job}" "$work_state/bg" "$work_state" && [[ "$TEAM_BG_VERDICT" == holds ]]; then
+        writers_job+="$TEAM_BG_PID:$TEAM_BG_START"$'\n'
+      fi
+    done
+    remind_tool_real_wait_pi "$writers_job" || uncertain=1
+  fi
+
   # Snapshot the original Pi identities while the private pane is still addressable.
   writers="$(remind_tool_real_pi_writers)" || uncertain=1
   if [[ -S "$remind_socket" ]]; then

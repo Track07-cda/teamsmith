@@ -1131,9 +1131,58 @@ smoke_inner_summary() { # <日志> <夹具结果行里的名字> → 打印 "✓
 }
 # M6.1：state/ 的字节指纹 —— 只读命令不许改运行时状态（F28 的守门断言）
 state_fp() {
+  if [ "$#" -gt 0 ]; then
+    python3 - "$@" <<'PY'
+import hashlib, json, os, stat, sys
+
+def snapshot(path):
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        yield [path, 'missing']
+        return
+    mode = st.st_mode
+    value = None
+    if stat.S_ISREG(mode):
+        with open(path, 'rb') as f:
+            value = hashlib.file_digest(f, 'sha256').hexdigest()
+    elif stat.S_ISLNK(mode):
+        value = os.readlink(path)
+    yield [path, stat.S_IFMT(mode), st.st_mtime_ns, value]
+    if stat.S_ISDIR(mode):
+        for entry in sorted(os.listdir(path)):
+            yield from snapshot(os.path.join(path, entry))
+
+print(hashlib.sha256(json.dumps([item for root in sys.argv[1:] for item in snapshot(root)]).encode()).hexdigest())
+PY
+    return
+  fi
   ( cd "$REPO/.pi/team/state" 2>/dev/null || return 0
     find . -type f | sort | while IFS= read -r f; do printf '%s ' "$f"; md5sum "$f" | cut -d' ' -f1; done ) \
     | md5sum | awk '{print $1}'
+}
+work_fixture_assignment() ( # <project> …; write planned assignment with the owning formatter
+  cd "$1" || return; shift
+  env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT -u TEAM_SESSION -u TEAM_STATE_DIR -u TEAM_CONFIG_FILE bash -c '
+    source "$1/scripts/lib/common.sh"
+    source "$1/scripts/lib/cmd-agents.sh"
+    team_load_config || exit
+    team_dispatch_prepare_record "$2" "$3" "$TEAM_STATE_DIR/fixture.md" "$4" fixture p442/controlled explicit explicit routine "$5" p527-nonce 0 fresh "$6"
+  ' _ "$SKILL_DIR" "$@"
+)
+work_fixture_snapshot() { # <project> <worktree> <seat> <pid> <pane> <session> <server> <socket> <sid>
+  local stat; local -a fields
+  stat="$(<"/proc/$4/stat")" || return 1
+  read -r -a fields <<< "${stat##*)}"
+  printf 'project=%s\nworktree=%s\nseat=%s\npid=%s\npane=%s\nsession=%s\nserver=%s\nsocket=%s\nboot=%s\nstart=%s\nsid=%s\ninstance=11111111-2222-3333-4444-555555555555\nvalue=busy\n' \
+     "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$(</proc/sys/kernel/random/boot_id)" "${fields[19]}" "$9"
+}
+work_fixture_job() { # <live PID> <origin> <execution cwd>
+  local stat; local -a fields
+  stat="$(<"/proc/$1/stat")" || return 1
+  read -r -a fields <<< "${stat##*)}"
+  printf 'id=p527-job\npid=%s\npgid=%s\nstart=%s\nsession_cwd=%s\ncwd=%s\ncmd=private sleeper\n' \
+    "$1" "${fields[2]}" "${fields[19]}" "$2" "$3"
 }
 board_status() {
   $TEAM board row "$1" | awk -F'|' '
@@ -13824,6 +13873,12 @@ case "\$*" in
   *list-windows*) printf '%s\n' "\${P10_WINDOWS:-dev}" ;;
   *window_name*)  printf '%s\n' "\${P10_WINDOW:-dev}" ;;
   *has-session*)  exit 0 ;;
+  *list-panes*'#{pane_active}'*)
+    if [ -n "\${P10_WORK_PID:-}" ] && [[ "\$*" == *':dev '* ]]; then
+      if [[ "\$*" == *'#{pane_id}'* ]]; then
+        printf '1 %s 0 sleep %%77 \$7 12345\\t%s\\n' "\$P10_WORK_PID" '$P10R/fake-socket'
+      else printf '1 %s 0 sleep\\n' "\$P10_WORK_PID"; fi
+    fi ;;
   *pane_current_command*) printf 'pi\n' ;;
 esac
 exit 0
@@ -14171,11 +14226,26 @@ assert_eq "26-g agent 表：打印帧的 verify 行点名 P10Z" "$(grep -c 'P10Z
 # ---------------------------------------------------------------- 26-h. 活动列（默认开 / 可关 / 有界）
 p10m $TEAM monitor --print >"$TMP/p10-act.txt" 2>/dev/null
 p10m $TEAM monitor --print --no-activity >"$TMP/p10-act-off.txt" 2>/dev/null
-p10m $TEAM monitor --json --no-activity >"$TMP/p10-act-off.json" 2>/dev/null
+# Only this existing no-activity sample needs live evidence. Both children are
+# ours and are reaped below; neither runs any team or model command.
+( cd "$P10WT" && exec -a p527-pi sleep 300 ) & P10_WORK_PID=$!
+( cd "$P10R" && exec sleep 300 ) & P10_JOB_PID=$!
+mkdir -p "$P10WT/.pi/team/state" "$P10STATE/bg"
+work_fixture_assignment "$P10R" dev P10X "$P10WT" p10-work-session provider,model,session_id || bad '26-h work fixture: assignment preparation failed'
+mv "$P10STATE/dev.pending" "$P10STATE/dev.env"
+work_fixture_snapshot "$P10R" "$P10WT" dev "$P10_WORK_PID" '%77' '$7' 12345 "$P10R/fake-socket" p10-work-session \
+  > "$P10WT/.pi/team/state/panel-work"
+work_fixture_job "$P10_JOB_PID" "$P10WT" "$P10R" > "$P10STATE/bg/p527-job.job"
+p10m env "P10_WORK_PID=$P10_WORK_PID" TEAM_AGENT_BIN=p527-pi $TEAM monitor --json --no-activity >"$TMP/p10-act-off.json" 2>"$TMP/p10-act-off.err"
+kill "$P10_WORK_PID" "$P10_JOB_PID"
+# TERM means the two private sleepers' wait statuses are expected nonzero.
+wait "$P10_WORK_PID" "$P10_JOB_PID" 2>/dev/null
+rm -f "$P10STATE/dev.env" "$P10STATE/bg/p527-job.job" "$P10WT/.pi/team/state/panel-work"
 p10_frame_ok "$TMP/p10-act-off.txt" "26-h 夹具：--no-activity 帧非空"
 assert_has "$TMP/p10-act.txt" "P10Z-LEAK" "26-h 活动列：默认就有（夹具事件出现在帧里）"
 assert_not "$TMP/p10-act-off.txt" "P10Z-LEAK" "26-h 活动列：--no-activity 去掉事件"
-p10_check "$TMP/p10-act-off.json" 'd["activity"] == []' "26-h 活动列：--no-activity 的 --json activity 为空"
+p10_check "$TMP/p10-act-off.json" 'd["activity"] == [] and any(a["name"] == "dev" and a.get("work_status") == "busy" and a.get("background_jobs") == 1 for a in p["agents"])' \
+  "26-h 活动列关闭：activity 为空，代理仍有处理中与独立作业数"
 p10m env TEAM_MONITOR_ACTIVITY=0 $TEAM monitor --print >"$TMP/p10-act-env0.txt" 2>/dev/null
 p10_frame_ok "$TMP/p10-act-env0.txt" "26-h 夹具：TEAM_MONITOR_ACTIVITY=0 帧非空"
 assert_not "$TMP/p10-act-env0.txt" "P10Z-LEAK" "26-h 活动列：TEAM_MONITOR_ACTIVITY=0 恢复旧布局"
@@ -22070,7 +22140,11 @@ P55AG2
   # harness 在 agent 前后都有语句、末尾还 `exec bash`（scripts/lib/cmd-agents.sh），所以 agent 是
   # pane shell 的**直接子进程**。注意“外套一层 bash -lc <agent>”不够（bash 对 `-c` 的最后一条命令
   # 会直接 exec，进程形状与“直接当 pane 命令”逐项相同——P214 实测），要的是**后面还有语句**。
-  tmux new-window -d -c "$REPO" -n p55live -t "$SESSION" bash -lc "$FAKE/p55-agent; :" 2>/dev/null || true
+  P55_LIVE_WT="$REPO/.worktrees/p55live"; P55_EXIT_WT="$REPO/.worktrees/p55exit"
+  git worktree add -q -b p55live "$P55_LIVE_WT" "$PROTECTED" || bad 'P55 ④ live worktree creation failed'
+  git worktree add -q -b p55exit "$P55_EXIT_WT" "$PROTECTED" || bad 'P55 ④ neighbor worktree creation failed'
+  printf -v P55_LAUNCH '%q & child=$!; printf "%%s\\n" "$child" > %q; wait "$child"; :' "$FAKE/p55-agent" "$TMP/p55live.pid"
+  tmux new-window -d -c "$P55_LIVE_WT" -n p55live -t "$SESSION" bash -lc "$P55_LAUNCH" || bad 'P55 ④ live agent did not launch'
   tmux new-window -d -c "$REPO" -n p55exit -t "$SESSION" 2>/dev/null || true
   printf 'window=p55live\ntask=T9.56\n' > "$REPO/.pi/team/state/p55live.env"
   printf 'window=p55exit\n' > "$REPO/.pi/team/state/p55exit.env"
@@ -22163,14 +22237,79 @@ P55PY
     bash "$SKILL_DIR/scripts/team" __panel-data --block pending >"$TMP/p55-pending.json" 2>/dev/null
   P55_STOPPED="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["stopped"])' "$TMP/p55-pending.json" 2>/dev/null || echo '?')"
   assert_eq "P55 ④：pending 的 stopped 计入「任务未结束 + 死 pane」的席位" "$P55_STOPPED" "1"
+  # P527: reuse the live agent above and one private job. No job/control side
+  # effects on state readers, even when the neighboring state root is missing.
+  P55_S="$REPO/.pi/team/state"; P55_LS="$P55_LIVE_WT/.pi/team/state"; P55_ES="$P55_EXIT_WT/.pi/team/state"
+  P55_JOB="$P55_S/bg/p527-job.job"; P55_COPY="$P55_ES/bg/p527-job.job"; P55_VALUE="$P55_LS/panel-work"
+  P55_SAMPLE() { # scene work_status|- job_count|- [state]
+    local scene="$1" status="$2" jobs="$3" wanted_state="${4:-running}" before after
+    before="$(state_fp "$P55_S" "$P55_LIVE_WT" "$P55_EXIT_WT" "$P55_WT")" || return
+    if P55_RENV env TEAM_AGENT_CMD="$FAKE/p55-agent --session-id {session_id}" bash "$SKILL_DIR/scripts/team" __panel-data --block agents \
+        >"$TMP/p55-work-$scene.json" 2>"$TMP/p55-work-$scene.err" && \
+        python3 - "$TMP/p55-work-$scene.json" "$status" "$jobs" "$wanted_state" <<'PY'
+import json, sys
+path, status, jobs, state = sys.argv[1:]
+rows = {r['name']: r for r in json.load(open(path))}
+live = rows['p55live']
+assert live['state'] == state, live
+assert live.get('work_status', '-') == status, live
+assert live.get('background_jobs', '-') == (1 if jobs == '1' else '-'), live
+assert all('background_jobs' not in row for name, row in rows.items() if name != 'p55live'), rows
+PY
+    then ok "P55 ④ work/jobs: $scene"
+    else bad "P55 ④ work/jobs: $scene ($TMP/p55-work-$scene.json)"; fi
+    after="$(state_fp "$P55_S" "$P55_LIVE_WT" "$P55_EXIT_WT" "$P55_WT")" || return
+    assert_eq "P55 ④ observer leaves entries, types, bytes and mtimes unchanged: $scene" "$after" "$before"
+  }
+  mkdir -p "$P55_LS" "$P55_S/bg"
+  # The receipt is written by this fixture's actual launch, not by the reader.
+  read -r P55_LIVE_PID < "$TMP/p55live.pid"
+  IFS=$'\t' read -r P55_PANE P55_TSID P55_SERVER P55_SOCKET <<< "$(tmux list-panes -t "$SESSION:p55live" -F $'#{pane_id}\t#{session_id}\t#{pid}\t#{socket_path}')"
+  work_fixture_assignment "$REPO" p55live T9.56 "$P55_LIVE_WT" p55-work-session provider,model,session_id || bad 'P55 ④ assignment preparation failed'
+  work_fixture_snapshot "$REPO" "$P55_LIVE_WT" p55live "$P55_LIVE_PID" "$P55_PANE" "$P55_TSID" "$P55_SERVER" "$P55_SOCKET" p55-work-session > "$TMP/p55-valid-work"
+  P55_SAMPLE missing-snapshot - -
+  cp "$TMP/p55-valid-work" "$P55_VALUE"
+  P55_SAMPLE pending-only - -
+  mv "$P55_S/p55live.pending" "$P55_S/p55live.env"
+  cp "$P55_S/p55live.env" "$TMP/p55-valid-assign"
+  sed 's/^identity_via=.*/identity_via=provider,model/' "$TMP/p55-valid-assign" > "$P55_S/p55live.env"
+  P55_SAMPLE undelivered - -
+  sed '/^identity_via=/d' "$TMP/p55-valid-assign" > "$P55_S/p55live.env"
+  P55_SAMPLE legacy-custom - -
+  cp "$TMP/p55-valid-assign" "$P55_S/p55live.env"
+  printf 'corrupt\n' > "$P55_VALUE"
+  P55_SAMPLE corrupt-snapshot - -
+  for P55_KEY in project pane pid sid; do
+    sed "s|^$P55_KEY=.*|$P55_KEY=mismatched|" "$TMP/p55-valid-work" > "$P55_VALUE"
+    P55_SAMPLE "wrong-$P55_KEY" - -
+  done
+  cp "$TMP/p55-valid-work" "$P55_VALUE"
+  ( cd "$P55_WT" && exec sleep 300 ) & P55_JOB_PID=$!
+  work_fixture_job "$P55_JOB_PID" "$P55_LIVE_WT" "$P55_WT" > "$P55_JOB"
+  P55_SAMPLE committed-live-neighbor-missing busy 1
+  mkdir -p "$P55_ES/bg"
+  cp "$P55_JOB" "$P55_COPY"
+  P55_SAMPLE duplicate-same-origin busy 1
+  sed "s|^session_cwd=.*|session_cwd=$P55_EXIT_WT|" "$P55_JOB" > "$P55_COPY"
+  P55_SAMPLE conflicting-origins busy -
+  rm "$P55_COPY"
+  tmux set-window-option -t "$SESSION:p55live" remain-on-exit on || bad 'P55 ④ could not retain the private dead pane'
+  P55_KILL_PANE p55live || bad 'P55 ④ failed to stop the private worker'
+  P55_SAMPLE live-job-after-process-exit - 1 exited
+  kill "$P55_JOB_PID"
+  # TERM is expected and the record remains uncollected for the next sample.
+  wait "$P55_JOB_PID" 2>/dev/null
+  P55_SAMPLE ended-job-uncollected - - exited
+  rm "$P55_JOB"
+
   # 只读纪律（3.5）：这些面不许写 state（内容与时间戳都不许动）
-  P55_FP0="$(state_fp)"
+  P55_FP0="$(state_fp "$P55_S" "$P55_LIVE_WT" "$P55_EXIT_WT" "$P55_WT")"
   P55_RENV bash "$SKILL_DIR/scripts/team" roster >/dev/null 2>&1
   P55_RENV bash "$SKILL_DIR/scripts/team" __panel-data --block agents >/dev/null 2>&1
   env TEAM_AGENTS="$P55_A" bash "$SKILL_DIR/scripts/team" status "$P55_ID" >/dev/null 2>&1
   env TEAM_AGENTS="$P55_A" bash "$SKILL_DIR/scripts/team" digest >/dev/null 2>&1
   env TEAM_AGENTS="$P55_A" bash "$SKILL_DIR/scripts/team" doctor >/dev/null 2>&1 || true
-  P55_FP1="$(state_fp)"
+  P55_FP1="$(state_fp "$P55_S" "$P55_LIVE_WT" "$P55_EXIT_WT" "$P55_WT")"
   assert_eq "P55 ④：roster/status/digest/doctor/机器面读取后 state 指纹逐字节不变" "$P55_FP1" "$P55_FP0"
 
   # ── ⑤ 复用 ×3：dispatch / --fresh / resume 都先抓现场再替换（2.1/2.3）─────────

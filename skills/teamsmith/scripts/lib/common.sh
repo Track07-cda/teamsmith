@@ -2396,13 +2396,17 @@ team_pane_cmd() { # <session:window> → 前台命令名
 # 没有窗口/pane、读不到 → 非 0 + 无输出（失败关闭；不拿值当证据）。
 # 注意别用 display-message 读这些字段：窗口名写错时它会**静默回退到当前窗口**（M37 的实测），
 # 判据会拿到别的窗口的 pane。list-panes 找不到目标就报错、没有输出。
-team_pane_facts() { # <session:window> → "<pane_pid> <pane_dead> <pane_current_command>"
-  local target="${1:-}" fmt='#{pane_active} #{pane_pid} #{pane_dead} #{pane_current_command}' line
+team_pane_facts() { # <session:window> [--identity]
+  local target="${1:-}" fmt='#{pane_active} #{pane_pid} #{pane_dead} #{pane_current_command}' lines line
   team_tmux_target_required "pane_facts" "$target" || return 1
-  line="$(team_tmux list-panes -t "$target" -F "$fmt" 2>/dev/null | awk '$1 == "1" { print $2, $3, $4; exit }')"   # 留：进程/窗口可能刚消失（竞态），调用方按空值处理
-  [ -n "$line" ] || line="$(team_tmux list-panes -t "$target" -F "$fmt" 2>/dev/null | head -1 | awk '{ print $2, $3, $4 }')"   # 留：进程/窗口可能刚消失（竞态），调用方按空值处理
-  [ -n "$line" ] || return 1
-  printf '%s\n' "$line"
+  if [ "${2:-}" = --identity ]; then
+    fmt+=' #{pane_id} #{session_id} #{pid}'$'\t''#{socket_path}'
+  fi
+  # The window may disappear. Select the active pane (or first pane) from one reply.
+  lines="$(team_tmux list-panes -t "$target" -F "$fmt" 2>/dev/null)" || return 1
+  line="$(awk 'NR == 1 { first = $0 } /^1 / { print; found = 1; exit } END { if (!found && NR) print first }' <<< "$lines")"
+  [ -n "${line#* }" ] || return 1
+  printf '%s\n' "${line#* }"
 }
 
 team_is_shell_cmd() { # 空/常见 shell → 窗口可能停在提示符，也可能是 shell 脚本在跑（需再查子进程）
@@ -2739,6 +2743,11 @@ team_pane_proc_tree_pid() { # <session:window> <谓词函数> [all|children]
   pane="$(team_tmux list-panes -t "$target" -F '#{pane_active} #{pane_pid}' 2>/dev/null | awk '$1 == "1" { print $2; exit }')"   # 留：进程/窗口可能刚消失（竞态），调用方按空值处理
   [ -n "$pane" ] || pane="$(team_tmux list-panes -t "$target" -F '#{pane_pid}' 2>/dev/null | head -1)"   # 留：进程/窗口可能刚消失（竞态），调用方按空值处理
   [ -n "$pane" ] || return 1
+  team_sampled_pane_proc_tree_pid "$pane" "$pred" "$scope"
+}
+
+team_sampled_pane_proc_tree_pid() { # <sampled pane pid> <predicate> <all|children>
+  local pane="$1" pred="$2" scope="$3" p
   if [ "$scope" != "children" ]; then
     "$pred" "$pane" && { printf '%s\n' "$pane"; return 0; }
   fi
@@ -2909,11 +2918,13 @@ team_pm_other_sessions_in_dir() { # <dir> → 该目录里活着的 PM CLI 进�
 # 现在这一支分两步：pane_pid **在执行**那个 agent（team_proc_executing_bin，argv[1] 逐词相等）→
 # 算证据；否则才退回「只看直接子进程」。P103 的洞照旧堵着：那条假活是 `-s <agent>`（argv[1] 是选项），
 # 不属于「在执行」。
-team_agent_alive_in_pane() { # <session:window>
-  local target="${1:-}" facts pane dead cmd pid cwd
+team_agent_alive_in_pane() { # <session:window> [--identity] → optional PID and tmux identity from the live proof
+  local target="${1:-}" identity="${2:-}" facts pane dead cmd pid cwd pane_id session_id server socket
   [ -n "$target" ] || return 1
-  facts="$(team_pane_facts "$target" 2>/dev/null || true)"   # 留：进程/窗口可能刚消失（竞态），调用方按空值处理
-  read -r pane dead cmd <<< "$facts"
+  # An exiting window may leave no sample.
+  facts="$(team_pane_facts "$target" "$identity")" || return 1
+  read -r pane dead cmd pane_id session_id server <<< "${facts%%$'\t'*}"
+  socket="${facts#*$'\t'}"
   [ -n "$pane" ] || return 1
   [ "$dead" = "1" ] && return 1
   if team_is_shell_cmd "$cmd"; then
@@ -2922,15 +2933,16 @@ team_agent_alive_in_pane() { # <session:window>
     if team_proc_executing_bin "$pane" "$(team_agent_bin_path 2>/dev/null || true)"; then   # 留：本机可能没这项能力，按回退走
       pid="$pane"
     else
-      pid="$(team_pane_proc_tree_pid "$target" team_proc_is_agent_bin children 2>/dev/null || true)"   # 留：进程/窗口可能刚消失（竞态），调用方按空值处理
+      pid="$(team_sampled_pane_proc_tree_pid "$pane" team_proc_is_agent_bin children)" || return 1
     fi
   else
-    pid="$(team_pane_agent_pid "$target" 2>/dev/null || true)"   # 留：进程/窗口可能刚消失（竞态），调用方按空值处理
+    pid="$(team_sampled_pane_proc_tree_pid "$pane" team_proc_is_agent_bin all)" || return 1
   fi
-  [ -n "$pid" ] || return 1
-  cwd="$(team_proc_cwd "$pid" 2>/dev/null || true)"   # 留：进程/窗口可能刚消失（竞态），调用方按空值处理
-  [ -n "$cwd" ] || return 1
-  team_cwd_in_project "$cwd"
+  cwd="$(team_proc_cwd "$pid")" || return 1
+  [ -n "$cwd" ] && team_cwd_in_project "$cwd" || return 1
+  if [ "$identity" = --identity ]; then
+    printf '%s\t%s\t%s\t%s\t%s\n' "$pid" "$pane_id" "$session_id" "$server" "$socket"
+  fi
 }
 
 # ---------------------------------------------------------------- 孤儿席位进程普查（P276 · change: orphan-visibility）

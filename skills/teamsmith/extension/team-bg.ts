@@ -17,10 +17,12 @@
  * 只认本扩展自己 job 表里的作业（不订阅任何第三方包的事件总线）；只服务 dispatch/PM 启动链注入 `-e`
  * 的团队会话 —— 用户自己的 pi 会话没有它。
  */
-import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
-import { execFileSync, spawn } from 'node:child_process'
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs'
+import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { appendFileSync, closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 type Job = {
   id: string
@@ -202,7 +204,89 @@ function writeJobRecord(root: string, job: Job): void {
   }
 }
 
+type WorkValue = 'busy' | 'idle' | ''
+type WorkBinding = { file: string; prefix: string; value?: WorkValue }
+const workCli = fileURLToPath(new URL('../scripts/team', import.meta.url))
+
+function workBinding(ctx: ExtensionContext): WorkBinding | undefined {
+  if (!process.env.TMUX_PANE || !process.env.TMUX) return
+  if (process.env.TEAM_ROOT && process.env.TEAM_ROOT === process.env.TEAM_MAIN_ROOT) return
+  const result = spawnSync('bash', [workCli, '__panel-data', '--block', 'work_binding'], {
+    cwd: ctx.cwd, encoding: 'utf8', timeout: 5000,
+  })
+  if (result.status === 1 && !result.stderr) return // No verified worker in this pane.
+  if (result.error || result.status !== 0) throw new Error(result.error?.message || result.stderr.trim() || `binding exited ${result.status}`)
+  const proof = result.stdout.trimEnd()
+  const fields = new Map(proof.split('\n').map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)] as const))
+  const wt = fields.get('worktree')
+  if (!wt?.startsWith('/') || fields.get('pid') !== String(process.pid) ||
+      fields.get('pane') !== process.env.TMUX_PANE ||
+      `${fields.get('socket')},${fields.get('server')}` !== process.env.TMUX.slice(0, process.env.TMUX.lastIndexOf(','))) return
+  let sid = ''
+  try { sid = ctx.sessionManager.getSessionId() }
+  catch (error) { console.error(`[team-bg] work binding could not read the session ID: ${error}`) }
+  return { file: join(wt, '.pi/team/state/panel-work'), prefix: `${proof}\nsid=${sid}\ninstance=${randomUUID()}\n` }
+}
+
+function syncDir(dir: string): void {
+  const fd = openSync(dir, 'r')
+  try { fsyncSync(fd) } finally { closeSync(fd) }
+}
+
+function writeWork(binding: WorkBinding, action: 'claim' | 'update' | 'revoke', value: WorkValue = ''): void {
+  const { file, prefix } = binding
+  const dir = dirname(file)
+  if (action === 'claim') mkdirSync(dir, { recursive: true })
+  const lock = openSync(`${file}.lock`, 'a')
+  try {
+    const stat = fstatSync(lock)
+    if (!stat.isFile() || stat.uid !== process.getuid?.()) throw new Error('work lock is not a file owned by this user')
+    // flock locks the inherited open file description; the parent retains it until close.
+    const result = spawnSync('flock', ['-w', '5', '3'], { stdio: ['ignore', 'ignore', 'pipe', lock] })
+    if (result.error || result.status !== 0) throw new Error(result.error?.message || result.stderr?.toString().trim() || `work lock exited ${result.status}`)
+    if (action !== 'claim') {
+      try {
+        const current = lstatSync(file)
+        if (!current.isFile() || current.uid !== process.getuid?.()) throw new Error('work snapshot is not a file owned by this user')
+        if (!readFileSync(file, 'utf8').startsWith(prefix)) return
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return // Already revoked.
+        throw error
+      }
+    }
+    if (action !== 'update') {
+      rmSync(file, { force: true })
+      syncDir(dir) // Commit invalidation before a new instance can publish anything.
+      if (action === 'revoke') return
+    }
+    const tmp = `${file}.${randomUUID()}.tmp`
+    const fd = openSync(tmp, 'wx', 0o600)
+    try {
+      try { writeFileSync(fd, `${prefix}value=${value}\n`); fsyncSync(fd) } finally { closeSync(fd) }
+      renameSync(tmp, file)
+      syncDir(dir)
+      binding.value = value
+    } finally { rmSync(tmp, { force: true }) }
+  } finally { closeSync(lock) }
+}
+
 export default function (pi: ExtensionAPI) {
+  let work: WorkBinding | undefined
+  const revokeWork = (): void => {
+    const previous = work
+    work = undefined // Retire this handler even if disk revocation fails.
+    if (!previous) return
+    try { writeWork(previous, 'revoke') }
+    catch (error) { console.error(`[team-bg] work revocation failed (${previous.file}): ${error}`) }
+  }
+  const publishWork = (action: 'claim' | 'update', value: WorkValue): void => {
+    if (!work || work.value === value) return
+    try { writeWork(work, action, value) }
+    catch (error) {
+      console.error(`[team-bg] work ${action} failed (${work.file}): ${error}`)
+      revokeWork()
+    }
+  }
   const jobs = new Map<string, Job>()
   let active = false // agent 正在跑（工具调用/流式输出）——完成通知要等它闲下来
   let trimTimer: ReturnType<typeof setInterval> | null = null
@@ -407,16 +491,30 @@ export default function (pi: ExtensionAPI) {
     },
   } as any)
 
-  pi.on('session_start', async () => {
+  pi.on('session_start', async (_event, ctx) => {
     stopTimers()
     jobs.clear()
     active = false
+    revokeWork()
+    try {
+      work = workBinding(ctx)
+      if (work) {
+        let value: WorkValue = ''
+        try { if (ctx.isIdle() === true) value = 'idle' }
+        catch (error) { console.error(`[team-bg] work binding could not read idle state: ${error}`) }
+        publishWork('claim', value)
+      }
+    } catch (error) {
+      console.error(`[team-bg] work binding failed: ${error}`)
+      revokeWork()
+    }
   })
 
-  pi.on('agent_start', async () => { active = true })
+  pi.on('agent_start', async () => { active = true; publishWork('update', 'busy') })
 
   pi.on('agent_settled', async (_event: any, ctx: any) => {
     active = false
+    publishWork('update', 'idle')
     try {
       const root = findRoot(String(ctx?.cwd ?? process.cwd()))
       if (!root) return
@@ -432,5 +530,6 @@ export default function (pi: ExtensionAPI) {
   pi.on('session_shutdown', async () => {
     stopTimers()
     jobs.clear() // 作业本身是 detached 的：不杀；日志与账本留在 state/ 里
+    revokeWork()
   })
 }

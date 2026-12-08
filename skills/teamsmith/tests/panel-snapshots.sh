@@ -78,7 +78,7 @@ for width in 160 120 99 59; do
   for theme in dark light; do
     name="zh-$theme-$width"
     actual="$tmp/$name.txt"
-    "$js" "$panel" --snapshot --root "$tmp" --state-dir "$tmp/state" --team-cli "$stub" \
+    B3_STUB_WORK_STATUS=1 "$js" "$panel" --snapshot --root "$tmp" --state-dir "$tmp/state" --team-cli "$stub" \
       --width "$width" --height 32 --theme "$theme" --lang zh --page 1 >"$actual" 2>"$tmp/$name.err"
     rc=$?
     if [ "$rc" != "0" ] || [ ! -s "$actual" ]; then
@@ -132,6 +132,52 @@ PY
     else
       bad "$name：会话列不完整（$(tr '\n' ' ' < "$colchk")）"
     fi
+  done
+done
+
+# Capture the actual localized cards and strip only their ANSI colors. --print uses
+# fixed Chinese and no card borders, so it cannot exercise the English 100-column fit.
+for width in 59 100 120; do
+  for lang in zh en; do
+    actual="$tmp/$lang-$width-work.txt"
+    if ! B3_STUB_WORK_STATUS=1 "$js" "$panel" --snapshot --root "$tmp" --state-dir "$tmp/state" --team-cli "$stub" \
+      --width "$width" --height 32 --theme dark --lang "$lang" --page 1 >"$actual.ansi" 2>"$actual.err"; then
+      bad "$lang-$width work: snapshot failed"; tail -2 "$actual.err"; continue
+    fi
+    if ! LC_ALL=C sed -E $'s/\033\\[[0-9;]*m//g' "$actual.ansi" >"$actual"; then
+      bad "$lang-$width work: plain capture failed"; continue
+    fi
+    frame_sane "$actual" "$width" "$lang-$width work"
+    if python3 - "$actual" "$lang" "$width" <<'PY'
+import sys
+path, lang, width = sys.argv[1:]
+rows = open(path, encoding='utf-8').read().splitlines()
+def row(name):
+    title = '代理' if lang == 'zh' else 'agent'
+    start = next(i for i, r in enumerate(rows) if r.startswith(f'╭─ {title} '))
+    for r in rows[start + 1:]:
+        if r.startswith('╰─'):
+            break
+        if r.startswith(f'│ {name} '):
+            return r.split('│', 2)[1]
+    raise AssertionError(f'{lang}-{width}: {name!r} not found in the {title} card')
+if lang == 'zh':
+    states = ('处理', '空闲', '已打开', '后台 1') if width == '59' else ('处理中', '空闲', '会话已打开', '后台作业 1')
+else:
+    states = ('Busy', 'Idle', 'Session open', 'Background jobs 1') if width == '120' else ('Busy', 'Idle', 'Open', 'Jobs 1')
+assert states[0] in row('dev') and '41k/272k' in row('dev'), row('dev')
+assert states[1] in row('ws-idle'), row('ws-idle')
+op = row('ws-open')
+assert states[2] in op and states[3] in op, op
+if width != '59':
+    dead = row('verify')
+    assert 'P77' in dead and 'quota' in dead, dead
+    assert 'P16' in op, op
+if lang == 'en' and width == '100':
+    assert 'Background jobs' not in op, op
+PY
+    then ok "$lang-$width work: live labels, independent count and existing columns"
+    else bad "$lang-$width work: state, jobs or task/cause missing"; fi
   done
 done
 

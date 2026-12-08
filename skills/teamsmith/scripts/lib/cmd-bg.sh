@@ -36,13 +36,14 @@ team_bg_dir() { local d; d="$(team_state_dir)"; printf '%s\n' "$d/bg"; }
 # 目录边界（P187 · F1'）：bg 目录**自身**（realpath 后）必须落在本项目的 state 目录里 —— 两侧都取实路径，
 # 所以 `/home` 与 `/var/home` 两种拼写、state 目录本身在软链下，都不算越界。0=打印解析后的 bg 目录；
 # 1=bg 目录还不存在（没有记录可谈，调用处照旧走「无记录 / 空」）；2=解析后越界（悬空软链也算）。
-team_bg_dir_resolve() { # <bg-dir>
-  local _d="$1" _sreal _dreal
+team_bg_dir_resolve() { # <bg-dir> [resolved state root, defaults to current project]
+  local _d="$1" _state="${2:-$TEAM_STATE_DIR}" _sreal _dreal
   if [ ! -e "$_d" ]; then
     [ -L "$_d" ] && return 2   # 悬空软链：解析目标不存在，但它是「指到别处」的形状，照拒
     return 1
   fi
-  _sreal="$(realpath -- "$(team_state_dir)" 2>/dev/null)" || return 2
+  # A missing/disappearing lane is not evidence; resolving it must not create anything.
+  _sreal="$(realpath -e -- "$_state" 2>/dev/null)" || return 2
   _dreal="$(realpath -- "$_d" 2>/dev/null)" || return 2
   case "$_dreal" in
     "$_sreal"|"$_sreal"/*) printf '%s\n' "$_dreal"; return 0 ;;
@@ -88,13 +89,17 @@ team_bg_pid_alive() { kill -0 "$1" 2>/dev/null; }
 
 # /proc/<pid>/stat 的 comm 之后第 <i> 个词（0 起）：i=2 是进程组（字段 5），i=19 是启动时间（字段 22）。
 # comm 可能带空格/括号，所以按**最后一个** `)` 切开。读不到 → 非 0。
+team_bg_proc_stat_fields() { # <pid> → words after comm, one observation
+  local _stat
+  # Expected failure: the process may already have exited.
+  _stat="$(cat "/proc/$1/stat" 2>/dev/null)" || return 1
+  printf '%s\n' "${_stat##*)}"
+}
 team_bg_proc_stat_word() { # <pid> <i>
-  local _pid="$1" _i="$2" _stat _rest; local -a _f=()
-  [ -r "/proc/$_pid/stat" ] || return 1
-  _stat="$(cat "/proc/$_pid/stat" 2>/dev/null)" || return 1
-  _rest="${_stat##*)}"
+  local _rest; local -a _f=()
+  _rest="$(team_bg_proc_stat_fields "$1")" || return 1
   read -r -a _f <<< "$_rest"
-  printf '%s\n' "${_f[$_i]:-}"
+  printf '%s\n' "${_f[$2]:-}"
 }
 team_bg_pgid_of()  { team_bg_proc_stat_word "$1" 2; }
 team_bg_start_of() { team_bg_proc_stat_word "$1" 19; }
@@ -120,13 +125,16 @@ team_bg_ledger() { # <id> <signal> <result> <pid> <pgid>
 # 出口：0 可收（holds/gone）｜2 id 不是平坦名字｜3 没有记录｜4 记录畸形/读不了｜5 身份对不上。
 # 出口变量（读面渲染 / 写面执行）：TEAM_BG_VERDICT（holds|gone|unusable|mismatch，词表封闭）、
 #   TEAM_BG_REASON（人话理由 —— **读写两侧打印的是同一个字符串**）、TEAM_BG_PID/PGID/START/CMD。
-team_bg_check_record() { # <id> <bg-dir>
-  local _id="$1" _d="$2" _drc=0 _rrc=0 _f="" pid pgid start now_start now_pgid
+team_bg_check_record() { # <id> <bg-dir> [resolved state root]
+  local _id="$1" _d="$2" _drc=0 _rrc=0 _f="" snapshot key line pid pgid start now_start now_pgid stat
+  local -A record=()
+  local -a fields=()
   TEAM_BG_VERDICT="unusable"; TEAM_BG_REASON=""
   TEAM_BG_PID=""; TEAM_BG_PGID=""; TEAM_BG_START=""; TEAM_BG_CMD=""
+  TEAM_BG_SESSION_CWD=""; TEAM_BG_PROC_STATE=""
 
   # ① 目录边界（P187）：bg 目录自身在项目 state 内，才谈它里面的记录
-  team_bg_dir_resolve "$_d" >/dev/null || _drc=$?
+  team_bg_dir_resolve "$_d" "${3:-}" >/dev/null || _drc=$?
   case "$_drc" in
     0) ;;
     1) TEAM_BG_REASON="bg 目录 $_d 还不存在 —— 没有记录可谈"; return 3 ;;
@@ -141,12 +149,20 @@ team_bg_check_record() { # <id> <bg-dir>
     *) TEAM_BG_REASON="'$_d/$_id.job' 不是本项目 bg 目录里的正规记录（软链 / FIFO / 设备 / 目录，或解析后落在目录外）—— 记录畸形，什么都没发"; return 4 ;;
   esac
   # ③ 读得开（在解析之后、任何算术之前）
-  [ -r "$_f" ] || { TEAM_BG_REASON="记录 '$_f' 读不了 —— 记录畸形，什么都没发"; return 4; }
-  pid="$(team_bg_record_get "$_f" pid || true)"
-  pgid="$(team_bg_record_get "$_f" pgid || true)"
-  start="$(team_bg_record_get "$_f" start || true)"
+  # A record may disappear; capture the bytes once and keep the first-value rule.
+  if ! snapshot="$(cat -- "$_f" 2>/dev/null)"; then
+    TEAM_BG_REASON="记录 '$_f' 读不了 —— 记录畸形，什么都没发"; return 4
+  fi
+  while IFS= read -r line; do
+    key="${line%%=*}"
+    [ "$line" != "$key" ] || continue
+    case "$key" in
+      pid|pgid|start|cmd|session_cwd) record[$key]="${record[$key]-${line#*=}}" ;;
+    esac
+  done <<< "$snapshot"
+  pid="${record[pid]:-}"; pgid="${record[pgid]:-}"; start="${record[start]:-}"
   TEAM_BG_PID="$pid"; TEAM_BG_PGID="$pgid"; TEAM_BG_START="$start"
-  TEAM_BG_CMD="$(team_bg_record_get "$_f" cmd || true)"
+  TEAM_BG_CMD="${record[cmd]:-}"; TEAM_BG_SESSION_CWD="${record[session_cwd]:-}"
   # ④ 形状：正整数（10 位上限让超长数字走拒绝，而不是让 `[ -gt ]` 自己往 stderr 里报错）
   case "$pid" in
     ''|*[!0-9]*) TEAM_BG_REASON="记录 $_f 的 pid 不是数字（'${pid:-<缺失>}'）—— 记录畸形，什么都没发"; return 4 ;;
@@ -165,12 +181,14 @@ team_bg_check_record() { # <id> <bg-dir>
   if ! team_bg_pid_alive "$pid"; then TEAM_BG_VERDICT="gone"; return 0; fi
   # ⑥⑦ 身份 = (pid, 启动指纹) + 实时进程组；读面与写面用的是同一个结论
   TEAM_BG_VERDICT="mismatch"
-  now_start="$(team_bg_start_of "$pid")" || now_start=""
+  if stat="$(team_bg_proc_stat_fields "$pid")"; then read -r -a fields <<< "$stat"; fi
+  TEAM_BG_PROC_STATE="${fields[0]:-}"
+  now_start="${fields[19]:-}"
   if [ "$now_start" != "$start" ]; then
     TEAM_BG_REASON="pid $pid 的启动时间指纹对不上（记录 '$start' ≠ 现在 '${now_start:-读不到}'）—— 身份不成立（pid 复用？），什么都没发"
     return 5
   fi
-  now_pgid="$(team_bg_pgid_of "$pid")" || now_pgid=""
+  now_pgid="${fields[2]:-}"
   if [ -z "$now_pgid" ] || [ "$now_pgid" != "$pgid" ]; then
     TEAM_BG_REASON="pid $pid 现在的进程组是 '${now_pgid:-读不到}'，记录里是 $pgid —— 进程组身份对不上，什么都没发"
     return 5

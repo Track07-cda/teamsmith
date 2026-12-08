@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { constants } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -78,7 +78,7 @@ function sse(res, { text = '', tool = null, name }) {
   if (text) emit({ content: text })
   if (tool) {
     emit({ tool_calls: [{ index: 0, id: `p442-call-${tool.n}`, type: 'function',
-      function: { name: 'team_remind', arguments: JSON.stringify(tool.input) } }] }, 'tool_calls')
+      function: { name: tool.name ?? 'team_remind', arguments: JSON.stringify(tool.input) } }] }, 'tool_calls')
   } else emit({}, 'stop')
   res.end('data: [DONE]\n\n')
 }
@@ -349,6 +349,415 @@ async function test(name, body) {
   try { await body(); await stopPoint(); console.log(`PASS real Pi ${name}`); passed++ }
   catch (e) { await stopPoint(); failed++; console.error(`FAIL real Pi ${name}: ${e.stack}`) }
 }
+async function workStatusReplay() {
+  const name = 'work-status', root = join(temporary, name), dir = join(evidence, name)
+  const home = join(root, 'home'), state = join(root, '.pi/team/state'), wt = join(root, '.worktrees/dev')
+  const session = 'p442-work-status', sid = 'p527-assigned-session', cli = join(skill, 'scripts/team')
+  const fixture = join(tests, 'fixtures/remind-tool-provider.ts'), releaseJob = join(root, 'release-job')
+  for (const path of [dir, join(home, '.pi/agent')]) mkdirSync(path, { recursive: true })
+  const env = { ...base, HOME: home, PI_CODING_AGENT_DIR: join(home, '.pi/agent'), P442_EVIDENCE: dir,
+    P442_ENDPOINT: `http://127.0.0.1:${port}/${name}/v1`, P527_WORK_STATUS: '1', TEAM_PI_BIN: pi,
+    TEAM_STATE_DIR: state, TEAM_EXTRA_PI_ARGS: `--offline --no-extensions --no-skills --no-context-files -e ${sh(fixture)}` }
+  const here = { cwd: root, env }
+  const git = (...args) => command('git', args, here)
+  const timeline = (type, details = {}) => appendFileSync(join(dir, 'timeline.jsonl'), JSON.stringify({ type, at: Date.now(), ...details }) + '\n')
+  writeFileSync(join(home, '.pi/agent/settings.json'), JSON.stringify({ retry: { enabled: false }, compaction: { enabled: false } }))
+  await git('init', '-q', '-b', 'main')
+  await command('bash', [cli, 'init', '--no-skills', '--session', session, '--agents', 'dev', '--vcs', 'local',
+    '--gates', 'true', '--pm-model', 'p442/controlled', '--task-models', 'routine=p442/controlled analysis=p442/controlled verify=p442/controlled'], here)
+  const clean = 'Private worker fixture\n'
+  writeFileSync(join(root, 'README.md'), clean)
+  appendFileSync(join(root, '.gitignore'), '\n.pi/\n')
+  await git('add', 'README.md', '.gitignore')
+  await git('-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'work-status fixture')
+  await git('worktree', 'add', '-qb', 'wrk', wt, 'HEAD')
+  mkdirSync(state, { recursive: true })
+  writeFileSync(join(state, 'panel.conf'), 'lang=en\npage=1\nactivity=0\n')
+  const prompt = join(root, 'docs/team/tasks/P527.md')
+  writeFileSync(prompt, '# Private P527 work-status replay\n')
+  const source = ['common', 'cmd-config', 'cmd-agents'].map(f => `source ${sh(join(skill, `scripts/lib/${f}.sh`))}`).join(' && ')
+  const prepare = `${source} && team_load_config &&
+    team_dispatch_prepare_record dev P527 ${sh(prompt)} ${sh(wt)} wrk p442/controlled explicit explicit routine ${sh(sid)} p527-launch 0 fresh provider,model,session_id`
+  await command('bash', ['-c', prepare], here)
+  assert(!existsSync(join(state, 'dev.env')) && existsSync(join(state, 'dev.pending')))
+  cpSync(join(state, 'dev.pending'), join(dir, 'assignment-pending.txt'))
+
+  const initialPrompt = 'P527_INITIAL_WORK', exitPrompt = 'P527_EXIT_WHILE_BUSY'
+  const jobTool = { n: 0, name: 'team_bg_run', input: { name: 'p527-hold', cwd: root,
+    command: `while [ ! -f ${sh(releaseJob)} ]; do sleep 0.1; done` } }
+  const requestKind = body => {
+    // History can contain both the first prompt and the reload notice, even
+    // after /resume. Only the last message is this request's input.
+    const last = body?.messages?.at(-1)
+    if (last?.role === 'tool' && last.tool_call_id === `p442-call-${jobTool.n}`) return 'follow-up'
+    if (last?.role !== 'user') return undefined
+    const text = typeof last.content === 'string' ? last.content :
+      (last.content ?? []).filter(block => block.type === 'text').map(block => block.text).join('\n')
+    if (text === initialPrompt) return 'initial'
+    if (text === exitPrompt) return 'exit'
+    if (text.startsWith('[teamsmith] skill 已重载')) return 'reload'
+    return undefined
+  }
+  const gates = Object.fromEntries(['initial', 'follow-up', 'exit'].map(kind => {
+    let resolve
+    const promise = new Promise(release => { resolve = release })
+    return [kind, { promise, resolve }]
+  }))
+  plans.set(name, { requests: 0, dir, respond: async ({ body, n, res }) => {
+    const kind = requestKind(body)
+    if (kind !== 'reload') {
+      if (!gates[kind]) { res.writeHead(409); res.end(`unexpected fixture request ${n + 1}`); return }
+      await gates[kind].promise
+    }
+    if (res.destroyed) return // Escape or fixture termination closed the outstanding model request.
+    const tool = kind === 'initial' ? jobTool : null
+    sse(res, { name, tool, text: tool ? '' : kind === 'reload' ? 'private fixture acknowledged reload' : 'private fixture released' })
+  } })
+  const info = { name, root, dir, env, state, skill, session }
+  const panelEnv = { ...env }
+  delete panelEnv.P527_WORK_STATUS
+  const exports = values => Object.entries(values).map(([key, value]) => `export ${key}=${sh(value)};`).join('\n')
+  await tmux('new-session', '-d', '-s', session, '-n', 'dev', '-c', wt, '-x', '210', '-y', '34', 'sleep 600')
+  await tmux('set-window-option', '-t', `${session}:dev`, 'remain-on-exit', 'on')
+  const facts = async () => (await tmux('list-panes', '-t', `${session}:dev`, '-F', '#{pane_id} #{pane_pid} #{pane_dead} #{pid}')).trim().split(' ')
+  const [pane, , , serverPid] = await facts()
+  Object.assign(info, { pane, serverPid })
+  const directEnv = { ...env, TMUX: `${socket},${serverPid},0`, TMUX_PANE: pane }
+  const snap = join(wt, '.pi/team/state/panel-work')
+  const starts = () => events(info).filter(e => e.type === 'session_start')
+  const stat = pid => {
+    const text = readFileSync(`/proc/${pid}/stat`, 'utf8')
+    return text.slice(text.lastIndexOf(')') + 2).split(' ')
+  }
+  const alive = identity => {
+    try { const fields = stat(identity.pid); return fields[19] === identity.start && !['Z', 'X', 'x'].includes(fields[0]) }
+    catch (e) { if (e.code === 'ENOENT' || e.code === 'ESRCH') return false; throw e }
+  }
+  const capture = target => tmux('capture-pane', '-p', '-t', target)
+  const frame = async (target, label, ...needles) => {
+    const file = join(dir, `${label}.frame`)
+    const prefix = `tmux -S ${sh(socket)} -f /dev/null`
+    const script = `source ${sh(join(tests, 'lib/pty-wait.sh'))}
+      pty_cap() { ${prefix} capture-pane -p -t ${sh(target)}; }
+      pty_wait_frame "$@"`
+    await command('bash', ['-c', script, '_', file, label, ...needles], { env: { ...base, PTY_SCENE_DIR: dir } })
+    return readFileSync(file, 'utf8')
+  }
+  const typed = async (text, label) => {
+    await tmux('send-keys', '-t', pane, '-l', text)
+    await frame(pane, `${label}-input`, text)
+    await tmux('send-keys', '-t', pane, 'Enter')
+  }
+  const launch = async (label, omitPublisher) => {
+    const output = await command('bash', ['-c', `${source} && team_load_config &&
+      team_identity_env_prefix ${sh(wt)} && printf '\\n' &&
+      team_agent_launch_cmd dev ${sh(sid)} ${sh(wt)} ${sh(prompt)} p442/controlled`,], { cwd: root, env: directEnv })
+    const split = output.indexOf('\n')
+    const identity = output.slice(0, split), args = output.slice(split + 1).trim()
+    assert(args.endsWith(' "$0"'), args)
+    const publisher = ` -e ${join(skill, 'extension/team-bg.ts')} `
+    assert(args.includes(publisher), args)
+    const run = (omitPublisher ? args.replace(publisher, ' ') : args).slice(0, -5)
+    const receipt = `.pi/team/state/${label}.pid`, script = join(root, `${label}.sh`), prior = starts().length
+    const argvFile = join(dir, `${label}-argv.bin`), startFile = join(dir, `${label}-start.txt`)
+    writeFileSync(join(dir, `${label}-launch.txt`), run + '\n')
+    // Pi rewrites its process title. Record the expanded words in the same shell
+    // that passes them to exec, without changing PID or recording its environment.
+    writeFileSync(script, `${exports(env)}
+${identity}
+cd ${sh(wt)} || exit
+p527_exec() {
+  local proc_stat
+  local -a fields
+  IFS= read -r proc_stat < "/proc/$$/stat" || return
+  IFS=' ' read -r -a fields <<< "\${proc_stat##*) }" || return
+  printf '%s\\n' "\${fields[19]}" > ${sh(startFile)} || return
+  printf '%s\\n' "$$" > ${sh(join(root, receipt))} || return
+  printf '%s\\0' "$@" > ${sh(argvFile)} || return
+  exec "$@"
+}
+${run.replace(/^(.*; )?([^;]+)$/, '$1p527_exec $2')}
+`)
+    appendFileSync(launchedScenes, `${name}\t${receipt}\n`)
+    await tmux('respawn-pane', '-k', '-t', pane, 'bash', script)
+    await until(() => starts().length > prior, `${label} actual Pi start`)
+    const e = starts().at(-1), [nowPane, nowPid, dead] = await facts()
+    const live = { pid: Number(readFileSync(join(root, receipt), 'utf8').trim()), start: readFileSync(startFile, 'utf8').trim() }
+    assert.equal(e.sessionId, sid); assert.equal(e.pid, live.pid)
+    assert.equal(stat(live.pid)[19], live.start)
+    assert.equal(nowPane, pane); assert.equal(nowPid, String(live.pid)); assert.equal(dead, '0')
+    const bytes = readFileSync(argvFile, 'utf8')
+    assert(bytes.endsWith('\0'), `${label}: incomplete exec argv receipt`)
+    const argv = bytes.slice(0, -1).split('\0')
+    const sidAt = argv.indexOf('--session-id')
+    assert(sidAt > 0 && argv[sidAt + 1] === e.sessionId, JSON.stringify(argv))
+    const publisherPath = join(skill, 'extension/team-bg.ts')
+    assert.equal(argv.filter((arg, index) => arg === '-e' && argv[index + 1] === publisherPath).length, omitPublisher ? 0 : 1)
+    timeline(label, { ...live, pane, sid, argv, snapshot: existsSync(snap) ? readFileSync(snap, 'utf8') : null })
+    return live
+  }
+  const row = (stdout) => JSON.parse(stdout).find(a => a.name === 'dev')
+  const agents = async (label, value, jobs, stateName = 'running') => {
+    const result = await team(info, ['__panel-data', '--block', 'agents'], label)
+    assert.equal(result.status, 0, result.stderr)
+    const a = row(result.stdout)
+    assert.equal(a.state, stateName, JSON.stringify(a)); assert.equal(a.work_status, value, JSON.stringify(a))
+    assert.equal(a.background_jobs, jobs, JSON.stringify(a))
+    return a
+  }
+  const generation = () => /^instance=(.+)$/m.exec(readFileSync(snap, 'utf8'))?.[1]
+  const reqDir = join(dir, 'agents-requests'), arm = join(dir, 'arm'), releaseA = join(dir, 'release-A')
+  const releaseF = join(dir, 'release-F')
+  mkdirSync(reqDir)
+  const wrapper = join(root, 'panel-cli.mjs'), wrapperBin = join(root, 'panel-cli')
+  // Save and delay *after* the real sample. All unarmed calls remain real CLI
+  // responses; temporarily hold those after F to observe the failure before recovery.
+  writeFileSync(wrapper, `import { spawnSync } from 'node:child_process';
+    import { appendFileSync, mkdtempSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
+    import { setTimeout as delay } from 'node:timers/promises';
+    const args = process.argv.slice(2), cli = ${JSON.stringify(cli)}, requests = ${JSON.stringify(reqDir)};
+    const block = args.indexOf('--block');
+    if (!args.includes('__panel-data') || block < 0 || args[block + 1] !== 'agents') {
+      const r = spawnSync('bash', [cli, ...args], { stdio: 'inherit' });
+      if (r.error) throw r.error;
+      process.exit(r.status ?? 1);
+    }
+    const req = mkdtempSync(requests + '/request-'), started = Date.now();
+    const log = (type, extra = {}) => appendFileSync(requests + '/order.jsonl', JSON.stringify({ type, req, tag, at: Date.now(), ...extra }) + '\\n');
+    let tag = '';
+    try { renameSync(${JSON.stringify(arm)}, req + '/arm'); tag = readFileSync(req + '/arm', 'utf8'); }
+    catch (e) { if (e.code !== 'ENOENT') throw e; }
+    const holdAfterF = !tag && existsSync(requests + '/F') && !existsSync(${JSON.stringify(releaseF)});
+    if (holdAfterF) {
+      const proc = readFileSync('/proc/self/stat', 'utf8');
+      log('start', { started, holdAfterF, pid: process.pid, start: proc.slice(proc.lastIndexOf(')') + 2).split(' ')[19] });
+    } else log('start', { started });
+    const r = spawnSync('bash', [cli, ...args]);
+    if (r.error) throw r.error;
+    writeFileSync(req + '/stdout', r.stdout); writeFileSync(req + '/stderr', r.stderr);
+    writeFileSync(req + '/rc', String(r.status ?? 1));
+    log('sampled');
+    if (tag) writeFileSync(requests + '/' + tag, req);
+    const release = tag === 'A' ? ${JSON.stringify(releaseA)} : holdAfterF ? ${JSON.stringify(releaseF)} : null;
+    if (release) {
+      while (!existsSync(release)) {
+        if (Date.now() - started >= 15000) { log('hold-timeout'); process.exit(124); }
+        await delay(20);
+      }
+    }
+    process.stdout.write(r.stdout); process.stderr.write(r.stderr);
+    process.exitCode = tag === 'F' ? 23 : r.status ?? 1;
+    log('return', { rc: process.exitCode });
+  `)
+  writeFileSync(wrapperBin, `#!/bin/sh\nexec node ${sh(wrapper)} "$@"\n`); chmodSync(wrapperBin, 0o700)
+  const allReads = () => jsonl(join(reqDir, 'order.jsonl'))
+  const sample = async tag => {
+    await until(() => existsSync(join(reqDir, tag)), `${tag}: actual agents response sampled`)
+    const req = readFileSync(join(reqDir, tag), 'utf8')
+    assert.equal(readFileSync(join(req, 'rc'), 'utf8'), '0', readFileSync(join(req, 'stderr'), 'utf8'))
+    return { req, data: row(readFileSync(join(req, 'stdout'), 'utf8')) }
+  }
+  let panelPane, worker, job, ended = 0
+  const key = async (target, input, label) => {
+    const at = Date.now(); timeline('key', { input, target, label })
+    await tmux('send-keys', '-t', target, input)
+    return at
+  }
+  const panelRow = async (label, stateText, jobs = false, dirty = false) => {
+    const file = join(dir, `${label}.frame`)
+    const prefix = `tmux -S ${sh(socket)} -f /dev/null`
+    // Use the existing settle window and save the full capture, but only let the
+    // dev row in the left card satisfy the wait, not the title or adjacent card.
+    const script = `source ${sh(join(tests, 'lib/pty-wait.sh'))}
+      pty_cap() { ${prefix} capture-pane -p -t ${sh(panelPane)}; }
+      _pty_condition_met() {
+        local target='^│[[:space:]]+dev[[:space:]]' branch='\\bwrk\\b' mark='\\bwrk[[:space:]]+\\*'
+        local one_job='Background jobs 1([^0-9]|$)' any_job='[Jj]obs [0-9]' text="$1" line
+        shift
+        _pty_has_all "$text" "$@" || return 1
+        while IFS= read -r line; do
+          [[ "$line" =~ $target ]] || continue
+          line="\${line#│}"
+          line="\${line%%│*}"
+          [[ "$line" =~ $branch && "$line" == *${sh(stateText)}* ]] || return 1
+          ${jobs ? '[[ "$line" =~ $one_job ]]' : '[[ ! "$line" =~ $any_job ]]'} || return 1
+          [[ ${dirty ? '' : '! '}"$line" =~ $mark ]]
+          return
+        done <<< "$text"
+        return 1
+      }
+      pty_wait_frame "$@"`
+    const expected = `${label}: dev / ${stateText} / ${jobs ? 'Background jobs 1' : 'no jobs'} / ${dirty ? 'wrk *' : 'clean wrk'}`
+    await command('bash', ['-c', script, '_', file, expected, 'agent'], { env: { ...base, PTY_SCENE_DIR: dir } })
+    const text = readFileSync(file, 'utf8')
+    const line = text.split('\n').find(r => /^│\s+dev\s/.test(r))?.split('│')[1]
+    assert(line?.includes(stateText) && /\bwrk\b/.test(line), text)
+    assert.equal(/\bwrk\s+\*/.test(line), dirty, line)
+    assert.equal(line.includes('Background jobs 1'), jobs, line)
+    return line
+  }
+  try {
+    worker = await launch('original', false)
+    await until(() => existsSync(snap), 'initial work snapshot')
+    const first = generation()
+    assert(first && readFileSync(snap, 'utf8').includes(`sid=${sid}\n`))
+    const panelScript = join(root, 'panel.sh')
+    writeFileSync(panelScript, `${exports(panelEnv)}\nexec node ${sh(join(skill, 'scripts/panel/panel.js'))} --root ${sh(root)} --state-dir ${sh(state)} --team-cli ${sh(wrapperBin)} --no-pulse --no-activity --page 1\n`)
+    panelPane = (await tmux('new-window', '-d', '-P', '-F', '#{pane_id}', '-t', session, '-n', 'panel', '-c', root, 'bash', panelScript)).trim()
+    await tmux('resize-window', '-t', `${session}:panel`, '-x', '210', '-y', '34')
+    await agents('pending-open', undefined, undefined)
+    await panelRow('pending-open', 'Session open')
+    renameSync(join(state, 'dev.pending'), join(state, 'dev.env'))
+    cpSync(join(state, 'dev.env'), join(dir, 'assignment-committed.txt'))
+    await agents('committed-idle', 'idle', undefined)
+    await key(panelPane, 'r', 'committed-idle'); await panelRow('committed-idle', 'Idle')
+    await typed(initialPrompt, 'first-request')
+    await until(() => events(info).some(e => e.type === 'agent_start') && requests(info).length === 1, 'actual run before first loopback response')
+    await agents('busy-before-tool', 'busy', undefined)
+    await key(panelPane, 'r', 'busy-before-tool'); await panelRow('busy-before-tool', 'Busy')
+    gates.initial.resolve()
+    await until(() => events(info).some(e => e.type === 'tool_end') && requests(info).length === 2, 'actual tool end and held follow-up')
+    const tool = events(info).find(e => e.type === 'tool_end')
+    assert.equal(tool.isError, false, JSON.stringify(tool))
+    const detail = tool.result.details
+    const record = readFileSync(join(state, 'bg', `${detail.id}.job`), 'utf8')
+    assert(record.includes(`session_cwd=${wt}\n`) && record.includes(`cwd=${root}\n`), record)
+    job = { pid: detail.pid, start: stat(detail.pid)[19] }
+    assert(record.includes(`pid=${job.pid}\n`) && record.includes(`start=${job.start}\n`) && alive(job), record)
+    writeFileSync(join(dir, 'job-record.txt'), record)
+    await agents('busy-with-job', 'busy', 1)
+    await key(panelPane, 'r', 'busy-with-job'); await panelRow('busy-with-job', 'Busy', true)
+    await key(pane, 'Escape', 'cancel')
+    await until(() => events(info).some(e => e.type === 'agent_settled' && e.aborted), 'actual aborted settlement')
+    await agents('cancelled-idle', 'idle', 1)
+    await key(panelPane, 'r', 'cancelled-idle'); await panelRow('cancelled-idle', 'Idle', true)
+
+    let prior = generation()
+    for (const [action, reason] of [['/reload', 'reload'], ['/new', 'new'], ['/resume', 'resume']]) {
+      const count = starts().length, eventCount = events(info).length, requestCount = requests(info).length
+      await typed(action, reason)
+      if (reason === 'resume') {
+        await frame(pane, 'resume-picker', initialPrompt)
+        await key(pane, 'Enter', 'resume-selection')
+      }
+      await until(() => starts().length > count && existsSync(snap) && generation() !== prior, `${reason}: new generation after real Pi lifecycle`)
+      const start = starts().at(-1), current = generation()
+      const shutdown = events(info).filter(e => e.type === 'session_shutdown').at(-1)
+      assert.equal(start.reason, reason); assert.equal(shutdown.reason, reason)
+      assert.equal(start.pid, worker.pid); assert(alive(worker)); assert(current && current !== prior)
+      assert.equal(start.sessionId === sid, reason !== 'new')
+      assert.equal(shutdown.sessionId === sid, reason !== 'resume')
+      timeline('rebind', { reason, prior, generation: current, sid: start.sessionId, ...worker })
+      if (reason === 'reload') {
+        await until(() => {
+          const rebound = events(info).slice(eventCount).filter(e => e.pid === worker.pid && e.sessionId === sid &&
+            e.snapshot?.includes(`\ninstance=${current}\n`))
+          const began = rebound.findIndex(e => e.type === 'agent_start')
+          return requests(info).slice(requestCount).some(r => requestKind(r) === 'reload') && began >= 0 &&
+            rebound.slice(began + 1).some(e => e.type === 'agent_settled' && e.aborted === false)
+        }, 'reload notice request settles in the new worker instance')
+      }
+      cpSync(snap, join(dir, `${reason}-snapshot`))
+      await agents(reason, reason === 'new' ? undefined : 'idle', 1)
+      await key(panelPane, 'r', reason); await panelRow(reason, reason === 'new' ? 'Session open' : 'Idle', true)
+      prior = current
+    }
+
+    const exitRequestCount = requests(info).length
+    await typed(exitPrompt, 'held-exit-request')
+    await until(() => requests(info).slice(exitRequestCount).some(r => requestKind(r) === 'exit'), 'actual exit request, response held')
+    await agents('held-exit-busy', 'busy', 1)
+    await key(panelPane, 'r', 'held-exit-busy'); await panelRow('held-exit-busy', 'Busy', true)
+    writeFileSync(join(wt, 'README.md'), `${clean}Private dirty witness\n`)
+    writeFileSync(arm, 'A')
+    const keyA = await key(panelPane, 'r', 'A')
+    const a = await sample('A')
+    assert.deepEqual([a.data.work_status, a.data.dirty, a.data.background_jobs], ['busy', true, 1], JSON.stringify(a.data))
+    assert(allReads().some(r => r.req === a.req && r.type === 'start' && r.started >= keyA))
+    const pending = await capture(panelPane)
+    writeFileSync(join(dir, 'A-pending.frame'), pending)
+    assert(/\bdev\s+.*Busy.*\bwrk\b(?!\s+\*)/.test(pending) && !pending.includes('wrk *'), pending)
+    const oldBytes = readFileSync(snap)
+    writeFileSync(join(dir, 'dead-original-snapshot'), oldBytes)
+    assert(alive(worker) && (await facts()).slice(0, 3).join(' ') === `${pane} ${worker.pid} 0`)
+    process.kill(worker.pid, 'SIGKILL')
+    const startA = allReads().find(r => r.req === a.req && r.type === 'start').started
+    const holdUntil = startA + 15000 // The existing A hold, measured from the wrapper's start.
+    const expectedDeath = `${pane} ${worker.pid} 1`
+    let originalAlive = true, death = [], paneError = ''
+    await until(() => {
+      const remaining = holdUntil - Date.now()
+      if (remaining <= 0) return true // The assertion rejects expiry; finally still cleans up.
+      originalAlive = alive(worker)
+      if (originalAlive) return false
+      const read = spawnSync('tmux', ['-S', socket, '-f', '/dev/null', 'list-panes', '-t', `${session}:dev`,
+        '-F', '#{pane_id} #{pane_pid} #{pane_dead} #{pid}'], { env: base, encoding: 'utf8', timeout: remaining })
+      paneError = read.error?.message || read.stderr || ''
+      death = read.status === 0 ? read.stdout.trim().split(' ') : []
+      return death.slice(0, 3).join(' ') === expectedDeath
+    }, 'original process and same pane both exited before releasing A')
+    assert(!originalAlive && death.slice(0, 3).join(' ') === expectedDeath && Date.now() < holdUntil,
+      JSON.stringify({ originalAlive, expectedDeath, death, paneError, holdUntil }))
+    ended = Date.now(); timeline('worker-exited', { ...worker, pane, originalAlive, facts: death })
+    assert(oldBytes.equals(readFileSync(snap)))
+    assert(Date.now() < holdUntil, 'A hold expired before release')
+    writeFileSync(releaseA, '')
+    await panelRow('A-adopted', 'Busy', true, true)
+    assert(allReads().some(r => r.req === a.req && r.type === 'return' && r.at >= ended && r.rc === 0))
+    writeFileSync(join(wt, 'README.md'), clean)
+    writeFileSync(arm, 'B')
+    const keyB = await key(panelPane, 'r', 'B')
+    const b = await sample('B')
+    const postExit = allReads().filter(r => r.type === 'start' && r.started >= ended)
+    assert(postExit[0]?.req === b.req && postExit[0].started >= keyB, JSON.stringify(postExit))
+    assert.deepEqual([b.data.state, b.data.work_status, b.data.dirty, b.data.background_jobs], ['exited', undefined, false, 1], JSON.stringify(b.data))
+    const exited = await panelRow('B-adopted', 'exited', true)
+    assert(!/Busy|Idle|Session open/.test(exited), exited)
+
+    // Observe the tagged failure after B, before any later agents read can replace it.
+    writeFileSync(arm, 'F'); await key(panelPane, 'r', 'degraded')
+    const f = await sample('F')
+    await until(() => allReads().some(r => r.req === f.req && r.type === 'return'), 'F: exit status sent to Pulse')
+    const returnedF = allReads().find(r => r.req === f.req && r.type === 'return')
+    assert.equal(returnedF.rc, 23, JSON.stringify(returnedF))
+    const failedFrame = join(dir, 'F-degraded.frame')
+    const failedFrameScript = `source ${sh(join(tests, 'lib/pty-wait.sh'))}
+      pty_cap() { tmux -S ${sh(socket)} -f /dev/null capture-pane -p -t ${sh(panelPane)}; }
+      _pty_condition_met() {
+        local title='^╭─ agent[[:space:]]' unavailable='^│[[:space:]]+—[[:space:]]*│' bottom='^╰─+╯' line
+        while IFS= read -r line; do
+          [[ "$line" =~ $title ]] || continue
+          IFS= read -r line && [[ "$line" =~ $unavailable ]] || return 1
+          IFS= read -r line && [[ "$line" =~ $bottom ]]
+          return
+        done <<< "$1"
+        return 1
+      }
+      pty_wait_frame "$@"`
+    await command('bash', ['-c', failedFrameScript, '_', failedFrame, 'F-degraded: agent card contains only —'], { env: { ...base, PTY_SCENE_DIR: dir } })
+    const order = allReads(), returnAt = order.findIndex(r => r.req === f.req && r.type === 'return')
+    const later = order.slice(returnAt + 1)
+    // A later request that already returned or timed out cannot witness F.
+    assert(returnAt >= 0 && later.every(r => r.type !== 'return' && r.type !== 'hold-timeout' &&
+      (r.type !== 'start' || (r.holdAfterF && alive(r)))), JSON.stringify(later))
+    timeline('F-adopted', { req: f.req, returnedAt: returnedF.at, frame: failedFrame })
+    writeFileSync(releaseF, '')
+    const successor = await launch('replacement', true)
+    assert.notEqual(successor.pid, worker.pid); assert(alive(successor) && oldBytes.equals(readFileSync(snap)))
+    await agents('replacement-open', undefined, 1)
+    await key(panelPane, 'r', 'replacement-open'); await panelRow('replacement-open', 'Session open', true)
+    assert(oldBytes.equals(readFileSync(snap)))
+    assert(alive(job)); writeFileSync(releaseJob, '')
+    await until(() => !alive(job), 'owned job exits after its release')
+    timeline('job-exited', job)
+  } finally {
+    writeFileSync(releaseA, ''); writeFileSync(releaseF, ''); writeFileSync(releaseJob, '')
+    for (const gate of Object.values(gates)) gate.resolve()
+    writeFileSync(join(dir, 'worker-final.frame'), await capture(pane))
+    if (panelPane) writeFileSync(join(dir, 'panel-final.frame'), await capture(panelPane))
+  }
+}
+
 const add = (after, message, key) => ({ action: 'add', after, message, ...(key ? { key } : {}) })
 const final = text => ({ text })
 const large = `${'x'.repeat(64 * 1024)}\n`
@@ -376,6 +785,7 @@ async function assertConfigMismatch(info) {
 }
 
 try {
+  if (selection.includes('work-status')) await test('work-status: worker lifecycle, adopted A/B frames and stale PID evidence', workStatusReplay)
   if (selection.includes('pm')) await test('PM add/list/show/cancel, retry, observed same-key renewal and no-key IDs', async () => {
     let firstId = '', firstDue = ''
     const info = await start('pm', async ({ n, res, plan }) => {
