@@ -9,7 +9,7 @@
 | `docs/team/reports/V214-dev3.md`、`docs/team/reviews/V214.md` | PM（V214 已接受） | 保留固定方案两轮独立审阅记录 |
 | `openspec/changes/scope-pending-to-task-table/**`（`tasks.md` 的 P524 实施勾选除外）、`docs/team/reports/P523-dev2.md` | PM（P523 方案已接受） | 固定 `8e21bfb614f2`，方案正文只读 |
 | `skills/teamsmith/scripts/lib/{common,pulse-actions}.sh`、`skills/teamsmith/tests/{pulse-nudge-key,smoke}.sh` 原指定段、`openspec/changes/scope-pending-to-task-table/tasks.md`、`docs/team/reports/P524-dev.md` | agent:dev（仅 P524） | 已审待办取行与原验收断言；不写正式规格，与代理状态调查分开 |
-| `docs/team/reports/P525-dev3.md` | agent:dev3（仅 P525） | 只读调查代理进程、当前工作与刷新；不得写产品或操作运行项目 |
+| `docs/team/reports/P525-dev3.md`、`docs/team/reviews/P525.md` | PM（P525 已接受） | 固定只读调查；是否显示真实忙闲待用户决定 |
 | `docs/team/reports/V212-verify.md`、`docs/team/reviews/P520.md` 与 `docs/team/reviews/P520-verify.log` | PM（V212 已接受） | 候选实测和合并版定点核对已接受；三份原生记录分别保留，收回临时写权 |
 | `skills/teamsmith/scripts/lib/cmd-status.sh`、`skills/teamsmith/tests/pulse-nudge-key.sh`、`docs/team/reports/P520-dev3.md` | 默认归属（P520 已完成） | `6fd46814` 已合入、只变更摘要的任务板与原验收断言；收回临时写权 |
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |

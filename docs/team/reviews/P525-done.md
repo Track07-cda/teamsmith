@@ -1,0 +1,1 @@
+- 2026-12-08T05:48:13Z · `team close P525 --status done` · OK：复验记录 docs/team/reviews/P525.md（判定 PASS）
