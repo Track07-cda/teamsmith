@@ -1,6 +1,6 @@
 # V217 · Pulse 会话忙闲与后台作业独立验收
 
-**当前结论：第五轮仍未通过，没到达失败画面和替代进程。** 测试确认原进程已不再运行后立即查询终端，但该次查询尚未报告窗口里的进程已退出，测试在这里先失败。第四轮已经实测成功的退出后刷新证据仍保留，不能替代第五轮新增步骤。
+**当前结论：第六轮真实 Pi 与 Pulse 回放完整通过，正式复验仍未通过。** 已观察到读取失败时代理区只显示不可用、同会话 ID 的新进程不采用旧忙态，后台作业仍在。后续快照检查把上方含 `verify` 的最近交付记录错当成代理行而失败，原画面其实有被要求保留的任务和退出原因。按首败即停，未执行停止作业检查。
 
 ## 第一轮 · `bfcb4617`
 
@@ -148,3 +148,39 @@ CRITICAL 1：请 PM 将 F 的取证问题交回 `dev`。`data.ts` 自实施前�
 CRITICAL 1：由 PM 交 `dev` 修私有回放的退出观察。发出终止信号后继续用现有有界条件等待，既确认原 PID/启动刻度已不活跃，也确认同一 pane 的退出标志为 1，保存两项实际读数后再释放 A。不能用固定等待代替证据、移除 pane 断言、放宽响应时限或改产品。本轮 F 修改范围经静态核对未碰 A/B，但未实测；只保留第四轮 A/B 已达到的结论，不能宣布完整 2.4 通过。
 
 第五轮本席账本扫描：在含第五轮报告的本席树执行原 `ledger-ban.sh` 命令，`scope=published files=3292 hits=0 names=ok user=resolved`，退出 0，09:36:32 UTC；原件 `ledger-seat.stdout`、`ledger-seat.stderr`、`ledger-seat.tsv`。
+
+## 第六轮 · `8bdb8255` · 2026-12-08T09:52:29Z
+
+**BLOCKED: 真 Pi 回放 1/0；选段 1008/1/3。** 第五轮的终端退出等待已修好；完整的实际生命周期、A/B、F、同 ID 替代和作业结束都在本轮观察到。唯一报红 `28-c` 来自测试选错 `verify` 行，而不是原图中缺少状态、作业数、任务或退出原因。下一条 `team-bg-stop.sh` 未运行，整体验收不能记通过。
+
+- 同一 `verify`、同一 V217 分支；固定独立检出 `/var/tmp/p527-review-fd9ca896.heSF1X`，完整 SHA `8bdb8255116a17025696036ae857e5c2017404e5`，前后干净。`0a8b1aef..8bdb8255` 仅私有回放退出等待及作者报告；`fd9ca896..8bdb8255` 仅任务书去名。`git diff --check 0a8b1aef..8bdb8255` 退出 0，F、产品、正式说明和结构/引用输入未变。前五轮原生 FAIL 及原件仍在 `.pi/team/state/evidence/P527/verify-round{1,2,3,4,5}/`。
+- 原生复验一次：`TMPDIR=/var/tmp TEAM_GATES='bash /var/tmp/v217-r6.rkMFV4/gates.sh /var/tmp/v217-r6.rkMFV4' bash skills/teamsmith/scripts/team review P527 --dir /var/tmp/p527-review-fd9ca896.heSF1X --branch 8bdb8255116a17025696036ae857e5c2017404e5`。`docs/team/reviews/P527.md` 和 `P527-verify.log` 为第六轮 FAIL；共用锁排队 1 秒，执行 552 秒，退出 **1**。候选隐私扫描退出 0，3291 个文件、0 命中，名单与用户名检查实际执行。OpenSpec 严格单变更及引用检查沿用已通过原件，本轮不重跑。
+- 原始命令及结果根 `/var/tmp/v217-r6.rkMFV4/`，`review.sh`、`gates.sh` 可重放，`steps.tsv`、各 `.command/.stdout/.stderr`、`used-originals.sha256` 记录实际入口、时刻、退出值和证据。`env -u TMUX -u TMUX_PANE TMPDIR=/var/tmp P442_EVIDENCE=/var/tmp/v217-r6.rkMFV4/pi P442_KEEP=1 bash skills/teamsmith/tests/remind-tool-real.sh --select=work-status` 在私有 HOME、tmux、项目和 loopback 执行一次，09:43:17–09:45:19 UTC，退出 **0**，`PASS real Pi work-status`、`passed=1 failed=0`。下表都来自此次连续运行，原件 `pi/work-status/`、现场 `pi/run-GDVfrA/`。
+
+| 真 Pi 阶段 | 第六轮证据（UTC） |
+|---|---|
+| 启动、继续、取消、重载和切回 | `original-argv.bin`、`events.jsonl`、`timeline.jsonl` 对齐原 PID `2775934`、启动刻度 `129574922`、pane `%0`、`p527-assigned-session`，启动参数含发布扩展。`pending-open.frame → committed-idle.frame → busy-before-tool.frame → busy-with-job.frame → cancelled-idle.frame` 分别见未确认、空闲、开始忙、工具后仍忙带作业 1、实际取消结算后空闲带作业 1。`reload.frame` 同 PID/SID 在通知实际完成后回到 Idle；`new.frame` 换 SID 成 Session open；`resume.frame` 恢复原 SID 成 Idle，三帧作业 1。实际模型重试不在范围内。 |
+| A 待更新与退出后采用旧读数 | A `request-KUAExd` 09:44:41.508 开始，09:44:41.885 采得 `busy, dirty=true, jobs=1`。`A-pending.frame` 仍是没星号的旧 Busy 画面。09:44:41.991 实际 `originalAlive=false`、同 pane 和原 PID 报 1；09:44:42.008 A 才返回 0，未触及原 15 秒时限。`A-adopted.frame` 的 Busy / 作业 1 / `wrk *` 证明旧结果确被采用。 |
+| B 退出后成功刷新 | 按 `r` 于 09:44:50.926，B `request-ay0kAq` 09:44:50.959 开始，是退出后首条新请求；09:44:51.532 返回 0，`exited, dirty=false, pane_exit=signal=9, jobs=1`，无 `work_status`。`B-adopted.frame` 同行无星号、显示退出和作业 1，不再显示任何会话工作字样。 |
+| F 读取失败后采用不可用画面 | F `request-aIShCp` 09:45:00.800 由测试转发器返回 23；真实 CLI 原读取退出 0，二者是不同层。后续 `request-nrQZc6` 09:45:06.888 开始并等候。`F-adopted` 记录于 09:45:09.382，原 `F-degraded.frame` 的 `agent` 卡只显示 `—`、没有代理行；后续请求 09:45:09.402 才成功返回，无中途返回或等待超时。 |
+| 同 ID 替代、旧快照不再采用、作业结束 | 新 PID `3211356`、启动刻度 `129586074`、同 pane 及实际 SID，无 `-e team-bg.ts`，其余原扩展仍加载；`replacement-argv.bin`、`timeline.jsonl`、`events.jsonl` 互证。老 `dead-original-snapshot` 与最终留存文件逐字节相同（`cmp` 退出 0）；实际 `replacement-open.txt` 无 `work_status` 但作业 1，`replacement-open.frame` 为 `Session open · Background jobs 1`。随后释放发起于工作树、在项目根执行的作业；`job-exited` 于 09:45:19.455 确认原作业 PID `2893338`/启动刻度 `129577975` 已结束。 |
+
+### 选段：一个快照测试取错行，停止作业未到达
+
+`TEAM_SMOKE_FAST=0 TEAM_SMOKE_KEEP=1 bash skills/teamsmith/tests/smoke.sh --select 13c,26,28,41 </dev/null` 实际一次，09:45:19–09:52:28 UTC，退出 **1**。`selected.stdout`、`selected.stderr` 为完整输出。共享锁沿用原生复验的祖先进程持有证明，没有再排第二把锁；私有 socket 在 `/var/tmp/.t-1000.LIYhmz/tmux-1000/default`。请求四段及其前置共 17 段，**1008 通过、1 失败、3 跳过**；三个跳过均是前置 `skill-load` 找不到 `dist/core/skills.js`，不是 §41 跳过。不是全套验收；以下 124 个段未跑，与 `selected.stdout` 的「选段：这次没跑的段」一致：
+
+```text
+0e 0f 0g 0h 0i 1 1b 1c 3 4b 4c 6b 6c 6d 6e 6g 6h 6j 6k 7 7b 8 9 10 10b 10c 11 11b 11b2 11b3 11b4 11c 11d 11e 11e2 11f 11g 11h 11i 11j 14b 15b 15c 12 13 13b 12b 12b-h0 12b-h0b 12b-h0d 12b-h0c 12b-pi 12b-pi2 12b-pi3 14 14c 54 14d 17 18b 18c 19 20 21 22 23 24 25 29 30 31 31c 32 33 12e 12f 12g 12h 12i 12j 12k 34 34b 34c 34d 35 36 37 38 38m 39 40 42 43 44 45 46 47 48 49 50 51 51m 51b 51c 52 53 57 58 15 55 56 59 60 61 61b 62 63 64 65 66 68 69 67
+```
+
+| 段 | 执行与原件 |
+|---|---|
+| §13c | 74/0/0。`/var/tmp/teamsmith-smoke-pm_skills-deb708fe.fhrusF/bg-harness.log:34–35`：现有 S4 在私有副本故意把中间结束也写成 Idle，实际 `start=busy intermediate=idle`，原「中间仍忙」断言不成立；回到候选实现同一行为又通过。无额外变异运行。 |
+| §26 | 156/0/0。`selected.stdout` 中 §26-a 沙盒重建与提交的 994871 字节一致；§26-h 关闭活动列后 JSON `activity` 为空，仍有忙态和独立作业数。 |
+| §41 | 121/0/0，实际完成。`selected.stdout:980–1034` 有原四态、`state/pane/pane_exit`，缺失/损坏/错身份、同源副本、冲突来源、退出后作业仍活、结束但未取结果不再计入；每个观察前后目录、条目类型、字节及修改时刻不变。 |
+| §28 | 175/1/0。`/var/tmp/teamsmith-smoke-pm_skills-deb708fe.fhrusF/p28-snapshots.log` 保留子测试 **59/4**。59 列中英文全过且 `41k/272k` 完整；100/120 列中英文均通过宽度检查，但四帧的行内容断言都错读上方 `V13 · verify · 09:00:00`。六份实际快照和去色前原件在 `/var/tmp/teamsmith-panel-snapshots-pm_skills-deb708fe.5Ffq0p/`。 |
+| 停止作业 | `bash skills/teamsmith/tests/team-bg-stop.sh </dev/null` **未执行**，选段退出 1 后停止。实际 Pi 回放的自身作业释放不替代这条检查。 |
+
+**CRITICAL 1：§28 只修测试选行。** `panel-snapshots.sh:150–170` 的 `row('verify')` 在全帧找第一次包含 `verify` 的行，抓到最近交付记录而非代理卡。只读检查现存六帧（`saved-width-rows.txt`）确认代理行唯一：100 列英文 `Open · Jobs 1`、仍有 `P16`；120 列英文 `Session open · Background jobs 1`、仍有 `P16`；100/120 中文均有 `会话已打开 · 后台作业 1` 和 `P16`。四帧的实际 `verify` 行均带 `P77` 和 `quota`。这定位了测试自身的失败，不把正式结果改成通过；请 `dev` 按代理卡数据行的起点定位（不要把真任务或退出原因约束放宽），再由 PM 明授仅复验受影响快照与尚未到达的停止作业。无需改产品或重跑已通过的真 Pi。未重试，未合并，未重启 Pulse。
+
+第六轮本席账本扫描：在含第六轮报告的本席树执行原 `ledger-ban.sh` 命令，`scope=published files=3292 hits=0 names=ok user=resolved`，退出 0，09:55:40 UTC；原件 `ledger-seat.stdout`、`ledger-seat.stderr`、`ledger-seat.tsv`。
