@@ -1,6 +1,6 @@
 # V217 · Pulse 会话忙闲与后台作业独立验收
 
-**当前结论：第六轮真实 Pi 与 Pulse 回放完整通过，正式复验仍未通过。** 已观察到读取失败时代理区只显示不可用、同会话 ID 的新进程不采用旧忙态，后台作业仍在。后续快照检查把上方含 `verify` 的最近交付记录错当成代理行而失败，原画面其实有被要求保留的任务和退出原因。按首败即停，未执行停止作业检查。
+**当前结论：固定候选 `92a5c247` 的独立验收通过，合并后尚未核对。** 第六轮真实 Pi 回放已完整通过；第七轮用原六张画面重现旧测试的四条失败，修正选行后六张均通过，停止作业检查 76/0。产品和真实回放未改，没有重跑原选段；第六轮 1008/1/3 及前轮失败记录仍保留。
 
 ## 第一轮 · `bfcb4617`
 
@@ -184,3 +184,25 @@ CRITICAL 1：由 PM 交 `dev` 修私有回放的退出观察。发出终止信�
 **CRITICAL 1：§28 只修测试选行。** `panel-snapshots.sh:150–170` 的 `row('verify')` 在全帧找第一次包含 `verify` 的行，抓到最近交付记录而非代理卡。只读检查现存六帧（`saved-width-rows.txt`）确认代理行唯一：100 列英文 `Open · Jobs 1`、仍有 `P16`；120 列英文 `Session open · Background jobs 1`、仍有 `P16`；100/120 中文均有 `会话已打开 · 后台作业 1` 和 `P16`。四帧的实际 `verify` 行均带 `P77` 和 `quota`。这定位了测试自身的失败，不把正式结果改成通过；请 `dev` 按代理卡数据行的起点定位（不要把真任务或退出原因约束放宽），再由 PM 明授仅复验受影响快照与尚未到达的停止作业。无需改产品或重跑已通过的真 Pi。未重试，未合并，未重启 Pulse。
 
 第六轮本席账本扫描：在含第六轮报告的本席树执行原 `ledger-ban.sh` 命令，`scope=published files=3292 hits=0 names=ok user=resolved`，退出 0，09:55:40 UTC；原件 `ledger-seat.stdout`、`ledger-seat.stderr`、`ledger-seat.tsv`。
+
+## 第七轮 · `92a5c247` · 2026-12-08T10:02:13Z
+
+**PASS（候选版，组合证据）：** 六张原始画面按新断言全过，旧断言相同输入仍是 2/4；一次停止作业为 76/0。第六轮真实 Pi 1/0 和 §13c／§26／§41 的原证据可适用于本候选，因为这几处产品、测试、回放和规格没有改变。旧选段总数仍是 1008/1/3，不改作全绿。
+
+- 同一非实现席 `verify`、同一 V217 分支；候选 `/var/tmp/p527-review-6d264cd0.BXKT5t`，完整 SHA `92a5c247e3ac0916de437e809545f7eb9ebf88b6`，运行前后干净。`8bdb8255..92a5c247` 范围只有 `panel-snapshots.sh` 的新矩阵选行函数和作者报告；`6d264cd0..92a5c247` 只差 PM 的任务书去名修正。`git diff --check` 退出 0；`candidate-paths.txt`、`report-tip-paths.txt`、`snapshot-locator-diff.txt`、`unchanged-paths.txt` 分别记录范围及产品、OpenSpec、真实 Pi 脚本、停止作业脚本逐字节不变。首轮至第六轮的原生 FAIL 在 `.pi/team/state/evidence/P527/verify-round{1,2,3,4,5,6}/`，不被本轮 PASS 覆盖。
+- 原生复验仅一次：`TMPDIR=/var/tmp TEAM_GATES='bash /var/tmp/v217-r7.NONuAT/gates.sh /var/tmp/v217-r7.NONuAT' bash skills/teamsmith/scripts/team review P527 --dir /var/tmp/p527-review-6d264cd0.BXKT5t --branch 92a5c247e3ac0916de437e809545f7eb9ebf88b6`。`docs/team/reviews/P527.md` 和 `P527-verify.log` 记录 PASS 及实际执行席位；原生已持有 `/var/tmp/teamsmith-smoke.lock`，排队 1 秒、执行 6 秒、退出 **0**，两步顺序执行，未重入第二把锁。`/var/tmp/v217-r7.NONuAT/` 保存 `review.sh`、`gates.sh`、`verify-frames.sh`、`steps.tsv`、各项 `.command/.stdout/.stderr` 和 `used-originals.sha256`。
+
+| 本轮入口 | 退出值与原件 |
+|---|---|
+| `bash /var/tmp/v217-r7.NONuAT/verify-frames.sh /var/tmp/v217-r7.NONuAT` | 10:02:06 UTC，退出 **0**。原六张去色帧与第六轮 `used-originals.sha256` 里六个值全部相符；从原 `.ansi` 拷贝，用原 `LC_ALL=C sed -E` 去色，再与原 `.txt` 逐字节相同。本轮 `frames/` 保存两套 Git 原脚本及按唯一 here-doc 原样提取的 Python、原输入和每帧 `.command/.stdout/.stderr/.rc`。两版从 `if lang == 'zh'` 起的断言逐字节相同。`frame-results.tsv` 记录旧版 2/4、新版 6/0，旧版四条均按预期指出 `V13 · verify · 09:00:00`。 |
+| `env -u TMUX -u TMUX_PANE TMPDIR=/var/tmp bash skills/teamsmith/tests/team-bg-stop.sh </dev/null` | 10:02:06–10:02:12 UTC，在私有 HOME、环境与测试自建项目内执行一次，退出 **0**。`bg-stop.stdout` 尾部 `✓ 76 ✗ 0`，实测正确作业停止、无关进程不受影响、`list` 和 `stop` 的身份拒绝理由一致及结束 leader 的情况。`bg-stop.stderr` 保留第 214 行第一次停止前尚无 `bg.log` 的提示；脚本把此时原行数算为 0，随后实测确新增 1 行，两项断言均通过。 |
+
+### 六帧对照和覆盖范围
+
+| 原始画面 | 旧 / 新退出值 | 保留的用户可见信息 |
+|---|---|---|
+| 59 列中英文 | 各 0 / 0 | 区分三种会话状态、独立作业数，`dev` 会话用量完整 `41k/272k`。 |
+| 100 列中英文 | 各 1 / 0 | 英文 `Open · Jobs 1` 而不是 `Background jobs`；中文会话已打开与后台作业数，`P16` 未消失，真实 `verify` 行保存 `P77`、`quota`。 |
+| 120 列中英文 | 各 1 / 0 | 英文 `Session open · Background jobs 1`，中文全称、作业数 1；`P16`、`P77` 和 `quota` 均保留。 |
+
+覆盖结论：1.3 与 2.2 的画面问题由未改变产品输出的真实原帧验证；2.1 的 S4 故意改坏及恢复、§26 和实际执行的 §41，以及 2.4 的连续真实回放均引用第六轮；停止作业入口用本轮证据。3.1 的单变更严格及引用检查只引用第一轮，从未声称运行全库；隐私沿用第六轮候选 3291 文件 0 命中、当时本席报告 3292 文件 0 命中的原回执，本轮按限定仅做六帧与停止作业，未另运行隐私扫描。前置三条 `skill-load` 跳过、第六轮未跑的 124 段与真实模型重试仍未覆盖；没有重跑真实 Pi、选段、完整快照或全套。候选评估无未处置的本范围失败；合并后的版本仍需按另行派单验证。本席未改代码、正式说明、看板或运行中的 Pulse，未推送或合并。

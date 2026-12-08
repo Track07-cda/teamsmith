@@ -54,3 +54,7 @@ branch: task/V217-pulse-agent-work-status-verify
 固定 `92a5c247e3ac0916de437e809545f7eb9ebf88b6`，独立检出 `/var/tmp/p527-review-6d264cd0.BXKT5t`，作者 `6d264cd0`。与六轮 `8bdb8255` 只差 `panel-snapshots.sh` 新矩阵的选行函数及作者报告；产品、真实 Pi 脚本、停止作业脚本及规格逐字节不变。首轮至六轮 FAIL 继续保留，包括六轮整体 1008/1/3 和真 Pi 1/0，不能改旧报告成通过。原件 `.pi/team/state/evidence/P527/verify-round6/`。
 
 原会话原任务，用上述检出一次原生 `team review P527`，只复核六张既有中英文 59/100/120 列实际帧及一次尚未执行的 `env -u TMUX -u TMUX_PANE TMPDIR=/var/tmp bash skills/teamsmith/tests/team-bg-stop.sh </dev/null`。先对六份原件核校验、按原脚本去色，在私有目录提取旧、新 `panel-snapshots.sh` 新矩阵原 Python 断言，用同一六帧分别执行一次，不自己复刻断言；保留每帧输入与输出/rc，预期旧 2/4、新 6/0。断言仍含 59 会话用量、100/120 真实任务 P77/P16 与退出原因 quota、英文短/全标签与作业 1，不能只判断正则匹配到。六帧复核通过后才一次停止作业；独立项目、同一共享锁继承、首败不重试。保留原始两次选择输出（其中旧的四条预期失败用于对照）、停止作业、范围清单及相应候选绑定；明确已通过的六轮和本轮各自覆盖，不重跑真 Pi、完整快照、原选段或完整套件。验收结论与合并后的核对分开。
+
+## 合并版定点核对 · 不重跑产品行为
+
+候选 `92a5c247e3ac0916de437e809545f7eb9ebf88b6` 复验 PASS，报告 `8ad8b5da`；合并 `d7d8b866bcaf6c56693670b84b6b22abc98a957f`，PM 固定独立干净检出 `/var/tmp/p527-merged.FpoNOT`。原 verifier 原任务，先记合并前后检出身份、分支、纯差异。只执行一次候选→合并版确定性核对：枚举合并相对首父的全体文件，证明预期 19 个路径均在任务书范围内，只有作者报告属于账本；18 个 `skills/teamsmith` / OpenSpec 文件与独立候选逐字节一致，列清单与 SHA 包括 bundle 和 Pi 扩展；账本任务书以主分支版本为准。按保留的 `verify-round6`、`candidate` 原件重新校验 SHA，读取两轮原结果（真 Pi 1/0、旧快照 2/4、新 6/0、停止作业 76/0、首轮失效及跳过不变），证明合并没有丢失或带入其它产品。正常使用的私有项目不再启动，不重跑真实 Pi、选段、快照或停作业，不检查/重启当前项目 Pulse。用 `team review P527 --dir /var/tmp/p527-merged.FpoNOT --branch d7d8b866bcaf6c56693670b84b6b22abc98a957f` 记录这一次核对的实际执行，脚本仅作比对与验原件。报告同分支小步提交，只改本报告与原生允许的记录，失败停。
