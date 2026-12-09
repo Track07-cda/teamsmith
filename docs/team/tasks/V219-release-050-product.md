@@ -19,3 +19,9 @@ branch: task/V219-release-050-product
 容器实际只运行 `openspec validate --all` 以及在它通过后 `TEAM_META=0 TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --keep </dev/null`。按 D226 普通规格检查，不把继承的全仓 strict 警告说成通过。完整 smoke 不加选段、FAST、shard 或过滤，也不人为改它的内部失败退出方式；失败后不运行任何后续检查、重跑、改输入或重建镜像。保留候选 SHA、起止时间、smoke 原生 `sections.tsv`、所有失败的上下文及私有子日志，并用实际运行清单确认不是选段；正常跳过逐类点名。若锁/容器/准备失败而没运行，直说没运行。测试自检、真实外部模型、安装包和性能读数均不在此单。
 
 用本席位后台工具启动、结束回合、完成通知后收取，不轮询。写 `docs/team/reports/V219-verify.md`，必要时 `team notify pm` 明确 BLOCKED/首个失败，附命令、起止时间、退出码、准备和执行区别、原始路径与校验。原生工具仅可写主检出 `docs/team/reviews/P530.md` 和 `P530-verify.log`，本人在本任务分支提交报告；不推送、不创建标签、不发布、不清理现场。
+
+## 第二次启动，用户已单独批准
+
+第一轮构建 rc125，产品检查未运行；原件已封存，不复用第一轮驱动的错误路径。候选、版本、原生复验检出和运行范围不变，原验证者在同一会话只做一次。PM 已创建独立 Git 克隆：**传给宿主的路径** `/var/tmp/rel050-a349.72j6GO/source`，distrobox 里访问同一目录为 `/run/host/var/tmp/rel050-a349.72j6GO/source`。当前候选和 Git 树正是原固定值；宿主读取到同一 `.git/HEAD`，Containerfile inode 和内容已对照。`evidence/pm-source-identity.txt` 保存读回，不要改源码或覆盖旧证据。
+
+构建脚本本身在宿主执行，让脚本算出的 context 是宿主路径：`distrobox-host-exec /usr/bin/env PI_VERSION=1.8.0 CONTAINER_ENGINE=podman /usr/bin/bash /var/tmp/rel050-a349.72j6GO/source/ci/build-image.sh -t localhost/teamsmith-gates:rel-050-a3490000`。不得从 distrobox 直接跑 podman，也不得把 `/run/host/...` 或原固定检出当作传给宿主的构建上下文。短预检已用主机解析器读回 1.8.0；同名专用镜像当前不存在。核对镜像后，容器只挂载宿主 `source` 为 `/work:ro`、宿主 `evidence` 为 `/e` 可写（宿主启用 SELinux 时只对这两个私有挂载使用 `:Z`，不要重标项目目录）。容器内 `HOME=/e/h TMPDIR=/e/t`，挂载文件和驱动只从宿主 `evidence/` 读取，distrobox 通过 `/run/host` 写脚本及收取完整日志。先由容器 Git 读回 `/work` 精确 SHA/树；再走同一原生验收入口及整套检查。即便启动或容器准备失败也停，只记录原件，不重试或转用共享镜像、宿主直接跑。
