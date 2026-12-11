@@ -25,3 +25,9 @@ branch: task/V219-release-050-product
 第一轮构建 rc125，产品检查未运行；原件已封存，不复用第一轮驱动的错误路径。候选、版本、原生复验检出和运行范围不变，原验证者在同一会话只做一次。PM 已创建独立 Git 克隆：**传给宿主的路径** `/var/tmp/rel050-a349.72j6GO/source`，distrobox 里访问同一目录为 `/run/host/var/tmp/rel050-a349.72j6GO/source`。当前候选和 Git 树正是原固定值；宿主读取到同一 `.git/HEAD`，Containerfile inode 和内容已对照。`evidence/pm-source-identity.txt` 保存读回，不要改源码或覆盖旧证据。
 
 构建脚本本身在宿主执行，让脚本算出的 context 是宿主路径：`distrobox-host-exec /usr/bin/env PI_VERSION=1.8.0 CONTAINER_ENGINE=podman /usr/bin/bash /var/tmp/rel050-a349.72j6GO/source/ci/build-image.sh -t localhost/teamsmith-gates:rel-050-a3490000`。不得从 distrobox 直接跑 podman，也不得把 `/run/host/...` 或原固定检出当作传给宿主的构建上下文。短预检已用主机解析器读回 1.8.0；同名专用镜像当前不存在。核对镜像后，容器只挂载宿主 `source` 为 `/work:ro`、宿主 `evidence` 为 `/e` 可写（宿主启用 SELinux 时只对这两个私有挂载使用 `:Z`，不要重标项目目录）。容器内 `HOME=/e/h TMPDIR=/e/t`，挂载文件和驱动只从宿主 `evidence/` 读取，distrobox 通过 `/run/host` 写脚本及收取完整日志。先由容器 Git 读回 `/work` 精确 SHA/树；再走同一原生验收入口及整套检查。即便启动或容器准备失败也停，只记录原件，不重试或转用共享镜像、宿主直接跑。
+
+## 第三次启动，2026-12-11 用户批准继续
+
+本段覆盖旧构建与启动位置说明。沿用候选 `a3490000b116` 和已建镜像 `fb55302168c01d2e50308c69a69d55285b90b2e6fa2594ac6cc1a3290c7153ce`；不重建、不拉镜像、不清理。PM 读回宿主与 distrobox 同一源码 inode，`/var/tmp` 从 2.5 GB 恢复至约 33 GiB，无需清理。两次旧原件不覆盖。用宿主 `/var/tmp/rel050-a349.72j6GO` 下新的私有子目录（从 distrobox 经 `/run/host/var/tmp` 创建和收取），继续只挂同一冻结私有源与本轮证据目录；镜像、容器隔离参数、产品检查范围与外层机器锁不变。第二轮原件的 `v219-gate.sh` 可作为对照，不原样执行。
+
+启动器必须在调用 `distrobox-host-exec` **之前**，从任意当前目录切到已经双侧实测可达的本项目主检出绝对路径 `/home/yikdata/Documents/syncthing/Work/Projects/pm-skills`；仅用这里作为宿主启动目录，不在此运行测试或把该目录挂入容器。路径、驱动、日志一律用绝对路径；保留真实 `podman_rc`（`printf` 显式传 `"$rc"`）及 stderr。先从 `team review` 会进入的固定检出 `/var/tmp/rel050-product-a349.gkF0Ox` 调用同一个最终启动器的 identity 模式一次，使用与完整运行相同的镜像和挂载，核对能进入容器、可写私有日志、Git SHA/树相同，identity 不得运行 OpenSpec 或 smoke。短核过后，用同一启动器 full 模式走上文的原生 `team review` 一次；任何失败即停，不重试或推进其余发布动作。保留原会话、原分支，证据留本轮宿主目录；真实项目 PM/Pulse、待命与其他项目不动。
