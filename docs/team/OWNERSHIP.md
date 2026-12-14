@@ -25,6 +25,7 @@
 | `docs/team/reports/V219-verify.md`；D282 原生工具只写 `docs/team/reviews/P530.md`、`docs/team/reviews/P530-verify.log` | agent:verify（仅 V219） | 旧 P530 失败记录及 P531–P533 定点检查均已保存；仅核 0ff89454 合并范围及完整检查一次，报告在任务分支追加，不改源码和实际项目 |
 | `docs/team/reports/V220-verify.md` 及原生测试自检追加的日志与历史 | agent:verify（仅 V220） | 只从固定 0ff89454 独立检出执行一次已有完整自检，不改候选、现用配置或历史记录 |
 | `docs/team/reports/P534-dev2.md` | agent:dev2（仅 P534） | 0.5.1 验收锁范围只读调查 |
+| `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
 | `skills/teamsmith/tests/checkout-shape-probe.sh` 仅 ⑨ 现有三侧样本、`docs/team/reports/P536-dev-bob.md` | agent:dev-bob（仅 P536） | 0.5.0 测试同目录归属前提，不改 lint 或产品 |
 | `docs/team/reports/V212-verify.md`、`docs/team/reviews/P520.md` 与 `docs/team/reviews/P520-verify.log` | PM（V212 已接受） | 候选实测和合并版定点核对已接受；三份原生记录分别保留，收回临时写权 |
