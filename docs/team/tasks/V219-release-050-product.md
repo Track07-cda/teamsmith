@@ -54,3 +54,10 @@ branch: task/V219-release-050-product
 1. 独立确认账本修订：从自己的工作树定位主检出，先确认主检出当前 V219 的启动目录从项目根取得，未改扫描规则。仅一次 `TMPDIR=/var/tmp bash skills/teamsmith/tests/ledger-ban.sh --root "$MAIN" --names-file "$MAIN/.pi/team/forbidden-names.txt"`，要求正式发布范围、names=ok、零命中，留主检出版本。只读，不打印本机路径、姓名、名单或任何命中原文。历史 P532 检出含原版任务书，切勿拿旧分支代替主检出扫描。
 2. 自己工作树用 `TEAM_GATES='bash <私有驱动绝对路径>' bash skills/teamsmith/scripts/team review P532 --dir /var/tmp/p532-review-beef2797.jl73kc --branch beef27979a861208b14d925e2005fe50eca65471` 一次。驱动内 `TEAM_META=0 TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --select 11h,11i,21,23,25,30 --keep </dev/null` 一次。核实六段均实际执行，按原始九个坐标逐一对应。报告和来源可见但不能凭提交催复验；确认草稿和确切版本、连字符编号、过期、done/dropped、M16A/B 所有行名称和无名 M16D、原有收尾/计数。明确区分无交付与有证据可执行的事项。只读源码核实提醒和排序未被改变。
 3. 同一驱动中仅在修后六段通过后做一次 §30 反例：另建独立私有副本，保留修后检查，只将 cmd-status.sh、pulse-actions.sh 复原到 069c387d，执行同样命令仅选 30，须明确识别 M16A/B 行缺名，不接受别的失败。既有原件可证明其余问题，不重跑其他旧段。报告在 V219 原分支追加，写清是否放行本组、原件、未测范围；不得声称完整候选已通过。
+
+## D281 · P532 仅核原件，其后才做 P533 四项
+
+2026-12-14 PM 已保留 P532 首轮原生 FAIL，原件 49 份私有双份已校验。继续原 V219 身份、分支、报告；不改修复、不重跑已执行的任何产品操作、扫描、选段、反例或全量。不要覆盖首轮原件。以下两步分开记录、串行；前一步失败即停交回，不能把结果互抵。
+
+1. **只用已有 P532 原件作离线判读**。同一固定检出、同一 review P532 命令，TEAM_GATES 换成只读私有核对脚本，不运行产品。先验 /var/tmp/p532.dMCnuB/SHA256SUMS、固定版本和原生回执。用原两份 m16-digest.log、sections.tsv 和原 stdout/stderr 核实：六段覆盖及成功、旧侧仅 4 条丢名失败、M16A 当前事项和 M16B 来源各恰好差名称后缀（只对齐各自私有根，不改来源文字或路径尾部），M16D 及原有具名行仍符合原要求。不可把“有任意来源”当通过，也不要假设必须走 wip 兜底；固定样本两侧均为 dev 分派关系无法确认。留新回执及校验，注明只核旧输出，单独提交本步报告。保留 §25 旧计数反例相邻脚本缺失的限制，不扩大其证明范围。
+2. **只在 1 通过后独立复验 P533**。读主检出 P533 任务书、候选作者报告及对应规格。独立检出 /var/tmp/p533-review-ed257bfa.wVGaSZ，固定 ed257bfa9efaa57422a264f49ab6b99796f73f89，核对 069c387d 起的五处声明/测试文件与报告；本工作树调用同样的 team review P533 --dir <上述路径> --branch <完整提交号>，私有驱动按作者报告四条最小命令依次各一次：smoke.sh --select 0f、routes.sh walk control、TEAM_HELP_SURFACE_ONLY='status digest' 的 help-surface.sh --select claims、key-replies.sh --select paths。沿用前述隔离、长作业和机器锁要求，真正运行 0f（非嵌套跳过）、只对自造进程核 PID、父子关系、状态、非空命令短名，绝不保存或输出宿主命令行、环境、无关进程信息。核对 add 和 remove 各自被识别及拒绝未知参数、两个命令确实只读、面板与 CLI 都保留指定可见正文且去控制字符。原完整失败作为旧侧对照；在独立私有副本各做一个最小反例：树中仅目标短名丢失、标签叶命令吞未知选项、两条帮助声明还原、净化漏控制字符；须分别报对应错误，意外失败即停，不执行整套或额外组。只保留私有原件及结果索引，报告逐项对照四个原失败并单独提交，不能推送/合并/发布、重启或操作真实项目。
