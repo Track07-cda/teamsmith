@@ -187,10 +187,9 @@ _team_board_cache_load() { # 纪元内幂等；无 BOARD → _TEAM_BOARD_EXISTS=
     _TEAM_BOARD_TASK_VIEW=""  # Missing is distinct from a readable board without a task header.
     return 0
   fi
-  if [ ! -f "$f" ] || ! snapshot="$(< "$f")"; then
-    # 文件在但读不了（27-b 降级夹具）：缓存不冒充读者 —— 标 broken 返回，本纪元所有看板读者
-    # 落回直读实现，把旧代码在坏源上的行为（含各自的失败位置与 rc）原样上交。
-    #  loader 自己绝不能死：team_scan_warm 在 set -e 的顶层跑，一个优化层没资格弄死进程。
+  # `$(< file)` can abort the calling shell on an open error during expansion, even inside `if`.
+  # Let cat report the read error as a command status; actual board readers can then handle it.
+  if [ ! -f "$f" ] || ! snapshot="$(cat -- "$f")"; then
     _TEAM_BOARD_BROKEN=1
     return 0
   fi
@@ -4701,7 +4700,6 @@ team_reports_ignored() { # 被上面规则排除掉的报告（供 digest 提示
 
 team_board_counts_direct() { # [file|-] → "todo wip review blocked"
   local f="${1:-$TEAM_DOCS_ABS/BOARD.md}" view
-  [ "$f" = - ] || [ -f "$f" ] || { printf '0 0 0 0\n'; return 0; }
   view="$(_team_board_task_view_direct "$f")" || return
   local counts="${view%%$'\n'*}"
   printf '%s\n' "${counts:-0 0 0 0}"
