@@ -30,7 +30,7 @@ branch: task/V219-release-050-product
 
 本段覆盖旧构建与启动位置说明。沿用候选 `a3490000b116` 和已建镜像 `fb55302168c01d2e50308c69a69d55285b90b2e6fa2594ac6cc1a3290c7153ce`；不重建、不拉镜像、不清理。PM 读回宿主与 distrobox 同一源码 inode，`/var/tmp` 从 2.5 GB 恢复至约 33 GiB，无需清理。两次旧原件不覆盖。用宿主 `/var/tmp/rel050-a349.72j6GO` 下新的私有子目录（从 distrobox 经 `/run/host/var/tmp` 创建和收取），继续只挂同一冻结私有源与本轮证据目录；镜像、容器隔离参数、产品检查范围与外层机器锁不变。第二轮原件的 `v219-gate.sh` 可作为对照，不原样执行。
 
-启动器必须在调用 `distrobox-host-exec` **之前**，从任意当前目录切到已经双侧实测可达的本项目主检出绝对路径 `/home/yikdata/Documents/syncthing/Work/Projects/pm-skills`；仅用这里作为宿主启动目录，不在此运行测试或把该目录挂入容器。路径、驱动、日志一律用绝对路径；保留真实 `podman_rc`（`printf` 显式传 `"$rc"`）及 stderr。先从 `team review` 会进入的固定检出 `/var/tmp/rel050-product-a349.gkF0Ox` 调用同一个最终启动器的 identity 模式一次，使用与完整运行相同的镜像和挂载，核对能进入容器、可写私有日志、Git SHA/树相同，identity 不得运行 OpenSpec 或 smoke。短核过后，用同一启动器 full 模式走上文的原生 `team review` 一次；任何失败即停，不重试或推进其余发布动作。保留原会话、原分支，证据留本轮宿主目录；真实项目 PM/Pulse、待命与其他项目不动。
+启动器必须在调用 `distrobox-host-exec` **之前**，切到已确认容器与宿主都能访问的本项目主检出。由 PM 在主检出运行 `git rev-parse --show-toplevel`，将结果作为绝对路径传给启动器，不能从独立检出重新推断；仅用这里作为宿主启动目录，不在此运行测试或把该目录挂入容器。路径、驱动、日志一律用绝对路径；保留真实 `podman_rc`（`printf` 显式传 `"$rc"`）及 stderr。先从 `team review` 会进入的固定检出 `/var/tmp/rel050-product-a349.gkF0Ox` 调用同一个最终启动器的 identity 模式一次，使用与完整运行相同的镜像和挂载，核对能进入容器、可写私有日志、Git SHA/树相同，identity 不得运行 OpenSpec 或 smoke。短核过后，用同一启动器 full 模式走上文的原生 `team review` 一次；任何失败即停，不重试或推进其余发布动作。保留原会话、原分支，证据留本轮宿主目录；真实项目 PM/Pulse、待命与其他项目不动。
 
 ## 2026-12-14 D281 · 只复验七个面板失败（P531）
 
@@ -40,3 +40,9 @@ branch: task/V219-release-050-product
 1. 仅 `TEAM_SMOKE_FAST=0 TEAM_SMOKE_KEEP=1 bash skills/teamsmith/tests/smoke.sh --select 27 </dev/null`（保留自动前置）；实证 chmod 000 在该身份下确实不可读、--print 成功，待办不可用而非零，代理、PM、容量标题及队列正常，pending 非零退出、pm 成功，恢复可读仍正常。只对本段没覆盖的 legacy 整帧 JSON 补一次私有坏源检查（pending 为 null 且其他字段可读），对照可读空看板待办为 0；若无需新增命令就能从同轮输出核实，直接用证据。
 2. 仅 `TEAM_B3_KEEP=1 bash skills/teamsmith/tests/panel-b3.sh resize </dev/null`，必须有真实 resize 断言而非空跑。复核 59 列真实帧同一 dev 行简短打开状态与 41k/272k，60 列保留 P14。拒绝只查字样不查本人行。其余 §38 不跑。
 3. 在原分支报告追加本组逐条处置及规格判断；原 FAIL 保持，不改历史结论。只写原报告及原生工具产生的 P531.md 和 P531-verify.log；不要触碰其他两组、发布候选或实际 Pulse，不清理，不推送。
+
+## 2026-12-14 D281 · P531 只收剩余两步；后两组待 PM 分别通知
+
+现在只执行本段。原生首轮 FAIL 及 17 个校验条目的副本由 PM 留存，无需重跑 §27。先从 /var/tmp/p531.Mysziw/t/teamsmith-smoke-pm_skills-deb708fe.c2Jx3k/sections.tsv 核实已跑段，再用全新私有根及上节同一原生 review 指令和固定独立检出，仅各一次执行原脚本未达到的 legacy 与 resize。保持非 root、机器锁、私有 TMUX 和干净环境，先检查脚本及数据字段。按本次私有根的实际输出找到唯一 resize/w59.txt 和同目录 w60.txt，不假定项目名为 work。保留坏源/可读空任务表对照、真实帧及完整原始日志。首失败停，不重试；新报告只追加，不以本轮取代前一轮失败或整体验收，提交后通知 PM。不再执行最初三次发布检查或其他两组。
+
+排队（未派发）：P532 独立检出 /var/tmp/p532-review-beef2797.jl73kc 固定 beef27979a861208b14d925e2005fe50eca65471；P533 独立检出 /var/tmp/p533-review-ed257bfa.wVGaSZ 固定 ed257bfa9efaa57422a264f49ab6b99796f73f89。都未运行。P532 报告所述先前任务书家目录命中，PM 已在主检出改为启动前解析路径；旧分支原样保留，以修订后的主检出为准单独核对。
