@@ -46,3 +46,11 @@ branch: task/V219-release-050-product
 现在只执行本段。原生首轮 FAIL 及 17 个校验条目的副本由 PM 留存，无需重跑 §27。先从 /var/tmp/p531.Mysziw/t/teamsmith-smoke-pm_skills-deb708fe.c2Jx3k/sections.tsv 核实已跑段，再用全新私有根及上节同一原生 review 指令和固定独立检出，仅各一次执行原脚本未达到的 legacy 与 resize。保持非 root、机器锁、私有 TMUX 和干净环境，先检查脚本及数据字段。按本次私有根的实际输出找到唯一 resize/w59.txt 和同目录 w60.txt，不假定项目名为 work。保留坏源/可读空任务表对照、真实帧及完整原始日志。首失败停，不重试；新报告只追加，不以本轮取代前一轮失败或整体验收，提交后通知 PM。不再执行最初三次发布检查或其他两组。
 
 排队（未派发）：P532 独立检出 /var/tmp/p532-review-beef2797.jl73kc 固定 beef27979a861208b14d925e2005fe50eca65471；P533 独立检出 /var/tmp/p533-review-ed257bfa.wVGaSZ 固定 ed257bfa9efaa57422a264f49ab6b99796f73f89。都未运行。P532 报告所述先前任务书家目录命中，PM 已在主检出改为启动前解析路径；旧分支原样保留，以修订后的主检出为准单独核对。
+
+## 2026-12-14 D281 · 只复验 P532 摘要九项
+
+收到 PM 这组专门通知再开始。前述 P531 不重跑，P533 仍排队。验证者 verify 未参与 dev3 的实现。使用 /var/tmp/p532-review-beef2797.jl73kc 独立检出 beef27979a861208b14d925e2005fe50eca65471；与 069c387d 比对只动摘要两脚本、smoke.sh 的 11h、11i、21、23、25、30 和作者报告。读 P532 任务书、作者报告及 board-and-status 相关条款。原完整执行、P531 和 V219 历史记录不动。私有短根 mktemp -d -p /var/tmp，隔离 HOME、TMUX、状态、身份，不操作真实 PM/Pulse。保留原始命令、输出、退出码、全部原件和校验值；用实际私有根下唯一 sections.tsv 核对段，勿猜目录名前缀。用本人的后台作业执行，完工唤醒再收取。按原生锁顺序，任何失败即停、不重跑、不扩测试、不修；按顺序仅以下三步：
+
+1. 独立确认账本修订：从自己的工作树定位主检出，先确认主检出当前 V219 的启动目录从项目根取得，未改扫描规则。仅一次 `TMPDIR=/var/tmp bash skills/teamsmith/tests/ledger-ban.sh --root "$MAIN" --names-file "$MAIN/.pi/team/forbidden-names.txt"`，要求正式发布范围、names=ok、零命中，留主检出版本。只读，不打印本机路径、姓名、名单或任何命中原文。历史 P532 检出含原版任务书，切勿拿旧分支代替主检出扫描。
+2. 自己工作树用 `TEAM_GATES='bash <私有驱动绝对路径>' bash skills/teamsmith/scripts/team review P532 --dir /var/tmp/p532-review-beef2797.jl73kc --branch beef27979a861208b14d925e2005fe50eca65471` 一次。驱动内 `TEAM_META=0 TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --select 11h,11i,21,23,25,30 --keep </dev/null` 一次。核实六段均实际执行，按原始九个坐标逐一对应。报告和来源可见但不能凭提交催复验；确认草稿和确切版本、连字符编号、过期、done/dropped、M16A/B 所有行名称和无名 M16D、原有收尾/计数。明确区分无交付与有证据可执行的事项。只读源码核实提醒和排序未被改变。
+3. 同一驱动中仅在修后六段通过后做一次 §30 反例：另建独立私有副本，保留修后检查，只将 cmd-status.sh、pulse-actions.sh 复原到 069c387d，执行同样命令仅选 30，须明确识别 M16A/B 行缺名，不接受别的失败。既有原件可证明其余问题，不重跑其他旧段。报告在 V219 原分支追加，写清是否放行本组、原件、未测范围；不得声称完整候选已通过。
