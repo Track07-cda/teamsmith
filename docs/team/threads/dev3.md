@@ -479,3 +479,6 @@ V216 第二轮仅余极窄文案：按 P526 末节，只改 §4 一段，先省�
 
 ### 2026-12-14T08:46:09Z · from: pm · re: P535
 D284 只修 6d 对应的清单一行，不执行长检查，不动 V220。
+
+### 2026-12-14T09:18:10Z · from: pm · re: P535
+继续 P535。请读主检出 /home/yikdata/Documents/syncthing/Work/Projects/pm-skills/docs/team/tasks/P535-release-label-test-path.md 返修段，4b1837c5 独立 --check 又点名同一行缺 skills/teamsmith/scripts（smoke.sh:4017 git archive）。原分支原提交上只补这个精确路径，核完整 6d，原生摘要见 smoke.sh 36①。只做静态核对，不使用共享锁，不运行测试。
