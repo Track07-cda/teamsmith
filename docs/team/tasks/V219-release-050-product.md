@@ -31,3 +31,12 @@ branch: task/V219-release-050-product
 本段覆盖旧构建与启动位置说明。沿用候选 `a3490000b116` 和已建镜像 `fb55302168c01d2e50308c69a69d55285b90b2e6fa2594ac6cc1a3290c7153ce`；不重建、不拉镜像、不清理。PM 读回宿主与 distrobox 同一源码 inode，`/var/tmp` 从 2.5 GB 恢复至约 33 GiB，无需清理。两次旧原件不覆盖。用宿主 `/var/tmp/rel050-a349.72j6GO` 下新的私有子目录（从 distrobox 经 `/run/host/var/tmp` 创建和收取），继续只挂同一冻结私有源与本轮证据目录；镜像、容器隔离参数、产品检查范围与外层机器锁不变。第二轮原件的 `v219-gate.sh` 可作为对照，不原样执行。
 
 启动器必须在调用 `distrobox-host-exec` **之前**，从任意当前目录切到已经双侧实测可达的本项目主检出绝对路径 `/home/yikdata/Documents/syncthing/Work/Projects/pm-skills`；仅用这里作为宿主启动目录，不在此运行测试或把该目录挂入容器。路径、驱动、日志一律用绝对路径；保留真实 `podman_rc`（`printf` 显式传 `"$rc"`）及 stderr。先从 `team review` 会进入的固定检出 `/var/tmp/rel050-product-a349.gkF0Ox` 调用同一个最终启动器的 identity 模式一次，使用与完整运行相同的镜像和挂载，核对能进入容器、可写私有日志、Git SHA/树相同，identity 不得运行 OpenSpec 或 smoke。短核过后，用同一启动器 full 模式走上文的原生 `team review` 一次；任何失败即停，不重试或推进其余发布动作。保留原会话、原分支，证据留本轮宿主目录；真实项目 PM/Pulse、待命与其他项目不动。
+
+## 2026-12-14 D281 · 只复验七个面板失败（P531）
+
+原验收和三次原件保留，完整候选 a3490000 仍 FAIL。用户已授权修复，沿用本任务原验证者独立查原失败，不重跑全量、不写 P530 记录。只看主检出最新任务书末节与 P531 任务书、作者报告、panel 规格坏源及代理宽度场景。dev2 实现，verify 未参与；独立检出 /var/tmp/p531-review-2f0878ac.6rRvEP 固定 2f0878ac1faf42b00f66702821ceaf5153029d80，基线 069c387d。先核干净、只动授权四文件含报告，§27 未改。以第三次原始 L3804–3808/3812、L5142 和原 59/60 帧作修前对照，不重跑旧版。
+
+在 verify 工作树用独立私有驱动经一次原生 `TEAM_GATES='bash <绝对路径>' bash skills/teamsmith/scripts/team review P531 --dir /var/tmp/p531-review-2f0878ac.6rRvEP --branch 2f0878ac1faf42b00f66702821ceaf5153029d80`，仅复验本组，使用原生锁，非 root，私有短路径 mktemp -d -p /var/tmp；隔离 TMUX/TMUX_PANE、真实会话、状态和项目，保留完整 stdout/stderr、退出码、实际段名、独立画面与校验值。长命令用本人后台作业，结束回合，收到通知再收取。任何一项失败即停止，列明未运行项，不修、不重试。
+1. 仅 `TEAM_SMOKE_FAST=0 TEAM_SMOKE_KEEP=1 bash skills/teamsmith/tests/smoke.sh --select 27 </dev/null`（保留自动前置）；实证 chmod 000 在该身份下确实不可读、--print 成功，待办不可用而非零，代理、PM、容量标题及队列正常，pending 非零退出、pm 成功，恢复可读仍正常。只对本段没覆盖的 legacy 整帧 JSON 补一次私有坏源检查（pending 为 null 且其他字段可读），对照可读空看板待办为 0；若无需新增命令就能从同轮输出核实，直接用证据。
+2. 仅 `TEAM_B3_KEEP=1 bash skills/teamsmith/tests/panel-b3.sh resize </dev/null`，必须有真实 resize 断言而非空跑。复核 59 列真实帧同一 dev 行简短打开状态与 41k/272k，60 列保留 P14。拒绝只查字样不查本人行。其余 §38 不跑。
+3. 在原分支报告追加本组逐条处置及规格判断；原 FAIL 保持，不改历史结论。只写原报告及原生工具产生的 P531.md 和 P531-verify.log；不要触碰其他两组、发布候选或实际 Pulse，不清理，不推送。
