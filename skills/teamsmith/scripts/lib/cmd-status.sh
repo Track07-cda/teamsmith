@@ -1018,10 +1018,10 @@ team_cmd_digest() {
   printf '\n%s\n' "[3] 待复验（真任务报告：记录缺失 / 记录已过期（分支又动了）/ 没跑过门禁；草稿另标；看板已 done/closed/dropped 的不列）"
   local facts actions kind fact_id fact_key fact_line sources=''
   if facts="$(team_pulse_actions)"; then
-    actions="$(team_pulse_action_lines <<< "$facts")"
+    actions="$(team_pulse_action_lines --digest <<< "$facts")"
     printf '  PM 当前事项\n%s\n' "${actions:-  （无）}"
     while IFS=$'\x1f' read -r kind fact_id fact_key fact_line; do
-      case "$kind" in S|D) sources+="  - $fact_line"$'\n' ;; esac
+      case "$kind" in S|D) sources+="  - $(team_pulse_digest_line "$fact_id" "$fact_line")"$'\n' ;; esac
     done <<< "$facts"
     [ -z "$sources" ] || printf '  事项来源\n%s' "$sources"
   else

@@ -360,12 +360,19 @@ team_pulse_priority() { # eligible IDs only, in board order; same exact sorter a
   fi
 }
 
+team_pulse_digest_line() { # <fact id|-> <text>; keep links and commands verbatim.
+  local suffix=''
+  [ "$1" = - ] || suffix="$(team_task_name_suffix "$1")"
+  printf '%s%s\n' "$2" "$suffix"
+}
+
 team_pulse_action_lines() {
   local kind id key line
   local -a ids=()
   local -A lines=()
   while IFS=$'\x1f' read -r kind id key line; do
     case "$kind" in A|M) ;; *) continue ;; esac
+    if [ "${1:-}" = --digest ]; then line="$(team_pulse_digest_line "$id" "$line")"; fi
     [ -n "${lines[$id]+x}" ] || ids+=("$id")
     lines[$id]+="${lines[$id]:+$'\n'}- $line"
   done
