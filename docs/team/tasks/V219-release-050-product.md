@@ -76,3 +76,11 @@ f6fdf8a0 已提交。PM 已核首轮 FAIL、30 份原始记录和两条标签拒
 ## D281 · P533 路线证据已核完，不再写程序复核该步
 
 已核对本次 read_prior_routes 原件：前 37 行已完成 30 份校验及两条标签拒绝、219 项统计，末尾多写一行 PY 导致整体 FAIL；原件及失败记录照存，先提交该轮报告。接下来**跳过已完成的原日志判读**，不要再次运行 previous.py，不要再套一层检查。原验证者用同一独立检出、同一身份和原生 review、隔离与私有新目录，从 fixed_help 开始，只允许尚未执行的两项正侧和四个私有反例各一次。保留原始输出并逐项读实际结果，按上一节既定行为判定，别把附带格式、异常文本是否转义等当作产品要求。首个非预期失败即停，记录未测项；严禁重跑其它步骤、发布或改真实项目。
+
+## D282 · 2026-12-14 选择 A：只执行以下一次完整复验
+
+用户已授权一次完整重测。你是原独立验证者，保持当前身份、SID、任务分支，从 d01635bf 续写报告。主检出最新任务书**只执行本节**。所有旧 FAIL 原件均保留，P530 两份原生记录已由 PM 另存。只允许工具重写 P530.md 和 P530-verify.log。候选 release/0.5.0-rc2 固定 0ff894545827606dc843080500f3737ae8f7139b，树 f6fdf2206fc42bd269a3f698606fa2b6daf9af4d，独立检出 /var/tmp/rel050-review-rc2.1Z75hN。用你本席位的仓库/独立检出读历史，不切主检出分支。
+
+1. 核对独立检出、克隆干净，SHA/树一致。相对 a3490000，仅 docs/team 记录以及从 069c387d 出发的 2f0878ac、beef2797、ed257bfa 所改十个 skills 文件；common.sh 要保留第 6 行版本 0.5.0 和 P531 看板改动，smoke.sh 要同时保留 P533 §0f、P532 摘要六段。可在单独私有临时索引依次套用三个 skills 补丁后与候选比较，不改检出；核对其余文件无额外变化。无需重做旧反例。
+2. PM 备好的宿主目录 /var/tmp/rel050-rc2.H7zljx，distrobox 通过 /run/host/var/tmp/rel050-rc2.H7zljx 访问；其中 source 是完整 Git 克隆，evidence 下有 PM 身份记录。证据在该宿主根下新建一个私有子目录，别覆盖旧件。旧成功启动范本 /run/host/var/tmp/rel050-a349.72j6GO/v219-r3.cHM5XJ/{gate.sh,in-container.sh,run.sh} 只读参考，复制到新位置后调整所有源、证据路径、SHA、树、review 目标及输出，不要原样运行。宿主没有 git，容器内有。保留同一镜像 ID fb55302168c01d2e50308c69a69d55285b90b2e6fa2594ac6cc1a3290c7153ce（Pi 1.8.0，ci 文件未变），不重建、不拉取。通过 git -C <主检出> rev-parse --show-toplevel 取得双方可见启动目录，调用 distrobox-host-exec podman 前先切到那里。只挂宿主私有 source 只读及新证据目录可写，不挂实际项目、HOME 或凭据，沿用上次隔离、禁网、锁及退出码处理。先从固定复验检出调用同一个启动器 identity 一次核对容器可写日志和实际 SHA/树，不运行产品测试。
+3. 通过后原生 TEAM_GATES='bash <新驱动绝对路径> full' TEAM_REVIEW_TIMEOUT=14400 bash skills/teamsmith/scripts/team review P530 --dir /var/tmp/rel050-review-rc2.1Z75hN --branch 0ff894545827606dc843080500f3737ae8f7139b 一次。持宿主机器锁，使用 team_bg_run 后结束回合，通知时收结果。不轮询。容器依 D226 先 openspec validate --all，通过才 TEAM_META=0 TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --keep </dev/null，不选段、切片或过滤，不改变内部执行方式。保留完整宿主日志、起止、各阶段实际退出码、sections.tsv、跳过/失败索引与上下文、原生记录、校验。报告实际覆盖与未测项。首个准备或执行失败即停，完整 smoke 按原生方式跑到退出。不得重跑、更换环境、执行其他检查、接触实际 PM/Pulse、改配置、推送、发布或清理。通知 PM 运行目录和后台 ID，结束时提交报告及原件位置。

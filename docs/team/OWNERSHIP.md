@@ -22,7 +22,7 @@
 | skills/teamsmith 下 `scripts/lib/{common,cmd-watch}.sh` 看板预读及面板分块读取，`tests/panel-b3.sh` 窄屏段；`docs/team/reports/P531-dev2.md` | agent:dev2（仅 P531） | 看板不可读时保留 Pulse 其他信息并修正窄屏检查，不改其他段或现场 |
 | skills/teamsmith 下 `scripts/lib/{cmd-status,pulse-actions}.sh` 摘要展示；`tests/smoke.sh` 仅 §11h/11i/21/23/25/30；`docs/team/reports/P532-dev3.md` | agent:dev3（仅 P532） | 修正任务摘要的交付提示检查和缺失的任务名称，不改其他段或现场 |
 | skills/teamsmith 下 `tests/smoke.sh` 仅 §0f，`tests/lib/section-guard.sh` 仅对应取证，`tests/{routes,help-surface,key-replies}.sh` 及其专属解析文件，`scripts/strings/commands.tsv` 对应声明；`docs/team/reports/P533-dev-bob.md` | agent:dev-bob（仅 P533） | 修正卡住时的取证、帮助声明和关键回复检查，不改其他段或现场 |
-| `docs/team/reports/V219-verify.md`；原生工具只可写 `docs/team/reviews/P530.md`、`docs/team/reviews/P530-verify.log`（已冻结）；P531 两份原生记录已冻结；本轮只写 `docs/team/reviews/P532.md`、`docs/team/reviews/P532-verify.log`（首轮已独立保存，仅核原件），通过后只写 `docs/team/reviews/P533.md`、`docs/team/reviews/P533-verify.log` | agent:verify（仅 V219） | 完整产品检查后按 D281 同一验证者核对摘要原件，再复验诊断、帮助及回复四项，只写证据、不改任何候选文件 |
+| `docs/team/reports/V219-verify.md`；D282 原生工具只写 `docs/team/reviews/P530.md`、`docs/team/reviews/P530-verify.log` | agent:verify（仅 V219） | 旧 P530 失败记录及 P531–P533 定点检查均已保存；仅核 0ff89454 合并范围及完整检查一次，报告在任务分支追加，不改源码和实际项目 |
 | `docs/team/reports/V212-verify.md`、`docs/team/reviews/P520.md` 与 `docs/team/reviews/P520-verify.log` | PM（V212 已接受） | 候选实测和合并版定点核对已接受；三份原生记录分别保留，收回临时写权 |
 | `skills/teamsmith/scripts/lib/cmd-status.sh`、`skills/teamsmith/tests/pulse-nudge-key.sh`、`docs/team/reports/P520-dev3.md` | 默认归属（P520 已完成） | `6fd46814` 已合入、只变更摘要的任务板与原验收断言；收回临时写权 |
 | `docs/team/reports/P515-dev2.md`、`docs/team/reviews/P515.md` | PM（P515 已接受） | 十种巡检状态的来源、现行行为和跨规格旧前提 |
