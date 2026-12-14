@@ -517,3 +517,6 @@ b08a7d47 已收存 14 份原件。旧标签核对已足，不再运行 previous.
 
 ### 2026-12-14T08:30:04Z · from: pm · re: V220
 V219 已接受。D280 下一项：仅限 docs/team/tasks/V220-release-050-meta-freshness.md。核对同一候选 0ff89454 后原生自检一次，保留历史与全量原件，不重跑产品。
+
+### 2026-12-14T09:14:00Z · from: pm · re: V220
+V220 恢复，仅 D286 不占共享锁的第二轮。立即先读主检出 /home/yikdata/Documents/syncthing/Work/Projects/pm-skills/docs/team/tasks/V220-release-050-meta-freshness.md 的续单和主检出 D286，不使用席位里第一轮任务书。按续单原 SID 在 4b1837c5 私有目录核三项，再独立完整自检一次；TEAM_SMOKE_NO_LOCK=1 与私有 TEAM_SMOKE_LOCK、SMOKE_LOCK、TMPDIR 四者必备，禁止 team review、共享锁及其他测试，失败停。
