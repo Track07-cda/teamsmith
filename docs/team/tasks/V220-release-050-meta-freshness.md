@@ -10,26 +10,26 @@ anchor: none (infra) — D280 常规发布前测试自检
 branch: task/V220-release-050-meta-freshness
 ---
 
-## 续单（D286，优先于下方已中止的第一轮）
+## 续单（D286，第三轮，第二轮 a96f363f 仅执行清单核对即停，保留原件）
 
-用户授权只在不占用共享锁的情况下继续自检。只读主检出本单、D285–286、reviews/V220.md 和 P535–P537 任务书；本席位原 SID 和分支续作。旧结果 459b62e2、原日志与现场保留。只能写本分支 docs/team/reports/V220-verify.md（追加第二轮，去掉第 3 行末空格），原生工具追加日志与 history，临时结果都放 PM 已建的 /var/tmp/mFD8Im6。**不调用 team review，不使用、试取、删除、清理或排队等待任何共享锁，不改配置，不运行产品整套，不重复启动。**
+用户授权只在不占用共享锁的情况下继续自检。只读主检出本单、D285–286、reviews/V220.md 和 P535–P537 任务书；本席位原 SID 和分支续作。旧结果 459b62e2、原日志与现场保留。只能写本分支 docs/team/reports/V220-verify.md（追加第三轮，保留前两轮），原生工具追加日志与 history，临时结果都放 PM 已建的 /var/tmp/mv0eP7b。**不调用 team review，不使用、试取、删除、清理或排队等待任何共享锁，不改配置，不运行产品整套，不重复启动。**
 
-PM 独立检出 /var/tmp/rel050-rc3-meta.fCxjLL，固定 4b1837c52b690f5796c7e7453dc3515222af0327，树 cb3ea1a0ec3fc4b75484314397675c3d88759f55。先核身份、干净、空间，与 0ff89454 差异仅三份 tests 文件，逐一与 3960592b 的 section-paths.tsv、04ddfac9 的 checkout-shape-probe.sh、395e2dd2 的 tmp-hygiene.sh 比对。只做以下定点验证后立即起一次完整自检。所有命令继承以下同一组私有环境，不得共享 TMPDIR、SMOKE_LOCK 或采用 FAST。出错即停，不重试。
+PM 独立检出 /var/tmp/rel050-rc4-meta.nYo6Cr，固定 e4173995f5ee8d806d6d5fdcf7f6560f1aecb8f5，树 58e266b343442d8a9c91e6aaad480e2ce0416c15。先核身份、干净、空间，与 0ff89454 差异仅三份 tests 文件，逐一与 fe98a240 的 section-paths.tsv、04ddfac9 的 checkout-shape-probe.sh、395e2dd2 的 tmp-hygiene.sh 比对。只做以下定点验证后立即起一次完整自检。所有命令继承以下同一组私有环境，不得共享 TMPDIR、SMOKE_LOCK 或采用 FAST。出错即停，不重试。
 
 ```bash
 set -euo pipefail
-cd /var/tmp/rel050-rc3-meta.fCxjLL
-e=/var/tmp/mFD8Im6
+cd /var/tmp/rel050-rc4-meta.nYo6Cr
+e=/var/tmp/mv0eP7b
 test -O "$e" && test ! -L "$e" && test "$(realpath "$e")" = "$e" || exit 2
 unset SMOKE_LOCK_WRAPPED SMOKE_LOCK_QUEUED SMOKE_LOCK_MARKER TEAM_SMOKE_FAST TEAM_META_RECORD_DIR
 export TMPDIR="$e" TEAM_SMOKE_NO_LOCK=1 TEAM_SMOKE_LOCK="$e/only.lock" SMOKE_LOCK="$e/only.lock" OPENSPEC_TELEMETRY=0 TEAM_ROUTING_EVIDENCE="$e/routing"
 ```
 
-1. P535：section-select.sh --check 和 --paths skills/teamsmith/tests/lib/starter-labels.sh，须选到 6d；用 --table 指向私有旧表，--check 必须再指出原遗漏。P537：新旧 tmp-hygiene.sh --lint --dir 对照同一私有样本，用原安装工具清单、其后同一行的违规调用及列表内命令替换，保留文件行号；样本只读不执行。P536：静态核原同源/反向项仍在、三侧准备相同，利用完整自检中的原生 36⑧ 检查三侧，不重复执行该段；保存 p148-shape-probe.log。任何定点验证失败立即报原因，不起大套。
+1. P535：确认相较 4b1837c5 只增加精确目录；section-select.sh --check，再分别 --paths skills/teamsmith/tests/lib/starter-labels.sh 和 --paths skills/teamsmith/scripts，两次均须选到 6d。保存全部输出；旧表反例直接核对主检出 .pi/team/state/evidence/REL-0.5.0/meta-paths 的 SHA256SUMS 和 rc2.log（两处遗漏）、rc3.log（只剩目录），不重复执行旧版。P537：新旧 tmp-hygiene.sh --lint --dir 对照同一私有样本，用原安装工具清单、其后同一行的违规调用及列表内命令替换，保留文件行号；样本只读不执行。P536：静态核原同源/反向项仍在、三侧准备相同，利用完整自检中的原生 36⑧ 检查三侧，不重复执行该段；保存 p148-shape-probe.log。任何定点验证失败立即报原因，不起大套。
 2. 仅以上通过后，在本席位 team_bg_run 中重设上面完整环境，打印本轮私有路径、NO_LOCK 值、开始时间后执行一次：
 
 ```bash
-bash skills/teamsmith/tests/meta-suite.sh --keep --snapshot=4b1837c52b690f5796c7e7453dc3515222af0327 </dev/null
+bash skills/teamsmith/tests/meta-suite.sh --keep --snapshot=e4173995f5ee8d806d6d5fdcf7f6560f1aecb8f5 </dev/null
 ```
 
 使用原生完整清单、历史及判定。不得指定共享锁；测试内部排队实验只能在私有临时目录进行。启动后结束回合，PM 会查 no_lock=1 和登记文件；如有任何共享锁占用立刻停并通知。完成后收取并核证同首轮要求，另需三处修复实际证据及未覆盖项；不得推送或发布，不执行其他检查。

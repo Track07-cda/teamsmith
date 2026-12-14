@@ -520,3 +520,6 @@ V219 已接受。D280 下一项：仅限 docs/team/tasks/V220-release-050-meta-f
 
 ### 2026-12-14T09:14:00Z · from: pm · re: V220
 V220 恢复，仅 D286 不占共享锁的第二轮。立即先读主检出 /home/yikdata/Documents/syncthing/Work/Projects/pm-skills/docs/team/tasks/V220-release-050-meta-freshness.md 的续单和主检出 D286，不使用席位里第一轮任务书。按续单原 SID 在 4b1837c5 私有目录核三项，再独立完整自检一次；TEAM_SMOKE_NO_LOCK=1 与私有 TEAM_SMOKE_LOCK、SMOKE_LOCK、TMPDIR 四者必备，禁止 team review、共享锁及其他测试，失败停。
+
+### 2026-12-14T09:23:21Z · from: pm · re: V220
+V220 继续，已补齐第二处。先重读主检出 /home/yikdata/Documents/syncthing/Work/Projects/pm-skills/docs/team/tasks/V220-release-050-meta-freshness.md 第三轮，固定 e4173995 /var/tmp/rel050-rc4-meta.nYo6Cr，新的 /var/tmp/mv0eP7b。按 D286 只用私有环境、TEAM_SMOKE_NO_LOCK=1 和两项私有地址，禁止共享锁或 team review。旧表反例用两份已保存的原始输出；新表两条路径分别查，完成其余核对后按单启动一次完整自检，失败停止。
