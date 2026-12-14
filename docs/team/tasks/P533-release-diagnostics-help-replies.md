@@ -16,3 +16,7 @@ branch: task/P533-release-diagnostics-help-replies
 只修已定义行为，不改规格、不扩功能、不放宽断言、不新增测试段。仅在本工作树修改下面指明的范围；smoke.sh 的其他段有人并行负责，不合入他人分支。作者交付限读取原始证据、git diff --check、对改动的 .sh 逐份 bash -n、静态检查所改声明；不执行完整或选段测试、不重试，行为和旧版反例由 PM 另派独立者一次验收。报告写明逐条原始坐标、原因、变更和未实测范围、建议最短验证命令，不能自报通过。遇超范围问题写 BLOCKED 交回 PM。不得改真实项目状态、重启 PM/Pulse、推送、发布、清理或写其他工作树。
 
 归属：skills/teamsmith 下的 `tests/smoke.sh` 仅 §0f，`tests/lib/section-guard.sh` 仅对应取证，`tests/{routes,help-surface,key-replies}.sh` 及其专属解析文件，`scripts/strings/commands.tsv` 对应声明；报告 docs/team/reports/P533-dev-bob.md。
+
+## 2026-12-14 · 交付前复核
+
+7c8d5c67 静态审阅退回一处，未运行测试。verification/spec.md:2025、2043–47 要求保留下级进程关系且能认出卡住的命令；section-guard.sh 现只留 PID/PPID/STAT，运行结束后不能看出是什么命令，且新套用 60 行上限会让子孙树丢父行。请保留本次套件进程关系和可辨认的命令短名（如 comm，绝不采集 argv、环境或全机进程）；区分原有有界快照和本次运行的树，不把原全机快照的 60 行上限移给树。§0f 仍核准确切 PID、PPID、状态和非空短名，不依赖 sleep 字样。维持原私有旧证据读取限制，其余三项不改。仅静态检查后更新原报告提交，勿运行测试。
