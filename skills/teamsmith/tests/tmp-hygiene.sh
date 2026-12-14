@@ -1088,7 +1088,8 @@ cmd_lint() {
     esac
     shift
   done
-  local checked=0 findings=0 f ln logical
+  local checked=0 findings=0 f ln logical rest tmpl is_root
+  local literal_for='^[[:blank:]]*for[[:blank:]]+[a-zA-Z_][a-zA-Z0-9_]*[[:blank:]]+in([[:blank:]]+[a-zA-Z0-9_./+-]+)+[[:blank:]]*(;|$)'
   local self_file="$SELF_DIR/$(basename "${BASH_SOURCE[0]}")"
   while IFS= read -r f; do
     # 扫描器自己的源码里有 `mktemp` 的**文字**（注释/格式串/自检夹具）—— 它不是产品面，跳过
@@ -1101,7 +1102,11 @@ cmd_lint() {
       if _lint_self_computed "$f" "$ln" "$logical"; then findings=$((findings + 1)); continue; fi
       if _lint_socket_room "$f" "$ln" "$logical"; then findings=$((findings + 1)); continue; fi
       case "$logical" in *mktemp*) ;; *) continue ;; esac
-      local rest="$logical" occ_word tmpl is_root
+      rest="$logical"
+      # 只移除行首的 for 裸字面量表头；分号后的命令、含命令替换的表头仍照常扫描。
+      if [[ "$rest" =~ $literal_for ]]; then
+        rest="${rest:${#BASH_REMATCH[0]}}"
+      fi
       while :; do
         case "$rest" in *mktemp*) ;; *) break ;; esac
         rest="${rest#*mktemp}"
@@ -1521,24 +1526,26 @@ TMP="$(mktemp -d "$(team_tmp_root)/teamsmith-ok-$(team_project_ns).XXXXXX")"
 FILE="$(mktemp "$(team_tmp_root)/teamsmith-probe.$(team_project_ns).XXXXXX")"
 NEST="$(mktemp -d "$TMP/login-home.XXXXXX")"
 DOT="$(mktemp "$(team_tmp_root)/.teamsmith-dot.XXXXXX")"
+for tool in touch mktemp \
+    cp; do :; done
 EOS
   out="$(TMPDIR="$D" _hy "$(_hyflip lint)" --lint --dir "$ld" 2>&1)"; rc=$?
-  [ "$rc" = 0 ] && ok "lint 对合规模板（根带 ns / 文件带 ns / 嵌套 / 点开头）退出 0" || bad "lint 对合规模板退出 $rc（$(printf '%s' "$out" | head -2 | tr '\n' '|')）"
+  [ "$rc" = 0 ] && ok "lint 对合规模板（根带 ns / 文件带 ns / 嵌套 / 点开头）及字面量工具列表退出 0" || bad "lint 对绿侧样本退出 $rc（$(printf '%s' "$out" | head -2 | tr '\n' '|')）"
   cat >"$ld/bad.sh" <<'EOS'
 #!/usr/bin/env bash
-TMP="$(mktemp -d /tmp/whatever.XXXXXX)"
+for tool in cp mktemp mv; do :; done; TMP="$(mktemp -d /tmp/whatever.XXXXXX)"
 EOS
   out="$(TMPDIR="$D" _hy "$(_hyflip lint)" --lint --dir "$ld" 2>&1)"; rc=$?
   [ "$rc" = 1 ] && ok "lint 对写死 /tmp 退出 1" || bad "lint 对写死 /tmp 退出 $rc（期望 1）"
-  assert_out "$out" "$ld/bad.sh:2" "lint finding 点名 file:line"
-  # P287 红侧 ①：保留家族前缀但丢 ns（根）
+  assert_out "$out" "$ld/bad.sh:2: 写死绝对路径（/tmp/whatever.XXXXXX）" "lint 点名工具列表之后同一行写死的路径"
+  # P287 红侧 ①：保留家族前缀但丢 ns（根），即使调用在列表的命令替换中
   cat >"$ld/nons.sh" <<'EOS'
 #!/usr/bin/env bash
-TMP="$(mktemp -d "$(team_tmp_root)/teamsmith-nons.XXXXXX")"
+for root in "$(mktemp -d "$(team_tmp_root)/teamsmith-nons.XXXXXX")"; do :; done
 EOS
   out="$(TMPDIR="$D" _hy "$(_hyflip lint)" --lint --dir "$ld" 2>&1)"; rc=$?
   [ "$rc" = 1 ] && ok "lint 对「家族前缀但丢 ns」的根模板退出 1" || bad "lint 对丢 ns 的根模板退出 $rc（期望 1）"
-  assert_out "$out" "$ld/nons.sh:2" "丢 ns 的根 finding 点名 file:line"
+  assert_out "$out" "$ld/nons.sh:2: 根模板没有带本项目的命名空间" "lint 点名工具列表命令替换中丢 ns 的根"
   assert_out "$out" "命名空间" "丢 ns 的 finding 说明是命名空间问题"
   # P287 红侧 ②：每运行模板既不是点开头、也没有 ns
   cat >"$ld/flat.sh" <<'EOS'
