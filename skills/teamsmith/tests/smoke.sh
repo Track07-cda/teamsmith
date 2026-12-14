@@ -2392,7 +2392,15 @@ else
     assert_has "$P70_STUCK_SCENE/summary.txt" "cap: 3s" "P70 现场：点名挂住上限"
     assert_match "$P70_STUCK_SCENE/summary.txt" "stalled for: [0-9]+s" "P70 现场：带「多久没有进度」的读数"
     assert_match "$P70_STUCK_SCENE/summary.txt" "ticks: [0-9]+" "P70 现场：带 ticks（进度证据）"
-    assert_has "$P70_STUCK_SCENE/summary.txt" "sleep 0.2" "P70 现场：子孙树里有挂住的子进程"
+    # 父进程启动时记下 $!；树中须有仍活着的同一直接子进程，并留下命令短名。
+    # 短名用于读现场，不用于认 PID；轮换的 sleep 或后面的快照不能代替目标行。
+    assert_eq "P70 现场：子孙树里有挂住的子进程和命令短名" "$(awk '
+      FILENAME == ARGV[1] { if ($1 == "fixture-stuck:" && $2 ~ /^pid=[1-9][0-9]*$/) child = substr($2, 5); next }
+      $1 == "suite" && $2 == "pid:" { suite = $3; next }
+      /^-- / { tree = ($0 == "-- 子孙进程树（仅本次运行）--"); next }
+      tree && child && suite && $1 == child && $2 == suite && $3 ~ /^[RSDTtI]/ && $4 != "" { found = 1 }
+      END { print (found ? "true" : "false") }
+    ' "$TMP/p70-stuck.log" "$P70_STUCK_SCENE/summary.txt")" "true"
     # P313：注入的心跳**响应** TERM，所以宽限内它就退了，现场不需要升级。这条反向断言是「有人把
     # `trap "" TERM` 放回夹具」的守卫（放宽限 → 现场必然记 escalation → 这里变红）；真要升级时现场
     # 照写的那一面由自检的 F1 夹具（P110）负责。

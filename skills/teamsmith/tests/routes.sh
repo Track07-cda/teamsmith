@@ -252,6 +252,16 @@ mr_known_tables() {
         n=split(line,a,"|"); for (i=1;i<=n;i++){ gsub(/[^a-z0-9-]/,"",a[i]); if(a[i]!="" && fn!="") printf "%s:%s;", fn, a[i] }
       }' "$f")"
   done
+  # `board label` delegates its leaf routes (including add/remove) to the JS parser.
+  MRI_SUBS+="$(awk '
+    /^[[:space:]]*const fields = \{/ {
+      while (match($0, /[a-z][a-z-]*: \[/)) {
+        printf "board label:%s;", substr($0, RSTART, RLENGTH - 3)
+        $0 = substr($0, RSTART + RLENGTH)
+      }
+    }
+    /^[[:space:]]*if \(command === '\''ls'\''\) \{/ { printf "board label:ls;" }
+  ' "$skill/scripts/task-labels.mjs")"
   if [ "${ROUTES_DEBUG_TABLES:-0}" = "1" ]; then
     printf 'tops=[%s]\nsubs=[%s]\n' "$MRI_TOPS" "$MRI_SUBS" > "$tmp/debug-tables.txt"
   fi
@@ -266,6 +276,11 @@ mr_probe_mode() {
     perf) printf 'source:%s:%s\n' "$perf_sh" 'perf 只 exec tests/perf.sh；--host 是它的布尔模式，跑了就是跑整套性能测量' ;;
     *)    printf 'run\n' ;;
   esac
+}
+
+# The board-label parser has its own diagnostic, not team_usage_die's suffix.
+mr_label_option_refused() { # <path> <flag>; mr_run has set MR_RC and MR_OUT
+  [[ "$1" == 'board label '* && "$MR_RC" == 2 && "$MR_OUT" == *": unexpected or repeated option: $2" ]]
 }
 
 # mr_probe_claim <fixture> <path> <flag> → 0 accepted / 1 refused（被解析器明确拒绝）
@@ -286,6 +301,7 @@ mr_probe_claim() {
       return 1 ;;
   esac
   mr_run "$d" $path "$flag"
+  if mr_label_option_refused "$path" "$flag"; then return 1; fi
   case "$MR_OUT" in
     *未知参数*|*未知子命令*) case "$MR_OUT" in *"$flag"*) return 1 ;; esac ;;
   esac
@@ -423,12 +439,17 @@ mr_walk_a() {
 mr_control() {
   section "control · 非空洞臂：打印旗标的每条路径都必须拒绝未知参数（--frobnicate-probe）"
   [ -f "$tmp/walk-a.tsv" ] || mr_manifest_claims
-  local fixture; fixture="$(new_fixture control)" || return 1
-  local p n=0 bad=0
+  local fixture p paths bad=0
+  if ! paths="$(awk -F'\t' '$1=="CLAIM" {print $3}' "$tmp/walk-a.tsv")" || [ -z "$paths" ]; then
+    finding "控制臂没有扫到任何路径（上游解析空转）"
+    return 1
+  fi
+  fixture="$(new_fixture control)" || return 1
   while IFS= read -r p; do
-    [ -n "$p" ] || continue
-    n=$((n + 1))
     mr_run "$fixture" $p --frobnicate-probe
+    if mr_label_option_refused "$p" --frobnicate-probe; then
+      ok "控制：$p --frobnicate-probe 被拒（解析器点名未知参数，rc=$MR_RC）"; continue
+    fi
     case "$MR_OUT" in
       *未知参数*|*未知子命令*) case "$MR_OUT" in *--frobnicate-probe*)
           ok "控制：$p --frobnicate-probe 被拒（解析器的未知参数消息，rc=$MR_RC）"; continue ;;
@@ -441,8 +462,8 @@ mr_control() {
     fi
     finding "控制：$p 吞掉了未知参数 --frobnicate-probe（rc=$MR_RC）—— 「打印出来就被接受」不可信"
     bad=1
-  done < <(awk -F'\t' '$1=="CLAIM" {print $3}' "$tmp/walk-a.tsv" | sort -u)
-  [ "$n" -gt 0 ] || { finding "控制臂没有扫到任何路径（上游解析空转）"; return 1; }
+  # add/remove 有独立解析路径，但帮助不列选项，因此不会产生旗标 CLAIM。
+  done < <(printf '%s\n' "$paths" 'board label add' 'board label remove' | sort -u)
   [ "$bad" = "1" ] && return 1
   return 0
 }

@@ -313,7 +313,7 @@ kr_group_paths() {
   kr_cli "$p" reply list --before "$(printf '9%.0s' {1..13})" >/dev/null 2>&1; eq "paths：list --before 13 位 → rc2" "$?" "2"
   # 7) 敌意 markdown/控制序列只作数据：安全文本保留，控制字节不出现，不执行/不取网
   local hostile="$TMP/hostile.md"
-  printf 'before-visible\n\033]0;title\007 [链接](file:///etc/passwd) ![img](https://example.invalid/x.png)\n\033[31mred\033[0m after-visible\n$ (rm -rf /) `id`\n' >"$hostile"
+  printf 'before-visible\r\n\033]0;title\007 [链接](file:///etc/passwd) ![img](https://example.invalid/x.png)\n\033[31mred\033[0m \302\23332mgreen\033M\342\200\213 after-visible\n$ (rm -rf /) `id`\n' >"$hostile"
   local hout; hout="$(kr_post "$p" module-x 'T\033]0;x\007' "$hostile" 2>/dev/null)"; rc=$?
   eq "paths：含控制序列的正文可发布（存储保留原文）" "$rc" "0"
   local hno; hno="$(jget "$hout" 'd["no"]')"
@@ -322,25 +322,25 @@ kr_group_paths() {
   has "paths：显示保留控制序列两侧可见文本（后）" "$shown" "after-visible"
   not_has "paths：显示不含 OSC" "$shown" "$(printf '\033]0;title\007')"
   not_has "paths：显示不含 ESC" "$shown" "$(printf '\033')"
-  # 净化双向漂移：两份实现的规则字面必须一致
-  local a b
-  a="$(grep -oE "const (OSC_RE|CSI_RE|C1_CSI_RE|ESC2_RE|CTRL_RE) =.*" "$KR_SKILL/scripts/panel/src/sanitize.ts" | sed 's/^ *//' | sha256sum | cut -d' ' -f1)"
-  b="$(grep -oE "const (OSC_RE|CSI_RE|C1_CSI_RE|ESC2_RE|CTRL_RE) =.*" "$KR_SKILL/scripts/replies.mjs" | sed 's/^ *//' | sha256sum | cut -d' ' -f1)"
-  if [ -n "$a" ] && [ "$a" = "$b" ]; then ok "paths：净化规则两份实现字面一致（防漂移）"; else bad "paths：净化规则漂移了（$a ≠ $b）"; fi
-  local jsan mjsan
-  jsan="$(node -e '
-    const s=require("node:fs").readFileSync(process.argv[1],"utf8");
-    const OSC_RE=/\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)/g,CSI_RE=/\u001B\[[0-?]*[ -/]*[@-~]/g,C1_CSI_RE=/\u009B[0-?]*[ -/]*[@-~]/g,ESC2_RE=/\u001B[@-Z\\-_]/g,CTRL_RE=/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
-    console.log(String(s).replace(OSC_RE,"").replace(CSI_RE,"").replace(C1_CSI_RE,"").replace(ESC2_RE,"").replace(CTRL_RE,""));
-  ' "$hostile")"
-  cat >"$TMP/sanitize-probe.mjs" <<'PEOF'
+  # 用同一份预期正文约束面板所用的净化函数和真实 CLI 的 JSON 显示；两边一起坏也不能通过。
+  local expected="$TMP/hostile-expected.md" json="$TMP/hostile-show.json"
+  printf 'before-visible\n [链接](file:///etc/passwd) ![img](https://example.invalid/x.png)\nred green after-visible\n$ (rm -rf /) `id`\n' >"$expected"
+  if kr_cli "$p" reply show "$hno" --json >"$json" &&
+     node --input-type=module - "$KR_SKILL/scripts/text-sanitize.mjs" "$hostile" "$expected" "$json" <<'PEOF'
+import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-const m = await import(pathToFileURL(process.argv[2]).href)
-process.stdout.write(m.sanitize(readFileSync(process.argv[3], 'utf8')))
+const [modulePath, input, expected, json] = process.argv.slice(2)
+const read = file => readFileSync(file, 'utf8')
+const { sanitize } = await import(pathToFileURL(modulePath).href)
+assert.equal(sanitize(read(input)), read(expected), 'panel display sanitizer')
+assert.equal(JSON.parse(read(json)).display_text, read(expected), 'reply show --json display text')
 PEOF
-  mjsan="$(node "$TMP/sanitize-probe.mjs" "$KR_SKILL/scripts/replies.mjs" "$hostile")"
-  if [ "$jsan" = "$mjsan" ]; then ok "paths：敌意载荷两边净化结果相同"; else bad "paths：净化结果不一致"; fi
+  then
+    ok "paths：面板净化函数和 CLI 显示都保留完整可见正文并移除控制字符"
+  else
+    bad "paths：面板净化函数或 CLI 显示与预期正文不一致"
+  fi
 }
 
 kr_body_id() { # <proj> <no> → 提交槽位里的 body_id（测试自己解析槽位，不经产品接口）
