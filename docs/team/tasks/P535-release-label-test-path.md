@@ -3,7 +3,7 @@ id: P535
 title: 补齐 0.5.0 测试清单遗漏的默认标签脚本
 agent: dev3
 deps: -
-category: routine
+category: code
 phase: opsx-apply
 change: -
 specs: verification#A changed-path list selects the sections to run, or the full suite
