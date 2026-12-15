@@ -10,7 +10,39 @@ anchor: none (infra) — D280 常规发布前测试自检
 branch: task/V220-release-050-meta-freshness
 ---
 
-## 续单（D286，第三轮，第二轮 a96f363f 仅执行清单核对即停，保留原件）
+## 续单（D287，第四轮：只把本轮测试的 Node 指向本机可执行文件）
+
+用户批准按上一轮建议执行：“那你跑啊”。只读主检出本单、D285–D287、reviews/V220.md，沿用原席位、SID、分支。只允许写本分支 docs/team/reports/V220-verify.md（追加第四轮）、原生工具追加日志与 history，临时结果只放 PM 新建的 /var/tmp/mlLSakm。**D286 的共享锁禁令继续有效：不调用 team review，不取、不试取、不排队、不删除共享锁，不改配置或用户设置，不跑产品全套，不重试。** 独立检出仍是 /var/tmp/rel050-rc4-meta.nYo6Cr，固定 e4173995f5ee8d806d6d5fdcf7f6560f1aecb8f5，保持干净（运行前核对）；旧证据保留。第三轮的三项定点验证已通过，本轮不重跑。
+
+第三轮的唯一失败是 61b 正常组：初始化测试的 team_js_runner 在继承 PATH 中选中了 /home/yikdata/.local/bin/node（用户目录下的 Distrobox 转发脚本）。测试随后用 env -i 清掉环境，转发脚本要调用 /usr/bin/distrobox，本机无此文件，Node 没启动；初始化的默认模型读取返回空并退出 4，后面 31 个对照没跑。PM 已确认 /usr/local/bin/node 是实际可执行文件（v24.22.1），V198 的验收曾用它通过初始化。本轮只在测试进程的 PATH 最前放入仅含 node 的私有目录，不改产品、测试或用户设置。
+
+使用同一组私有环境，保留以下顺序并核对 command -v node 的输出确实是新路径：
+
+```bash
+set -euo pipefail
+cd /var/tmp/rel050-rc4-meta.nYo6Cr
+e=/var/tmp/mlLSakm
+test -O "$e" && test ! -L "$e" && test "$(realpath "$e")" = "$e" || exit 2
+mkdir -p "$e/node-bin"
+ln -s /usr/local/bin/node "$e/node-bin/node"
+test "$("$e/node-bin/node" --version)" = v24.22.1
+export PATH="$e/node-bin:$PATH"
+command -v node
+test "$(command -v node)" = "$e/node-bin/node" || exit 2
+unset SMOKE_LOCK_WRAPPED SMOKE_LOCK_QUEUED SMOKE_LOCK_MARKER TEAM_SMOKE_FAST TEAM_META_RECORD_DIR
+export TMPDIR="$e" TEAM_SMOKE_NO_LOCK=1 TEAM_SMOKE_LOCK="$e/only.lock" SMOKE_LOCK="$e/only.lock" OPENSPEC_TELEMETRY=0 TEAM_ROUTING_EVIDENCE="$e/routing"
+```
+
+1. 定点先查初始化：执行一次 `timeout 1800 bash skills/teamsmith/tests/task-model-routing.sh --select init`，把输出保存到私有目录（例如 "$e/init-check.log"），核对退出值与末尾 RESULT：目标初始化分组全过。上一轮失败的 init-fresh-pm-only-rc、init-fresh-pm-only-policy、init-fresh-map-only-rc、init-fresh-map-only-policy、init-print-map、init-print-pm、init-bootstrap-fresh-rc、init-bootstrap-fresh-map、init-bootstrap-fresh-pm、init-saved-rc、init-saved-machine 均须实际通过；失败就停并报告，不跑完整自检。
+2. 仅初始化分组通过后，在本席位 team_bg_run 中重新声明同一 PATH 与全部私有环境（包括 TEAM_SMOKE_NO_LOCK=1、两项私有锁路径、TMPDIR、TEAM_ROUTING_EVIDENCE），打印本轮私有路径、command -v node、NO_LOCK 值与开始时间，执行一次：
+
+```bash
+bash skills/teamsmith/tests/meta-suite.sh --keep --snapshot=e4173995f5ee8d806d6d5fdcf7f6560f1aecb8f5 </dev/null
+```
+
+使用原生完整清单、历史和判定，不能 FAST，不得指定共享锁。启动后结束回合，PM 核对 no_lock=1、PATH 选中的 Node 与无共享锁占用。结束后按前几轮要求核证原生日志、历史与所有失败/跳过明细，明确本轮结果；不改候选，不推送或发布。若初始化分组仍失败，只报原因，不重试。
+
+## 续单（D286，第三轮，第二轮 a96f363f 仅执行清单核对即停，保留原件；命令已过时）
 
 用户授权只在不占用共享锁的情况下继续自检。只读主检出本单、D285–286、reviews/V220.md 和 P535–P537 任务书；本席位原 SID 和分支续作。旧结果 459b62e2、原日志与现场保留。只能写本分支 docs/team/reports/V220-verify.md（追加第三轮，保留前两轮），原生工具追加日志与 history，临时结果都放 PM 已建的 /var/tmp/mv0eP7b。**不调用 team review，不使用、试取、删除、清理或排队等待任何共享锁，不改配置，不运行产品整套，不重复启动。**
 
