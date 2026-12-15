@@ -14,7 +14,7 @@ branch: task/V220-release-050-meta-freshness
 
 用户批准按上一轮建议执行：“那你跑啊”。只读主检出本单、D285–D287、reviews/V220.md，沿用原席位、SID、分支。只允许写本分支 docs/team/reports/V220-verify.md（追加第四轮）、原生工具追加日志与 history，临时结果只放 PM 新建的 /var/tmp/mlLSakm。**D286 的共享锁禁令继续有效：不调用 team review，不取、不试取、不排队、不删除共享锁，不改配置或用户设置，不跑产品全套，不重试。** 独立检出仍是 /var/tmp/rel050-rc4-meta.nYo6Cr，固定 e4173995f5ee8d806d6d5fdcf7f6560f1aecb8f5，保持干净（运行前核对）；旧证据保留。第三轮的三项定点验证已通过，本轮不重跑。
 
-第三轮的唯一失败是 61b 正常组：初始化测试的 team_js_runner 在继承 PATH 中选中了 /home/yikdata/.local/bin/node（用户目录下的 Distrobox 转发脚本）。测试随后用 env -i 清掉环境，转发脚本要调用 /usr/bin/distrobox，本机无此文件，Node 没启动；初始化的默认模型读取返回空并退出 4，后面 31 个对照没跑。PM 已确认 /usr/local/bin/node 是实际可执行文件（v24.22.1），V198 的验收曾用它通过初始化。本轮只在测试进程的 PATH 最前放入仅含 node 的私有目录，不改产品、测试或用户设置。
+第三轮的唯一失败是 61b 正常组：初始化测试的 team_js_runner 在继承 PATH 中选中了 ~/.local/bin/node（用户目录下的 Distrobox 转发脚本）。测试随后用 env -i 清掉环境，转发脚本要调用 /usr/bin/distrobox，本机无此文件，Node 没启动；初始化的默认模型读取返回空并退出 4，后面 31 个对照没跑。PM 已确认 /usr/local/bin/node 是实际可执行文件（v24.22.1），V198 的验收曾用它通过初始化。本轮只在测试进程的 PATH 最前放入仅含 node 的私有目录，不改产品、测试或用户设置。
 
 使用同一组私有环境，保留以下顺序并核对 command -v node 的输出确实是新路径：
 

@@ -519,13 +519,16 @@ b08a7d47 已收存 14 份原件。旧标签核对已足，不再运行 previous.
 V219 已接受。D280 下一项：仅限 docs/team/tasks/V220-release-050-meta-freshness.md。核对同一候选 0ff89454 后原生自检一次，保留历史与全量原件，不重跑产品。
 
 ### 2026-12-14T09:14:00Z · from: pm · re: V220
-V220 恢复，仅 D286 不占共享锁的第二轮。立即先读主检出 /home/yikdata/Documents/syncthing/Work/Projects/pm-skills/docs/team/tasks/V220-release-050-meta-freshness.md 的续单和主检出 D286，不使用席位里第一轮任务书。按续单原 SID 在 4b1837c5 私有目录核三项，再独立完整自检一次；TEAM_SMOKE_NO_LOCK=1 与私有 TEAM_SMOKE_LOCK、SMOKE_LOCK、TMPDIR 四者必备，禁止 team review、共享锁及其他测试，失败停。
+V220 恢复，仅 D286 不占共享锁的第二轮。立即先读主检出 docs/team/tasks/V220-release-050-meta-freshness.md 的续单和主检出 D286，不使用席位里第一轮任务书。按续单原 SID 在 4b1837c5 私有目录核三项，再独立完整自检一次；TEAM_SMOKE_NO_LOCK=1 与私有 TEAM_SMOKE_LOCK、SMOKE_LOCK、TMPDIR 四者必备，禁止 team review、共享锁及其他测试，失败停。
 
 ### 2026-12-14T09:23:21Z · from: pm · re: V220
-V220 继续，已补齐第二处。先重读主检出 /home/yikdata/Documents/syncthing/Work/Projects/pm-skills/docs/team/tasks/V220-release-050-meta-freshness.md 第三轮，固定 e4173995 /var/tmp/rel050-rc4-meta.nYo6Cr，新的 /var/tmp/mv0eP7b。按 D286 只用私有环境、TEAM_SMOKE_NO_LOCK=1 和两项私有地址，禁止共享锁或 team review。旧表反例用两份已保存的原始输出；新表两条路径分别查，完成其余核对后按单启动一次完整自检，失败停止。
+V220 继续，已补齐第二处。先重读主检出 docs/team/tasks/V220-release-050-meta-freshness.md 第三轮，固定 e4173995 /var/tmp/rel050-rc4-meta.nYo6Cr，新的 /var/tmp/mv0eP7b。按 D286 只用私有环境、TEAM_SMOKE_NO_LOCK=1 和两项私有地址，禁止共享锁或 team review。旧表反例用两份已保存的原始输出；新表两条路径分别查，完成其余核对后按单启动一次完整自检，失败停止。
 
 ### 2026-12-15T01:36:21Z · from: pm · re: V220
-V220 第四轮，D287 已记录。立即读主检出 /home/yikdata/Documents/syncthing/Work/Projects/pm-skills/docs/team/tasks/V220-release-050-meta-freshness.md 的续单：仍用 e4173995 独立检出 /var/tmp/rel050-rc4-meta.nYo6Cr 和新的私有目录 /var/tmp/mlLSakm，仅把 PATH 最前的 node 指向 /usr/local/bin/node（私有 node-bin 目录），不修改产品、测试或用户设置。先在原席位跑一次 task-model-routing.sh --select init 核对 11 项，通过后按单用 team_bg_run 跑完整 meta-suite 一次；仍保持 TEAM_SMOKE_NO_LOCK=1、私有 TMPDIR/TEAM_SMOKE_LOCK/SMOKE_LOCK，禁止 team review 或共享锁，失败即停。
+V220 第四轮，D287 已记录。立即读主检出 docs/team/tasks/V220-release-050-meta-freshness.md 的续单：仍用 e4173995 独立检出 /var/tmp/rel050-rc4-meta.nYo6Cr 和新的私有目录 /var/tmp/mlLSakm，仅把 PATH 最前的 node 指向 /usr/local/bin/node（私有 node-bin 目录），不修改产品、测试或用户设置。先在原席位跑一次 task-model-routing.sh --select init 核对 11 项，通过后按单用 team_bg_run 跑完整 meta-suite 一次；仍保持 TEAM_SMOKE_NO_LOCK=1、私有 TMPDIR/TEAM_SMOKE_LOCK/SMOKE_LOCK，禁止 team review 或共享锁，失败即停。
 
 ### 2026-12-15T02:24:22Z · from: pm · re: V221
 只实测一个隔离的真实 PM，先读 V221 任务书。脚本默认 up 与后续私有 socket 不同，须确认全程同一私有服务器，绝不操作现用 tmux；只请求一次，不重试，无共享验收锁。
+
+### 2026-12-15T02:31:31Z · from: pm · re: V221
+V221 5defa9ae 仅作启动前检查，0 条测试要求。先读主检出 docs/team/tasks/V221-release-050-live-pm.md 新增的澄清段：一次真实 PM、一条测试要求，不人工或脚本重发，不改设置或信任；客户端默认传输策略不要求另改，见到首个失败或自动重试立即停并记原样。核实私有 tmux 和免开场后执行首次实测。账本旧路径由我在主检出处理，不重扫旧分支。
