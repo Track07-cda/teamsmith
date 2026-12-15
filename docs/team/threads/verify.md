@@ -523,3 +523,6 @@ V220 恢复，仅 D286 不占共享锁的第二轮。立即先读主检出 /home
 
 ### 2026-12-14T09:23:21Z · from: pm · re: V220
 V220 继续，已补齐第二处。先重读主检出 /home/yikdata/Documents/syncthing/Work/Projects/pm-skills/docs/team/tasks/V220-release-050-meta-freshness.md 第三轮，固定 e4173995 /var/tmp/rel050-rc4-meta.nYo6Cr，新的 /var/tmp/mv0eP7b。按 D286 只用私有环境、TEAM_SMOKE_NO_LOCK=1 和两项私有地址，禁止共享锁或 team review。旧表反例用两份已保存的原始输出；新表两条路径分别查，完成其余核对后按单启动一次完整自检，失败停止。
+
+### 2026-12-15T01:36:21Z · from: pm · re: V220
+V220 第四轮，D287 已记录。立即读主检出 /home/yikdata/Documents/syncthing/Work/Projects/pm-skills/docs/team/tasks/V220-release-050-meta-freshness.md 的续单：仍用 e4173995 独立检出 /var/tmp/rel050-rc4-meta.nYo6Cr 和新的私有目录 /var/tmp/mlLSakm，仅把 PATH 最前的 node 指向 /usr/local/bin/node（私有 node-bin 目录），不修改产品、测试或用户设置。先在原席位跑一次 task-model-routing.sh --select init 核对 11 项，通过后按单用 team_bg_run 跑完整 meta-suite 一次；仍保持 TEAM_SMOKE_NO_LOCK=1、私有 TMPDIR/TEAM_SMOKE_LOCK/SMOKE_LOCK，禁止 team review 或共享锁，失败即停。
