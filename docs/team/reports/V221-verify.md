@@ -97,3 +97,47 @@ verdict=STOPPED
 | `team-init.txt` | `9a541088cf43052d4ea0db858b9d2b6416f983182e0a31535102bc05e73365f3` |
 
 若 PM 后续另行授权，隔离脚本应先创建 `-S` 指定地址的直接父目录，再证明普通命令和显式地址都连接到同一私有服务器。本轮不重试，也不能计作发布前真实会话通过。
+
+## D288 续单：单次真实回复未通过发布前检查
+
+**BLOCKED: 真实 PM 已启动且只收到一条测试要求，关键回复未证实保存。** Pi 持久化的助手正文仍有一处与正文同一行的标记字样，命中任务书的停检条件。停止后，最新来源为 `eligible` 而非 `saved`，无编号，存储为 `0 → 0` 字节，未执行按号回读。未重发、未另起 PM。此结果不能证明保存功能故障：接口约定只移除独立控制行，保留正文行内字样；保存尝试的拒绝诊断是在关闭私有 tmux 之后出现的。
+
+### 单次实测收据
+
+```text
+$ umask 077; /usr/bin/python3 /var/tmp/v221-live.C8ektr/live.py > /var/tmp/v221-live.C8ektr/live.log 2>&1
+后台作业 V221-D288-live-pm-once，exit=1，11.4s
+candidate=e4173995f5ee8d806d6d5fdcf7f6560f1aecb8f5 tree=58e266b343442d8a9c91e6aaad480e2ce0416c15 teamsmith=0.5.0 detached_clean=yes
+runtime=node=/usr/local/bin/node v24.22.1 pi=1.10.0 model=deepseek/deepseek-flash
+baseline=index_bytes=0 reply_numbers=[] sources=0 user_messages=0 assistant_messages=0
+process=pm_pid=4031990 start=9102705 proof=argv provider=deepseek model=deepseek-flash capture_fingerprint=ddaab2c6f3ea83ed7ab00cdd3510d92be54a95cd4e213131c43320f896a2e977 opening_prompt=no
+test_requests_sent_by_verifier=1
+first_stop=inspect first request until saved or failed: first persisted assistant body empty or still has marker
+cleanup=private_socket=/var/tmp/v221-live.C8ektr/mux/tmux-1000/default show_sessions_rc=1 server_running=False pane_process_running=False pm_pid_confirmed=True
+verdict=STOPPED
+```
+
+- 候选 CLI 在新空仓执行 `team init --no-skills`、`team up --print --fresh-pm`、一次 `team up --fresh-pm`，以及发送前的 `team reply list --json`。私有 socket 父目录由当前用户拥有，权限 `0700`；显式 `-S` 查询和普通 tmux 的回执完全一致，均为服务器 `4030350`、私有会话 `v221-probe` 的同一 `pm` pane。脚本清除了继承会话身份。发送和关闭仅指向已核对的私有地址，未操作现用服务器。
+- 私有启动脚本紧邻 `exec` 写下真实 argv 和 PID／启动刻度／pane／目录。它们与实际 Node 进程、候选的 `pm.pid` 及已加载扩展的运行记录一致；实际参数是 `deepseek/deepseek-flash`，带候选 `team-reply.ts`，无 `@pm-prompt.md` 或续跑参数。会话数据仅写到私有 `pi-sessions/`，未更改 Pi 设置或信任选择。
+- 同一会话落盘恰好一条用户测试要求、一个 `deepseek/deepseek-flash` 助手回复，助手记录 `795dbd87` 的 `stopReason=stop`，未见 Pi 提示重试。正文非空、82 字节，和 journal 中对应消息 `795dbd87` 的正文 SHA-256 均为 `bba55fc41d8f6f1535ceeeac671455dd89d09c2ec1df94a689675c5b1d9a2d53`。正文有 1 处标记字样与其他文字共行、0 行独立标记。对应来源已到 `eligible`，说明候选识别了原回复中的独立末行控制标记；残留字样不是独立控制行。参见候选 `openspec/specs/key-replies/spec.md:211–213` 和 `scripts/reply-capture.mjs:388–402`。
+- 停止时未取到关键回复编号。`kill-server` 回执时间为 `03:38:49.161Z`，`attempt-ineligible` 诊断文件时刻为 `03:38:49.207Z`，最后的运行记录为 `session shutdown`。因此不把停止期间的诊断归为一个不关闭会话也会发生的保存错误。两个 PID 已消失；私有地址仅残留 socket 文件，查询返回 `no server running`。候选检出事后仍干净。
+
+原始材料仅留在权限为 `0700` 的 `/var/tmp/v221-live.C8ektr/`。报告不收录真实回复正文。主要 SHA-256：
+
+| 文件 | SHA-256 |
+|---|---|
+| `live.py` | `6461691576ac0557530ae467a3d870e3177c0c8eeb58610d025f3fd97280115d` |
+| `pi`（私有启动脚本） | `00da3012efc2575cf5fd649f7fe216538df2132719eecfdd1a95b6a14dc19f46` |
+| `live.log` | `28c5cb70d60696b81b34cd0eaa541c8913eeca11823c43f76c3c8eab97d0317e` |
+| `body-free-result.txt` | `16cb1f089fb8fc9426054749332dfe79d379ec3cda525acaa493c63bb8983d7d` |
+| `socket-explicit.txt`、`socket-default.txt` | `5bd5e7f67aa307afb7c6debaa40772846ca96f74e9ef30c001950ecb195ac0bc` |
+| `pre-exec-process.txt` | `5901d056999ef01d73c2fd6658e3b1f131334c72ba6086a4b8ad0890003adcf1` |
+| `pre-exec-argv.bin` | `6a0c021f271042fb1beea813f8c782e9e65ce498445fd7b97d7d4abf7eda449c` |
+| `runtime-ready.json` | `4c6e35f74a26b6ddce2da21b27b8709a24ca826bbf98a1aada5d50c9b6692c6b` |
+| 私有 `pi-sessions/` 中唯一 JSONL | `5657fa5af32c2b7e397d2ac6af2864bcfd3c41a3b40b943454f17b4c222bab70` |
+| `probe/.pi/team/state/reply-capture/dd204a1b6a49368334f1cd134f15d53b89acaac6eaaab235924474b125fe803a.json` | `bbbcbd93f0d8c5a769dce244607a80b77fdf011683da028616e46d1df2a71856` |
+| `probe/.pi/team/state/reply-capture/diagnostics.log` | `fb8aef47dd4bf6061daa836ceec45832fd30c69fc3a90aaccf08b6cf37e54236` |
+| `terminal.raw` | `ae282dc784c8dd5e4044bcf49129d87c5ea8663830eb8980232fbb8c43aedc85` |
+| `cleanup-after.txt.stderr` | `043f2992c47f39cc6c766ea788ed7476216a83c580d1a1e3ae462591926cb192` |
+
+按要求未重跑旧账本扫描，也未执行共享检查、安装、发布或远端操作。不要把本次计入发布前真实会话通过记录。
