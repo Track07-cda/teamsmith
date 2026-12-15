@@ -141,3 +141,46 @@ verdict=STOPPED
 | `cleanup-after.txt.stderr` | `043f2992c47f39cc6c766ea788ed7476216a83c580d1a1e3ae462591926cb192` |
 
 按要求未重跑旧账本扫描，也未执行共享检查、安装、发布或远端操作。不要把本次计入发布前真实会话通过记录。
+
+## D289 补验：真实 PM 关键回复保存通过
+
+**PASS — 0.5.0 固定候选用真实 Pi PM 完成了独立实测。** 发送 1 条要求，持久化 1 条助手回复；落盘正文没有标记，且与预期首行一致。最新来源 `saved`，新编号 `1`，存储 `0 → 4096` 字节；`team reply show 1 --raw` 与 Pi 落盘正文逐字节相同，`--json` 返回同一编号、字节数和正文哈希。临时 PM 与私有 tmux 均已退出。此前未通过的记录保留，不改判。
+
+```text
+$ umask 077; /usr/bin/python3 /var/tmp/v221-d289.g6B5l0/live.py > /var/tmp/v221-d289.g6B5l0/live.log 2>&1
+后台作业 V221-D289-live-pm-once，exit=0，13.8s
+candidate=e4173995f5ee8d806d6d5fdcf7f6560f1aecb8f5 tree=58e266b343442d8a9c91e6aaad480e2ce0416c15 teamsmith=0.5.0 detached_clean=yes
+runtime=node=/usr/local/bin/node v24.22.1 pi=1.10.0 model=deepseek/deepseek-flash
+baseline=index_bytes=0 reply_numbers=[] sources=0 user_messages=0 assistant_messages=0
+submit_at=2026-12-15T05:42:33.150+00:00
+test_requests_sent_by_verifier=1
+latest_source=2026-12-15T05:42:33.820+00:00 status=eligible entry=a7f03857 no=None reason=None
+latest_source=2026-12-15T05:42:33.952+00:00 status=attempting entry=a7f03857 no=None reason=None
+latest_source=2026-12-15T05:42:34.220+00:00 status=saved entry=a7f03857 no=1 reason=None
+proof=users=1 assistants=1 latest_status=saved source_entry=a7f03857 reply_no=1 index_bytes=0->4096 marker_in_persisted_body=no reply_show_same_no_and_bytes=yes body_bytes=18 body_sha256=397c857f2df92fc9c0f6b2316f1993e9b930a7c7dec268a17566a66b2e015c7b
+cleanup=private_socket=/var/tmp/v221-d289.g6B5l0/mux/tmux-1000/default show_sessions_rc=1 server_running=False pane_process_running=False pm_pid_confirmed=True
+verdict=PASS
+```
+
+- **隔离与身份。** 私有 socket 父目录为当前用户所有，权限 `0700`；普通和显式 tmux 查询回执经 `cmp` 确认一致，仅指向私有服务器 `2024483`、会话 `v221-probe`。候选在新空仓执行 `team init --no-skills`、`team up --print --fresh-pm` 及一次 `team up --fresh-pm`。`exec` 前记录的实际参数、PID `2027331`、启动刻度 `9845339`、pane 及目录与运行中 Node、候选的 PM 记录及已加载的候选扩展相符。扩展指纹 `ddaab2c6f3ea83ed7ab00cdd3510d92be54a95cd4e213131c43320f896a2e977`；未传通用开场提示或续跑参数。
+- **同一次回复。** 一条单行指令指定两个输出行。在来源达到 `saved` 后才检查正文；Pi 落盘消息 `a7f03857` 与最新来源引用相同，落盘、最新来源、`team reply show 1 --raw` 三份正文逐字节一致，且无标记。`team reply list --json` 从空列表变为仅 `#1`。未人工发帖、未使用此前回复、未重发，也未观察到 Pi 报告重试。
+- **收尾。** 只关闭这次的私有服务器；事后查询无服务器，两个 PID 均不存在。候选检出前后均干净。未改现用项目、Pi 设置或信任选择，未占共享检查锁，未做安装、发布或远端操作。
+
+收据原件位于私有目录 `/var/tmp/v221-d289.g6B5l0/`；本报告不包含真实会话正文。以下为原件 SHA-256：
+
+| 文件 | SHA-256 |
+|---|---|
+| `live.py` | `26073e21e0b42fa84b1eba0d64c918487058327e323446b9b85b96bb8df57f79` |
+| `live.log` | `6eae6d495901d65a5d4ecfa3909fb088ff108b0fee24ab70530930ab84f51ed1` |
+| `socket-explicit.txt`、`socket-default.txt` | `074b07869e50570c8d13aad69124ca6f3919231ce14efe5100a3b0c3bc6f0b7e` |
+| `pre-exec-argv.bin` | `6a0c021f271042fb1beea813f8c782e9e65ce498445fd7b97d7d4abf7eda449c` |
+| `pre-exec-process.txt` | `0ec847f82bd38a8187825d696d676233b3cbf30d65231922f75c525ae04b7cb9` |
+| `runtime-ready.json` | `a87316168b3f5ced6e76c8f93094782569b8561891366dca5c5f16e3d5397173` |
+| `replies-before.json` | `f8349951c2bfa6a1ae1e00b4371d7b08210d953ed474c367eb5bba024a6876fe` |
+| `replies-after.json` | `519a971129d9b84d72821bcf7fe79d466c6a4764e84f5facb19040f8e7813542` |
+| `pi-session.jsonl` | `1320d608c84d536133336e974891124331fe35f88133b1a572f3b539f98a70a1` |
+| `reply-capture-journal.json` | `83b4c2344a589b35c9f5f21587eaa430b95d04cb36c040d8ea189433fae877e1` |
+| `reply-show.raw` | `397c857f2df92fc9c0f6b2316f1993e9b930a7c7dec268a17566a66b2e015c7b` |
+| `reply-show.json` | `966ca4958bc98e6a39e5b71b25b38822f6a73928af50c65986e85c4cd619410a` |
+| `probe/.pi/team/state/key-replies/index.v1` | `337485c4297c9f9fd9c77059ffde09380e1b79955299ed2a643dfa9b6b299da3` |
+| `cleanup-after.txt.stderr` | `ebe5a096ab49de79fa0242c648f34ae7e8543ddba1579e00b42af81155250eaf` |

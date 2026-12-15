@@ -23,6 +23,7 @@
 | skills/teamsmith 下 `scripts/lib/{cmd-status,pulse-actions}.sh` 摘要展示；`tests/smoke.sh` 仅 §11h/11i/21/23/25/30；`docs/team/reports/P532-dev3.md` | agent:dev3（仅 P532） | 修正任务摘要的交付提示检查和缺失的任务名称，不改其他段或现场 |
 | skills/teamsmith 下 `tests/smoke.sh` 仅 §0f，`tests/lib/section-guard.sh` 仅对应取证，`tests/{routes,help-surface,key-replies}.sh` 及其专属解析文件，`scripts/strings/commands.tsv` 对应声明；`docs/team/reports/P533-dev-bob.md` | agent:dev-bob（仅 P533） | 修正卡住时的取证、帮助声明和关键回复检查，不改其他段或现场 |
 | `docs/team/reports/V219-verify.md`；D282 原生工具只写 `docs/team/reviews/P530.md`、`docs/team/reviews/P530-verify.log` | agent:verify（仅 V219） | 旧 P530 失败记录及 P531–P533 定点检查均已保存；仅核 0ff89454 合并范围及完整检查一次，报告在任务分支追加，不改源码和实际项目 |
+| `docs/team/reports/V222-verify.md` 和本轮私有安装与包检查目录 | agent:verify（仅 V222） | 只核固定检出，留存待暂存包；不发布、不改标签或用户安装 |
 | `docs/team/reports/V221-verify.md` 和本人私有临时项目 | agent:verify（仅 V221） | 仅一次临时真实 PM 验证，不操作现有项目、共享锁或用户配置 |
 | `docs/team/reports/V220-verify.md` 及原生测试自检追加的日志与历史 | agent:verify（仅 V220） | 首轮中止；D286 第二轮第一步停止；e4173995 的第三轮不占共享锁自检记录保留，D287 批准先单独核对初始化（本机 Node 入口），通过后完整自检一次，仍不占共享锁，不改候选、现用配置或既有历史 |
 | `docs/team/reports/P534-dev2.md` | agent:dev2（仅 P534） | 0.5.1 验收锁范围只读调查 |

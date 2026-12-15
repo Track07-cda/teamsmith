@@ -538,3 +538,6 @@ V221 续单，用户要求直接发布。读主检出 docs/team/tasks/V221-relea
 
 ### 2026-12-15T05:41:30Z · from: pm · re: V221
 V221 D289 立即补验，用户授权 PM 主动安排后续全部验证。读主检出 docs/team/tasks/V221-release-050-live-pm.md 新首段，保留 71dccc0a。固定两行逐字输出，等保存有明确结果后再核正文，不能因为普通行内文字早停。先核同一候选；沿原分支、同一模型、新私有根、一轮一条请求，完成即报，不动共享锁。
+
+### 2026-12-15T05:46:14Z · from: pm · re: V222
+V222 第一轮固定检出 /var/tmp/rel050-package.NltUzd/source，检查开始时以本任务分支起点的完整 SHA 和树为准，与 /var/tmp/rel050-package.NltUzd/frozen.txt 比较并在报告中记录。检查清单按 V222 任务书，独立执行至第 3 步；标签未建。不要改这个检出或动共享锁。
