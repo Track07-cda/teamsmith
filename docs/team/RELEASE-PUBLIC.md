@@ -94,22 +94,13 @@ npm publish --access public           # 有 2FA 时：npm 会打暂存包，去�
 npm view teamsmith version            # 复核：应等于 $V
 ```
 
-## 6. 发布后验证（发布跑完**当天**做完，输出贴进发布记录）
+## 6. 发布后核对（D290，不重复安装）
 
-```bash
-V=0.1.2; rm -rf /tmp/rel && git clone -q --branch "v$V" https://github.com/<owner>/teamsmith.git /tmp/rel
-cd /tmp/rel
-# 路线 A：仓库自带安装器
-HOME=/tmp/rel-home bash install.sh && ls -l /tmp/rel-home/.agents/skills/teamsmith/SKILL.md
-# 路线 B：npm 全局包
-npm i -g --prefix /tmp/rel-npm teamsmith && /tmp/rel-npm/bin/team help
-# 路线 C：装进一个新项目
-rm -rf /tmp/rel-proj && mkdir -p /tmp/rel-proj && cd /tmp/rel-proj && git init -q -b main . \
-  && /tmp/rel-npm/bin/team init && ls -l .pi/skills/
-/tmp/rel-npm/bin/team version --check     # 版本自检：磁盘 vs 已加载
-```
+三种安装方式（仓库 install.sh、npm 全局安装、新项目初始化）在发布前对固定版本验证。已经通过且发布内容相同，不重新克隆 GitHub 源码、不再运行安装或测试。发布后只核对发布前无法观察的结果，记录在当次发布记录：
 
-三条路线都要"skill 就位 + `team help` 退出 0"，任何一条失败就地回滚（撤 tag、撤 npm 版本），别继续往下走。
+- GitHub：读回远端 main 与本版标签指向的提交，与已验证提交相同；查看公开 CI 的实际结果。
+- npm：暂存已实装的原包，不重打包。维护者批准后，确认官方 registry 的 latest 和指定版均为本版，下载正式包一次，对照原包字节、SHA-256 及 registry 的 shasum 和 integrity。仅暂存不算正式发布。
+- 有差异时保留证据，定位差异，只补验受影响部分。不能自动撤销已发布版本或改写标签。
 
 ## 7. 红侧：发布检查必须**能红**（发之前各做一次，输出留档）
 
