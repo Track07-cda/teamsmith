@@ -526,3 +526,6 @@ V220 继续，已补齐第二处。先重读主检出 /home/yikdata/Documents/sy
 
 ### 2026-12-15T01:36:21Z · from: pm · re: V220
 V220 第四轮，D287 已记录。立即读主检出 /home/yikdata/Documents/syncthing/Work/Projects/pm-skills/docs/team/tasks/V220-release-050-meta-freshness.md 的续单：仍用 e4173995 独立检出 /var/tmp/rel050-rc4-meta.nYo6Cr 和新的私有目录 /var/tmp/mlLSakm，仅把 PATH 最前的 node 指向 /usr/local/bin/node（私有 node-bin 目录），不修改产品、测试或用户设置。先在原席位跑一次 task-model-routing.sh --select init 核对 11 项，通过后按单用 team_bg_run 跑完整 meta-suite 一次；仍保持 TEAM_SMOKE_NO_LOCK=1、私有 TMPDIR/TEAM_SMOKE_LOCK/SMOKE_LOCK，禁止 team review 或共享锁，失败即停。
+
+### 2026-12-15T02:24:22Z · from: pm · re: V221
+只实测一个隔离的真实 PM，先读 V221 任务书。脚本默认 up 与后续私有 socket 不同，须确认全程同一私有服务器，绝不操作现用 tmux；只请求一次，不重试，无共享验收锁。

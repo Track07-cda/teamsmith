@@ -160,3 +160,71 @@ bash skills/teamsmith/tests/meta-suite.sh --keep --snapshot=e4173995f5ee8d806d6d
 | `/var/tmp/mv0eP7b/routing/teamsmith-task-model-routing-pm_skills-deb708fe.WrBRdx/` | `flip-baseline.log`：`5aef3d7309dd7a14493073f0a75d8f9052cddf877fb6300b332013226bd35449`；下层 `flip-evidence/baseline/teamsmith-task-model-routing-pm_skills-deb708fe.VH0zZS/init-cmds.log`：`e85721f2be207908a4bf17bb2012232f2dec7c499bba7b4713955e75036fb885`。 |
 
 **BLOCKED：** §61b 正常对照失败，后续对照未执行，原生记录 RED。PM 可按上述命令回执调查默认模型读取，不能引用本轮为发布自检通过。本轮未运行额外检查（含账本扫描）、没有重试和清理，没有运行真实外部模型、安装、推送或发布；P535–P537 的对照不是对 §61b 的修复。V219 的完整产品通过只对应原 `0ff89454`，不冒称在 `e4173995` 重跑。
+
+## D287 · 第四轮：完整自检 GREEN
+
+**0.5.0 候选 `e4173995` 已取得新的原生测试自检通过记录。** `2026-12-15T01:37:50Z`，10 段全部结束：**217 通过、0 失败、3 跳过，退出 0**。初始化单测 100/0，上轮失败的 11 项均逐条变为通过；完整运行中模型路由正常组为 1601/0，31 个故意加入错误的对照均被按名检出并恢复。此前 RED 原样保留。结论只覆盖这次发布自检，不是产品整套或发布放行。
+
+### 运行环境和命令
+
+`/var/tmp/rel050-rc4-meta.nYo6Cr` 开始前和收取后均为干净的 detached `e4173995f5ee8d806d6d5fdcf7f6560f1aecb8f5`，文件树 `58e266b343442d8a9c91e6aaad480e2ce0416c15`。私有目录 `/var/tmp/mlLSakm` 为本人所有、非链接、权限 `700`。两个作业均明确选中该目录的 `node-bin/node`，链接目标 `/usr/local/bin/node`，实际版本 `v24.22.1`。本次没有改候选字节、项目或用户设置。原生日志开跑与登记均明示 `no_lock=1`，测试根和 tmux socket 在私有目录；后台原件显示两个锁地址都指向私有 `only.lock`。未取、未试取、未等待共享锁。
+
+```bash
+cd /var/tmp/rel050-rc4-meta.nYo6Cr
+e=/var/tmp/mlLSakm
+# 仅在初始化作业建入口；完整作业复核链接目标和版本后复用。
+mkdir -p "$e/node-bin"
+ln -s /usr/local/bin/node "$e/node-bin/node"
+test "$("$e/node-bin/node" --version)" = v24.22.1
+# 两个独立作业都执行以下环境设置。
+export PATH="$e/node-bin:$PATH"
+test "$(command -v node)" = "$e/node-bin/node"
+unset SMOKE_LOCK_WRAPPED SMOKE_LOCK_QUEUED SMOKE_LOCK_MARKER TEAM_SMOKE_FAST TEAM_META_RECORD_DIR
+export TMPDIR="$e" TEAM_SMOKE_NO_LOCK=1 TEAM_SMOKE_LOCK="$e/only.lock" SMOKE_LOCK="$e/only.lock" OPENSPEC_TELEMETRY=0 TEAM_ROUTING_EVIDENCE="$e/routing"
+# 第一个作业：
+timeout 1800 bash skills/teamsmith/tests/task-model-routing.sh --select init >"$e/init-check.log" 2>&1 </dev/null
+# 核对初始化实际通过，第二个作业才执行：
+bash skills/teamsmith/tests/meta-suite.sh --keep --snapshot=e4173995f5ee8d806d6d5fdcf7f6560f1aecb8f5 </dev/null
+```
+
+`v220-node-init-d287` 实际退出 0，墙钟 14.2 秒，原件 `RESULT pass=100 fail=0 selected=init`。回读 `init-check.log` 和完整自检的 `flip-baseline.log`，两份均逐条包含 `PASS`：`init-fresh-pm-only-rc`、`init-fresh-pm-only-policy`、`init-fresh-map-only-rc`、`init-fresh-map-only-policy`、`init-print-map`、`init-print-pm`、`init-bootstrap-fresh-rc`、`init-bootstrap-fresh-map`、`init-bootstrap-fresh-pm`、`init-saved-rc`、`init-saved-machine`。对照前一轮同一提交的 11 项实际失败，这次仅换私有进程选用的 Node 后同批检查通过；不把结果外推到仍使用旧转发路径的环境。
+
+### 完整自检原生结果
+
+`v220-meta-050-d287` 实际退出 0，墙钟 **2477.9 秒**，原生 **2470 秒**。清单六段 `61b,51m,36,38m,40,0e` 及自动前导四段都实际执行。记录判据 `c715864b`，快照退出 0：
+
+| 段 | 秒 | 通过 / 失败 / 跳过 |
+|---|---:|---:|
+| 0 / 0b / 0c / 0d（自动前导） | 0 / 0 / 4 / 0 | 3/0/0 · 3/0/0 · 9/0/0 · 9/0/0 |
+| 0e · 运行看护及循环清单 | 51 | 26 / 0 / 0 |
+| 36 · 选段、覆盖和检出形状 | 988 | 121 / 0 / 3 |
+| 38m · 设置测试 | 87 | 2 / 0 / 0 |
+| 40 · 临时目录检查 | 95 | 42 / 0 / 0 |
+| 51m · 命令走查反例 | 351 | 1 / 0 / 0 |
+| 61b · 模型路由测试 | 889 | 1 / 0 / 0 |
+
+```text
+CONTROL baseline rc=0 elapsed=369s budget=1800s
+RESULT pass=1601 fail=0 selected=policy,machine,init,config,upgrade,dispatch,resume,transaction,limits,preview,sid-readers,pm,heal,adopt,updatecheck,boundary
+✓ 61b 路由翻转变异：31 条臂按名变红并还原（RESULT pass=216 fail=0 selected=flip）
+== 选段结果 ==  ✓ 217  ✗ 0
+快照运行结束：committed=e4173995f5ee8d806d6d5fdcf7f6560f1aecb8f5 rc=0
+# meta-suite result verdict=GREEN total=2470s sections=10 … 判据=c715864b
+```
+
+`p238-routing-flip.log` 实数 31 条 `named-assertion` 和 31 条 `source-restored`。§36⑧ `147/0/0`、§36⑨ `21/0/0`；其中 §36⑧ 再次验证真实规则拒绝、故意退回旧规则后错误放行、冻结豁免按预期放行，去掉共享分类器仍会令前提失败。§40 的静态检查再次无误报，28 处被扫描、人工制造的违规仍报错；P535–P537 的单独定点没有重跑。`p238-routing-flip.log` 和 §36 子计数均不叠加到外层 217 项。
+
+三个外层跳过均在 §36，真树、表副本、变体树缺安装时生成的 `.pi/skills`，按条件跳过而非通过。§51m 外层 `SKIP0`，主日志称有一条可见跳过，子日志 `15/0/0` 记录用页面样本替代原直接走查的 ④/⑪/⑬，不把替代当作旧断言实跑。其余 131 个不在本轮自检范围的键完整列于原生日志；没有重跑 V219 产品测试、账本名单扫描、真实外部模型、安装、推送或发布。
+
+### 原件和历史
+
+| 位置 | 内容或 SHA-256 |
+|---|---|
+| `.pi/team/state/meta-suite/2026-12-15T01-37-50Z.log` | 原生完整日志 344 行，`9ed2c1307a4eef7826790bf79dcea98d2ba60187ff737d8919ac8dd256e1857d`。 |
+| `.pi/team/state/meta-suite/history.tsv` | 13 行，`3a455f57f8a0453304913dbf854e07c0634e40aef4828fb8a686d34017be331f`；原 12 行逐字节不变，唯一追加 `2026-12-15T01:37:50Z GREEN … 2470 10 c715864b`。 |
+| `.pi/team/state/bg/v220-node-init-d287.log`、`.pi/team/state/bg/v220-meta-050-d287.log` | 两个后台作业回执，分别 `545af4df9270c93b64f20826b6003b8c9f90d7ab9a29db740bbfee98faf57b88`、`4aca8bf2abe603393c927931a43f51d4d6e9237e7a5583abb4fc1077773eca54`。 |
+| `/var/tmp/mlLSakm/{preflight.log,init-check.log,init-check.rc}` | 初始化原件及实际退出码；`init-check.log`：`457ea6677049ec38f6190e3b3b3472e1d2c500dde672d3b44ac4d91488653dcd`。命令回执在 `routing/teamsmith-task-model-routing-pm_skills-deb708fe.U2o1SE/init-cmds.log`。 |
+| `/var/tmp/mlLSakm/teamsmith-smoke-pm_skills-deb708fe.0slb6r/` | 原生保留根。`p148-shape-probe.log`：`e21cc1966554bf4468bdb2571122b8c2d165e6df8023f1f3da8b8b749dd553cd`；`p238-routing-flip.log`：`2cafdc40df3eb961192c973ea0d566169f4ca13275c3e8f1ab1bb852f08fdcaa`。 |
+| `/var/tmp/mlLSakm/routing/teamsmith-task-model-routing-pm_skills-deb708fe.dXCTY3/` | 完整正常组与 31 个对照原件；`flip-baseline.log`：`8cacc5f6cb486839a2764595da7cd883295dd56dedf5d52afd0db9cbd503d0a5`。总套登记原件为 `/var/tmp/mlLSakm/.teamsmith-tmp-ledger.smoke-2734524-1797298670`。 |
+
+**交付结论：** D287 的初始化与一次完整原生自检均通过，原生 GREEN 为当前候选的新记录。没有再次尝试、清理现场或执行续单外的检查；早先失败记录仍有效地描述其各自运行。其余发布步骤由 PM 按现有授权另行核对。
