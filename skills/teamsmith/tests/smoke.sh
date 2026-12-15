@@ -2392,7 +2392,15 @@ else
     assert_has "$P70_STUCK_SCENE/summary.txt" "cap: 3s" "P70 现场：点名挂住上限"
     assert_match "$P70_STUCK_SCENE/summary.txt" "stalled for: [0-9]+s" "P70 现场：带「多久没有进度」的读数"
     assert_match "$P70_STUCK_SCENE/summary.txt" "ticks: [0-9]+" "P70 现场：带 ticks（进度证据）"
-    assert_has "$P70_STUCK_SCENE/summary.txt" "sleep 0.2" "P70 现场：子孙树里有挂住的子进程"
+    # 父进程启动时记下 $!；树中须有仍活着的同一直接子进程，并留下命令短名。
+    # 短名用于读现场，不用于认 PID；轮换的 sleep 或后面的快照不能代替目标行。
+    assert_eq "P70 现场：子孙树里有挂住的子进程和命令短名" "$(awk '
+      FILENAME == ARGV[1] { if ($1 == "fixture-stuck:" && $2 ~ /^pid=[1-9][0-9]*$/) child = substr($2, 5); next }
+      $1 == "suite" && $2 == "pid:" { suite = $3; next }
+      /^-- / { tree = ($0 == "-- 子孙进程树（仅本次运行）--"); next }
+      tree && child && suite && $1 == child && $2 == suite && $3 ~ /^[RSDTtI]/ && $4 != "" { found = 1 }
+      END { print (found ? "true" : "false") }
+    ' "$TMP/p70-stuck.log" "$P70_STUCK_SCENE/summary.txt")" "true"
     # P313：注入的心跳**响应** TERM，所以宽限内它就退了，现场不需要升级。这条反向断言是「有人把
     # `trap "" TERM` 放回夹具」的守卫（放宽限 → 现场必然记 escalation → 这里变红）；真要升级时现场
     # 照写的那一面由自检的 F1 夹具（P110）负责。
@@ -8216,7 +8224,7 @@ assert_has "$TMP/f4-noup.log" "领先 main 2" "F4：没有 upstream 时仍能看
 git -C "$REPO" worktree remove --force "$F4WT" >/dev/null 2>&1 || true
 
 # F6：任务 id 里可以带 '-'（API-2）。老实现用「第一个 '-' 前」当 id，于是 reports/API-2-dev.md 被
-# 当成 id=API 的报告（标题对不上）→ 掉进「忽略的非任务报告」，永远不变成「待复验」。
+# 当成 id=API 的报告（标题对不上）→ 掉进「忽略的非任务报告」，从任务记录里消失。
 $TEAM task API-2 --title "add the api-2 endpoint" --category routine --agent dev >"$TMP/f6-task.log" 2>&1 \
   && ok "F6 夹具：team task API-2（id 自带 '-'）" || bad "F6 夹具 team task 失败"
 mkdir -p "$REPO/docs/team/reports/API-2-dev"
@@ -8238,10 +8246,10 @@ assert_eq "F6：API-2-dev-2.md（stem 里两处 '-'）也是 API-2" "$(f6_id_of 
 assert_eq "F6：非任务报告（P2-closure）仍退回旧启发式 P2" "$(f6_id_of "$REPO/docs/team/reports/P2-closure.md")" "P2"
 
 $TEAM digest >"$TMP/f6-digest.log" 2>&1 || bad "F6：digest 失败"
-assert_has "$TMP/f6-digest.log" "review API-2" "F6：待复验给出完整 id（不是 API）"
-assert_eq "F6：没有残缺 id 的复验命令（review API）" "$(grep -cE 'review API$' "$TMP/f6-digest.log" || true)" "0"
-assert_not "$TMP/f6-digest.log" "忽略的非任务报告：API-2-dev.md" "F6：id 带 '-' 的报告不再被判成非任务报告"
-assert_not "$TMP/f6-digest.log" "忽略的非任务报告：API-2-dev-2.md" "F6：两处 '-' 的报告也不再被判成非任务报告"
+assert_match "$TMP/f6-digest.log" '^  API-2-dev(-2)?（add the api-2 endpoint）  ' "F6：报告记录保留完整 id（不是 API）"
+assert_not "$TMP/f6-digest.log" "review API" "F6：主检出的报告没有交付证明，不给完整或残缺 id 的复验命令"
+assert_eq "F6：两个带连字符的报告都不在忽略清单里" \
+  "$(awk '/忽略的非任务报告：/ && /API-2-dev(-2)?[.]md/ { print }' "$TMP/f6-digest.log")" ""
 assert_has "$TMP/f6-digest.log" "忽略的非任务报告：P2-closure.md" "F6：真正非任务的报告仍然被忽略（但可见）"
 
 # F21：只读的版本自检不能因为 SIGPIPE 以 141 收尾。旧实现用 `sed … | head -14 | sed …` 打 CHANGELOG
@@ -8307,22 +8315,27 @@ unset TEAM_MEETINGS_DIR
 section "11i · 信号诚实：报告草稿不指 review、squash 合并不喊 push（M4.3 C/D）"
 
 # C 夹具（D9 事件 C 的形状）：报告只存在于 agent 工作区（未提交）—— `team review` 从分支 checkout
-# 里摘录报告，所以那个信号「早于可操作」。
+# 里摘录报告。提交报告后可以读到确切版本，但这不等于交付。
 C43WT="$REPO/.worktrees/m43c"
-C43BR="task/M43C-demo"
-$TEAM task M43C --title "report draft demo" --category routine --agent dev >/dev/null 2>&1 || true
-git -C "$REPO" worktree add -q -b "$C43BR" "$C43WT" main >/dev/null 2>&1 || true
+C43BR="task/M43C-report-draft-demo"  # team task 按标题登记的任务分支
+$TEAM task M43C --title "report draft demo" --category routine --agent m43c >/dev/null 2>&1 \
+  && $TEAM board set M43C wip >/dev/null 2>&1 || bad "M4.3 C：不能登记 wip 任务"
+git -C "$REPO" worktree add -q -b "$C43BR" "$C43WT" main || bad "M4.3 C：不能建立任务分支"
 mkdir -p "$C43WT/docs/team/reports"
-printf '# M43C · report draft demo\n\nagent: dev   status: DONE\n\n## Deliverables\n- draft\n' > "$C43WT/docs/team/reports/M43C-dev.md"
+printf '# M43C · report draft demo\n\nagent: m43c   status: DONE\n\n## Deliverables\n- draft\n' > "$C43WT/docs/team/reports/M43C-m43c.md"
 $TEAM digest >"$TMP/m43c-draft.log" 2>&1 || bad "M4.3 C：digest（草稿）失败"
-assert_has "$TMP/m43c-draft.log" "report 未提交：先等 agent 交付" "C：未提交的草稿被明确标出"
+assert_match "$TMP/m43c-draft.log" '^  M43C-m43c.*  report 未提交：先等 agent 交付' "C：仍列出这份报告并标明草稿"
 assert_not "$TMP/m43c-draft.log" "review M43C" "C：草稿不指向复验（checkout 里摘不到它）"
-assert_has "$TMP/m43c-draft.log" "M43C-dev" "C：草稿仍然被列出来（不静默丢）"
-git -C "$C43WT" add -A >/dev/null 2>&1 && git -C "$C43WT" commit -qm "docs(M43C): report" >/dev/null 2>&1
+git -C "$C43WT" add -- docs/team/reports/M43C-m43c.md \
+  && git -C "$C43WT" commit -qm "docs(M43C): report" || bad "M4.3 C：不能提交报告"
+C43_TIP="$(git -C "$C43WT" rev-parse HEAD)"
 $TEAM digest >"$TMP/m43c-committed.log" 2>&1 || bad "M4.3 C：digest（已提交）失败"
-assert_has "$TMP/m43c-committed.log" "review M43C" "C：提交后恢复指向复验（可操作）"
+assert_has "$TMP/m43c-committed.log" "M43C: Committed report; handoff not established. Source: docs/team/reports/M43C-m43c.md at $C43_TIP." \
+  "C：提交后的报告和确切版本作为来源，不当成交付"
+assert_eq "C：只有提交，没有交付证明，不进 PM 当前事项也不催复验" \
+  "$(awk '/^- M43C:|review M43C/ { print }' "$TMP/m43c-committed.log")" ""
 assert_not "$TMP/m43c-committed.log" "report 未提交" "C：已提交的报告不再标草稿"
-# 清场：报告已提交会被算成「待复验」——别污染后面的巡检/看板断言
+# 清场：报告会进入既有待复验计数，别污染后面的巡检/看板断言。
 git -C "$REPO" worktree remove --force "$C43WT" >/dev/null 2>&1 || true
 git -C "$REPO" branch -D "$C43BR" >/dev/null 2>&1 || true
 $TEAM board set M43C dropped >/dev/null 2>&1 || true
@@ -13000,14 +13013,17 @@ assert_not "$TMP/m94-c-digest.log" "team review M94C" "跳过之后 digest 不�
 $TEAM status M94C >"$TMP/m94-c-status.log" 2>&1 || true
 assert_has "$TMP/m94-c-status.log" "不列" "team status <ID> 也说明这份报告为什么不列"
 
-# ④ 控制组：没有 phase、看板 wip 的报告 → 行与行动照旧（行为不变）
+# ④ 控制组：没有 phase、看板 wip 的报告 → 保留报告记录，不凭主检出的文件催复验。
 m94_add M94D dev - -
 m94_report M94D dev
 $TEAM board set M94D wip >/dev/null 2>&1 || true
 m94_pending >"$TMP/m94-d-pending.log"
 assert_has "$TMP/m94-d-pending.log" "M94D" "控制组：没有 phase 的报告照旧列为待复验"
-$TEAM digest >"$TMP/m94-d-digest.log" 2>&1 || true
-assert_has "$TMP/m94-d-digest.log" "team review M94D" "代码任务照旧给 team review 待办"
+$TEAM digest >"$TMP/m94-d-digest.log" 2>&1 || bad "M9.4-④：digest 失败"
+assert_match "$TMP/m94-d-digest.log" '^  M94D-dev（pending fixture）  ' "M9.4-④：未关闭的普通代码任务仍显示报告记录"
+assert_has "$TMP/m94-d-digest.log" 'M94D: Board status is wip; no PM step is established.' "M9.4-④：报告以外仅有 wip 状态，不是交付"
+assert_eq "M9.4-④：没有交付证明不进 PM 当前事项也不催复验" \
+  "$(awk '/^- M94D:|team review M94D/ { print }' "$TMP/m94-d-digest.log")" ""
 
 # ⑥ dropped（P211 现场：BOARD 两行 V1.1 都是 dropped，digest 仍报「待复验 1」并让巡逻叫醒 PM）
 #    看板已裁决 = 不进待复验清单；跳过的要点名，status <ID> 也要说明为什么不列。
@@ -13035,8 +13051,10 @@ m94_report M94G dev
 $TEAM board set M94G wip >/dev/null 2>&1 || true
 m94_pending >"$TMP/m94-g-pending.log"
 assert_has "$TMP/m94-g-pending.log" "M94G" "P211 控制组：看板 wip 的报告仍然列为待复验"
-$TEAM digest >"$TMP/m94-g-digest.log" 2>&1 || true
-assert_has "$TMP/m94-g-digest.log" "team review M94G" "P211 控制组：wip 的报告照旧给 review 待办（没被一并放过）"
+$TEAM digest >"$TMP/m94-g-digest.log" 2>&1 || bad "P211 控制组：digest 失败"
+assert_match "$TMP/m94-g-digest.log" '^  M94G-dev（pending fixture）  ' "P211 控制组：wip 的报告在报告记录里（没有随 dropped 被排除）"
+assert_eq "P211 控制组：列出报告，不把报告当成 PM 当前事项" \
+  "$(awk '/^- M94G:|team review M94G/ { print }' "$TMP/m94-g-digest.log")" ""
 grep -aF '已按看板跳过' "$TMP/m94-g-digest.log" >"$TMP/m94-g-skipline.log" 2>/dev/null || true
 assert_not "$TMP/m94-g-skipline.log" "M94G" "P211 控制组：wip 的报告不会被算进「已按看板跳过」"
 
@@ -13306,9 +13324,9 @@ cd "$REPO" || exit 1
 
 m95_brief() { # <ID> <phase|->：最小任务书（头块与 PM 的模板同形）
   mkdir -p "$REPO/docs/team/tasks"
-  { printf '# %s · smoke M9.5 fixture\n\ntask:   %s\nagent:  dev\n' "$1" "$1"
+  { printf '# %s · smoke M9.5 fixture\n\n```\ntask:   %s\nagent:  dev\n' "$1" "$1"
     [ "$2" = "-" ] || printf 'phase:  %s\n' "$2"
-    printf 'change: -\ndeps:   -\nstatus: todo\n'; } > "$REPO/docs/team/tasks/$1-m95-smoke.md"
+    printf 'change: -\ndeps:   -\nstatus: todo\n```\n'; } > "$REPO/docs/team/tasks/$1-m95-smoke.md"
 }
 m95_add() { # <ID> <phase|->：BOARD 行 + 任务书（看板保持 wip：M9.4 的「已裁决不列」不会插进来）
   $TEAM board add "$1" "M9.5 fixture $1" dev - >/dev/null 2>&1 || true
@@ -13364,7 +13382,7 @@ assert_not "$TMP/m95-a-pending.log" "V95A" "M9.5-①：不再列为待复验"
 $TEAM digest >"$TMP/m95-a-digest.log" 2>&1 || true
 assert_not "$TMP/m95-a-digest.log" "team review V95A" "M9.5-①：digest 也不给它 review 待办"
 
-# ② 真信号：被验分支在记录之后又前进一格 → 仍然过期（点名两个 revision，行动照旧 team review）
+# ② 被验分支又前进一格 → 仍然过期（点名两个 revision），但版本差异不是再次交付。
 printf 'a commit after the record\n' > "$V95X_WT/impl2.txt"
 m95_commit "$V95X_WT" "fix(P95A): a commit after the verification record"
 V95A_X2="$(git -C "$REPO" rev-parse --short=9 "$V95X_BR")"
@@ -13374,9 +13392,11 @@ assert_eq "M9.5-②：被验 revision 之后又落了提交 → stale（两个 r
 m95_pending >"$TMP/m95-b-pending.log"
 assert_has "$TMP/m95-b-pending.log" "V95A-dev [stale: verified $V95A_REC, branch now $V95A_X2]" \
   "M9.5-②：清单里点名两个 revision（真信号没被吞掉）"
-$TEAM digest >"$TMP/m95-b-digest.log" 2>&1 || true
+$TEAM digest >"$TMP/m95-b-digest.log" 2>&1 || bad "M9.5-②：digest 失败"
 assert_has "$TMP/m95-b-digest.log" "V95A-dev [stale: verified $V95A_REC, branch now $V95A_X2]" "M9.5-②：digest 同样标出过期"
-assert_has "$TMP/m95-b-digest.log" "team review V95A" "M9.5-②：digest 给出下一步"
+assert_has "$TMP/m95-b-digest.log" 'V95A: Board status is wip; no PM step is established.' "M9.5-②：任务书可识别，但未确认新交付"
+assert_eq "M9.5-②：版本过期本身不进 PM 当前事项也不催复验" \
+  "$(awk '/^- V95A:|team review V95A/ { print }' "$TMP/m95-b-digest.log")" ""
 
 # ②c 被验分支已合并删除（记录里的分支解析不到）→ 无法判定「又动了」，记录仍然有效
 #    （与 M6.2 对已删分支的既有规则一致：解析不到不等于过期，否则合并后的任务会永远待办）
@@ -13557,9 +13577,9 @@ m98_lib() { # <函数> [参数…]：按 CLI 的方式加载库后调用（diges
   ( cd "$M98" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_SKILL_DIR -u TEAM_PROJECT -u TEAM_SESSION \
       bash -c '. "'"$SKILL_DIR"'/scripts/lib/common.sh"; for _f in "'"$SKILL_DIR"'"/scripts/lib/cmd-*.sh; do . "$_f" 2>/dev/null || true; done; team_load_config >/dev/null 2>&1; '"$fn"' "$@"' _ "$@" )
 }
-m98_brief() { # <ID>：最小任务书（头块与 PM 的模板同形）
+m98_brief() { # <ID> [agent=dev]：沿用 PM 任务模板的头块。
   mkdir -p "$M98/docs/team/tasks"
-  printf '# %s · smoke M9.8 fixture\n\ntask:   %s\nagent:  dev\ndeps:   -\nstatus: todo\n' "$1" "$1" \
+  printf '# %s · smoke M9.8 fixture\n\n```\ntask:   %s\nagent:  %s\ndeps:   -\nstatus: todo\n```\n' "$1" "$1" "${2:-dev}" \
     > "$M98/docs/team/tasks/$1-m98-smoke.md"
 }
 m98_report() { # <ID> [目录]
@@ -13748,12 +13768,14 @@ p109_n()   { awk -F'\t' -v id="$1" '$1==id{n++} END{print n+0}' <<< "${2:-}"; }
 # 夹具：M98G1 = 现场形状（dev 工作树正本（已提交）+ 看板 wip + state task=dev）；
 #       M98G2 = 对照（同为 wip，但归属是名册外的 dev2 —— 有别的席位活着不算，得是**归属**席位）。
 m98_add M98G1
+git -C "$M98/.worktrees/dev" switch -qc task/M98G1-m98 || bad "P109 ⑧：不能建立 M98G1 自己的任务分支"
 mv "$M98/docs/team/reports/M98G1-dev.md" "$M98/.worktrees/dev/docs/team/reports/M98G1-dev.md"
-git -C "$M98/.worktrees/dev" add -- docs/team/reports/M98G1-dev.md >/dev/null 2>&1 \
-  && git -C "$M98/.worktrees/dev" commit -qm "docs(M98G1): P109 fixture report" >/dev/null 2>&1
-m98 $TEAM board set M98G1 wip >/dev/null 2>&1 || true
+git -C "$M98/.worktrees/dev" add -- docs/team/reports/M98G1-dev.md \
+  && git -C "$M98/.worktrees/dev" commit -qm "docs(M98G1): P109 fixture report" \
+  || bad "P109 ⑧：不能提交 M98G1 的报告"
+m98 $TEAM board set M98G1 wip >/dev/null 2>&1 || bad "P109 ⑧：不能把 M98G1 设为 wip"
 m98 $TEAM board add M98G2 "P109 fixture（非归属席位）" dev2 - >/dev/null 2>&1 || true
-m98_brief M98G2
+m98_brief M98G2 dev2
 printf '# M98G2 · smoke P109 fixture\n\nagent: dev2   状态: DONE\n' > "$M98/docs/team/reports/M98G2-dev2.md"
 m98 $TEAM board set M98G2 wip >/dev/null 2>&1 || true
 m98_lib team_state_set dev task M98G1 >/dev/null 2>&1 || true
@@ -13783,9 +13805,13 @@ assert_eq "P109 ⑧：digest 全量清单照旧列出在飞报告（显示口径
 assert_eq "P109 ⑧：草稿（M98G）全量清单照旧列出" "$(p109_n M98G "$P109_ALL")" "1"
 assert_eq "P109 ⑧：草稿（M98G）可行动清单照旧不数（行为不变）" "$(p109_n M98G "$P109_ACT_LIVE")" "0"
 assert_eq "P109 ⑧：看板 done 的报告不在全量清单里（行为不变）" "$(p109_n M98A "$P109_ALL")" "0"
-m98 $TEAM digest >"$TMP/p109-digest.log" 2>&1 || true
-assert_has "$TMP/p109-digest.log" "M98G1-dev" "P109 ⑧：digest [3] 仍然列出这份在飞报告（只是不叫醒）"
-assert_has "$TMP/p109-digest.log" "team review M98G1" "P109 ⑧：digest [3] 仍然给出 review 待办（显示口径不变）"
+m98 $TEAM digest >"$TMP/p109-digest.log" 2>&1 || bad "P109 ⑧：digest 失败"
+P109_TIP="$(git -C "$M98/.worktrees/dev" rev-parse HEAD)"
+assert_match "$TMP/p109-digest.log" '^  M98G1-dev（在 dev 分支上）' "P109 ⑧：digest [3] 仍列在飞报告的正本"
+assert_has "$TMP/p109-digest.log" "M98G1: Committed report; handoff not established. Source: docs/team/reports/M98G1-dev.md at $P109_TIP." \
+  "P109 ⑧：能看到报告的提交，只把它当来源"
+assert_eq "P109 ⑧：报告已提交但没有交付证明，不进 PM 当前事项也不催复验" \
+  "$(awk '/^- M98G1:|team review M98G1/ { print }' "$TMP/p109-digest.log")" ""
 
 # 红侧：把**交付的** cmd-status.sh 复制一份、在末尾追加「新判据影子掉」的定义 —— 同一套加载、同一个夹具：
 # wip+在跑 的那份报告必须重新进入计数（证明上面的绿断言咬的正是这条新判据，不是别的东西在挡）。
@@ -16772,7 +16798,7 @@ m16_lib() { # <函数> [参数…]：按 CLI 的方式加载库后调用（diges
 m16_brief() { # <ID> [名字行]：最小任务书；不给名字行 = 任务书自己也没有名字（测报告兜底）
   mkdir -p "$M16R/docs/team/tasks"
   if [ -n "${2:-}" ]; then printf '# %s · %s\n' "$1" "$2"; else printf '# %s\n' "$1"; fi > "$M16R/docs/team/tasks/$1-m16.md"
-  printf '\ntask:   %s\nagent:  dev\ndeps:   -\nstatus: todo\n' "$1" >> "$M16R/docs/team/tasks/$1-m16.md"
+  printf '\n```\ntask:   %s\nagent:  dev\ndeps:   -\nstatus: todo\n```\n' "$1" >> "$M16R/docs/team/tasks/$1-m16.md"
 }
 m16_report() { # <ID> [标题行]：任务报告（标题与文件名都要让 team_report_is_task 认得）
   mkdir -p "$M16R/docs/team/reports"
@@ -16795,16 +16821,19 @@ m16_sweep() { # <日志> <代号> <名字> <说明>
 m16 $TEAM board add M16A "夹具甲：代号必须带名字" dev - >/dev/null 2>&1 || true
 m16_brief M16A "夹具甲：代号必须带名字"
 m16_report M16A "夹具甲：代号必须带名字"
-# ② 任务名只存在于任务书 H1（BOARD 还没这一行）：查名字的兜底之一
+# ② 已有名称的 wip 任务，同时进入事项来源和收尾显示。
 m16 $TEAM board add M16B "夹具乙：收尾行也要带名字" dev - >/dev/null 2>&1 || true
 m16_brief M16B "夹具乙：收尾行也要带名字"
+m16 $TEAM board set M16B wip >/dev/null 2>&1 || bad "M16：不能把 M16B 设为 wip"
 # ③ 看板没有这一行、任务书也没名字，只有报告 H1 有 → 报告兜底
 #    （不建 BOARD 行：否则 [5] 任务板的看板回显会只印代号，而那行忠实反映看板本身没有名字）
 m16_brief M16C
 m16_report M16C "报告里的短名"
 # ④ 哪里都没有名字：只印代号（负对照：不编名字、不藏代号）
 m16 $TEAM board add M16D "—" dev - >/dev/null 2>&1 || true
+m16_brief M16D
 m16_report M16D
+m16 $TEAM board set M16D wip >/dev/null 2>&1 || bad "M16：不能把 M16D 设为 wip"
 # ⑤ 看板已裁决的报告：跳过行也必须带名字
 m16 $TEAM board add M16E "夹具戊：跳过行也要带名字" dev - >/dev/null 2>&1 || true
 m16_report M16E "夹具戊：跳过行也要带名字"
@@ -16817,7 +16846,9 @@ git -C "$M16R" worktree add -q -b task/M16B-fixture "$M16WT" main >/dev/null 2>&
 printf 'dirty\n' >> "$M16WT/README.md"
 m16_lib team_state_set dev task M16B >/dev/null 2>&1 || true
 
-m16 $TEAM digest >"$TMP/m16-digest.log" 2>&1 && ok "M16：digest 退出码 0" || bad "M16：digest 失败（见 $TMP/m16-digest.log）"
+# M16A 无已提交报告或未完前置项，可分派；M16B/M16D 的 wip 事实仍属于来源。
+m16 env TEAM_PULSE_PENDING_BOARD=1 $TEAM digest >"$TMP/m16-digest.log" 2>&1 \
+  && ok "M16：digest 退出码 0" || bad "M16：digest 失败（见 $TMP/m16-digest.log）"
 
 # ① 泛扫（本段的核心断言）：四个有名字的夹具代号，凡出现过的行都必须带名字
 m16_sweep "$TMP/m16-digest.log" M16A "夹具甲：代号必须带名字" "M16-① 待复验行"
@@ -16825,16 +16856,23 @@ m16_sweep "$TMP/m16-digest.log" M16B "夹具乙：收尾行也要带名字" "M16
 m16_sweep "$TMP/m16-digest.log" M16C "报告里的短名" "M16-① 报告 H1 兜底"
 m16_sweep "$TMP/m16-digest.log" M16E "夹具戊：跳过行也要带名字" "M16-① 看板跳过行"
 # 具体形状也钉住（泛扫可能被“名字恰好出现在别处”骗过）
-assert_has "$TMP/m16-digest.log" "M16A-dev（夹具甲：代号必须带名字）" "M16-①：待复验行是「代号（名字）」形状"
+assert_has "$TMP/m16-digest.log" "M16A-dev（夹具甲：代号必须带名字）" "M16-①：报告记录仍带名字"
+assert_match "$TMP/m16-digest.log" '^- M16A: Prerequisites are complete[.] Assign the task[.].*（夹具甲：代号必须带名字）$' \
+  "M16-①：当前事项同行带名字（分派和复验不是一回事）"
+assert_match "$TMP/m16-digest.log" '^  - M16B: .*（夹具乙：收尾行也要带名字）$' "M16-①：事项来源同行带名字"
 assert_has "$TMP/m16-digest.log" "M16C-dev（报告里的短名）" "M16-①：名字从报告 H1 兜底取得"
 assert_has "$TMP/m16-digest.log" "M16E-dev（夹具戊：跳过行也要带名字）" "M16-①：跳过行也带名字"
 assert_has "$TMP/m16-digest.log" "M16B（夹具乙：收尾行也要带名字）" "M16-①：待收尾/建议行带名字"
 assert_has "$TMP/m16-digest.log" "未在跑但仍有任务 M16B（夹具乙：收尾行也要带名字）" "M16-①：[5] 建议行带名字"
 assert_has "$TMP/m16-digest.log" "已按看板跳过 1 份报告" "M16-①：跳过行仍然说明了为什么没列"
-# 负对照：哪里都没名字 → 代号照旧单独印出来（不编名字）
-assert_match "$TMP/m16-digest.log" 'M16D-dev  →  team review M16D' "M16-②：查不到名字时照旧只印代号（不编名字、不藏代号）"
+# 负对照：有可识别的任务书，但所有来源都没有名字。报告和来源仍显示；不由此催复验。
+assert_match "$TMP/m16-digest.log" '^  M16D-dev  ' "M16-②：未命名的报告仍然显示代号"
+assert_match "$TMP/m16-digest.log" '^  - M16D: Board status is wip; no PM step is established[.] Source: team status M16D[.]$' \
+  "M16-②：未命名的任务仍有真实来源、不编名字"
+assert_eq "M16-②：没有交付证明，不进 PM 当前事项也不催复验" \
+  "$(awk '/^- M16D:|team review M16D/ { print }' "$TMP/m16-digest.log")" ""
 assert_eq "M16-②：M16D 所在的行没有凭空造出名字" \
-  "$(grep -F 'M16D-dev' "$TMP/m16-digest.log" | grep -cF '（' || true)" "0"
+  "$(awk '/M16D/ && /（/{n++} END{print n+0}' "$TMP/m16-digest.log")" "0"
 
 # ② 同源的另两个出口：status 抬头行 + roster 任务列（digest 之外，用户也会看的输出）
 m16 $TEAM status M16B >"$TMP/m16-status.log" 2>&1 || true

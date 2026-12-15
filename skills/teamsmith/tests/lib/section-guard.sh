@@ -327,6 +327,7 @@ section_guard_begin() { # <id>：收上一段 → 开这一段（含夹具注入
     bash -c 'lib="$1"; shift; . "$lib"; bounded_spin "$@"' _ "$_sg_spin_lib" \
       0.2 "$_sg_spin_cap" "$(( _sg_spin_cap * 64 + 65536 ))" "$stuck_log" "$BASHPID" &
     local child=$!
+    printf '  fixture-stuck: pid=%s\n' "$child"
     command -v tmp_root_track_pid >/dev/null 2>&1 && tmp_root_track_pid "$child" "section-guard-stuck" || true
     wait "$child" 2>/dev/null || true
     _sg_check_trip
@@ -550,6 +551,7 @@ _sg_recent_files() { # <root> <min_epoch> <max>：窗口内动过的文件，**�
 
 _sg_scene_write() { # <no> <id> <cap> <elapsed> <stalled_for> <ticks> <armed>
   local no="$1" id="$2" cap="$3" elapsed="$4" stalled="$5" ticks="$6" armed="$7"
+  local watchdog="$BASHPID" p tree
   mkdir -p "$SG_SCENE/logs" 2>/dev/null || return 0
   {
     printf 'section: #%s\nid: %s\ncap: %ss\nelapsed: %ss\nstalled for: %ss\nticks: %s\n' \
@@ -563,15 +565,20 @@ _sg_scene_write() { # <no> <id> <cap> <elapsed> <stalled_for> <ticks> <armed>
     printf 'machine: nproc=%s loadavg=%s run_tmp=%s\n' \
       "$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || printf '?')" \
       "$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null || printf '?')" "$SG_RUN_TMP"
-    printf -- '-- 子孙进程树（叶子优先）--\n'
-    local p; p="$(_sg_descendants "$SG_OWNER_PID" "$BASHPID" | paste -sd, - 2>/dev/null || true)"
-    if [ -n "$p" ]; then
-      ps -o pid,ppid,pgid,stat,etime,args -p "$p" 2>/dev/null || true
-    else
+    printf -- '-- 子孙进程树（仅本次运行）--\n'
+    p="$(_sg_descendants "$SG_OWNER_PID" "$watchdog" | paste -sd, -)"
+    if [ -z "$p" ]; then
       printf '（无子孙）\n'
+    # 短命子进程可能在枚举后退出。只读取这些 PID 的父进程、状态与命令短名，不读参数或环境。
+    elif tree="$(LC_ALL=C ps -o pid=,ppid=,stat=,comm= -p "$p")"; then
+      printf 'PID PPID STAT COMM\n%s\n' "$tree"
+      # 单独保留有界快照；不能把快照的上限用在树上，否则可能漏掉父进程行。
+      printf -- '-- 进程表快照（仅本次运行，最多 60 条）--\n'
+      printf 'PID PPID STAT COMM\n'
+      printf '%s\n' "$tree" | tail -60
+    else
+      printf '（进程读数未取得）\n'
     fi
-    printf -- '-- 进程表快照（有界 tail）--\n'
-    ps -eo pid,ppid,pgid,stat,etime,args 2>/dev/null | tail -60
   } > "$SG_SCENE/summary.txt" 2>&1 || true
   {
     printf -- '-- 本段窗口内动过的文件（$TMP 下，有界 tail；按 mtime 从新到旧）--\n'

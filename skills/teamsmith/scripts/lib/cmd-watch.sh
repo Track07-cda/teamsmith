@@ -1129,10 +1129,9 @@ team_panel_reports_pending_fast() { # → 与 team_reports_pending 相同的数
 }
 
 # 待办计数（面板与巡检共用）：与 team_pending_counts 同值，只把待复验换成快速枚举。
-# BOARD.md 存在但读不了 = 源坏：仍打印计数形状，但返回非 0（面板降级为 `—`，巡检忽略 rc）。
+# 看板读取失败时返回非 0；只给巡检保留原有的部分计数，面板不把它当成真实待办数。
 team_panel_pending_counts_fast() { # → "inbox reports todo wip review blocked stopped meetings"
-  local board="$TEAM_DOCS_ABS/BOARD.md" a n inbox=0 stopped=0 task board_ok=1
-  if [ -e "$board" ] && [ ! -r "$board" ]; then board_ok=0; fi
+  local a n inbox=0 stopped=0 task board_ok=1
   for a in $(team_inbox_recipients); do
     n="$(team_inbox_new "$a")"; inbox=$((inbox + n))
   done
@@ -1141,9 +1140,10 @@ team_panel_pending_counts_fast() { # → "inbox reports todo wip review blocked 
     if [ -n "$task" ] && ! team_agent_live "$a"; then stopped=$((stopped + 1)); fi
   done
   local todo=0 wip=0 review=0 blocked=0 bc
-  if [ "$board_ok" = "1" ]; then
-    bc="$(team_board_counts)"
+  if bc="$(team_board_counts)"; then
     read -r todo wip review blocked <<< "$bc"
+  else
+    board_ok=0
   fi
   if [ "$TEAM_PULSE_PENDING_BOARD" != "1" ]; then
     # 只保留“现在就等 PM 处理”的信号：todo/wip/review 列仍会在面板与 digest 里显示
@@ -1161,8 +1161,8 @@ team_panel_pending_counts_fast() { # → "inbox reports todo wip review blocked 
 }
 
 team_panel_pending_json() {
-  local counts="" rc=0
-  counts="$(team_panel_pending_counts_fast)" || rc=$?
+  local counts
+  counts="$(team_panel_pending_counts_fast)" || return
   local inbox reports todo wip review blocked stopped meetings
   read -r inbox reports todo wip review blocked stopped meetings <<< "$counts"
   local total=$(( $(team_panel_num "$inbox") + $(team_panel_num "$reports") + $(team_panel_num "$todo") \
@@ -1173,7 +1173,6 @@ team_panel_pending_json() {
     "$(team_panel_num "$wip")" "$(team_panel_num "$review")" "$(team_panel_num "$blocked")" \
     "$(team_panel_num "$stopped")" "$(team_panel_num "${meetings:-0}")" "$total" \
     "$(team_panel_json_str "$(team_pending_text "$counts")")"
-  return "$rc"
 }
 
 # frame 块：项目/时刻/巡检周期/待命/活动源（极便宜，跟每个 tick 重建）。
@@ -1189,7 +1188,7 @@ team_panel_json() { # → panel 对象（严格只读：不 mkdir、不 tick、�
   printf '{ "project": %s, "timestamp": %s, "interval": %s, "standby": %s, "pm": %s, "pending": %s, "outbox": %s, "capacity": %s, "agents": %s, "recent": %s, "activity_source": %s }' \
     "$(team_panel_json_str "$TEAM_PROJECT")" "$(team_panel_json_str "$(team_timestamp)")" \
     "$(team_panel_num "$TEAM_PULSE_INTERVAL")" "$(team_panel_standby_json)" "$(team_panel_pm_json)" \
-    "$(team_panel_pending_json || true)" "$(team_panel_outbox_json)" \
+    "$(team_panel_pending_json || printf 'null')" "$(team_panel_outbox_json)" \
     "$(team_panel_capacity_json || true)" "$(team_panel_agents_json)" \
     "$(team_panel_recent_json)" "$(team_panel_json_str "${TEAM_AGENT_LOG_GLOB:-}")"
 }
@@ -2086,7 +2085,7 @@ team_panel_reply_body_json() { # <no>
   team_panel_reply_helper show --no "$1" --format json
 }
 
-# 块分发：一个块一个子进程（panel.js 用 --block 起一片），源坏时打印尽力而为的片段并返回非 0，
+# 块分发：一个块一个子进程（panel.js 用 --block 起一片），源坏时返回非 0，
 # 由渲染层把那一块画成 `—`，其余块照常渲染。
 team_panel_block() { # <块名> <activity 1|0> <events> [id] [file] [before] [no] [source]
   case "$1" in
@@ -2142,11 +2141,10 @@ team_cmd_panel_data() {
   # 进程替换起一个后台产者，末尾再收；输出键序与字节与串行完全一致。
   local _act_fd _act_out='[]'
   if [ -n "$block" ]; then
-    # 关键回复三块直接进只读 helper（不预热扫描）；其余块照旧共享扫描缓存。
+    # 只给复用扫描结果的块预热；PM、容量等独立块不预读看板。
     case "$block" in
-      reply_summary|reply_list|reply_body|work_binding) ;;
       pending) team_scan_warm --reports ;;
-      *) team_scan_warm ;;
+      agents|board|changes) team_scan_warm ;;
     esac
     team_panel_block "$block" "$activity" "$events" "$did" "$dfile" "$rbefore" "$rno" "$dsource" "$with_labels"
     return $?

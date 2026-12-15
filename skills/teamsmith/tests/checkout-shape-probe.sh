@@ -27,8 +27,8 @@
 #   ⑦ coverage-inventory.sh 自身的两向自检（合成清单：新增允许；丢标签/降计数/降通过数/丢段必红）
 #   ⑨ §12k/§31 的内部依赖：产品面逐条跳过；内部树里 §12k 照旧执行；豁免清单文件**都在**时 §31 照旧
 #      逐条核对（LEGACY 打印）——「都在」指**用例自己声明**的那一条：scratch 树显式剔除环境里的证据层
-#      （P226），树的内容与本地账本归档有没有复原无关；牙齿一（植入裸 tmux 调用 → §31 判红并点名；前提：那棵树里就在 P162 的
-#      tmux() 包装）· 牙齿一的两个影子（一：把 lint 的归属规则改回「同目录互认」→ 牙齿一必须随之变红；
+#      （P226），树的内容与本地账本归档有没有复原无关；牙齿一（植入裸 tmux 调用 → §31 判红并点名；前提：套件包装与
+#      shim 共用分类器，且同目录另一个文件定义 tmux()）· 牙齿一的两个影子（一：把 lint 的归属规则改回「同目录互认」→ 牙齿一必须随之变红；
 #      二：用 lint 自己的豁免机制把植入调用记绿 → 牙齿一必须失去牙）· 牙齿二（清单含产品路径 → 不享受
 #      前提跳过）· 产品面正常时判**净** · 影子三（把生成面判据改成恒真 → 删掉的文件从红变跳过）
 set -uo pipefail
@@ -645,39 +645,53 @@ peq "⑨ 继承身份下仍是同一组 11 条前提跳过" \
   "$(sed 's/\x1b\[[0-9;]*m//g' "$T/nest-env.log" | grep -c '^  SKIP（条件不满足）.*（跳过不是通过）' || true)" "11"
 peq "⑨ 继承身份下零红" "$(sed 's/\x1b\[[0-9;]*m//g' "$T/nest-env.log" | grep -c '^  ✗ ' || true)" "0"
 
-# 牙齿一：产品面树里塞一条裸 tmux 变更调用（真实副本，不穿软链）→ §31 必须红并点名该文件
-# （这一条证明「豁免清单跳过」不会把产品文件里的真问题吞掉，且 §31 的产品判定**真的接在那一棵树上**：
-#  P173 之前，同目录 smoke.sh 的 tmux() 包装让这条植入被 lint 记成「有隔离证据」—— 牙齿就是被它吞的。）
-P_TEETH="$(scratch_tree teeth product-only)"
-printf '\ntmux kill-server\n' >> "$P_TEETH/skills/teamsmith/tests/tmp-hygiene.sh"
-# 前提（P188 改写）：牙齿咬的正是「同目录互认」这个形状 —— 那棵树里**必须有** tmux 包装，而且包装
-# 与运行时闸门（scripts/shim/tmux）必须**同源**（同一份分类器）。P180 把包装本体搬进了 lib
-# （smoke.sh 只调 tmux_iso_install_suite_guards），所以字面的 `tmux() {  # P162` 不再存在于 smoke.sh
-# —— 过时的是**前提的写法**，不是这条检查；改成证明「包装器存在且与 shim 同源」后，牙齿的口径不变。
-P_TEETH_SHARED="$P_TEETH/skills/teamsmith/scripts/lib/tmux-argv.sh"
-# 前提函数：<树根> → 打印不成立的原因（空 = 前提成立）；控制项要能反过来用它
+# 牙齿一：裸调用与 tmux() 定义位于同目录的不同文件。三个对照共用这份静态样本，
+# 不依赖其他测试恰好定义同名函数。§31 只读取样本，不执行或 source 这两个文件。
+P_TEETH_SIBLING=checkout-shape-tmux-sibling.sh
+P_TEETH_WRAPPER='tmux() { command tmux -L checkout-shape-fixture "$@"; }'
+shape_teeth_plant() {
+  local tests="$1/skills/teamsmith/tests"
+  if ! { [ -f "$tests/tmp-hygiene.sh" ] &&
+         printf '%s\n' "$P_TEETH_WRAPPER" > "$tests/$P_TEETH_SIBLING" &&
+         printf '\ntmux kill-server\n' >> "$tests/tmp-hygiene.sh"; }; then
+    pbad "⑨ 无法在 ${1##*/} 副本准备同目录定义与裸调用（$tests）"
+    exit 1
+  fi
+}
+
+# 前提函数：<树根> → 打印不成立的原因（空 = 前提成立）。保留 P188 的运行时同源核对；
+# 静态 lint 退回旧规则时，还需要在调用文件所在目录找到同名定义。
 shape_teeth_premise() {
   local tree="$1"
   local shared="$tree/skills/teamsmith/scripts/lib/tmux-argv.sh"
+  local sibling="$tree/skills/teamsmith/tests/$P_TEETH_SIBLING"
   grep -q 'tmux_iso_install_suite_guards' "$tree/skills/teamsmith/tests/smoke.sh" || {
     printf '%s' "那棵树里的 smoke.sh 没有安装套件壳（tmux_iso_install_suite_guards）"; return 0; }
   grep -q 'tmux_cls_scan' "$tree/skills/teamsmith/tests/lib/tmux-iso.sh" || {
     printf '%s' "那棵树里的套件前置没有引用共享分类器（tmux_cls_scan）"; return 0; }
   grep -q 'tmux_cls_scan' "$tree/skills/teamsmith/scripts/shim/tmux" || {
     printf '%s' "那棵树里的运行时闸门没有引用共享分类器（tmux_cls_scan）"; return 0; }
+  [ -f "$sibling" ] && grep -Fxq -- "$P_TEETH_WRAPPER" "$sibling" || {
+    printf '%s' "同目录样本 $P_TEETH_SIBLING 没有隔离的 tmux() 定义"; return 0; }
   [ -f "$shared" ] && grep -q 'tmux_cls_scan() {' "$shared" || {
     printf '%s' "那棵树里没有共享分类器（scripts/lib/tmux-argv.sh 缺失或没有本体）"; return 0; }
   return 0
 }
+P_TEETH="$(scratch_tree teeth product-only)"
+shape_teeth_plant "$P_TEETH"
 P_TEETH_PREMISE="$(shape_teeth_premise "$P_TEETH")"
 if [ -z "$P_TEETH_PREMISE" ]; then
-  pok "⑨ 牙齿一的前提：那棵树里有 tmux 包装且与运行时闸门同源（同一份共享分类器）—— 咬的正是「同目录互认」这个形状"
+  pok "⑨ 牙齿一的前提：套件包装与运行时闸门共用分类器，裸调用所在目录的另一个文件定义了隔离的 tmux()"
 else
   pbad "⑨ 牙齿一的前提不在：$P_TEETH_PREMISE，这条牙齿会因别的原因通过"
 fi
-# 前提本身的两向控制：把共享分类器从 scratch 树里拿掉 → 前提必须**不成立**（不能是橡皮章）
+# 前提本身的两向控制：保留同目录定义与裸调用，只移除共享分类器。
 P_TEETH_CTRL="$(scratch_tree teethctrl product-only)"
-rm -f "$P_TEETH_CTRL/skills/teamsmith/scripts/lib/tmux-argv.sh"
+shape_teeth_plant "$P_TEETH_CTRL"
+rm -f "$P_TEETH_CTRL/skills/teamsmith/scripts/lib/tmux-argv.sh" || {
+  pbad "⑨ 前提控制：无法从反向副本移除共享分类器"
+  exit 1
+}
 P_TEETH_CTRL_WHY="$(shape_teeth_premise "$P_TEETH_CTRL")"
 if [ -n "$P_TEETH_CTRL_WHY" ]; then
   pok "⑨ 前提控制：拿掉共享分类器 → 前提不成立并点名（$P_TEETH_CTRL_WHY）"
@@ -694,15 +708,17 @@ fi
 # 牙齿一的**影子一**（P173，任务书更正里的要求）：把那棵树里的 lint 归属规则**改回「同目录互认」**
 # （删掉 `return undef if $name eq 'tmux';` 那一行 = P173 之前的行为）→ 同一条植入又被记成「有隔离证据」、
 # §31 判绿、**牙齿一随之变红**。它证明牙齿咬的是归属规则本身，而不是一条恒绿的装饰。
-# 括号表与 P170 的独立验证一致（无 wrapper 的树 → RED；含 P162 wrapper 的树 → 旧规则下 ok）。
 P_MUT="$(scratch_tree mutant product-only)"
-printf '\ntmux kill-server\n' >> "$P_MUT/skills/teamsmith/tests/tmp-hygiene.sh"
+shape_teeth_plant "$P_MUT"
 MUT_LINT="$P_MUT/skills/teamsmith/tests/tmux-lint.pl"
 # 变异 = 把 P173 那一改**整体退回去**：①删掉归属守卫那一行；②它自己的自检夹具也跟着退回旧期望
 # （generic 跨文件包装在旧规则下就该是「净」）—— 这样变异体是一份**自洽**的旧实现，
 # §31 的红只能来自归属规则本身，不会与「自检夹具红」搅在一起。
-perl -0pi -e 's/\n    return undef if \$name eq '"'"'tmux'"'"';\n/\n/' "$MUT_LINT"
-perl -0pi -e 's/(\x27cross_file_generic_wrapper\x27,\s*"tmux kill-server\\n",\s*)1,/${1}0,/' "$MUT_LINT"
+if ! { perl -0pi -e 's/\n    return undef if \$name eq '"'"'tmux'"'"';\n/\n/' "$MUT_LINT" &&
+       perl -0pi -e 's/(\x27cross_file_generic_wrapper\x27,\s*"tmux kill-server\\n",\s*)1,/${1}0,/' "$MUT_LINT"; }; then
+  pbad "⑨ 影子一：无法在私有副本退回归属规则及其自检期望"
+  exit 1
+fi
 MUT_VERDICT="$(perl "$MUT_LINT" --root "$P_MUT/skills/teamsmith/tests" --list 2>/dev/null | grep 'tmp-hygiene.sh' | head -1)"
 if grep -q "return undef if \$name eq 'tmux';" "$MUT_LINT"; then
   pbad "⑨ 影子一：归属规则没被改回去（守卫行还在）—— 这条控制空转了"
@@ -721,12 +737,14 @@ fi
 # 不是「嵌套 run 因为别的原因非零」；影子一证明的是「接在归属规则上」，两条合起来才把牙齿钉死。
 # 清单里带一条**产品**路径，§31 就不走「豁免清单」前提跳过，而是带这份清单跑（同下面牙齿二的前提）。
 P_SHADOW="$(scratch_tree shadow product-only)"
-printf '\ntmux kill-server\n' >> "$P_SHADOW/skills/teamsmith/tests/tmp-hygiene.sh"
-{
-  sed '/^[^#]/d' "$REAL_ROOT/skills/teamsmith/tests/tmux-lint-legacy.txt"
-  printf '%s  1  skills/teamsmith/tests/tmp-hygiene.sh  # P173 影子：把植入的裸调用按 lint 自己的豁免机制记绿\n' \
-    "$(sha256sum "$P_SHADOW/skills/teamsmith/tests/tmp-hygiene.sh" | cut -d' ' -f1)"
-} > "$P_SHADOW/skills/teamsmith/tests/tmux-lint-legacy.txt"
+shape_teeth_plant "$P_SHADOW"
+if ! P_SHADOW_SHA="$(sha256sum "$P_SHADOW/skills/teamsmith/tests/tmp-hygiene.sh" | cut -d' ' -f1)" ||
+   ! { sed '/^[^#]/d' "$REAL_ROOT/skills/teamsmith/tests/tmux-lint-legacy.txt" &&
+       printf '%s  1  skills/teamsmith/tests/tmp-hygiene.sh  # P173 影子：把植入的裸调用按 lint 自己的豁免机制记绿\n' \
+         "$P_SHADOW_SHA"; } > "$P_SHADOW/skills/teamsmith/tests/tmux-lint-legacy.txt"; then
+  pbad "⑨ 影子二：无法为私有副本写入植入调用的冻结哈希豁免"
+  exit 1
+fi
 if nest "$P_SHADOW" "$T/nest-shadow.log" --select 31; then
   pok "⑨ 影子：lint 用豁免机制把植入的调用记绿 → 牙齿一随之失去牙（判定确实接在 §31 的 lint 上）"
 else

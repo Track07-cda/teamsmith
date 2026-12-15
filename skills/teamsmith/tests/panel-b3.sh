@@ -949,10 +949,17 @@ scn_resize() {
         ok "$w 列：单列"
       fi
     else
-      if grep -q '●在' "$tmp/$current/w$w.txt" && grep -qF '41k/272k' "$tmp/$current/w$w.txt"; then
-        ok "$w 列：最小档（状态缩写、会话列完整）"
+      # The stub proves a live session, not work. At 59 columns the task column drops;
+      # the same developer still shows P14 at 60 and the complete session size at 59.
+      local frame="$tmp/$current/w$w.txt" at60="$tmp/$current/w60.txt"
+      if [ "$(tmux -L "$sock" display-message -p -t "$sess:panel" '#{pane_width}')" = "$w" ] &&
+        grep -qE '^│ (代理 +状态 +会话|agent +state +session) +│$' "$frame" &&
+        grep -qE '^│ dev +● (已打开|Open) *41k/272k +│$' "$frame" &&
+        grep -qE '^│ dev +● (会话已打开|已打开|Session open|Open) *P14 +' "$at60"; then
+        ok "$w 列：最小档（会话状态简写、会话用量完整；60 列保留任务号）"
       else
-        bad "$w 列：最小档没有生效"; sed -n '6,9p' "$tmp/$current/w$w.txt"
+        bad "$w 列：最小档或与 60 列的布局差异不符"
+        grep -hE '^│ (代理 |agent |dev )' "$at60" "$frame"
       fi
     fi
   done
