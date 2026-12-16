@@ -28,6 +28,8 @@
 | `docs/team/reports/V221-verify.md` 和本人私有临时项目 | agent:verify（仅 V221） | 仅一次临时真实 PM 验证，不操作现有项目、共享锁或用户配置 |
 | `docs/team/reports/V220-verify.md` 及原生测试自检追加的日志与历史 | agent:verify（仅 V220） | 首轮中止；D286 第二轮第一步停止；e4173995 的第三轮不占共享锁自检记录保留，D287 批准先单独核对初始化（本机 Node 入口），通过后完整自检一次，仍不占共享锁，不改候选、现用配置或既有历史 |
 | `docs/team/reports/P534-dev2.md` | agent:dev2（仅 P534） | 0.5.1 验收锁范围只读调查 |
+| `openspec/changes/scope-review-queue-by-project/**`、`docs/team/reports/P538-dev2.md` | agent:dev2（仅 P538） | 项目验收排队方案，不实施 |
+| `docs/team/reports/P539-dev3.md` | agent:dev3（仅 P539） | 角色指引新旧项目兼容调查，不改产品 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
 | `skills/teamsmith/tests/checkout-shape-probe.sh` 仅 ⑨ 现有三侧样本、`docs/team/reports/P536-dev-bob.md` | agent:dev-bob（仅 P536） | 0.5.0 测试同目录归属前提，不改 lint 或产品 |
