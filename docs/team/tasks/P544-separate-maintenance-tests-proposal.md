@@ -4,7 +4,7 @@ title: 设计普通安装与 Teamsmith 维护测试分离
 agent: dev
 deps: P543
 category: analysis
-phase: opsx-propose
+phase: propose
 change: separate-maintenance-tests
 specs: init-skill,verification
 deltas: init-skill,verification

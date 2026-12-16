@@ -33,8 +33,8 @@
 | `openspec/changes/split-guidance-by-role/**`、`docs/team/reports/P540-dev3.md` | PM（P540 已接受） | 固定方案 22c4218e，只读，不实施 |
 | `docs/team/reports/V224-verify.md` | PM（V224 已接受） | 复核 8c900f01，只读 |
 | `docs/team/reports/V225-dev-bob.md` | PM（V225 已接受） | 复审 558ef02d，只读 |
-| P541 任务书列明的排队实现、对应测试和排队说明、变更 tasks.md、本人报告 | agent:dev2（临时 P541） | 仅 §10、34 系列、36⑤ 及其锁入口；覆盖上列方案只读的 tasks.md 例外，交付后移交 |
-| P542 任务书列明的四份指引、分发与启动、对应说明、测试、变更 tasks.md、本人报告 | agent:dev3（临时 P542） | 不动 P541 排队段，覆盖上列方案只读的 tasks.md 例外，交付后移交 |
+| P545 任务书列明的排队实现、对应测试和排队说明、变更 tasks.md、本人报告 | agent:dev-bob（临时 P545） | 仅 §10、34 系列、36⑤ 及其锁入口；覆盖上列方案只读的 tasks.md 例外，交付后移交 |
+| P546 任务书列明的四份指引、分发与启动、对应说明、测试、变更 tasks.md、本人报告 | agent:dev（临时 P546） | 不动 P545 排队段，覆盖上列方案只读的 tasks.md 例外，交付后移交 |
 | `docs/team/reports/P543-dev.md` | PM（P543 已接受） | 调查 11274f9d，只读 |
 | `openspec/changes/separate-maintenance-tests/**`、`docs/team/reports/P544-dev.md` | agent:dev（仅 P544） | 普通安装与维护测试分离，只写方案 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
