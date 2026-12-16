@@ -152,7 +152,8 @@ any subcommand.
 - **WHEN** `npm pack --dry-run --json` runs from the repository root and its file list is walked
 - **THEN** it lists `bin/team.mjs`, all four bundled `SKILL.md` files, `install.sh` and the single bundled starter task label catalog inside the Teamsmith skill
 - **AND** it lists no path under `docs/team/`, `.pi/`, `openspec/` or `node_modules/`
-- **AND** removing `bin/` from `files` makes the walk red, naming the missing `bin/team.mjs`; a package missing either new role entry also fails, naming that entry even if it was omitted from the source under test
+- **AND** the `package.json` declaration check rejects a `files` whitelist missing `bin/`, even when npm still includes the declared bin target
+- **AND** the file-list check rejects a package missing `bin/team.mjs`, naming that path; a package missing either new role entry also fails, naming that entry even if it was omitted from the source under test
 
 #### Scenario: The entry is the wrapper, and it is transparent through npm's own shim
 
