@@ -1,7 +1,7 @@
 # teamsmith · 目录归属（Ownership）
 
 > **只改属于你的目录。** 需要跨目录改动 → 在报告里写 `BLOCKED:` 说明谁该改什么，交回 PM 协调。
-> 没有列出的目录 = PM 独占。
+> 未列出的目录由 PM 安排负责人。产品路径标为 PM 时只表示由 PM 协调分配，不授予 PM 实施权。
 
 | 路径 | Owner | 说明 |
 |---|---|---|
@@ -40,7 +40,7 @@
 | `docs/team/reports/P547-dev2.md` | PM（已接受） | d6154e3b 勘误并入 P540 只读规划稿 |
 | `docs/team/reports/V227-dev3.md`；仅工具写 `docs/team/reviews/P545.md` 和 `docs/team/reviews/P545-verify.log` | agent:dev3（仅 V227） | cd377c91 补验已结束；等待合并版 3.1，未授权新运行 |
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
-| `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | 指定验收已结束；按 V229 10:05 范围执行一次隔离样本操作，仅写本次私有目录及本人报告，不写中央记录 |
+| `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | 离线样本已验；仅准备独立真实会话方案及私有脚本，不运行，不写中央记录 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
 | `skills/teamsmith/tests/checkout-shape-probe.sh` 仅 ⑨ 现有三侧样本、`docs/team/reports/P536-dev-bob.md` | agent:dev-bob（仅 P536） | 0.5.0 测试同目录归属前提，不改 lint 或产品 |
@@ -113,7 +113,7 @@
 | `openspec/changes/archive/2026-11-16-clipboard-test-session-reuse/**` | PM（A11已接受） | 五工件原样归档，不再授实现写入 |
 | `openspec/changes/archive/2026-11-16-help-route-render-once/**` | PM（A10已接受） | 已验4/4的五文件原样归档，不再授实现写入 |
 | `docs/team/tasks/**`、`docs/team/BOARD.md`、`docs/team/ROADMAP.md`、`docs/team/DECISIONS.md`、`docs/team/OWNERSHIP.md` | PM | 任务书与看板 |
-| `skills/teamsmith/scripts/**`、`extension/**`、`panel/**`、`SKILL.md`、`references/**`、`templates/**` | apply 阶段任务书**明授**的 agent（默认 PM） | 实现；未获授权 → `BLOCKED:` 交回 PM |
+| `skills/teamsmith/scripts/**`、`extension/**`、`panel/**`、`SKILL.md`、`references/**`、`templates/**` | apply 阶段任务书**明授**的 agent（未分配时不得修改） | 实现；未获授权 → `BLOCKED:` 交回 PM |
 | `.pi/**`、`AGENTS.md`、`README.md`、`docs/**`（除上面列出的） | PM | 团队协议与配置 |
 
 ## 名册
