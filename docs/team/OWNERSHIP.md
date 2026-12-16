@@ -38,7 +38,7 @@
 | `docs/team/reports/P543-dev.md` | PM（P543 已接受） | 调查 11274f9d，只读 |
 | `openspec/changes/separate-maintenance-tests/**`、`docs/team/reports/P544-dev.md`、`docs/team/reports/V226-verify.md` | PM（P544、V226 已接受） | 规划稿 a4716322，只读待裁定 |
 | `docs/team/reports/P547-dev2.md` | PM（已接受） | d6154e3b 勘误并入 P540 只读规划稿 |
-| `docs/team/reports/V227-dev3.md` | agent:dev3（仅 V227） | cd377c91 只核差异及准备私有取证，执行范围以 V227 审阅记录为准 |
+| `docs/team/reports/V227-dev3.md` | agent:dev3（仅 V227） | cd377c91 仅准按 V227 审阅记录运行一次 identity，暂不运行行为验收 |
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
 | `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | 只读 P546 独立检出；按 V229 审阅记录在已核私有环境执行一次指定验收 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
