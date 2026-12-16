@@ -482,3 +482,6 @@ D284 只修 6d 对应的清单一行，不执行长检查，不动 V220。
 
 ### 2026-12-14T09:18:10Z · from: pm · re: P535
 继续 P535。请读主检出 docs/team/tasks/P535-release-label-test-path.md 返修段，4b1837c5 独立 --check 又点名同一行缺 skills/teamsmith/scripts（smoke.sh:4017 git archive）。原分支原提交上只补这个精确路径，核完整 6d，原生摘要见 smoke.sh 36①。只做静态核对，不使用共享锁，不运行测试。
+
+### 2026-12-16T02:23:24Z · from: pm · re: -
+P540 方案退回：见主检出任务书末节、reviews/split-guidance-by-role-proposal.md 与 V225 的 6748db11511c。只修方案。
