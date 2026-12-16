@@ -1,0 +1,18 @@
+---
+id: V224
+title: 独立审阅不同项目验收互不阻塞的方案
+agent: verify
+deps: P534
+category: verify
+phase: opsx-verify
+change: scope-review-queue-by-project
+specs: verification
+deltas: -
+branch: task/V224-project-review-queue-proposal-review
+---
+
+只审方案，绝非实施验证。作者 dev2；固定独立检出 /var/tmp/p538-review-a8b0698c.e1dzXj 的 a8b0698c4076ae62aaeb35077eb33e03a72b899b，基线 9b4d1c9c，核对 HEAD 和干净状态。先读自己工作树的线程、任务与授权目录、D283/D285/D290，再在固定检出核 P534/P538 报告、四项工件、现行 verification、实际调用者和既有测试。
+
+审阅要回答：普通验收是否因父进程留有路径又进入全机排队？真正的大型测试在同路径是否仍互斥？以实际项目命令和相反调用顺序分别推演同仓工作树、不同仓、顶层与内层、旧版本、私有目录。确认内层未运行不会给出可接受的假通过，不重放命令、不把等待算业务失败；尤其检查外层忽略失败、子进程隔离环境及 §34 在套件内执行时，预期是否可证明。区别需要阻止实施的矛盾与明示的兼容取舍。检查是否把本可局部解决的事变成了进程树扫描和新回执协议；有更简单等效方案给出具体入口与反例，否则说明限制。核对原场景保留、检查真实可达，D290 仅对变动部分复验，不重复已验证行为，不另加测试系统。
+
+限只读审阅，不运行 team review、套件、实验、模型、安装或共享锁。允许在独立检出只读 openspec validate scope-review-queue-by-project --type change --strict --no-interactive，核已保存结果与差异；仅在自己任务分支写 docs/team/reports/V224-verify.md，按结论、阻塞依据和最小修正建议给出 PASS 或 FAIL，区分文本与未实测行为。git diff --check；本地提交带 V224 和 Agent: verify，不推送、不修改固定检出或主检出。

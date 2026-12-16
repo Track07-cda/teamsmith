@@ -31,6 +31,7 @@
 | `openspec/changes/scope-review-queue-by-project/**`、`docs/team/reports/P538-dev2.md` | agent:dev2（仅 P538） | 项目验收排队方案，不实施 |
 | `docs/team/reports/P539-dev3.md` | PM（已接受） | 只读调查 |
 | `openspec/changes/split-guidance-by-role/**`、`docs/team/reports/P540-dev3.md` | agent:dev3（仅 P540） | 日常、执行、配置和初始化指引方案，不实施 |
+| `docs/team/reports/V224-verify.md` | agent:verify（仅 V224） | 独立审阅排队方案，不运行产品 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
 | `skills/teamsmith/tests/checkout-shape-probe.sh` 仅 ⑨ 现有三侧样本、`docs/team/reports/P536-dev-bob.md` | agent:dev-bob（仅 P536） | 0.5.0 测试同目录归属前提，不改 lint 或产品 |
