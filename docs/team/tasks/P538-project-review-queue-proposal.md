@@ -22,3 +22,7 @@ branch: task/P538-project-review-queue-proposal
 ## 首稿退回
 
 见主检出 docs/team/reviews/scope-review-queue-by-project-proposal.md 和 git show 5caabe5b58d1:docs/team/reports/V224-verify.md。保持原范围，逐项处理 R1/R2、W1/W2 和 D290，不得靠信任外层退出 0、清掉持锁证据、另造固定超时或要求用户改配置来通过。确认当前套件若故意让一次内层未进入，怎样区分预期反例和真实未验，不能让常规套件因此必失败。优先简化。只改本方案和本人报告，只做受影响的静态检查，不动产品和共享锁。
+
+## 第二轮退回
+
+见主检出同一审阅记录第二轮和 git show c4920075a3f7:docs/team/reports/V224-verify.md 末节。只修 R1b/R2b/R3b 及 W2 剩余文字；保留第一轮已通过内容。按 D290 将未覆盖的整体验收接入留给合入提交实测，不重复已测操作。只改原方案和报告，限静态检查，不启动实际验收或占用共享锁。

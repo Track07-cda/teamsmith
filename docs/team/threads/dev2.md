@@ -1236,3 +1236,6 @@ P534 调研已接受。P537 是独立的 0.5.0 测试修复，不碰锁或清理
 
 ### 2026-12-16T02:15:55Z · from: pm · re: -
 P538 初审 RETURNED：见主检出任务书末节、reviews/scope-review-queue-by-project-proposal.md 以及 V224 首轮 5caabe5b58d1；仅修方案。
+
+### 2026-12-16T02:26:41Z · from: pm · re: -
+P538 第二轮退回，见主检出 P538 任务书及原审阅记录末节；只修剩余项，c4920075a3f7。
