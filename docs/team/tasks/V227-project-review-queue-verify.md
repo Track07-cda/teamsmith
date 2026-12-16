@@ -18,3 +18,5 @@ branch: task/V227-project-review-queue-verify
 待批的运行方式要写进本次交接供 PM 核对，不运行：将来从自己工作树用主检出原生 team review P545 --dir /var/tmp/p545-review.sSeLRl --branch 上述完整 SHA，外层必须显式将 TMPDIR 和 TEAM_SMOKE_LOCK 固定至 /var/tmp/v227.XuqnM8 的私有位置并确认有效路径；TEAM_GATES 只启动上述容器。容器内按 D226 只做本变更 strict、非 FAST 一次选段 10,34,34b,34d（只含必要前置，不单跑已含的 flip），再只补 §36⑤，不能跑全 §36 或其他自检。提交 §36⑤ 单独运行方案，如只能隔离提取须标明依据及一致性。保留 3.1 合并后真实接入链，当前不做。提交驱动绝对路径及校验、容器内外锁路径与不共享的证据。不要提交临时脚本进仓库。
 
 本步只在本人 V227 分支写 docs/team/reports/V227-dev3.md，记录静态审查、identity 结果和原件位置、明确 BLOCKED: 待 PM 审查隔离后启动，未做行为测试。不得泄漏本机用户名、其他项目、凭据。git diff --check，带 V227 和 Agent: dev3 本地提交。不得改候选、产品、其他工作树，不合并、不推送。不要自行启动后续检查。
+
+第七轮追加 09:53 UTC：ae75f761 记录的 identity 已核准。按 PM 通知及 reviews/V227.md 09:51、09:53 两段，仅准同一入口同一参数将 identity 改为 review，固定 cd377c91，原生工具只写 P545.md 及 P545-verify.log。必要私有目录、禁用共享锁与失败即停条件不变；不重复此前通过的四段、strict 和自检。
