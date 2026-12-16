@@ -21,9 +21,9 @@
 
 | 范围 | 已确定 | 还未落实 |
 |---|---|---|
-| 0.5.1 验收排队 | [D283](DECISIONS.md)、[P538/V224 复审](reviews/scope-review-queue-by-project-proposal.md)：不同仓库可并行，同仓排队，实际大型测试仍互斥 | 未实施。建议中途因资源占用没执行完时报告未完成，不自动重放前序命令；此项取舍仍待确认 |
-| 角色指引 | [P540/V225 复审](reviews/split-guidance-by-role-proposal.md)已过。共用技能列表，PM 不自行开发，共享说明不放 PM 专属流程 | 未实施。建议同批推进，能否纳入 0.5.1 单独判断，不拖住排队修正 |
-| 依赖精简 | [D292](DECISIONS.md)：专注 Pi、Magic Context 推荐、OpenSpec 按项目选用、维护测试与普通安装分离 | 方向已定，尚未完成兼容调查和独立方案审阅。本仓继续遵循 OpenSpec |
+| 0.5.1 验收排队 | [D283](DECISIONS.md)、[P538/V224 复审](reviews/scope-review-queue-by-project-proposal.md)：不同仓库可并行，同仓排队，实际大型测试仍互斥 | D293 授权 P541 按已审方案实施。中途因资源占用没执行完时报未完成，不自动重放前序命令 |
+| 角色指引 | [P540/V225 复审](reviews/split-guidance-by-role-proposal.md)已过。共用技能列表，PM 不自行开发，共享说明不放 PM 专属流程 | D293 授权 P542 采用四个独立入口，能否纳入 0.5.1 单独判断，不拖住排队修正 |
+| 依赖精简 | [D292](DECISIONS.md)：专注 Pi、Magic Context 推荐、OpenSpec 按项目选用、维护测试与普通安装分离 | D293 安排 P543 只读调查，方案另审。本仓继续遵循 OpenSpec |
 | 用户交流 | [D291](DECISIONS.md)：默认启用独立交互席位、明确要求转交 PM、不重复确认、项目事实只问 PM，用户可直达 PM | 未实施。向专业负责人直接询问是后续扩展建议，不默认为已取代 D291 |
 
 ### 二、交付顺序与验收依据

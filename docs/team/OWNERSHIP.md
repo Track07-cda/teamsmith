@@ -33,6 +33,9 @@
 | `openspec/changes/split-guidance-by-role/**`、`docs/team/reports/P540-dev3.md` | PM（P540 已接受） | 固定方案 22c4218e，只读，不实施 |
 | `docs/team/reports/V224-verify.md` | PM（V224 已接受） | 复核 8c900f01，只读 |
 | `docs/team/reports/V225-dev-bob.md` | PM（V225 已接受） | 复审 558ef02d，只读 |
+| P541 任务书列明的排队实现、对应测试和排队说明、变更 tasks.md、本人报告 | agent:dev2（临时 P541） | 仅 §10、34 系列、36⑤ 及其锁入口；覆盖上列方案只读的 tasks.md 例外，交付后移交 |
+| P542 任务书列明的四份指引、分发与启动、对应说明、测试、变更 tasks.md、本人报告 | agent:dev3（临时 P542） | 不动 P541 排队段，覆盖上列方案只读的 tasks.md 例外，交付后移交 |
+| `docs/team/reports/P543-dev.md` | agent:dev（仅 P543） | 只读调查，交付后移交 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
 | `skills/teamsmith/tests/checkout-shape-probe.sh` 仅 ⑨ 现有三侧样本、`docs/team/reports/P536-dev-bob.md` | agent:dev-bob（仅 P536） | 0.5.0 测试同目录归属前提，不改 lint 或产品 |
@@ -127,6 +130,6 @@
 
 1. 需要新目录归属 → PM 改本文件（并在任务书里引用）。
 2. 临时借用 → 必须在任务书里写明 **临时** 与移交条件。
-3. 复验收到的 finding 由 PM 决定是改实现（PM 自己改）还是派回 agent（写进线程）。
+3. 复验发现实现问题，PM 记录证据并派回有对应写入范围的执行人员。PM 不自行改实现。
 | `openspec/specs/**` · `openspec/config.yaml` | PM | 规格与配置是账本的一部分 |
 | `openspec/changes/<change>/**` | 该 change 当前阶段的 owner（任务书明授） | propose 归提案者；apply 归实现者；archive 由非实现者worker执行，PM接受并合并 |
