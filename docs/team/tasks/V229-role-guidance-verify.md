@@ -20,3 +20,5 @@ branch: task/V229-role-guidance-verify
 仅提交 docs/team/reports/V229-verify.md（V229 和 Agent: verify），本地分支，公开文档不出现本机用户名、其他项目名称、凭据。交回 PM 即停，不改看板、项目配置、产品、用户安装和运行中的会话。不推送。
 
 后续授权以 PM 明确通知和 docs/team/reviews/V229.md 当轮范围为准。第四轮固定 30fe12046b8385560fec1fe80c94df6074d3eb46，已准准备独立启动器；09:45 UTC 仅准执行一次经核准的 identity 取得独立环境记录，核摘要有差异或首次失败即停。实际验收、正式记录、模型与安装均不在此次授权内。
+
+09:47 UTC 追加：环境核准后仅授权 reviews/V229.md 同时间段所列单次独立验收。允许 team review 工具写 P546.md 和 P546-verify.log，其他中央记录不写。禁止重试、扩大范围及访问宿主共享验收锁。
