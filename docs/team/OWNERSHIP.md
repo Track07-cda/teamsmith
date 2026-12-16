@@ -40,7 +40,7 @@
 | `docs/team/reports/P547-dev2.md` | PM（已接受） | d6154e3b 勘误并入 P540 只读规划稿 |
 | `docs/team/reports/V227-dev3.md` | agent:dev3（仅 V227） | cd377c91 只核差异及准备私有取证，执行范围以 V227 审阅记录为准 |
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
-| `docs/team/reports/V229-verify.md` | agent:verify（仅 V229） | 只读 P546 独立检出；仅准备本轮私有临时启动文件，不运行 |
+| `docs/team/reports/V229-verify.md` | agent:verify（仅 V229） | 只读 P546 独立检出；仅按 V229 审阅记录在专用目录运行一次 identity，不运行验收 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
 | `skills/teamsmith/tests/checkout-shape-probe.sh` 仅 ⑨ 现有三侧样本、`docs/team/reports/P536-dev-bob.md` | agent:dev-bob（仅 P536） | 0.5.0 测试同目录归属前提，不改 lint 或产品 |
