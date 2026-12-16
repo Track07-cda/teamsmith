@@ -18,3 +18,7 @@ branch: task/V225-role-guidance-proposal-review
 3. 七条原要求的场景实义与关联规格有无遗漏、过度承诺；验收能否沿用已有检查而不加程式化文字判断、不重复实测。四个入口是提议；不预设将来增加独立交互角色，不为它扩项。
 
 仅允许静态阅读、独立检出内 openspec validate split-guidance-by-role --type change --strict --no-interactive、差异检查；不跑 team review、产品、安装、会话、测试、共享锁。仅在本人任务分支写 docs/team/reports/V225-dev-bob.md，给 PASS/FAIL、定位和最小修改建议；git diff --check，提交带 V225 和 Agent: dev-bob。不得改主检出、固定稿或推送。
+
+## 原审阅者复核
+
+仅核 b3c219298c8e..22c4218eeae80e256684966acf3bfec0929c4232，独立检出 /var/tmp/p540-review-22c4218e.4Iqo69。逐项复核首轮 R1–R5，尤其各处 PM 小修例外、实际列表与能打开文件的区别、同一旧项目修改配置的核对路径。不要扩大检查，旧项目规则需显式采用，不要求覆盖用户文件。本轮未授权实施或决定版本；原分支只增补本人报告，仍限静态审阅，不运行测试、安装或共享锁。
