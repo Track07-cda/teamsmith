@@ -22,8 +22,8 @@
 | 范围 | 已确定 | 还未落实 |
 |---|---|---|
 | 0.5.1 验收排队 | [D283](DECISIONS.md)、[P538/V224 复审](reviews/scope-review-queue-by-project-proposal.md)：不同仓库可并行，同仓排队，实际大型测试仍互斥 | D294 撤回 P541 草稿，P545 按已审方案独立实施。中途因资源占用没执行完时报未完成，不自动重放前序命令 |
-| 角色指引 | [P540/V225 复审](reviews/split-guidance-by-role-proposal.md)已过。共用技能列表，PM 不自行开发，共享说明不放 PM 专属流程 | D294 撤回 P542 草稿，由 P546 接续计划中的四个独立入口，能否纳入 0.5.1 单独判断，不拖住排队修正 |
-| 依赖精简 | [D292](DECISIONS.md)：专注 Pi、Magic Context 推荐、OpenSpec 按项目选用、维护测试与普通安装分离 | [P543 调查](reports/P543-dev.md)已完成，先由 P544 设计如何分离维护测试，方案另审。本仓继续遵循 OpenSpec |
+| 角色指引 | [P540/V225 复审](reviews/split-guidance-by-role-proposal.md)已过。共用技能列表，PM 不自行开发，共享说明不放 PM 专属流程 | D294 撤回 P542 草稿，P547 先勘误打包判据，再由 P546 接续四个独立入口，能否纳入 0.5.1 单独判断，不拖住排队修正 |
+| 依赖精简 | [D292](DECISIONS.md)：专注 Pi、Magic Context 推荐、OpenSpec 按项目选用、维护测试与普通安装分离 | [P543 调查](reports/P543-dev.md)已完成，[P544 分离维护测试方案](reviews/separate-maintenance-tests-proposal.md)通过独立审阅，旧路径与整机终端清理两项兼容决定待用户裁定。本仓继续遵循 OpenSpec |
 | 用户交流 | [D291](DECISIONS.md)：默认启用独立交互席位、明确要求转交 PM、不重复确认、项目事实只问 PM，用户可直达 PM | 未实施。向专业负责人直接询问是后续扩展建议，不默认为已取代 D291 |
 
 ### 二、交付顺序与验收依据

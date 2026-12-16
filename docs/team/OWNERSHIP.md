@@ -36,8 +36,8 @@
 | P545 任务书列明的排队实现、对应测试和排队说明、变更 tasks.md、本人报告 | agent:dev-bob（临时 P545） | 仅 §10、34 系列、36⑤ 及其锁入口；覆盖上列方案只读的 tasks.md 例外，交付后移交 |
 | P546 任务书列明的四份指引、分发与启动、对应说明、测试、变更 tasks.md、本人报告 | agent:dev（临时 P546） | 不动 P545 排队段，覆盖上列方案只读的 tasks.md 例外，交付后移交 |
 | `docs/team/reports/P543-dev.md` | PM（P543 已接受） | 调查 11274f9d，只读 |
-| `openspec/changes/separate-maintenance-tests/**`、`docs/team/reports/P544-dev.md` | agent:dev（仅 P544） | 普通安装与维护测试分离，只写方案 |
-| `docs/team/reports/V226-verify.md` | agent:verify（仅 V226） | 只做方案审阅，不运行产品 |
+| `openspec/changes/separate-maintenance-tests/**`、`docs/team/reports/P544-dev.md`、`docs/team/reports/V226-verify.md` | PM（P544、V226 已接受） | 规划稿 a4716322，只读待裁定 |
+| `openspec/changes/split-guidance-by-role/specs/init-skill/spec.md` 打包反例一处、`docs/team/reports/P547-dev2.md` | agent:dev2（仅 P547） | 仅此处覆盖 P540 只读；不得改产品和其他方案 |
 | `docs/team/reports/V227-dev3.md` | agent:dev3（仅 V227） | 只读独立候选并准备隔离环境，实测须 PM 确认启动方式 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
