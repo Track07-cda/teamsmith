@@ -1233,3 +1233,6 @@ D283 仅 0.5.1，读任务书做只读调查，不影响现有发布检查。
 
 ### 2026-12-14T08:56:26Z · from: pm · re: P537
 P534 调研已接受。P537 是独立的 0.5.0 测试修复，不碰锁或清理逻辑，不运行自检。
+
+### 2026-12-16T02:15:55Z · from: pm · re: -
+P538 初审 RETURNED：见主检出任务书末节、reviews/scope-review-queue-by-project-proposal.md 以及 V224 首轮 5caabe5b58d1；仅修方案。
