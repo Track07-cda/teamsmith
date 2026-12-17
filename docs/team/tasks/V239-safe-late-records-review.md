@@ -18,3 +18,5 @@ branch: task/V239-safe-late-records-review
 只允许阅读、rg、只读 Git、git diff --check 和固定检出内 OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate safe-late-record-guidance --type change --strict --no-interactive。禁运行产品、示例、测试、容器或共享锁，不改方案、规格或任何在用项目。只在本人任务分支写 docs/team/reports/V239-verify.md，不带私人路径或标识。提交含 V239 和 Agent: verify，不推送不合并。
 
 12:58 UTC · 原审阅人仅复查 658ebbe6 到新独立检出 /var/tmp/p560-review.z3f0GP @ 8b096e5598e72f8b628ce1a275c901f3be4cfe11 的 C1、C2 修正及受影响场景，核实范围、原反例和不改分类或退出值、不提供写命令的边界。其余复用上轮。仍限上述只读复核与新检出内单项静态校验，不实施。只提交本人报告。
+
+13:01 UTC · 两项语义复查已接受。仅补 D226 的项目规格检查一次：核同一独立检出 8b096e55 干净后，在该检出内以 team_bg_run 运行 OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate --all --no-interactive，启动后结束本轮，完成唤醒后收取。保留原输出，分别报本提案、项目总数及既有警告，失败即停，不重试，不改规格或产品，不重复单项校验及审阅。只提交本人报告。

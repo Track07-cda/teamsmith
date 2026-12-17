@@ -1,8 +1,8 @@
 # V239 · 合并后补交记录提示方案独立审阅
 
-**建议取消全部补交快捷命令，但 P560 需先改两处规格文字，暂不实施。** 同一条款一处允许替换旧命令测试，另一处仍明令不许；新场景还把“任务侧改过”写成“一定会列出”，与保留现有分类的决定不符。两处都能只改方案解决，不必改判断程序或增加写操作。
+**P560 修订稿 `8b096e55` 独立审阅通过。** 两处矛盾均已修正。建议取消全部补交快捷命令，保留原比较结果与退出值。此结论仅针对方案，不是实施授权或产品验收。
 
-agent: verify · status: NEEDS-CHANGES（方案审阅完成） · time: 2026-12-17 UTC
+agent: verify · status: PASS（方案复查） · time: 2026-12-17 UTC
 
 branch: `task/V239-safe-late-records-review` · PR/MR: -
 
@@ -10,7 +10,35 @@ branch: `task/V239-safe-late-records-review` · PR/MR: -
 
 仅 `docs/team/reports/V239-verify.md`。下文变更稿行号相对 `openspec/changes/safe-late-record-guidance/`，脚本及参考页相对 `skills/teamsmith/`。核过 D295、D297、D303、P559 调查及接受记录、V231 报告与接受记录。D303 只准起草；本判断不授实施、合并、推送或代交权限。
 
-## OpenSpec assessment
+## 12:58 UTC 续办 · C1、C2 复查
+
+仅复查 `658ebbe6..8b096e55` 及受影响场景。独立检出、任务分支指向及共同基线均匹配，前后没有工作区变更。`d7067106` 只改变更稿 `specs/verification/spec.md` 七行，`8b096e55` 只更新提案人报告。设计、任务、现行规格、产品及测试均无差异，沿用首轮其余判断。
+
+- **C1 已解决。** 247 现在只纳入 145–151 点名的第 48、50 段旧命令检查，与 9、185、191 一致。首轮反例中撤换 `smoke.sh:24862` 已有明确依据；撤掉 25250 的无关暂存检查则仍违反 148–151。240–246 未改，遗漏保留的 CLI 或渲染检查、虚报旧检查通过仍不合格，不能用新总数补齐。
+- **C2 已解决。** 402 限于原比较判为 `late` 的记录，426、435–436 排除任务退回分叉版以及目标历史已有该版。按 `cmd-review.sh:540–549`，首轮 A→B→A 仍归 `behind`，目标曾用过任务版仍可归 `converged`，均不要求多列。双方同改、同名另增、目标删除而任务改动仍按原分类列项，无警告也不准建议覆盖。438 的回落例限定共同祖先、目标从未动过的单项新增，对应 564–566、650–654；442–444 的单删和混删仍保留删除标记，不给残缺命令。
+- **边界未缩小。** 402 将“不提供补交写命令”独立适用于所有合并后输出，包括未列作 `late` 的情形。428–431、446–452 原文保留：只有晚到记录为 0，晚到代码、其他非记录或不确定差异为 1，无法定位任务分支为 2；本地改动不动，0 不是补交或验收证据，原人复核与 PM 接受仍必需。
+
+```text
+$ git rev-parse HEAD HEAD^{tree} task/P560-safe-late-records-proposal
+8b096e5598e72f8b628ce1a275c901f3be4cfe11
+591a334a385cff0ca3ddb9645c1970b83db8d129
+8b096e5598e72f8b628ce1a275c901f3be4cfe11
+$ git merge-base 658ebbe6 HEAD
+658ebbe63fc81b369364dcbbf06e0b4e5a98185f
+$ git diff --numstat 658ebbe6 HEAD
+10  1  docs/team/reports/P560-dev.md
+7   7  openspec/changes/safe-late-record-guidance/specs/verification/spec.md
+$ git diff --check 658ebbe6 HEAD
+无输出，退出 0
+$ OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate safe-late-record-guidance --type change --strict --no-interactive
+Change 'safe-late-record-guidance' is valid
+$ git --no-optional-locks status --porcelain=v1 --branch --ignored
+## HEAD (no branch)
+```
+
+复查后 CRITICAL 0。W1、S1 仍用于后续执行授权与取证。Ledger ban: NOT RUN；本轮仅静态复查，未运行产品、示例、测试、容器、共享锁或实际补交。以下为首轮 `658ebbe6` 的原始判断。
+
+## 首轮 OpenSpec assessment
 
 固定检出与本人工作树根下均无生成的 verify 提示和技能，按 `references/openspec.md` 第 6 节作等效审阅。检查对象是方案，不是尚未派发的实施。
 
@@ -71,7 +99,7 @@ $ git --no-optional-locks status --porcelain=v1 --branch --ignored
 
 `git diff --name-status 48f481ab HEAD` 仅新增 `.openspec.yaml`、proposal、design、tasks、verification 修订及 `docs/team/reports/P560-dev.md`。基线到审阅起点 `dd5889da` 的现行规格与拟改四个产品/测试文件中仅 `references/protocol.md` 有差异：`d1c4f6b2` 的 486 页刷新和 981–982 排队说明，不与 558–571 重叠。实施从新基线局部改，不整页替换；同步 `references/troubleshooting.md:1313–1344`，尤其 1328 的“未匹配即从未合入”及 1342 仍可用示例的尾句。
 
-## Final assessment
+## 首轮 Final assessment（已由上方复查结论更新）
 
 CRITICAL 2 · WARNING 1 · SUGGESTION 1。单项结构校验通过，语义审阅不通过。建议 PM 交提案人仅修 C1、C2，再核改动与相关场景；不改现行规格或产品。W1 留作执行授权条件，S1 用于证据核对。
 
