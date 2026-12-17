@@ -146,9 +146,13 @@ The rule is subtractive on purpose: the failure mode is not "too few guards", it
 
 仅在明确确认 `clinepass` 额度耗尽时，PM 可将受影响任务切换到 `opencode-go/deepseek-v4.1-flash:max`，无需再次申请换模授权；不提前改变当前配置或运行席位，普通连接失败、超时或限流不等同额度耗尽。切换须记录原因，保留任务分支和已有证据，显式选择新模型并创建新 SID，不把旧模型会话续到新模型上。此条是项目规则，保留在 Teamsmith 受管标记之外。
 
-## 推送约定（dev 镜像分支）
+## 分支约定（dev 开发，main 发布）
 
-唯一的远端是 `public`（`teamsmith`，公开仓）；内部的 `teamsmith-internal` 已按用户要求移除，`TEAM_REMOTE` 相应改为 `public`。`dev` 是 main 的**只读镜像**：每次 main 前进（合并或账本提交）后立即 `git push public main:dev`，让 GitHub 上的 dev 与本地 main 同一步。`dev` 不是工作分支：不从它反向合并、不在它上面提交。dev 公开可见，会暴露未发布的中间状态（账本、任务、事故记录），这是用户明确选择的。main 与 tag 仍只在发布检查全绿后按发布流程单独推，本约定不改变发布纪律。此条是项目规则，保留在 Teamsmith 受管标记之外。
+唯一远端为 `public`。本地与 GitHub 的同名分支职责一致，本条取代原 dev 镜像约定。Teamsmith 的 `TEAM_PROTECTED_BRANCH=dev` 是本仓日常集成目标；通用模板中的日常集成示例以本项目配置为准。此条是项目规则，保留在 Teamsmith 受管标记之外。
+
+- **开发用 `dev`**。日常项目记录在本地 dev 提交；新任务从 dev 建任务分支。执行人员只交付任务分支，不得向 dev 或 main 推送。任务由非实施者独立验收通过、PM 核对证据后，按授权合入 dev，由原验证者复核合并版本。未通过或超范围不自动合并。
+- **每次 dev 前进立即同步**：`git push public dev:dev`，核对本地 dev 与 public/dev 相同。GitHub dev 公开可见，含未发布的中间状态。不再从 main 覆盖 dev。
+- **发布用 `main`**。本地 main 跟踪 public/main，不接日常提交。只在获得正式发布授权、发布检查全部通过后，将已验证的发布提交纳入 main，单独推送 main 和本次标签。同步 dev 不等于授权发布。禁止强推。
 
 ## 界面文案（UI copy）
 
