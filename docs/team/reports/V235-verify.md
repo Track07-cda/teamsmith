@@ -962,3 +962,42 @@ a1ee987cafdc5423b7295c32d72a7e3f6a18edc2aaea4e286ac8f4a700d718f6  remaining.ok
 5. **默认与显式操作。** `listeners.stdout` 仅 listening，`m/tmux/fake-servers` 仅 1867。两次均 0，`tmux.default` 前后与 `tmux.explicit` 前三份同 11f8da83…。`tmux.explicit.stdout:15–17` 和 `remaining.log:137–144` 证实只向 1867 发 TERM（-15），1866 尚活、监听为 1；用原助手的指定占位进程，未对真实终端操作。逐键比原始快照 7 → 5（86c7d002…）：只少 stale-a、stale-b，父目录 inode 446016306、模式 16832 不变，仅 mtime 改变；default、listening 的 inode 446016308、446016311 和所有字段均未变。
 
 本轮未重试或扩大。3.4 由上节列明的旧 §40 实际结果、`a069136c` 的四处补验、3.2 重合证据和此次五项共同支持；没有把旧 §40 的 38/4/0 改写成新版整段通过。
+
+## 11:35 UTC 续项 · 候选组合结论及一次原生验收方案（未执行）
+
+**1.1–3.4 的实现与规定行为已有对应证据，没有需重跑的行为项。候选正式结论仍缺原生 P555 记录与严格规格结果。** 本轮仅整理和准备。独立检出 `/var/tmp/p555-review.cso7oR`，H=`120e5b49032932e56b976b103cb8dbd53c9d046a`，树 `2c20ef0fc3ff687b8b5354bee564eb41b3d74dae`。对 `e4b614c2ea31571921ab440bb7ee46202d64d3ec`，`git diff --check e4b614c2 HEAD` 无输出，26 文件 +3066/−1372，`git diff e4b614c2 HEAD --binary | sha256sum` 为 `c0109afa66feff0983b7ddfd40b29dc7b8385185cdf49e2a2cb1be4cd254e93e`。其中三份作者报告，23 份实际改动；未改 change 清单、规格、发布版本。
+
+| 步骤 | 结论与证据适用范围 |
+|---|---|
+| 1.1 | P545 `74447d25`、P546 `841a3729` 已是基线祖先。V234、首轮合成比对及 `cmd-review.sh:1127–34,1364–69`：仅显式请求套件才读维护预算。普通项目 3.1 在无套件实装下运行；锁实现、重入、等待及拒绝沿已审未变路径，不宣称重测并发。Pi、指纹范围、链接和复制未缩减，实物见 3.1。 |
+| 1.2 | V234、`a069136c`、3.2/3.4：按调用项目先读配置，主树记录决定归属；根目录回收只有一套，测试、文档检查和终端操作留源码，原 §40、路径表与维护入口一致。实包拒绝、源码有选择地操作、活进程保护、无证明拒绝和故意误删都有实证。 |
+| 1.3 | V233 加合成文件核对、`caa0315c`、`6da739d6`、`3c79eb78`：中英文帮助、doctor、安装后的 Skill/协议、生成指引及迁移说明均指同版源码，项目命令不代换。保留两种 perf 入口；实测 --host 参数转交而非性能或镜像运行实测。 |
+| 2.1 | `6f2dca1d` 后首轮四项及二次发现的退出传播问题已修。现有 npm 选择规则排除维护文件，`install.sh` 不强求 smoke 或修改可执行只读来源。`ab57a114` 一次 pack+flip，六份 npm 日志仅正常和两个故障包各一包一装，无 dry-run。修订后每个冻结版各一次正常包及同次安装，未多制对照包。 |
+| 3.1 | H 的 `dea85509`：60/0/0、120 文件、包 1,497,123 字节 SHA256 `1be66d4f882c7d3579c5e6c3e4fd4a59cc7a3baba771dd7c517a0b1e85180769`，清单/实装均 `c0d293e4…`，含空格前缀，包装器、信号和 starter 通过。沿用 9efc6eee 同次包 `c574b626…` 的项目链接/复制、扩展文件和指令注册、三次安装器、六份帮助、三次缺入口报错、doctor 0/8 警告（空 HOME 只降级记忆插件）、普通命令一次 PASS、旧路径原错误 FAIL 且配置和命令未改，见 `11871f1e/caa0315c/6da739d6`。非真实 Pi 会话。 |
+| 3.2 | `65a9ab49` 分源：9efc6eee 无改分隔方式的默认与旧目录按原行只收 teamsmith-default、teamsmith-old；c6b68875 的 doctor、包内终端拒绝、配置返回 37、活线程保护来自 `fcaed472`。H 新清单与实收七快照，只少主树已提交记录证明的 T5.5 和 TMPDIR 覆盖的 teamsmith-override 各两项；登记、外仓、无标记、在用、锁及终端不动。旧自定义组意外输出未即时停的偏差见 `f20e589c`，该组不作通过依据。 |
+| 3.3 | `ab57a114` 原 e3941c18（正常包 d5ff07b1…，113/0/0）：同判据对 V222 原件 4a074402… 点名 179 个多余项，另验缺包装器、清理脚本、worker/config 及源同步缺角色。真实坏包 fe4a6671… 全局四冲突、fbb17744… 缺包内四入口均有指定归因。后续未动清单函数、包选择、shim、全局声明或两种构造，120 项路径始终相同；不是 H 新制坏包。 |
+| 3.4 | `96b34031` 原源码选段 40 仅一次，38/4/0；`a069136c` 定点补四处，3.2 覆盖重合项，`3c79eb78` 的 H 补无机制、仅 cwd 占用、异仓台账正反、显式终端、perf 唯一回执 23 和六项不变。保留首次失败，不说整段重跑通过。 |
+
+**修订为何不要求再安装或重跑普通入口。** `git diff --name-status e3941c18 HEAD` 仅 P551 报告、维护助手、清理脚本和 common。先修文档误判、已退出单线程判断与进程字段分隔；`11871f1e` 实包只变清理脚本。再到 c6b68875 的 `985cb803`（包 ab194bbb…）只变 common。最后 H 只改清单合计「无占用」，实际统计和删除规则不变。每一跳实包与实装 120 项逐一核过，不能把旧版包摘要当新版。
+
+- `scripts/team:82–111` 普通 version/help 在配置前返回；安装器的权限与复制、package.json、扩展和选择规则不经这次加载逻辑。init、doctor、实际命令和 review 经过它；`common.sh:1005–1024` 只在找到配置时保存设置状态及原 IFS，加载后先接原返回码，再恢复原值或 unset，之后环境覆盖顺序不变。生成配置和旧普通项目不改 IFS，原命令与故障路径未变；H 内 starter 与 perf 初始化另有成功执行。将要做的候选原生 review 也会经新版加载器，但不能冒充再从 npm 前缀运行旧项目。
+- 配置主动改分隔方式的路径**不沿用**旧正常退出，按上表以配置修订后的预览、容量、拒绝和 H 实收取代。不是给所有入口新增配置失败拒绝，也不保证主动用特殊 IFS 直接 source 库的调用者恢复成默认值。产品命令失败即停还有静态传播依据，不把未注入的每种安装失败说成实测。
+
+### 待审：一次原生 review 承载唯一缺项
+
+仅在 `/var/tmp/v235-review.1xjkA8` 准备，未运行该驱动、容器、工具校验、任何候选命令、样本或清理。以下是**待授权命令**，只准原工作树一次 `team_bg_run`，唤醒后收取，不另跑 identity、规格命令、既有测试或 npm。
+
+```text
+bash /var/tmp/v235-review.1xjkA8/run.sh review 405129fd5c4a5d686c4f70b586e7e14ccb0e90d54da072be03c7740822a01302
+b2e180e19aa39e6fb20dcd0ab116797278547cbc83d8e65af31760e95d812329  run.sh
+d445dabea31ad1f35bce505f52b5fd42706de3235e58fa8de5e386e7a7898512  inside.py
+34151af6dafb4d30196a865ec1c9a2bb79e5d15e1a002ed770d08719cc7115c3  review.py
+3a0aaad111a5636bc2e422a2c159ea7d262315c955be38bb16ed52fad6d78a07  observe.py
+438206b66a5edb3f210cf75a0634224fb0df6a5fd9a1bc20754346ad8f86c01c  source.sha256
+15c23246ecccf8364a6c2fd13c0d38c9a87e6ba61e4fb4c937eea6f96408ab1e  revision.diff
+```
+
+1. 相对 `v235-remaining.8foVut` 复用同批启动与隔离，去掉 V222 输入和行为脚本，保留 19 项摘要、固定镜像 fb553021…、identity.ok ab701bc4… 与实际设备/目录确认。只读源为宿主 `/var/tmp/p555-label.OgdGbK/source` → `/work:ro`，与 PM 独立检出同 H 和树，前后核干净（含忽略项）。宿主同根新建独占的 `evidence/review` → `/e`、`legacy/review` → 容器 /tmp、`default/review` → 容器 /var/tmp。网络仅 lo，私有 PID/用户、空环境重建、独立 HOME/TMPDIR/XDG，`OPENSPEC_TELEMETRY=0 DO_NOT_TRACK=1 CI=true` 入场和实际命令前均检查；无代理、真实项目、外部锁或其他阶段可写挂载。
+2. 参照 V231，只需要一个私有发起仓 A（/e/a，复制独立浅仓，无远端/借用对象），在其 `.worktrees/verify` 用 **/work 的候选脚本** 直接 `bash /work/skills/teamsmith/scripts/team review P555 --dir /work --branch "$H"`。被验目录直接用只读源，无须再建第三份。A 配置本地 dev，`TEAM_GATES='python3 -I -B /e/observe.py && openspec validate --all --strict'`。前半只观察私有锁、目录、环境和版本：必须在 /work，A 的 `.git/.teamsmith-review.lock.holder` 指向祖先 PID/启动时间，fd 6 同文件且 FLOCK WRITE，无套件锁变量；后半是唯一规格命令，由原生工具收取退出与原始输出。浅仓不含真实 dev 基线，原生差异栏不证明范围，使用本节独立完整差异。
+3. 期望外层 0、实际运行、PASS、执行者 verify、完整分支 H 与对应 HEAD、干净、作者摘录、无跳过或锁异常；收取后人工核严格校验逐项结果及汇总，必须包含此次 change、init-skill、verification，不能只看外层状态。原件以宿主 `evidence/review` 为根：`a/docs/team/reviews/P555.md` 和 `P555-verify.log` 由工具生成，`m/meta/{candidate.cli,candidate.rc,project.observed}`、`review.{log,image,receipt,ok}` 留原命令、锁证据、输出和摘要。失败即停，保留已生成文件，不覆盖中央记录、不重试。
+4. **合入后仍由本人**核实际 dev 合入 SHA、父版到落地版的差异对上表 26 文件及并行变动，特别查 smoke 两处、common、维护助手/入口、安装和帮助；核规格、原生工具、打包输入、120 项内容/模式、实包与实装摘要和各项复用前提。仅记录变化也须将独立原生验收绑定实际合入版、核必要运行路径；若产品、规格或打包输入发生未覆盖差异，停报具体影响，另订必要补验，不以候选 PASS 代替。不勾清单、不代 PM 接受或合入。
