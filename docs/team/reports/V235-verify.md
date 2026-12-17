@@ -261,3 +261,54 @@ c0d293e46c5b08a07bfe1c516e981f3d592c9ca319850421dcb119218da6106c  normal package
 - `pack.log:204–209`：第一坏包 `package.json` 多注册 `pkill killall pgrep pidof`，其安装 `bin/` 真实多出四个链接；第二坏包仍只注册 team，包与安装中实际缺少这四个 `scripts/shim/` 文件。两份私有副本相对正常包均不带顶层 LICENSE、README.md（`install-shape.sh:945–946` 的复制范围），除前述变化外无其他内容差异。两次检查分别明确报全局冲突、包内缺失，不是因版本、帮助或文档失败。
 
 **下一步仅复用 T 下原样包与 `normal prefix with spaces`。** 原 `pack` 现场和带容器绝对路径的链接均保留，后续挂载须维持原容器路径或核实实际指向。未重试、未增加安装、未执行 §39、§40、独立清理、普通 review、其它专项或共享锁；其余 3.1、3.2、3.4 等待 PM 分派。
+
+## 09:58 UTC 续项 · §40 实际执行，FAIL
+
+**BLOCKED: §40 通过 38、失败 4、跳过 0。** 第一处是文档检查把旧版锁文件的正确路径当成了临时目录默认值；另三处来自 P122：正常回收返回 3、两处合格目录未按要求全部删掉、关闭归属判断的对照也返回 3。PM 已交 P551 分析。另存的反例日志证明反例因占用查询失败而停止，也证明正常回收后两个合格目录都还在，但不能证明正常回收返回 3 的原因。上批实包结论不变，未重打、重装或动其现场。
+
+运行前核 `identity.ok`、`pack.ok` 全摘要及各自 6+3 项、原始输入、绑定、两处候选版本/树/19 个文件/干净状态和未使用的四个阶段位置。原工作树 `team_bg_run` → 唤醒 → `team_bg_wait V235-section40`，一次 54.8 秒。原驱动只在身份检查通过后，以 `TEAM_META=1`、私有锁变量和空输入执行 `bash skills/teamsmith/scripts/team smoke --select 40 </dev/null`。`smoke.sh:1148–1154` 的 `bad` 计数不退出，**同一条命令**继续完成了段内其余项；外层收到 1 即停，不重试、不改环境、不补跑、不另清理。
+
+原件 `S=/var/tmp/p555-private.rAdvQk/isolated.00Zb7z/evidence/section40`，`section40.log` 共 229 行、16,545 字节，无 `section40.ok`。摘录去掉颜色：
+
+```text
+bash /var/tmp/v235-isolated.qmA2VU/run.sh section40 81f4fba4a98b8a93445c17a28ba745492498b8c021665d1625cefaea5cc2c71b
+171 ✗ 40 docs：真树的文档面不一致（rc=1）：✗ references/config.md:370：残留 token [${TMPDIR:-/tmp}] —— 旧基准写法（默认根不再是它）
+194 ✗ 40 P122 sweep 退出 3（期望 0）
+195 ✗ 40 P122 合格根没被回收（拒绝阻塞了其余候选）
+198 ✗ 40 P122 红侧：退出或目录结果不符（rc=3）
+212 #5 40 · 临时根纪律（P53：TMPDIR / owned 家族 / 泄漏断言 / lint） · 参考 用时 40s · ✓38 ✗4 SKIP0 · ticks 42
+220 账本自查： 5 段收口 · 增量 ✓59 ✗4 SKIP5 ｜ 结果行 ✓59 ✗4 —— 一致
+228 exit 1 ['bash', 'skills/teamsmith/scripts/team', 'smoke', '--select', '40']
+229 end=2026-12-17T09:59:58Z rc=1
+93f5c51ab20e4f88ff944fc8bac1e86a68d5c5918f36bb4583a4655d53b363a0  section40.log
+08f0b30630fe150221bf4292ce51f6863440311f643b1c1811a9d4896f5b2b4f  section40.image
+9681a69fc32bdb756a8cc536d75ce28f6e08277202daa98803b6aa3c4affec7a  section40.receipt
+eac2b68980d80ea77fa9dee50ccca3cdf28bf2b5538fbffe24e164028dc8786b  .pi/team/state/bg/V235-section40.log
+```
+
+### 首错和另外三处的判定边界
+
+1. `smoke.sh:22869,22898–22903` 首个失败命令为 `bash /work/skills/teamsmith/tests/tmp-hygiene-checks.sh --root /work --docs-check`。`git log -1 -L370,370:skills/teamsmith/references/config.md` 指向既有 `74447d25`（P545）。该行说的是 `${TMPDIR:-/tmp}/teamsmith-smoke.lock`，与 `scripts/lib/gate-lock.sh:74–75` 一致。`tmp-hygiene-checks.sh:208–220,245–252` 对 config.md 用固定字串逐行查，未区分完整锁路径。建议只在维护检查中排除此**完整锁路径**适用的字串，仍抓同一行或别处的错误默认根，不动锁值、配置说明或已打包文件。第 172–173 行两项故意改坏文档均被识别，不能抵消真树失败。
+2. `smoke.sh:23083–23104,23149–23171` 以 `TMPDIR=$TMP/p122-fixture TMUX=$P122_TMDS/private,0 bash /work/skills/teamsmith/tests/tmp-hygiene.sh --root $TMP/p122-repo --sweep --age 0` 取 `P122_OUT`，只断言 H1、H2 同时消失。单看第 195 行仅证明至少一个还在；196–197 证明外仓 M8.2、不明 U6.6、缺记录 T5.5 未动且逐条给出理由。`:23174–23189` 随后只加 V6.6、R5.5 及记录，没有重建 H1/H2。PM 在结束前另存的 `p122-flip.log` 与本次 TMP、工具版本相符，列出 H1/H2 各 4 KB、2 个文件，且两者的路径、run 与调用项目都匹配，故正常回收后两者都还在。此处不是 `ledgerrepo`。
+3. **反例失败原因已缩小，正常组未定。** `p122-flip.log` 显示采用 proc，关闭 Git 归属判断后 M8.2、R5.5 的记录均为 ok，却与 H1/H2 一同报“占用查询失败：无法证明就不删”；T5.5、U6.6、V6.6 缺记录。末行“占用证明不完整：整次停止，任何目录、socket 或进程都不处理。”对应 `tmp-hygiene.sh:313–328,1120–1128,1183–1185`，反例未形成预期删除。`section40.log:16` 仅证明当前进程自身可读、无 `lsof`；`:218–270` 任一进程的 cwd、exe、fd 读取不完整都可能影响整次扫描，没有记录具体失败 PID 或读取项。正常组输出只进变量，`:1233–1240` 无可处理对象且有拒绝也可返回 3；不能把反例原因移给正常组。建议在对应失败时留正常组原始输出和目录状态，查明进程是否仍存活及何项不可读，不取消占用保护或放宽退出断言。
+
+另存原件 `.pi/team/state/evidence/P555/e3941c18/section40/observed/`：`p314-docs.log` 在 4 个文件 12 项规则中只报 config.md:370，`tmp-lint.log` 记录 30 处检查通过。只读核得 SHA256：
+
+```text
+477a6dc72994763969124e1accda9fedeec1bcbb78fcd264dc03f01974164349  p122-flip.log
+224071a33eb207d6a16835d3ec473b953fe8331cc6ee4ffb891ac3c276cf78a7  p314-docs.log
+fcaebd66956921d668477d83245141000a0c1ce592fd95089b9d6a6077a5e775  tmp-lint.log
+```
+
+### 隔离、覆盖与未执行范围
+
+- `S/section40.log:5–16,117–128,150–153` 四个实际编号依次 `32:445791916`、`32:445842467`、`32:445842468`、`32:445842469` 与 source 只读及 S、`legacy/section40`、`default/section40` 三处私有可写来源一致，后两处初始为空。父进程 `no_lock=1`，指定 `/e/s/locks/suite.lock`；`TMP=/e/s/t/teamsmith-smoke-work-0c9a453f.TWbUsD`，实际 tmux 为 `/e/s/t/.t-1000.HhKLZf/tmux-1000/default`，`/e/s/u/tmux-1000/default` 无本轮会话。子 §15 按 `smoke.sh:23220–23236,23258,23290–23291` 取消父免锁设置，在 `$TMP/{p223-keep/{keep-base,nokeep-base},p314-nosrc-base}` 下分别指定 `probe.lock` 和对应 `.probe.lock.machine`；日志 201–209 证实前两次走了持锁重入、保留与不保留结果相反，第三次检出缺来源。完整子锁路径据代码与实际 TMP 推得，不声称另有子日志留存。
+- 第 169–189 行：30 个位置的 lint、写死路径对照、doctor 三种来源与不写入检查通过。190–200 行：外仓和归属不明识别、无监听套接字计数与未传开关时仍存在通过；`:23204–23205` 未核该次 sweep 退出码，不能据此声称成功清理。第 211 行只证明台账内无遗留；只读 `find` 仍见 `S/s/t/.p-1000.DcZe8H/stale-a` 私有套接字，来自 `:23084,23193–23205` 的短目录，不在已收走的 `$TMP` 下，留原件不处置。
+- 只选 40，自动前置 0、0b、0c、0d。第 137–142 行 0b 五项找不到 Pi 解析模块而跳过，不算加载通过。未选 136 项（第 226 行）：`0e 0f 0g 0h 0i 1 1b 1c 2 3 4 4b 4c 5 3b 6 6b 6c 6d 6e 6f 6g 6h 6i 6j 6k 7 7b 8 9 10 10b 10c 11 11b 11b2 11b3 11b4 11c 11d 11e 11e2 11f 11g 11h 11i 11j 14b 15b 15c 12 13 13b 13c 12b 12b-h0 12b-h0b 12b-h0c 12b-pi 12b-pi2 12b-pi3 14 14c 54 14d 17 18 18b 18c 19 20 21 22 23 24 25 26 27 28 29 30 31 31c 32 33 12e 12f 12g 12h 12i 12j 12k 34 34b 34c 34d 35 36 37 38 38m 39 41 42 43 44 45 46 47 48 49 50 51 51m 51b 51c 52 53 57 58 15 55 56 59 60 61 61b 62 63 64 65 66 68 69 67`。未另跑自检、review、其它清理或任何后续项。
+
+### 后续最小安排，仅供审定
+
+1. **先定位失败再确认可复用范围。** 仅维护检查变更时，核新固定版本对 `d5ff07b1…` 包内 120 文件、声明与选择规则、实际安装及两份清单的影响；若发布内容或运行前提改变，标明失效项交 PM 处理，禁止默用旧包证明新行为。只补文档正反例及 P122 失败场景，留原始退出、逐目录结果和拒绝原因，不重复整套。每步先核身份与隔离，首个必要失败即停。
+2. **3.1。** 后续独占新证据、HOME、缓存、两个临时根和套接字，匹配源只读；把原 `E/p` 单独只读挂在 `/e/p`（新证据另挂，不能把旧 E 整体设为可写）。核 `T/normal prefix with spaces` 真身、`starter/{linked,copied}` 的绝对链接和文件，再在新证据目录用这一个安装补 `/team`、doctor、双语帮助与 smoke/test/perf 缺维护文件时的实际结果、日常说明/生成指引及迁移路径。安装器对包、源各核必要执行位与链接/复制，仅向新目标写。按 §10 私有项目独立检出跑原命令一次，保留 cwd、退出、SHA 与记录，不传 `TEAM_SMOKE_LOCK`；另核遗留直调报原错且配置和命令字节不变。无需另跑 §39 或安装。
+3. **3.2。** 同一只读安装，按 §6b 的容量不足样本在两个私有项目取实际打印命令。关联工作树使用自定义临时目录和记录目录，仅主检出提交合格记录；另一个无覆盖，核项目默认与旧目录；同场再核显式覆盖。逐字取清单、预览、回收三行并原样执行，比较 doctor 来源、记录、前后清单；先证实普通包拒绝整机选项且无改动，再核仅合格空闲目录删除，已占用、无标记、同 ID 外仓、已登记和锁均保留。
+4. **3.4 缺项。** §40 未覆盖无占用证据、明确已占用对象、本仓登记与锁、显式 tmux 维护动作、`ledgerrepo`。先复用 3.2 重合证据，仅在私有来源补缺；无占用机制按 `tmp-hygiene-checks.sh:597–610` 的空进程视图与无 lsof 条件，须有真实原因、退出 3 且全保留；显式动作只对私有非默认陈旧对象，核默认与监听对象不动。`ledgerrepo` 沿用首轮标准。`help-surface.sh claims` 仅比对转交与六项指纹，有同前提原证据则复用，不测性能。以上均未执行。
