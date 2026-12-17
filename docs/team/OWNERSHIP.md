@@ -54,7 +54,7 @@
 | `docs/team/reports/P556-dev2.md` | agent:dev2（仅 P556） | 只读调查，锁定 b0f91a54 待 V236 复核 |
 | `docs/team/reports/V236-verify.md` | agent:verify（仅 V236） | 独立审查 P556，禁读会话或用户数据，禁执行产品 |
 | `docs/team/reports/{P551-dev2,P553-dev3,P555-dev3,V233-verify,V235-verify}.md` | PM（验收完成） | 2ee57ce6、b175ac20，原临时写权收回 |
-| `openspec/changes/separate-maintenance-tests/` 的清单与原件移动、对应 archive 目录、`openspec/specs/{init-skill,verification}/spec.md`、`docs/team/reports/A29-dev-bob.md` | agent:dev-bob（仅 A29） | D302 仅同步已审条文，覆盖上方只读约定，产品只读 |
+| `openspec/changes/archive/2026-12-17-separate-maintenance-tests/**`、`docs/team/reports/A29-dev-bob.md` | PM（A29 已接受） | e9381439 已定稿，临时写权收回 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
 | `skills/teamsmith/tests/checkout-shape-probe.sh` 仅 ⑨ 现有三侧样本、`docs/team/reports/P536-dev-bob.md` | agent:dev-bob（仅 P536） | 0.5.0 测试同目录归属前提，不改 lint 或产品 |
