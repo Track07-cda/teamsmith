@@ -52,7 +52,7 @@
 | P554 勘误和 `docs/team/reports/P554-dev.md` | PM（P554 已接受） | ffd12290，仅 P122 既有处理范围 |
 | `docs/team/reports/V234-dev-bob.md` | PM（V234 已接受） | bcc8c8e3，限静态复审 |
 | `docs/team/reports/P556-dev2.md` | PM（P556 已接受） | 调查结论 b0f91a54，取证方法以 V236 为准 |
-| `docs/team/reports/V236-verify.md` | agent:verify（仅 V236） | 仅 12:14 个人临时验证准备和本人报告，不读真实会话或用户数据，不启动测试 |
+| `docs/team/reports/V236-verify.md` | agent:verify（仅 V236） | 仅 12:21 个人私有两组对照一次和本人报告，不读真实会话或用户数据，不重试 |
 | `docs/team/reports/{P551-dev2,P553-dev3,P555-dev3,V233-verify,V235-verify}.md` | PM（验收完成） | 2ee57ce6、b175ac20，原临时写权收回 |
 | `openspec/changes/archive/2026-12-17-separate-maintenance-tests/**`、`docs/team/reports/A29-dev-bob.md` | PM（A29 已接受） | e9381439 已定稿，临时写权收回 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
