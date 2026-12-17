@@ -797,3 +797,20 @@ e2c2c78a3520f6c08c338565d2522cc5a1af18c25b7b70f2a99d9eae5b2b766e  usage.py
 - `config/override` 的 `status` 与 `preview` 均 0、stderr 空；两份 `status.stdout:5` 均为 `bytes: 可用 22.2 GB / 总 930.2 GB · inode: 可用 0 / 总 0`，与 `preview.log:11–16` 的 Btrfs 23811088384 字节、可用 inode 0 及原件所在设备 `df -i .` 总/可用 0/0 相符，不是 `df 失败`。所有原件无 `invalid variable name`。`config.preview.stdout:8–21` 仅计划 `shared scratch/review-T5.5`，主树 `work/records/reviews/T5.5.md` 已提交；占用、已登记 W1.1、外仓 M8.2 和未标记目录分别保留。`override.preview.stdout:8–11` 仅计划 `override/teamsmith-override`，路径、run、项目均匹配；两份末行均明确未删。
 - `machine`、`bad-config` 均 3、stdout 空，前者 stderr 仅同版本源码提示两行，后者仅 `tmp-hygiene: 配置执行失败（rc=37）：/n/r/custom/nonzero.sh`。`preview.log` 中异名 PID 2138、启动值 29098808、S、单线程、fd 3 指向 `teamsmith-busy/held`，清单报存活、预览 `2138(fd)`；`:155–158` 同 PID 主线程 Z、2 线程，4161 仍 S 且持有同一文件。`threads.preview` 返回 3、stderr 空，stdout:14–21 同时拒绝 T5.5 和 busy，无回收项。
 - `cd "$E/r/meta" && sha256sum *.json` 九份均 `a5f4f52eac6f36fad6e4c61d45e1acc5bfcab0184c39a2e35bd915f89f1c0993`。初始、七次命令后及线程切换时共 34 项一致，包括两仓 HEAD、登记 4+2、所有目标及保护目录、台账、锁与注册、两 socket、server 2136 启动值 29098808、窗格 PID 2137。配置和记录每步对 HEAD 无差异。未实派、实收、重装或执行其它专项。
+
+## 11:15 UTC 续项 · 清单文字复审及独立环境检查
+
+**单行修正静态通过，独立环境首次核对通过。** 新文字只说明有没有进程使用目录，不再把登记中的 W1.1 说成可以删除。未运行新版产品，3.2 仍待新安装下的清单和实际回收。
+
+- `/var/tmp/p555-review.cso7oR` 干净，HEAD `120e5b49032932e56b976b103cb8dbd53c9d046a`，树 `2c20ef0fc3ff687b8b5354bee564eb41b3d74dae`。`git diff --check c6b68875 HEAD` 无输出。`git diff c6b68875 HEAD | git patch-id --stable` 与 `git diff e617830f ecb064fe | git patch-id --stable` 均 `418da94a6ed98d0c54f1bb0d00db1bccbf4c3d30`，两文件对 ecb064fe 字节相同：61502efd 仅改 `skills/teamsmith/tests/tmp-hygiene.sh:1019`，ecb064fe 仅作者报告。`:931–943` 按无占用、不可证明、占用分别计入前数、不计和后数；`:1127–1134` 预览另排除已登记项。`rg` 核 skills 及 openspec，未见解析旧合计的依赖；`tmp-hygiene-checks.sh:1063,1102` 解析的是进程数，不是目录数。
+- `/var/tmp/v235-label.xeHxmY/revision.diff` SHA256 `fd976a0fb1740e358cb9973f8ff687e21515b658447b8e6d7da5fe65bfe68b55`，对 10:58 仅三处路径、提交、树、19 项中该脚本摘要及对应绑定，`inside.py` 原字节。一次 `team_bg_run` / `team_bg_wait V235-label-identity`，9.6 秒：
+
+```text
+bash /var/tmp/v235-label.xeHxmY/run.sh identity aaac748c02dd9ac5b1100de96d5627e4ddb4347218cd3b35b4e33966aba3e27c
+identity=ok
+end=2026-12-17T11:16:13Z rc=0
+ab701bc411bfd409b6aa62fe63f555136a5c01be29687b8037e1090f2209a2cb  identity.ok
+```
+
+- `/run/host/var/tmp/p555-label.OgdGbK/evidence/identity` 内 `sha256sum -c identity.ok && sha256sum -c binding` 九项 OK。`identity.image` 对 `identity.log:1–23`：同镜像 fb553021…，仅 lo；设备 32，`/work` 只读 445984955，`/e`、`/tmp`、`/var/tmp` 各 445991227、445991228、445991229，均与来源相符，两临时目录起始空。独立单提交，无远端及外部对象；两检出及容器内 19 项全符，原 297 行副本 4a074402…，58 项工具可执行，`i/{locks,t,u}` 仍空。未重试、打包、安装、建样本、取锁或清理。
+- **建议后续合并取证，不重复专场。** 包含脚本已变，旧安装不能证明新文字。另审一次正常包和同次安装，对 `985cb803` 逐项核 120 个文件及权限，预期唯该脚本 `86fe8e40…` → `39986e23f80ead188c45719507ad27dc2267e6da2fc11d2bdf68451d02ea720b`。符合才复用原 3.1 其它项目、3.3、3.2 默认/旧目录、上节三种拒绝及未改的专项证据。后续获准的两项自定义回收，沿用同款配置与保护样本，在各自删除前用对应打印原行查清单：config 必须「3 个根（无占用 2 · 占用 1）」而预览只回收 T5.5、登记 W1.1 仍保留；override 必须「1 个根（无占用 1 · 占用 0）」且只计划 teamsmith-override。分读两路输出、容量和快照，核清单新标签及预览唯一目标后才按批准范围分别实收，逐次核只消失该目录及内容。此为建议，本轮未准备或执行。
