@@ -1349,7 +1349,7 @@ The correctness gate SHALL distinguish a product-only checkout, which deliberate
 
 Only a check whose named prerequisite is one of those deliberately absent internal surfaces SHALL skip on a product-only checkout. Each such attribution MUST print `SKIP（条件不满足）`, the affected check and missing prerequisite, be counted as a skip rather than a pass, and reach the gate's output and per-section/run accounting. Missing product files, unavailable required tools, a failed executed assertion, and corruption of a present internal surface MUST retain their existing failure/degradation rules; the checkout classification MUST NOT swallow them. An executed check's verdict MUST rest on evidence the subject itself carries: when the call's command word is the wrapped command itself (`tmux`), an isolation wrapper defined in one file MUST NOT certify a mutation call made by another file, while a dedicated wrapper name defined alongside the caller MAY keep its directory-level meaning; a check MUST NOT be reported as satisfied on evidence the subject does not have. A run with prerequisite skips and no failures SHALL exit 0, without claiming the skipped checks passed; a real failure alongside skips MUST still exit non-zero.
 
-The same correctness command SHALL run on both shapes, with no second public suite. The product's static checks, skill loading, published-spec validation, container-build checks and every ledger-independent fixture MUST remain eligible exactly as before (including the existing FAST/full and tool-premise rules). A fixture that provisions its own ledger MUST still run in the product-only checkout. For an internal checkout, except for the three route-page control replacements, the reply-observer duplicate-execution retirement, the routing-argv repeat replacements, the routing-parameter replacements, the selected-settings display replacements and the perf help claim replacement specified below, every pre-existing assertion MUST still execute with its original verdict and at least its pre-change per-section pass count under identical run settings; replacing an existing assertion with a new one MUST NOT satisfy that coverage comparison. CI's correctness step MUST retain its blocking failure semantics, and it SHALL run the product floor the way `verification#CI runs the two gates separately and performance does not block` states: a failing applicable product assertion in that step fails the job, and the selection it makes is disclosed in the output tail rather than presented as the full gate.
+The same correctness command SHALL run on both shapes, with no second public suite. The product's static checks, skill loading, published-spec validation, container-build checks and every ledger-independent fixture MUST remain eligible exactly as before (including the existing FAST/full and tool-premise rules). A fixture that provisions its own ledger MUST still run in the product-only checkout. For an internal checkout, except for the three route-page control replacements, the reply-observer duplicate-execution retirement, the routing-argv repeat replacements, the routing-parameter replacements, the selected-settings display replacements, the perf help claim replacement and the late-record recipe replacements specified below, every pre-existing assertion MUST still execute with its original verdict and at least its pre-change per-section pass count under identical run settings; replacing an existing assertion with a new one MUST NOT satisfy that coverage comparison. CI's correctness step MUST retain its blocking failure semantics, and it SHALL run the product floor the way `verification#CI runs the two gates separately and performance does not block` states: a failing applicable product assertion in that step fails the job, and the selection it makes is disclosed in the output tail rather than presented as the full gate.
 
 The route-page replacement exception is the three complete nested walks in the route-page controls for a column-zero
 command line, an undeclared command-page usage and an unread group level, as specified by
@@ -1485,6 +1485,14 @@ One non-author verification SHALL record the normal sample and two faults below 
 or another run of the real measurement. The replaced attempt is source-attributed; no historical per-call
 duration, fixed time saving or whole-suite result SHALL be inferred from the focused samples.
 
+The late-record recipe exception SHALL cover only the post-merge checkout-line expectation in §48
+and the printed chain, execution of that chain and simulated checkout-only printer checks in §50.
+Their replacements SHALL observe actual guidance, including paths and deletion marks, the absence
+of write recipes and preservation of existing work. Evidence for committed versus merely staged
+records, unrelated staged work, the comparison basis and separate conflict reporting MUST remain;
+fixture-prepared states are not execution of a suggested command. No other assertion, negative control
+or prerequisite may be dropped. Report actual replacement results separately from the retired inventory.
+
 #### Scenario: The release export skips only unavailable internal checks
 
 - **GIVEN** a clean product-only tree exported from committed HEAD by `bash docs/team/tools/publish-public.sh`, with the gate's required tools available
@@ -1517,12 +1525,13 @@ duration, fixed time saving or whole-suite result SHALL be inferred from the foc
 
 - **GIVEN** pre-change and post-change independent internal checkouts with identical tools and FAST settings
 - **WHEN** `TEAM_SMOKE_FAST=1 bash skills/teamsmith/tests/smoke.sh </dev/null` runs in each
-- **THEN** every pre-existing assertion outside the three named route-page replacements, the identified reply-observer retired executions, the named routing-argv retired executions, the routing-parameter retired executions, the explicit selected-settings display inventory and the single perf help claim replacement is present in the post-change executed assertion inventory with its original verdict, each unaffected section's pass count is at least its baseline, and no new checkout-prerequisite skip appears
+- **THEN** every pre-existing assertion outside the three named route-page replacements, the identified reply-observer retired executions, the named routing-argv retired executions, the routing-parameter retired executions, the explicit selected-settings display inventory, the single perf help claim replacement and the late-record recipe replacements is present in the post-change executed assertion inventory with its original verdict, each unaffected section's pass count is at least its baseline, and no new checkout-prerequisite skip appears
 - **AND** this FAST run does not produce the route-page replacement evidence; that separate source-attributed baseline, retained non-FAST record/manual undeclared-usage receipt and explicit non-FAST `routes.sh pages` inventory are judged by the named scenario below, without relaxing any retained assertion or count obligation
 - **AND** reply-observer replacement evidence comes from its focused absence sample and normal §62 run, with only the named duplicate executions retired and with parent/child counts kept separate
 - **AND** evidence for the preceding routing-argv replacement batch comes from its short actual-shell samples and its already accepted final complete 61b integration run, with only that batch's named repeats retired; its first CORE's normal real callers remain exercised and no first-order speedup is inferred. A later routing-parameter batch supplies its newly affected evidence under the scenarios below and cites that accepted record for unchanged coverage, not a new complete 61b run
 - **AND** the selected-settings batch excludes only its named obsolete display inventory, retains the required behavior through its mapped focused UI/flip evidence and unchanged-coverage sources, and does not pad replacement passes or require another FAST/full run as payment for that narrow exception
 - **AND** the perf help claim exception excludes just the old bounded `perf` assertion from comparison; its replacement is judged by the three focused samples below, with neither another complete run nor a fabricated old pass
+- **AND** for the late-record exception, only the named recipe observations leave the comparison; the affected sections supply focused evidence, not an assumed prior count or a claim of a new complete run
 - **AND** a scratch mutation that replaces any retained internal assertion with a prerequisite skip still fails the inventory/count comparison, even if new assertions keep the aggregate pass total unchanged
 
 #### Scenario: Partial internal trees and broken installs remain red
@@ -1578,7 +1587,7 @@ duration, fixed time saving or whole-suite result SHALL be inferred from the foc
   CLI claim, counts FAST/smoke output as the sample evidence, or labels a retired nested walk as an executed pass
 - **WHEN** that evidence is compared with the named replacement scope and executed assertion inventory
 - **THEN** it fails the coverage comparison even if the reported total equals or exceeds the baseline;
-  only the three specified route-page complete-walk replacements, the separately named reply-observer retirement, the routing-argv retirement, the routing-parameter retirement, the selected-settings display replacement inventory and the single perf help claim replacement specified above are allowed
+  only the three specified route-page complete-walk replacements, the separately named reply-observer retirement, the routing-argv retirement, the routing-parameter retirement, the selected-settings display replacement inventory, the single perf help claim replacement and only the §48 and §50 checks named in the late-record recipe exception above are allowed
 
 #### Scenario: Routing argv replacements detect the original resplitting errors
 
@@ -2526,7 +2535,7 @@ Nonempty `P444_KEEP` SHALL preserve and report the fault run's records in its wo
 
 ### Requirement: Review guidance separates evidence from merge authority and completion
 
-Generated review checklists and follow-up instructions SHALL distinguish the result for the reviewed revision from PM acceptance, applicable merge and remote permissions, and completion. They SHALL apply the daily development-merge rule without inferring permission from PASS or inviting PM product edits. This guidance MUST NOT change verdicts, execution, delivery requirements or prior records.
+Generated review checklists and follow-up instructions SHALL distinguish the result for the reviewed revision from PM acceptance, applicable merge and remote permissions, and completion. They SHALL apply the daily development-merge rule without inferring permission from PASS or inviting PM product edits. This guidance MUST NOT change verdicts, execution, delivery requirements or prior records. Post-merge guidance SHALL list records classified as `late` by the existing comparison without changing classifications or exit codes. No post-merge output SHALL suggest record write commands.
 
 #### Scenario: A passing run still needs a decision about this candidate
 
@@ -2547,6 +2556,36 @@ Generated review checklists and follow-up instructions SHALL distinguish the res
 - **WHEN** an authorized merge has occurred or a late product change is found by `team review --post-merge`
 - **THEN** the original verifier checks the actual merged revision; neither inspection nor candidate PASS substitutes for that verification, and any new candidate needs fresh independent review and applicable authority before another merge
 - **AND** PM acceptance of passing merged-revision evidence remains necessary before done, close as done or archive; outstanding required delivery, including any required but unauthorized push, remains pending, and archive confirmation is still separate
+
+#### Scenario: A one-sided report still needs review
+
+- **GIVEN** only a task-side addition or edit classified as `late` since the identified squash, with task content different from the fork and never present at that path in target history, with or without unrelated paths requiring a content check after conflict resolution
+- **WHEN** `team review <ID> --post-merge` runs
+- **THEN** it exits 0, names the late records, keeps unrelated resolutions separate without reporting them as late code or overlap on the records, and offers no record write command, not even for a subset
+- **AND** it directs an authorized person to check each difference against the landed version, current target, task version and local work, include only approved record changes, check the actual commit and re-inspect; zero does not prove incorporation, approval or completion
+- **AND** a new merged revision still requires the original verifier's check, PM acceptance and required delivery before completion
+- **AND** usage and follow-up documentation describe inspection and reconciliation by authorized people, not a shortcut to take files
+
+#### Scenario: Target history is not overwrite permission
+
+- **GIVEN** a path unchanged from fork to squash, then independently edited on both sides, removed on the target and edited on the task, or newly created with different contents on each side; the task version differs from the fork and has never appeared at that path in target history
+- **WHEN** the existing comparison classifies the path as `late` and the inspection reports only late records
+- **THEN** it exits 0 and lists the affected paths and any existing overlap diagnostics, with no instruction to overwrite, resurrect, stage or commit whole files, even without a warning
+- **AND** for a single task-only record addition classified as `late` with no identifiable squash, a common ancestor and a path absent at the fork and untouched throughout target history, it identifies the fallback to the current target, lists the record and exits 0 without a write recipe or treating the comparison as proof of a merge
+
+#### Scenario: Deletion is visible, not an instruction
+
+- **GIVEN** the task deletes a record present at the fork and unchanged at the squash, alone or alongside a new report absent at the fork and throughout target history, and the target still has the record, possibly with later edits; the existing comparison classifies the deletion and any such report as `late`
+- **WHEN** the inspection finds no late non-record or indeterminate changes
+- **THEN** it exits 0, marks the deleted path, lists any report and prints neither a partial command nor a removal, replacement or commit recipe for any of the batch
+
+#### Scenario: Inspection preserves local work and existing decisions
+
+- **GIVEN** staged and unstaged edits to a listed record or an untracked file at a listed addition, plus unrelated staged product work
+- **WHEN** post-merge inspection runs
+- **THEN** both revisions, indexes, working files and existing review records remain unchanged; no gates run and the record list neither certifies a clean target nor advises a write command
+- **AND** with only late records the result remains 0; late code, other late non-record files or indeterminate differences still yield 1 with their diagnostics and any late records listed, never a records-only shortcut
+- **AND** failure to resolve the task branch still yields 2, not a successful inspection
 
 ### Requirement: Ordinary project reviews do not require Teamsmith maintenance files
 
