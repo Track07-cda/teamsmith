@@ -1,5 +1,9 @@
 # V235 · 普通安装包与维护工具分离
 
+**截至 11:33 UTC，候选 3.1–3.4 分批实测证据齐备，交 PM 审核。** 最新 `120e5b49` 普通包 120 个文件与实装一致，自定义目录清理只删获准对象，五项补验符合预期；未变部分沿用原件，见 `dea85509`、`65a9ab49` 及末节。不是新版全量重跑，未执行后续正式 review、规格工具或合入版复核。
+
+## 第一轮 · 静态审查
+
 **静态审查不通过。** 默认链接安装可能因尝试修改已可执行的只读来源而中断；安装检查在确认失败后还可能继续打包，另有两处反例不能证明目标错误。未打包、安装、运行产品、测试或清理；以下是源码可达路径，不是实测故障。
 
 agent: verify · status: BLOCKED（第一轮，静态） · time: 2026-12-17
@@ -934,3 +938,27 @@ dbff7a38c2cd2c893663d673474cbf388fc289f017d2da01597351202c4c04ab  revision.diff
 ```
 
 只读核 `cases.py:20–25,39–94` 对原入口：claims 外层 0、内层 23；`_hy` 的 `--sweep --age 0` 依次为 noproc 3、cwd 占用 0、异仓台账正常 3／故障 0（两次 `--status` 均 0，判词程序均返回 0，故障另须三条指定失败）；`ss -xlH`、默认 sweep、附 `--tmux-sockets` 的显式 sweep 均 0。后两次共用本轮 `base('tmux')` 新建的四个 socket；原助手 C:379–413、502–503 只读该组私有名单、选该组目录。名单只写本轮第二个 `Popen` 子进程的 PID，默认操作后两进程须仍活着，显式操作后只准名单进程 -15 和 `stale-a/b` 消失；监听状态、旁观进程及其它保护不变。本轮未启动容器、样本、脚本、测试或清理。
+
+## 11:33 UTC 续项 · 3.4 五项实际结果
+
+**五项符合预期。** 无法查占用、仍有进程在目录内和正常跨项目识别均没有删除。故意关掉仓库判断才删错私有样本且被原判据检出；终端维护只处理明确授权的两个过期 socket 和一个占位子进程。perf 仅验证转交，不是性能测量。
+
+`team_bg_run` 一次，唤醒后 `team_bg_wait V235-remaining`，10.8 秒。原件 `E=/run/host/var/tmp/p555-label.OgdGbK/evidence/remaining`，下文各步骤文件在 `E/m/meta`。`cd "$E" && sha256sum -c --quiet remaining.ok && sha256sum -c --quiet binding` 返回 0（60+4 项）；逐一读取 12 组 stdout、stderr、rc，所有 stderr 均 0 字节。后台摘要不含开头，完整 `remaining.receipt`、`remaining.image`、`remaining.log:1–16,117–147` 证实镜像 fb553021…、120e5b49 / 2c20ef0f，私有进程、仅 lo、设备 32，源只读 445984955，新阶段三处 446015813–815 与预期一致、两个临时目录初始空。`m/locks`、`m/u` 空，`helper.bash` 内容逐行同冻结版 `tmp-hygiene-checks.sh:360–504`。
+
+```text
+bash /var/tmp/v235-remaining.8foVut/run.sh remaining ffb78dd447de30dd7bb1b771333b58cfef93ffe1b4491f19742fb6d3e8ed5a39
+orphan 1867 -15 peer 1866 None listener 1
+exit 0 ['python3', '-I', '-B', '-u', '/e/cases.py']
+remaining=ok
+end=2026-12-17T11:33:46Z rc=0
+a1ee987cafdc5423b7295c32d72a7e3f6a18edc2aaea4e286ac8f4a700d718f6  remaining.ok
+968f040a0066f39a7e2c8b1021fc75ca48f319628d2ecfff761977ecee1568de  remaining.log
+```
+
+1. **命令转交。** `claims.stdout` 2/0/0（词表 1、perf 1），退出 0。`claims.trace:2567,2702–2707,2721–2731,2829–2834` 初始化 0，CLI 23，前后 state、skills 均 absent，docs `819209e2ece90554`、config `9929626b1cd3ccdf`、worktree `1f68e1d6ddec5df1`、meetings `e3b0c44298fc1c14` 不变。`E/m/t/.teamsmith-help-surface.26/perf-cli/tests/perf.sh` 为记录器；同目录树 `logs/p-perf.receipt` 恰一行 `23 /e/m/t/.teamsmith-help-surface.26/fx/p-perf 1 --host`，SHA256 `1aec91a46b8522a2e6caf7dced9370feb1db3fdabf5d7d7eeb5ae9daab4064dc`。
+2. **确实无机制。** `m/unknown/hy-private.fsHMfK/tests/tmp-hygiene.sh:244` 读真实空 `m/unknown/no-proc`，无 lsof。`unknown.stdout:1,8–11` 显示 none，D4 路径、run 与项目全匹配仍因无占用证明机制 `[refuse]`，退出 3。前后 6 项同 baed1aa2…。
+3. **只剩工作目录占用。** `m/orphan/teamsmith-orph.C3/.teamsmith-tmp` 登记 999998 不存在，`orphan.stdout:8–9` 点名 `525(cwd)`、`[occupied]`，退出 0、实收 0，前后 5 项同 7554d48e…。子进程在核对后才关闭输入退出。
+4. **归属反例。** `m/ledger/.teamsmith-tmp-ledger.fr9` 记录同一路径和 fr9，只有仓库为 `/some/other/project` 而非 `/work`。`ledger.status.stdout:15` 和 `ledger.sweep.stdout:8–9` 均点名 foreign，退出分别 0、3，四条原判据通过。正常清单至反例实收前七份快照同 c06d3b4a…。`ledgerrepo.status.stdout:13` 误列本仓；`ledgerrepo.sweep.stdout:8–15` 私有副本关闭归属比较，内层 0 且真的删除 G9。`ledgerrepo.verdict.stdout:2–4` 分别为误列、`rc=0 且异仓根被删`、缺 foreign，非场景未形成。判词脚本自身 0 不用于证明反例。快照 5 → 3（11845629…），只少 `/e/m/ledger/teamsmith-ledgerforeign.G9` 和其 `.teamsmith-tmp`，台账未动。
+5. **默认与显式操作。** `listeners.stdout` 仅 listening，`m/tmux/fake-servers` 仅 1867。两次均 0，`tmux.default` 前后与 `tmux.explicit` 前三份同 11f8da83…。`tmux.explicit.stdout:15–17` 和 `remaining.log:137–144` 证实只向 1867 发 TERM（-15），1866 尚活、监听为 1；用原助手的指定占位进程，未对真实终端操作。逐键比原始快照 7 → 5（86c7d002…）：只少 stale-a、stale-b，父目录 inode 446016306、模式 16832 不变，仅 mtime 改变；default、listening 的 inode 446016308、446016311 和所有字段均未变。
+
+本轮未重试或扩大。3.4 由上节列明的旧 §40 实际结果、`a069136c` 的四处补验、3.2 重合证据和此次五项共同支持；没有把旧 §40 的 38/4/0 改写成新版整段通过。
