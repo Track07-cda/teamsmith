@@ -599,3 +599,35 @@ d2c3ed98bc8ccad4362f2c936dd30ac66cca4f858e1164b772d245cd1eb9cc51  r/legacy/docs/
 ```
 
 `cd` 至 N 后 `sha256sum -c --quiet normal.ok && sha256sum -c --quiet binding` 返回 0，36 份结果与输入、4 份驱动相符。保留所有原件和原前缀。
+
+## 10:43 UTC 续项 · 3.2 与重合占用检查待审，未执行
+
+**计划在同一次安装、两个新项目内执行容量拒绝实际打印的 9 条命令及默认项目清单中的 2 条旧目录命令。** 仅四次正式回收各允许下表一项消失。另有普通安装拒绝整机选项、同一占用进程主线程退出后仅预览，各预期 3 且不得变更。全部是容器内新样本，不触及宿主实际清理或真实容量。本轮只读核源码与既有原件，在指定目录写方案和差异，未执行驱动、启动容器、建样本、观察进程、打包、安装或清理。
+
+```text
+bash /var/tmp/v235-usage.X0N9nC/run.sh usage 4c30d4fed3847067a3325d5c6d1f923be01be14ecba4603e9e23ced882ff88f8
+bad7f6eb515e977860dca7731df935c2e0e778fe43a88e9f21c7acf454277950  run.sh
+aad50940f558a31d2f3847a158be6e12eb0e4a764a8e3677b851d5287211bb01  inside.py
+ade38e3abf365832d8c8e48cbbe172ec5a971d2902468bde1de9268e8d9f4087  usage.py
+68d087975c3fb93e5eaa0cf7d6e943bdcfd0f09e9764d3a43894c71b7f95771e  source.sha256
+7ee7676671ce83978e656f01a4896c8afcbef040f4b0049743692387cd0b681f  revision.diff
+```
+
+- `revision.diff` 前两段对 `/var/tmp/v235-normal.EnGxgb`，末段新增 `usage.py` 取代普通项目步骤，不带 `normal.sh`。`cmp` 19 文件清单相同，`sha256sum -c binding` 四项 OK。原 9efc6eee 和含空格前缀仍分别原位只读，原镜像无网络、私有 PID 和 IPC；另三处仅 `P/{evidence,legacy,default}/usage`（准备时均无）分别挂 `/n`、`/tmp`、`/var/tmp`。先核已有四份 ok、tgz、五处实际来源与权限、初始空目录、实装 031c5469…、无 lsof。未证明即停。下文路径全在此隔离环境内。
+- Git、HOME、缓存、套接字、项目和输出均在 `/n/r`，撤掉上步 TMPDIR 后只给覆盖例显式传值。每项目用同一次实装 init `--no-skills`、board 和样本 T1.1 准备 `task/T1.1-smoke-task` 的 `.worktrees/dev`；只用 `dispatch --print`，无真实派单、模型、验收或源码套件。`smoke.sh:1971–1975,3796–3803,3847–3900,3952–3956` 的内存、swap 和磁盘表：临时目录 122880 KB / 40000 inode；工作树充足。三次拒绝须仅此原因并返回 1；同场同读数 doctor 为 0 且点名目录、来源及警告，沿用 3.1 只给 doctor 的 `TEAM_REQUIRE_MAGIC_CONTEXT=0`。
+- 自定义项目 `/n/r/custom` 从 `.worktrees/verify` 调，显式主树配置，`work/records/reviews` 仅在主树提交记录，分出所有工作树后才提交。默认项目 `/n/r/plain` 从主树调，无配置或目录覆盖，记录 `docs/team/reviews`。按 `common.sh:70–105,4231–4247` 独立核 `printf /n/r/plain | sha256sum` 前八位 632f93dc，不得取安装路径。按 `:4493–4547` 和原 §6b 逐行核 `env -u`、空值、含空格路径转义、`--root`、有无显式 `--config` 和实际参数次序。执行只用原输出行 `bash -c`，不重建、不传模拟读数或补路径，旧目录两行保留缩进。只取默认项目清单的旧目录命令，不去运行清单中其他建议。
+
+|次序、目录、来源|只有实际回收才允许消失|全程必须保留|
+|---|---|---|
+|自定义 `/n/r/shared scratch`，config|`review-T5.5` 与其中 `.git` 指针|有真实打开文件的 `teamsmith-busy`、未标记 `teamsmith-unmarked`、同 ID 外仓 `review-M8.2`、本项目仍登记 `review-W1.1`|
+|同一自定义项目 `/n/r/override`，tmpdir 覆盖配置|`teamsmith-override` 与其标记|配置原目录、两个项目及其记录，输出须说明覆盖|
+|默认 `/var/tmp/teamsmith-plain-632f93dc`，default|`teamsmith-default` 与其标记|旧目录不得提前变化|
+|默认项目清单旧目录 `/tmp`，tmpdir|`teamsmith-old` 与其标记|`teamsmith-unmarked`、同 ID 外仓 `review-M8.2`、`teamsmith-smoke.lock`、`.teamsmith-smoke.lock.machine` 及其 `.holder`、`.runs/1.run`|
+
+原 `smoke.sh:23104–23127` 的 T5.5 用本项目 Git 公共目录、未登记，改为只在主树非默认目录有已提交记录；须在预览和实际输出同时命中 `记录：ok` 及完整路径。M8.2 的两处外仓样本交叉用另一个项目真实 worktree，本地各有同名记录；W1.1 也有记录，不能靠缺记录保护。预先核顶层、Git 公共目录、登记清单、主树记录和关联工作树缺项。其余可回收目录按原例留匹配项目、精确路径和 run 的标记与独立台账。样本及内容置两小时前，不降低 30 分钟门槛。所有台账、两项目头提交与登记、配置及记录、锁文件、其他目录均不许删除或改写。锁只是私有旧目录内的原样对象，不取锁；默认锁路径只可能落在私有旧目录或覆盖目录。
+
+**进程与前后比对。** `TMUX_TMPDIR=/n/r/u`，仅私有 `tmux -f /dev/null -L v235` 启一会话，另留无监听的 Unix socket `old`。先用实装脚本 `--sweep --tmux-sockets`，须 3、指向同版源码且合格目录也在。之后每步查原 server PID 与启动值、socket 路径与 inode、pane PID、会话可答，逐次比对目录和普通文件的名称、inode、模式、mtime、内容摘要及两项目登记；无信号命令，不执行源码整机动作。正常收尾只关闭本次占用子进程输入，私有终端随容器退出。
+
+同一个 Python 子进程名含空格、右括号和换行，真实打开 `teamsmith-busy/held`，登记实际 PID 和启动时刻。自定义项目仅给清理器配置换行/制表符 IFS，留配置原件、`/proc` 实际状态/线程数/启动值、fd 目标，清单须判存活、命中 PID(fd)，预览和实收均须保留。最后让该进程主线程用 `pthread_exit` 退出，另一线程继续持有文件；必须直接核到同启动值、主线程 Z、线程数大于 1、工作线程非 Z 且 fd 仍在，才额外调用一次实装 `--sweep --dry-run`。前后同证，须明确占用证明不完整、拒绝该目录、无回收项、退出 3。不能形成现场不计通过，不代替 3.4 独立专项。
+
+`usage.log` 记 cwd、实际命令、退出码和进程取值；`r/meta/` 留原始输出、表和逐步快照。每次正式回收前必须已有本次原预览 0、准确目录/项目/记录、唯一计划与不变快照，实际返回 0 后只扣表中目标再比对。任何非预期退出、对象变化或缺证立即停、保留原件，不重试；最终仍逐份看原输出，不仅凭外层返回码。
