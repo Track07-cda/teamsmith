@@ -332,3 +332,55 @@ d66ee22cfe78d3493b02a7f485a86523c538627b1a1b8b52c2ae8a97c86217ff  revision.diff
 2. **唯一观察。** 只在获准运行且身份通过后，从固定 `smoke.sh:23083–23090,23105–23124,23126–23127` 取原始私有初始化、`P122_HYG`、就绪检查和老化步骤，省去 `:23085` 中对未创建目录的 `rm -rf`。不取已过的 status、反例、tmux 和其它段。执行 `P122_HYG --sweep --age 0 --dry-run`，即带原 TMPDIR/TMUX 和前置 `--root` 的 Bash 脚本；相对 `:23149` 仅加预览选项和单独取证。`tmp-hygiene.sh:1277–1284,1010–1034` 确实在 `--sweep` 后解析 `--dry-run`，不是独立动词。`:1145–1146` 表头应含 dry-run；占用不完整或没有可处理项可在 `:1183–1185,1233–1239` 先返回 3。仅正常计划在 `:1248–1252` 打印不删除并返回 0，早于 `:1254` 后的删除循环。因此既核表头、原始计划和退出，也对比五个目录及下一级条目类型、inode、尺寸、时间和路径，不从选项名推定未删。
 3. **进程信息。** `BASH_ENV` 仅给该次 Bash 入口加载 `trace.bash`，随即取消继承。用 Bash `DEBUG` 与函数跟踪，只观察执行 `_scan_proc` 的主 Bash，不替换 readlink、Git 或任何判断，也不转存整份命令跟踪。单独 fd 9 记录检查前、读取失败后复核（`:238,247,255,262`）、置不完整（`:239,248,256,263`）和扫描首尾。按实际访问的 `/proc/PID/{cwd,exe,fd,fd/N}`，用内建 read 取该 PID 的 stat 状态、父号、线程数及启动时刻；不记命令行、环境、链接目标或进程名。按相同启动时刻比对前后状态，单线程 Z 表明已退出、不能继续持有文件；多线程、不可读或 PID 变化不据此排除占用。已消失与仍存在但读不到分开，读取失败后若复核已消失且未置不完整，不计作整次拒绝原因。此为相邻采样，不能保证捕获两个采样之间的瞬时状态。
 4. **原件与停止点。** `/e` 即新 `evidence/p122`：`fixture.sh`、`sweep.{stdout,stderr,rc}`、`before`、`after`、`scan.trace`、`p122.{receipt,image,log}`。返回非零只保存退出与后态，不发起第二条产品命令；0 还要核预览首尾、扫描记录和目录差异。按 H1/H2 原因、最终停止行、实际失败条目和状态联合判断。若计划正常、未复现，不能回推原 §40：独立运行没有前置各段、前一轮 status、哨兵或 tmux 现场，跟踪另有 fd 9 和采样时序差异。无论结果均不自动加场景或重试。
+
+## 10:09 UTC 续项 · 正常预览复现拒绝；文档修正仅静态通过
+
+**BLOCKED: 本次 H1、H2 被拒绝的原因已经确定。** 扫描时两个已退出、只等父进程收取状态的单线程进程已不能继续占用文件；读取它们的工作目录和可执行文件链接失败，却被当成有进程的使用情况无法确认，导致整次预览退出 3。不是 H1/H2 的归属、记录或年龄不合格。请 PM 将这条证据交 P551，修正时只消除已证实退出且无存活线程的误判；仍活跃、线程情况不清楚或确实无法判断的进程不能按空闲处理。
+
+### 一次预览的直接证据
+
+本次原件 `Q=/var/tmp/p555-private.rAdvQk/p122.PIhC9E/evidence/p122`（本机经 `/run/host` 读取）。预先核绑定、两处干净固定源、19 项摘要和三个新空目录。原工作树 `team_bg_run` → 唤醒 → `team_bg_wait V235-p122-preview`，一次 12.5 秒。`Q/p122.log:1–16,117–127`：断网、无终端；`/work` 只读 `32:445791916`，`/e`、`/tmp`、`/var/tmp` 分别 `32:445860538`、`32:445860539`、`32:445860540`，均匹配预定来源，两个临时目录全空，加载 e3941c18。未挂载 pack 现场。原命令及输出摘录（去颜色）：
+
+```text
+bash /var/tmp/v235-p122.LxxcyF/run.sh p122 cdb9097ab4ab7cb7f66466035948cd6c60565cbc5c9df639600a7f5d0a86865d
+P122_HYG --sweep --age 0 --dry-run
+临时根 /e/q/t/observe/p122-fixture · sweep（age=0 分钟 · 占用机制=proc · dry-run）
+  [refuse] /e/q/t/observe/p122-fixture/teamsmith-good.H1
+      4 KB · 2 文件 · 占用查询失败：无法证明就不删 · 归属：台账 /e/q/t/observe/p122-fixture/.teamsmith-tmp-ledger.p551-good-1 同时匹配精确路径、run 与调用项目
+  [refuse] /e/q/t/observe/p122-fixture/teamsmith-good.H2
+      4 KB · 2 文件 · 占用查询失败：无法证明就不删 · 归属：台账 /e/q/t/observe/p122-fixture/.teamsmith-tmp-ledger.p551-good-2 同时匹配精确路径、run 与调用项目
+占用证明不完整：整次停止，任何目录、socket 或进程都不处理。
+sweep rc=3
+fixture paths unchanged
+preview header True scan began True scan completed True
+end=2026-12-17T10:10:25Z rc=3
+```
+
+- `sweep.stdout:7–21` 另列 M8.2 外仓、U6.6 归属不明、T5.5 缺本仓记录；`sweep.stderr` 0 字节，`sweep.rc` 为 3。`cmp before after` 返回 0，两个快照各 16 行、923 字节；五个候选和所记录的下一层条目未变，H1/H2 的 inode 始终为 445860682/445860683。没有实际删除；退出发生在预览计划正常返回之前。
+- `scan.trace:36–53` 仅四次 `readlink-failed`，对应以下四次 `phase=incomplete`，均为 `tmp-hygiene.sh:238–239,247–248` 链接读取返回 1、再次判断链接存在后置位。`DEBUG` 在语句执行前采样，首次置位行 38 显示旧值 0，行 39 起为 1；行 64 扫描结束仍为 1。没有 fd 目录不可读、fd 链接失败或机制初始化失败记录。
+
+| 容器 PID | 失败项 | 失败行 / 置位行（scan.trace） | 读取前、失败后、置位时状态 | 启动时刻 ticks |
+|---|---|---|---|---:|
+| 47 | `/proc/47/cwd`、`/proc/47/exe` | 37/38、40/41 | Z，父 1，线程数 1 | 28732655 |
+| 56 | `/proc/56/cwd`、`/proc/56/exe` | 46/47、49/50 | Z，父 1，线程数 1 | 28732656 |
+
+两者各自的启动时刻不变，并非刚好消失或换号。`tmp-hygiene.sh:321–328` 在没有命中占用者、扫描不完整且无 `lsof` 时无法判空，`:1120–1128,1183–1185` 逐项拒绝后整次退出，和原输出一致。这里是独立正常预览，不是原 §40 运行时逐进程记录；不能认定旧现场也是这两个 PID、推断进程来源或声称已验证实际删除。未追加 status、反例、§40 或重试。
+
+```text
+cb6f4d664a34635530728b73f0522d5ecc23a2f7ecd5008f802741b8ca7ad76a  p122.log
+c65db1ad69386c5124e1a920d41b29cfb15cc5e644859fd158ad951b47fb1934  p122.receipt
+dc661b568f00c2de1a74c188296638e5bcad8678169b018a9d2be3e124577597  p122.image
+ca206fdb63a9dd7d1c4b3b1eff3e2c73e2ee86f9bc6b6602d68c5aca48dd25a8  fixture.sh
+82e8842983065c2c18610438f02c11c41934b0316df774addda098db34fbdaf3  sweep.stdout
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  sweep.stderr
+1121cfccd5913f0a63fec40a6ffd44ea64f9dc135c66634ba001d10bcf4302a2  sweep.rc
+3b5ac131746ca366af6a0d5cd2227e4d4ec33d6b85456952748b3113ed18c285  scan.trace
+4a4e2c056ac964171b93272c93b86e73588b1cd7141c23a702cb151e2a4e5082  before = after
+```
+
+### 5d785356 仅只读复核
+
+`/var/tmp/p555-candidate.xdevBg` 的 `git rev-parse HEAD 'HEAD^{tree}'` 为 `5d78535699f4a92ec4e5a7371ffeaf856f9e41cc`、`e1a3b2acde848b0923f2d7a96d0d48d25cb7fbac`。前后 `git --no-optional-locks status --porcelain`、`git diff --check e3941c18 HEAD` 均无输出。`git diff --name-status e3941c18 HEAD` 仅 `docs/team/reports/P551-dev2.md` 和 `skills/teamsmith/tests/tmp-hygiene-checks.sh`。
+
+- **文档检查修正静态通过。** `tmp-hygiene-checks.sh:212–227,250–262` 保留四份文档 12 条规则，仍先按原字串查找，再拆行号与原文；仅在检查旧默认根时去掉 `${TMPDIR:-/tmp}/teamsmith-smoke.lock` 固定字串，继续检查该行其它 `${TMPDIR:-/tmp}`。`references/config.md:370` 仅出现该锁路径，原错误示例不含锁后缀，仍能命中。未改锁值、文档或删除条件。未运行此候选，不能计为文档实测通过。
+- **实包可复用仅限此差异。** `package.json:24–27` 不含作者报告；`skills/teamsmith/.npmignore:2–3` 排除 `tests/*` 后只保留 `tests/tmp-hygiene.sh`，已验 120 文件清单无本次两处改动。对声明、安装器、bin、选择规则、清理运行文件的 `git diff --exit-code e3941c18 HEAD -- …` 返回 0。因此原包 `d5ff07b1…`、安装和清单 `c0d293e4…` 可沿用，不是由新候选重新构建。**若随后修改 `tests/tmp-hygiene.sh`，该文件实际随包发布，旧安装不能证明修正版的清理行为**；须重新固定、核差异并由 PM 决定受影响项的验证安排。
