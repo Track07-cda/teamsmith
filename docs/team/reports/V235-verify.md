@@ -921,3 +921,16 @@ df573451a444b81a6e30c6ee1898046b25de71f1017686bf3667457222366d7e  cases.py
 |tmux|C:936–961 的同样本开关对照。`D/tmux-sock` 真 socket，额外保留监听对照。以 `ss -xlH` 和活子进程核身份，未带开关须点名唯一模拟孤儿、两个陈旧 socket 且不动，才加 `--tmux-sockets`，两次均须 0|显式时才准删除 `stale-a`、`stale-b`，并仅 TERM `D/fake-servers` 登记的本轮占位子进程（须 -15）。`default`、监听 socket 和旁观进程不动。不是扫描或结束真实 tmux 服务；旁观进程由关闭输入自然退出|
 
 每条原始命令、身份与结果保留在 `evidence/remaining/remaining.{receipt,image,log}`、`m/meta/*.{stdout,stderr,rc}`；每次 `_hy` 前后单独留 JSON，比目录条目、inode、模式、修改时间和文件内容，除 `_hy` 的新私有副本外只减表中指定项。任一缺证、额外错误、身份不符、预期失败未形成或意外差异即停，不重试，不另行清理。以上命令尚未执行。
+
+## 11:31 UTC 续项 · 只修显式 tmux 删除后的父目录时间比较，待审未执行
+
+**上节旧绑定作废。** 删除两个陈旧 socket 会更新父目录修改时间。`cases.py:33–49` 仍先写完整 `tmux.explicit.before.json` 和 `tmux.explicit.after.json`，仅在内存中比较 `tmux.explicit` 时让 `/e/m/tmux/tmux-sock` 的 `st_mtime_ns` 取后值。目录缺失仍直接失败，inode、模式、其它对象（含 default、listening）每一列及默认操作全量比较不变。对上节脚本仅新增上述三行；`run.sh`、`inside.py`、`source.sha256` 摘要不变。`sha256sum -c binding` 四项 OK。修订后的唯一预定命令：
+
+```text
+bash /var/tmp/v235-remaining.8foVut/run.sh remaining ffb78dd447de30dd7bb1b771333b58cfef93ffe1b4491f19742fb6d3e8ed5a39
+053e2fa11cc3ee2968e5007495a0458798d6c3136479ee53c6c09070d439258f  cases.py
+ffb78dd447de30dd7bb1b771333b58cfef93ffe1b4491f19742fb6d3e8ed5a39  binding
+dbff7a38c2cd2c893663d673474cbf388fc289f017d2da01597351202c4c04ab  revision.diff
+```
+
+只读核 `cases.py:20–25,39–94` 对原入口：claims 外层 0、内层 23；`_hy` 的 `--sweep --age 0` 依次为 noproc 3、cwd 占用 0、异仓台账正常 3／故障 0（两次 `--status` 均 0，判词程序均返回 0，故障另须三条指定失败）；`ss -xlH`、默认 sweep、附 `--tmux-sockets` 的显式 sweep 均 0。后两次共用本轮 `base('tmux')` 新建的四个 socket；原助手 C:379–413、502–503 只读该组私有名单、选该组目录。名单只写本轮第二个 `Popen` 子进程的 PID，默认操作后两进程须仍活着，显式操作后只准名单进程 -15 和 `stale-a/b` 消失；监听状态、旁观进程及其它保护不变。本轮未启动容器、样本、脚本、测试或清理。
