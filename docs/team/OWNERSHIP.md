@@ -43,7 +43,7 @@
 | P550 任务书列明的指引、模板、命令提示、该变更 tasks.md 和本人报告 | agent:dev3（仅 P550） | 限默认开发合并授权指引，不改运行逻辑或未合入的角色拆分，交付后移交 |
 | `docs/team/reports/V227-dev3.md` | PM（已接受） | f5da1a75；复验权限结束 |
 | `docs/team/reports/V230-dev-bob.md`、`docs/team/reports/A26-dev3.md` | PM（已接受） | V230、A26 的临时写入权均结束 |
-| `docs/team/reports/V231-dev-bob.md` | agent:dev-bob（仅 V231） | 74afbd4d 仅任务书指定临时目录和一次隔离身份检查，不写中央记录，不执行产品 |
+| `docs/team/reports/V231-dev-bob.md` | agent:dev-bob（仅 V231） | 74afbd4d 仅任务书指定容器内一次原生 P550 和独立样本；仅私有 A/B 由工具生成记录，不写现用项目中央记录 |
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
 | `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | D295：64313cf8 单次观察已结束，收回运行与临时写权，保留证据，不重试 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
