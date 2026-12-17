@@ -149,9 +149,13 @@ main repository MUST NOT be removed with `rm -rf`: the sweep SHALL print the exa
 `git -C <root> worktree remove --force <path>` command instead — the skill runs no git write operations
 (`references/protocol.md`) — and for a registration whose directory no longer exists it SHALL print the
 `git -C <root> worktree prune` remedy. A `review-<ID>` root is a checkout, not evidence: before reclaiming it the
-sweep SHALL print the configured `reviews/<ID>.md` path and its committed state in the main worktree, and MUST refuse
-(exit 3, nothing deleted) when that record is untracked or has uncommitted changes. The inventory of everything it
-will reclaim — path, size, file count, with the total — SHALL be printed before the first deletion. The gate's lock
+sweep SHALL print the configured `reviews/<ID>.md` path and its committed state in the main worktree. If that
+record is missing, absent from `HEAD` or has uncommitted changes, the sweep MUST refuse reclamation of that
+local checkout, naming the checkout, record path and reason. If this refusal leaves nothing to do, the sweep
+SHALL exit 3 without deleting anything. If other roots independently qualify for removal and all sweep-wide
+safety checks succeed, the sweep SHALL reclaim those roots and exit 0 despite the refusal. `--dry-run` SHALL
+report the same decisions without deleting anything. The inventory of everything the sweep will reclaim — path,
+size, file count, with the total — SHALL be printed before the first deletion. The gate's lock
 paths MUST never be candidates or deletions: the published lock path (what `TEAM_SMOKE_LOCK` names, by default
 `${TMPDIR:-/tmp}/teamsmith-smoke.lock`), the machine lock the run actually holds (the dot-prefixed companion of
 that path), and the run records beside the companion. `--status` SHALL list them with the role each one plays, so
@@ -178,9 +182,11 @@ attributed to another repository SHALL stay visible and untouched rather than be
 
 #### Scenario: A review checkout without a committed record is refused
 
-- **GIVEN** a `D/review-T1.1` root proved to belong to the project and its configured `reviews/T1.1.md` missing (or modified but uncommitted) in the main worktree
-- **WHEN** `--sweep --age 0` runs
-- **THEN** it exits 3, nothing was deleted, and the message names the record path and its state
+- **GIVEN** an otherwise eligible `D/review-T1.1` checkout proved local by its Git linkage, with the configured `reviews/T1.1.md` missing, not yet committed or modified but uncommitted in the main worktree
+- **WHEN** `--sweep --age 0` runs with just that checkout
+- **THEN** it exits 3, deletes nothing and names the checkout, record path and record state
+- **WHEN** the same sweep runs with two additional stale `teamsmith-` roots, each independently proved local and unoccupied, with all other safety conditions met
+- **THEN** it again names and preserves the refused checkout, reports the record path and state, removes both eligible roots and exits 0
 
 #### Scenario: The gate lock is reported, never swept
 
