@@ -180,3 +180,36 @@ a40355fe95c8beecad4cdcb19b56ba16115ae523e12e78b9eb6d4e8b03135fd5  inside.py
 - **工具与只读源。** 本机以 `type -P` 加 `-f`、`-x` 查外层所用 15 个命令，都在 `/usr/bin`，末三项 `date tail grep`。容器内另核 `shutil.which`、常规文件及执行位，含 `install-shape.sh:1579–1582` 精简 PATH 所需的 `cat rmdir` 等，允许 npm 等正常链接；`lsof` 仍非必需，进程占用信息检查保留。未把本机路径检查当成镜像内通过。宿主 source 中 `scripts/team`、`tests/smoke.sh` 及四个信号入口均为 700，候选 `git ls-files -s` 均为 100755，挂载后还要核可执行。`install.sh:70–71` 不再对已可执行来源 chmod；`install-shape.sh:622,638,945–946,1804,1895,2150` 在私有目录产包、安装和变异，真实树前后只查状态。加 `GIT_OPTIONAL_LOCKS=0` 避免状态查询尝试刷新只读索引。`cmd-docs.sh:182–189` 直接调源码 smoke；`smoke.sh:376,1016,1355–1359,2077–2083,23056–23057,23107–23109,23282–23284` 的选段、记录、临时仓库、变异副本和附加工作树在私有目录，不用 `--snapshot`。这是源码核对，未证明挂载后的兼容性。
 
 待审唯一入口（未执行）：`bash /var/tmp/v235-isolated.qmA2VU/run.sh identity 81f4fba4a98b8a93445c17a28ba745492498b8c021665d1625cefaea5cc2c71b`。待核新 `P/evidence/identity/identity.{receipt,image,log,ok}`，不自动进入打包或 §40。
+
+## 09:51 UTC 续项 · 新环境身份与隔离通过，仅此一项
+
+**可交 PM 审核并另派一次 `pack flip`。** 新版 `identity` 首次启动，8.3 秒退出 0，未重试。原失败仍保留，未尝试重现或推断旧现场。未运行产品、打包、安装、§40、清理、自检、`team review` 或取得验收锁；未改驱动或候选。
+
+在本人工作树核 `B/identity.once` 与 P 下三处 `identity` 均不存在、绑定摘要正确、两处候选干净且 19 文件摘要相符后，`team_bg_run` → 唤醒 → `team_bg_wait V235-isolated-identity`。上节 B、P 不变。完整外层记录 `.pi/team/state/bg/V235-isolated-identity.log`，容器原件 `I=P/evidence/identity`；`cd` 至 I 后 `sha256sum -c identity.ok && sha256sum -c binding` 6+3 项均 OK。
+
+```text
+bash /var/tmp/v235-isolated.qmA2VU/run.sh identity 81f4fba4a98b8a93445c17a28ba745492498b8c021665d1625cefaea5cc2c71b
+source e3941c183e5b08387194dc1d92a411785f4055fd f8f9de21642709a372998524662acd8d08606b6d clean detached depth=1 no remotes/alternates
+identity=ok
+end=2026-12-17T09:51:57Z rc=0
+3afef775f418c0eb9965286b93e8c25b8f18e68d105936508efae9110408bbae  identity.ok
+60a9838d59ef016c2dba9fba12329873d11d72fe69c85eba6b97509b13145e07  identity.log
+3809ea20b7c46b28a24e6991bab9f0c49682a62d060a5a85c7956272e96dbb31  identity.receipt
+6a0a9251a766ce4e152dafd050afbdafe16ef69c7644914f787517b749ae1361  identity.image
+5c270c3dd217d4792b459afa951c56de6c4c671809439ebd271b45fa576778f6  V235-isolated-identity.log
+```
+
+`identity.image` 的宿主来源与 `identity.log` 四组实际设备号、inode 逐一相同。`identity.receipt` 指定宿主 `/var/tmp` 下的私有子目录；日志的 `root /tmp/p555-private…` 是 btrfs 文件系统内的目录名，核对以实际编号为准。未映射宿主公共临时目录、用户目录或套接字。
+
+| 宿主来源 | 容器目标 | 权限 | 预期 = 实际 | 启动内容 |
+|---|---|---|---|---|
+| `/var/tmp/p555-private.rAdvQk/source` | `/work` | ro | 32:445791916 | 上述只读独立检出，容器内再核 19 项 OK |
+| `P/evidence/identity` | `/e` | rw | 32:445813710 | 仅 4 个绑定相关文件、input、3 个本次记录 |
+| `P/legacy/identity` | `/tmp` | rw | 32:445813711 | `initial entries /tmp []` |
+| `P/default/identity` | `/var/tmp` | rw | 32:445813712 | `initial entries /var/tmp []` |
+
+- 镜像 `fb55302168c01d2e50308c69a69d55285b90b2e6fa2594ac6cc1a3290c7153ce`，禁拉取；仅 lo、PID 1、UID 1000、无终端，无继承项目、代理或锁变量。Git 仅 file、无系统配置，npm 离线。HOME、TMPDIR、缓存、前缀、套接字分别在 `/e/i/{h,t,cache/npm,prefix,u}`；退出后只读 `find` 见 `i` 下仅 10 个目录，无文件，两个私有临时目录仍空。V222 副本 297 行、SHA256 `4a074402a7ba8705d6442cc5ec0259634154774562eab1fbc22ced3c8f9af2b7`。
+- `grep -c '^tool ' identity.log` 为 58，均核文件与执行权限，含 `ss`、`flock`、tmux、Node、npm、Pi 和 OpenSpec；Git 2.47.3、Python 3.13.5，`lsof` 不在，`/proc/self/{cwd,exe,fd/0}` 可读。源码两个入口和四个信号入口均可执行。工具存在不等于已调用其产品功能。
+- 后续范围只按驱动和源码核对，不作为本次运行记录：`pack` 用 `/e/p/t`；§40 父进程指定 `/e/s/locks/suite.lock` 且不排队，子进程会清掉 `TEAM_SMOKE_NO_LOCK`，在 `/e/s/t/<run>/{p223-keep/{keep-base,nokeep-base},p314-nosrc-base}` 各用自己的 `probe.lock` 和 `.probe.lock.machine`（`smoke.sh:569,649–652,23220–23232,23290–23291`，`gate-lock.sh:194–197`）。每阶段重新核实新目录和挂载，不复用 `identity` 现场。
+
+待审下一步仅 `bash /var/tmp/v235-isolated.qmA2VU/run.sh pack 81f4fba4a98b8a93445c17a28ba745492498b8c021665d1625cefaea5cc2c71b`；一次 `pack flip` 复用同一正常包和安装，不自动启动 §40。
