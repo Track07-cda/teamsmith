@@ -56,8 +56,7 @@
 | `docs/team/reports/{P557-dev-bob,V237-verify}.md` | PM（P557、V237 已接受） | d1c4f6b2 合入版核对完成，文档临时写权结束 |
 | `docs/team/reports/{V238-dev2,V239-verify}.md` | PM（已接受） | ad6ba959、f30cda13；临时授权结束 |
 | `docs/team/reports/{P562-dev2,V240-verify}.md` | PM（已接受） | 62e40d4e、a3c29f3c；仅为实验依据 |
-| `docs/team/reports/V242-verify.md` | agent:verify（仅 V242） | 独立审阅 8691c9cc 及单项规格检查，仅本人报告 |
-| `openspec/changes/retain-complete-key-replies/**`、`docs/team/reports/P564-dev2.md` | agent:dev2（仅 P564） | D306 方案，限 key-replies 和确需同步的 verification，不改产品、测试、正式规格或运行状态 |
+| `openspec/changes/retain-complete-key-replies/**`、`docs/team/reports/{P564-dev2,V242-verify}.md` | PM（已接受） | 26286887、6620303c；方案定稿，仅 tasks.md 指定项另授 |
 | `docs/team/reports/{P563-dev3,V241-dev-bob}.md` | PM（已接受） | f55fa817 合入版及 30de8058 复核通过，P563、V241 临时写权结束 |
 | `docs/team/reports/{P558-dev2,P559-dev}.md` | PM（调查已接受） | e813e41b、798e0614，无实施 |
 | `docs/team/reports/{P560-dev,P561-dev3}.md` | PM（已接受） | P560、P561 结束 |
