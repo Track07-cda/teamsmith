@@ -16,3 +16,5 @@ branch: task/P561-maintenance-selection-and-cleanup
 本人验收仅 git diff --check、git diff --cached --check、bash -n skills/teamsmith/tests/task-model-routing.sh 与静态阅读。严禁执行产品、选段、测试、模型、清理、终端命令或容器；不动当前团队。独立复验另行安排，报告不得声称运行通过。
 
 交付 docs/team/reports/P561-dev3.md，首句结论，给范围、行号、实际检查及未证实内容。不写私人路径和真实会话。只在本人任务分支小步提交，含 P561 与 Agent: dev3。禁止共享锁、外部请求、推送、合并及中央写入。
+
+12:56 UTC · V238 原件见 git show 606fdc53:docs/team/reports/V238-dev2.md 末节。6d 选段已证实，不重做。候选 --check 另报 8 处，现限同一任务追加修正：仅 section-paths.tsv 的 6b、19、34 三行声明所缺精确路径，核对 40 的 smoke.sh:23108 确为外部样本自建文件且无文件名依赖后，仅改该行两次文件名为独立样本名，保留真实提交、工作树和断言；如有反证先报。不得给 40 虚加本仓 README 依赖、加通配、改选择器、改其他检查或掩盖失败。不改原 6d 和清理修正。本人只做既定静态检查及 bash -n skills/teamsmith/tests/smoke.sh，严禁实际运行或复测。更新本人报告，变更分步提交。

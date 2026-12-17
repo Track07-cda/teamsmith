@@ -16,3 +16,5 @@ branch: task/P560-safe-late-records-proposal
 仅可在本工作树用 OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" 的提案操作及 validate safe-late-record-guidance --type change --strict --no-interactive，核 git diff --check、引用与报告隐私。不运行产品、测试套件或示例，不操作真实项目，不改现行规格和验收结论。
 
 交付 docs/team/reports/P560-dev.md，首句结论，给范围、行号、实际检查及未证实内容。不写私人路径和真实会话。只在本人任务分支小步提交，含 P560 与 Agent: dev。禁止共享锁、外部请求、推送、合并及中央写入。
+
+12:56 UTC · 仅修 V239 首轮 C1、C2。见主检出 docs/team/reviews/V239.md 与 git show 820342e2:docs/team/reports/V239-verify.md。精确同步替代清单，限制示例为现有分类确实列出的路径，保留全部输出均无补交写命令的边界。只改本提案对应条款及本人报告，不扩写其他内容、产品、测试或现行规格。原静态验收范围不变。
