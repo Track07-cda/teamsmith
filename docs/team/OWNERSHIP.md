@@ -51,6 +51,7 @@
 | P552 规格勘误和 P552、V232 报告 | PM（已接受） | df747b7e，收回临时写权 |
 | P554 勘误和 `docs/team/reports/P554-dev.md` | PM（P554 已接受） | ffd12290，仅 P122 既有处理范围 |
 | `docs/team/reports/V234-dev-bob.md` | PM（V234 已接受） | bcc8c8e3，限静态复审 |
+| `docs/team/reports/P556-dev2.md` | agent:dev2（仅 P556） | 只读调查关键回复漏存，禁读会话或用户数据，禁执行产品 |
 | `docs/team/reports/{P551-dev2,P553-dev3,P555-dev3,V233-verify,V235-verify}.md` | PM（验收完成） | 2ee57ce6、b175ac20，原临时写权收回 |
 | `openspec/changes/separate-maintenance-tests/` 的清单与原件移动、对应 archive 目录、`openspec/specs/{init-skill,verification}/spec.md`、`docs/team/reports/A29-dev-bob.md` | agent:dev-bob（仅 A29） | D302 仅同步已审条文，覆盖上方只读约定，产品只读 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
