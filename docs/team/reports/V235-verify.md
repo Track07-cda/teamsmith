@@ -735,3 +735,34 @@ de660cfe820ec9f6fc1a320dc20f808472b3ce0e195a557ae98c02206d2cf4dd  run.sh
 1. `revision.diff` 对 10:28 `v235-packonly.RaQJYH`：只改三个路径、提交和树、将前置换成新 `identity.ok` 12bf2ca8… 并去掉旧 targeted 输入；19 项仅 `common.sh` 摘要变更。`inside.py` 逐字相同，仍只允许 `pack`。旧绑定 8393690d… 与新绑定各三项、上节 identity 九项均核对相符；两处新源均 c6b68875 / 40ff9b40，干净，19 项相符。原镜像断网；仅 `/var/tmp/p555-config.YkaQsO/source` 只读挂 `/work` 和全新 `{evidence,legacy,default}/pack` 分别挂 `/e`、`/tmp`、`/var/tmp`。准备时三处均不存在。旧源、旧包和旧现场不挂、不传给验证命令。
 2. 内层仅 `TEAM_INSTALL_KEEP=1 bash skills/teamsmith/tests/install-shape.sh pack </dev/null`。身份、来源、执行前空目录、摘要不符不启动产品；原必需步骤非零即停、保留日志，不重试。查 pack 原输出及 npm 两份 argv/cwd/exit，确认仅一次实际打包和一次对该 tgz 的含空格安装，starter 仅随本命令执行。任何跳过、额外调用、意外报错、缺证或下述差异越界均不接受，不能只认 `pack=ok`。留存 tgz、哈希、两个清单、实际前缀原路径、两个 starter 项目和完整日志，后续不得挪动或另装。
 3. 旧包只作只读对照。重核 `11871f1e` 原 9efc6eee 实包 c574b626…，`sha256sum -c package.sha256` OK，两份清单各 120 行同 c0d293e4…，第 51 行 `skills/teamsmith/scripts/lib/common.sh`，旧安装该项 7d8f6b45…。新包产生后沿用 10:31 内存逐项比对，须无重复、额外链接、路径或模式变化，119 项同字节，只有这一项变为新源 333b54c5…；新包与同次安装 120 项全部相同。成立才按 `83c10cc3` 的前提沿用 3.1 其余普通路径、3.3 缺项/过量与坏包、3.2 默认和旧目录证据；旧 targeted 仅证未改的文档与 P122 既有场景，未在此版执行。不改判 3.2 自定义项目，预览及人工核对、实际删除分别另审。本轮未启动容器、运行产品、测试、打包安装或清理。
+
+## 11:02 UTC 续项 · c6b68875 新包及同次安装通过
+
+**正常包 60 通过、0 失败、0 跳过。只打包和安装各一次。** 两版 120 个文件路径和模式不变，119 个文件内容相同，唯一变化的 `skills/teamsmith/scripts/lib/common.sh` 与两份新冻结源码相同；实装 120 项与新包完全一致。新前缀保留原位，尚未用它验证 3.2 自定义项目，旧失败不改判。
+
+一次按 `f81d237a` 上节原命令 `team_bg_run`，唤醒后 `team_bg_wait V235-repack`，17.9 秒，退出 0。原件 `E=/run/host/var/tmp/p555-config.YkaQsO/evidence/pack`，`T=E/p/t/teamsmith-install-shape-work-0c9a453f.lznysC`，容器内对应 `R=/e/p/t/teamsmith-install-shape-work-0c9a453f.lznysC`。`pack.image`、`pack.receipt`、`pack.log:1–30,116–126` 核到固定镜像 fb553021…、c6b68875 / 40ff9b40、绑定 c3a551ef…，仅 lo、无终端，`/work` 只读 32:445937858；`/e`、`/tmp`、`/var/tmp` 是本次独占目录 32:445963854–856，全部匹配、两处临时目录初始空。E 内 `sha256sum -c pack.ok && sha256sum -c binding` 九项 OK，日志 187 行 9,980 字节，尾部：
+
+```text
+== 结果 ==  ✓ 60  ✗ 0  SKIP 0
+保留夹具目录：/e/p/t/teamsmith-install-shape-work-0c9a453f.lznysC
+exit 0 ['bash', 'skills/teamsmith/tests/install-shape.sh', 'pack']
+pack=ok
+end=2026-12-17T11:03:10Z rc=0
+```
+
+- `find p -name '*-debug-*.log'` 仅 `T/npm-cache/_logs` 两份。npm 11.19.1：`2026-12-17T11_03_00_562Z-debug-0.log` 在 `R/normal package` 执行 `pack /work`，退出 0，非 dry-run；`npm-pack.stderr` 的 120 项与 shasum `b91f857ec558d408b2ed275e096601947b3cd2c6` 符合实包。`2026-12-17T11_03_01_122Z-debug-0.log` 在 `/work` 执行 `install --global --prefix "R/normal prefix with spaces" --no-audit --no-fund "R/normal package/teamsmith-0.5.0.tgz"`，退出 0，`npm-i.log` 为 `added 1 package in 253ms`。bin 仅 `team → ../lib/node_modules/teamsmith/bin/team.mjs`。
+- 原始 `prefix-signal-calls.log` 是五次拒绝、两次放行；`prefix-signal-witness.log` 仅 pgrep 的 `--help` 与 `-P 12`。`starter` 25 份日志逐份与上轮比较，仅将两次工作目录随机尾名对齐后相同。复看错误原文：`missing-asset.log` 点名临时移走的标签文件、`docs-conflict.log` 点名 work/flag 与 work/env、两个 `race-*/` 的失败一方均点名已有文件不覆盖，和 `pack.log:146–179` 判定一致，无上轮 `invalid variable name`。核 copied 项目的 `common.sh` 与新包同字节，linked 项目的 Teamsmith 指向 R 下同一含空格前缀。
+- `T/normal package` 下 `sha256sum -c package.sha256` OK。只读 `python3 -I -B` 按 10:31 同一方式用 tarfile 核两个 tgz 均仅含非重名普通文件，重新生成的路径清单与两版各自 package-files、installed-files 完全一致；实际遍历新安装无额外链接。新包 1,497,122 字节（+166），文件合计 4,451,558 字节（+332），含 tar 头和填充 4,545,024 字节。两版均 109 项 0600、11 项 0700；`common.sh` 为 0600，400,816 → 401,148 字节，7d8f6b45… → 333b54c5…。因此仅在上节所述未受影响部分沿用旧证据，并非本轮重新执行。
+
+```text
+951f3b7b374095d19acb2c895d4fbe94497a44869eb519fb4ff4557a769e9981  pack.ok
+67e7dbb7a178a5cbc75f5a565a766bf46da7a2e21132e69f544029061628269b  pack.log
+8e7724500449c75ffb20464a0260bb0b93e55679acba4156d36e73140c789f6a  .pi/team/state/bg/V235-repack.log
+ab194bbbacb473220c09ed3f90ac0fd571f7d0e76303209d5b06ac99ce48d892  teamsmith-0.5.0.tgz
+c0d293e46c5b08a07bfe1c516e981f3d592c9ca319850421dcb119218da6106c  package-files.txt = installed-files.txt
+333b54c5f41e900a653778e6e0f6a79be9c38f9a82f4f0135b918f4427fcbba8  common.sh
+031c5469668c37319028a0e98f15c11a793ac1657bba019fa3c1d297ec148740  9efc6eee 旧包索引
+80be8a6fd56600e85650f274075fd8d58c38c201b68fb5984cb229264819aef4  c6b68875 新包索引 = 新安装索引
+```
+
+未重试、另跑 starter、坏包、3.2 预览或其他实测，未进行清理、远端访问或发布。后续只读挂回 R 下的新前缀，先审不删除的实际输出。
