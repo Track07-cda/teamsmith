@@ -56,7 +56,7 @@
 | `docs/team/reports/{P557-dev-bob,V237-verify}.md` | PM（P557、V237 已接受） | d1c4f6b2 合入版核对完成，文档临时写权结束 |
 | `docs/team/reports/{V238-dev2,V239-verify}.md` | PM（已接受） | ad6ba959、f30cda13；临时授权结束 |
 | `docs/team/reports/{P562-dev2,V240-verify}.md` | PM（已接受） | 62e40d4e、a3c29f3c；仅实验，不实施 |
-| `docs/team/reports/V241-dev-bob.md` | agent:dev-bob（仅 V241） | 源码复核已接受；仅本人报告及指定临时目录的一次隔离检查，不运行测试 |
+| `docs/team/reports/V241-dev-bob.md` | agent:dev-bob（仅 V241） | 隔离已核；限本人报告及指定环境一次 48、50 范围预览与选测、只读原文对照 |
 | `skills/teamsmith/{scripts/lib/cmd-review.sh,references/protocol.md,references/troubleshooting.md,tests/smoke.sh}`、`openspec/changes/safe-late-record-guidance/tasks.md`、`docs/team/reports/P563-dev3.md` | agent:dev3（仅 P563） | 仅批准方案 1.1–1.3，测试仅 48、50，不执行 |
 | `docs/team/reports/{P558-dev2,P559-dev}.md` | PM（调查已接受） | e813e41b、798e0614，无实施 |
 | `openspec/changes/safe-late-record-guidance/**`、`docs/team/reports/{P560-dev,P561-dev3}.md` | PM（已接受） | P560、P561 结束；仅 tasks.md 的指定项交 P563 |
