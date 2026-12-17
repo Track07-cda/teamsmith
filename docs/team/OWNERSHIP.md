@@ -55,7 +55,7 @@
 | `docs/team/reports/V236-verify.md` | PM（V236 已接受） | 5c660295 两组实测，仅调查，非修复验收 |
 | `docs/team/reports/{P557-dev-bob,V237-verify}.md` | PM（P557、V237 已接受） | d1c4f6b2 合入版核对完成，文档临时写权结束 |
 | `docs/team/reports/{V238-dev2,V239-verify}.md` | PM（已接受） | ad6ba959、f30cda13；临时授权结束 |
-| `docs/team/reports/V243-verify.md` | agent:verify（仅 V243） | 独立核 P565 指定版本；初轮仅源码审阅 |
+| `docs/team/reports/V243-verify.md` | agent:verify（仅 V243） | 仅本人报告，复核 P565 合入版 32675f9e 及原证据适用性，不重跑测试 |
 | `docs/team/reports/{P562-dev2,V240-verify}.md` | PM（已接受） | 62e40d4e、a3c29f3c；仅为实验依据 |
 | `skills/teamsmith/{scripts/reply-capture.mjs,tests/reply-capture.mjs,tests/reply-capture-real.mjs,tests/fixtures/reply-capture-provider.ts,references/protocol.md,templates/pm-prompt.md.tmpl,SKILL.md}`、`openspec/changes/retain-complete-key-replies/tasks.md`、`docs/team/reports/P565-dev3.md` | agent:dev3（仅 P565） | 仅 1.1–1.4、2.1 实施和静态自查，不运行测试或触碰在用会话 |
 | `openspec/changes/retain-complete-key-replies/**`、`docs/team/reports/{P564-dev2,V242-verify}.md` | PM（已接受） | 26286887、6620303c；方案定稿，仅 tasks.md 指定项另授 |
