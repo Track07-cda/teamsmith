@@ -32,3 +32,5 @@ branch: task/P546-role-guidance-implementation
 仅手动调整本来允许的重叠指引。预览冲突在 skills/teamsmith/ 下 SKILL.md、references/{protocol,troubleshooting,workflows}.md、templates/{AGENTS.section.md.tmpl,PROTOCOL.md.tmpl,pm-prompt.md.tmpl}。同时核自动合成的 teamsmith-init/SKILL.md、references/migration.md 和 tests/smoke.sh，保留完整 P545 排队改动、P550 的专用开发分支授权、远端操作分开、禁止 PM 自改产品、原验证者复核等。保持角色分工与指路，不另造规则、不改检测逻辑，不借机改写非重叠区域。相对固定 dev 只可落原 20 条路径内；原 task 已有修复不可丢。仅另更新本人报告，列明逐处取舍、未变证据、尚需独立核查内容。
 
 本轮只准静态文本与 Git 差异核查，git diff --cached --check、git diff --check de7cea4e HEAD、git diff --name-status de7cea4e HEAD，核无遗留冲突标记及越界。仅确需动到已授权 shell 时 bash -n。禁止行为测试、安装、team review、运行示例、额外模型、锁操作或修改任何现用项目状态。不要改已定稿规格、其他项目记录或清单。独立验收另行安排。
+
+05:23 UTC · 基准同步已完成，勿重复。仅在本人分支 4aa98a19 上修正 skills/teamsmith/templates/PROTOCOL.md.tmpl 第 5 步（31–39 行）和本人报告。V229 eaa7f448 经 PM 核实：平台先合时不能又做本地 squash。按 workflows.md:255–265 与原基准，两条路明确互斥或简洁转引，不丢独立授权、产品冲突移交、合入版复核和关闭条件。只读对照、git diff --check，提交后停。勿改其它文件，不动旧排队问题，不执行示例、模型、安装、测试或其它实测。
