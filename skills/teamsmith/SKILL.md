@@ -75,16 +75,27 @@ the upgrade recipe: [references/migration.md](references/migration.md) §§1b–
 | PM/agent lifecycle | `team up [--agents]` (recover the PM), `team resume` (PM's tool: continue stopped agents), `team standby on\|off` (see **PM standby** below) |
 | Cross-project meetings | `team meeting open/say/read/list/inbox/propose/agree/close` (PM-to-PM peer exchange: interface work, advice, problem reports; **not a command channel** — consensus needs both sides) |
 | Updates | `team mark-loaded` (record the version at session start), `team version --check` (should I reload?), `team changelog [--since X]`, `team reload` |
-| Diagnostics | `team paths` (resolved paths/session), `team smoke` (end-to-end self-test; `TEAM_SMOKE_FAST=1 team smoke` = **fast mode**, pure-logic sections only, ~10s, skipped process sections print `SKIP (FAST mode)`; the **full** run is for delivery/review and queues on the gate lock — `TEAM_SMOKE_LOCK` / `TEAM_SMOKE_LOCK_WAIT`, the mutex is a pair (published `<lock>` + dot-prefixed companion `<lock>.machine`, the holder recorded in `<companion>.holder`; neither file is ever unlinked, and losing the companion mid-run stops the run loudly), and `team review` takes the same pair before its timeout so the record's `queued`/`ran` are separate; the gate judges **correctness only** — its panel section keeps the time-independent knob check), `team version` |
-| Performance | `team perf [--host \| --container]` (**separate from correctness**: it only measures and prints reference readings — interactive first frame, frame assembly, steady-state pane CPU — and names the environment it measured in; the exit codes are `0` (a reading was taken) and `3` (setup failed, or the perf lock was unavailable), with no thresholds, no premise factor and no `2`/`4`; its own lock `TEAM_PERF_LOCK`, never the gate lock; default = the pinned `ci/Containerfile` image, `--host` is labelled **not the reference**) |
+| Diagnostics | `team paths` (resolved paths/session), `team version`. For Teamsmith maintainers, `team smoke` runs from a matching-version source checkout as shown below; FAST/full coverage and suite locks are defined in `references/protocol.md` §9b-2 |
+| Performance | `team perf [--host \| --container]` (**source maintenance, separate from correctness**: it only measures and prints readings — interactive first frame, frame assembly, steady-state pane CPU — and names the environment it measured in; the exit codes are `0` (a reading was taken) and `3` (setup failed, or the perf lock was unavailable), with no thresholds, no premise factor and no `2`/`4`; its own lock `TEAM_PERF_LOCK`, never the gate lock; `--container` requests the pinned `ci/Containerfile` image, but a successful host fallback is still **not the reference**; `--host` is explicitly non-reference) |
 
-The two gates answer different questions and are run at different times. **Correctness, on every change:**
-`openspec validate --all --strict && bash skills/teamsmith/tests/smoke.sh </dev/null` (the pair `team review` runs;
-`team smoke` is the suite's front door). **Performance, separately and before a release:**
-`bash skills/teamsmith/tests/perf.sh` (front door `team perf`; the reference environment is the pinned
-`ci/Containerfile` image, `team perf --host` is explicitly *not* the reference). Its numbers are reference-only
-and it has no verdict to give (exit `0` = a reading was taken, `3` = it could not measure), so a performance run
-never changes a review verdict and never blocks a merge.
+Project checks and Teamsmith maintenance are different. `team review` runs the project's own configured checks in
+an independent checkout; do not replace them with Teamsmith's suite. To maintain Teamsmith itself, use a source
+checkout matching the installed release and run these commands from its root:
+
+```bash
+bash skills/teamsmith/scripts/team smoke
+bash skills/teamsmith/scripts/team perf --container   # request the reference container; check the reported environment
+bash skills/teamsmith/scripts/team perf --host        # non-reference host readings
+```
+
+**Correctness, on every Teamsmith source change:** `openspec validate --all --strict && bash
+skills/teamsmith/scripts/team smoke </dev/null`. **Performance, separately and before a release:** only readings
+that report the designated `ci/Containerfile` image are release-reference readings. `--container` requests that
+image; if it is unavailable, a successful host fallback is still non-reference. `--host` is explicitly
+non-reference. Performance numbers have no verdict to give for correctness (exit `0` = a reading was taken, `3` =
+it could not measure), so a performance run never changes a review verdict and never blocks a merge. An ordinary npm
+installation does not include these maintenance suites: `team smoke`, `team test` and `team perf` fail explicitly
+with the same-version source route instead of downloading or substituting a suite.
 
 ## Read the creed first, then the process
 The PM's judgement standard lives in [references/philosophy.md](references/philosophy.md) (8 principles, each with
@@ -346,7 +357,7 @@ about them). They stay writable so the seam can be maintained and diagnosed; to 
 | `references/troubleshooting.md` | Notifications not arriving, lost sessions, worktree conflicts, forge 403, dishonest reports |
 | `templates/` | Copy when you need to hand-write a brief/report/board |
 | `scripts/team`, `scripts/lib/*.sh` | When changing behaviour (use `team <cmd> --print` to see what it generates) |
-| `tests/smoke.sh`, `tests/perf.sh`, `tests/skill-load.mjs` | To confirm the tooling works here: `team smoke` (end-to-end in a temp repo, never touches this project). **Fast mode**: `TEAM_SMOKE_FAST=1 team smoke` runs only sections that need no real tmux stage or agent process — good for day-to-day gates before dispatch/verification; it **does not cover** dispatch actually launching an agent, the non-Pi agent end-to-end segment, window/close behaviour, the pulse waking the PM, standby/monitor, real agent resume, cross-session guards, offline `say` delivery, or knock probing (those print `SKIP (FAST mode)`); run the full suite before changing those paths or cutting a release. The full run is the machine's **one** shared gate resource: it queues on `TEAM_SMOKE_LOCK` up to `TEAM_SMOKE_LOCK_WAIT`, and `team review` takes the same lock *before* its hard timeout (so the record's `queued`/`ran` are separate and a long queue is a loud `FAIL`, never a `TIMEOUT`). The **performance** readings live in `tests/perf.sh` (`team perf`), not in the correctness gate (there are no performance red lines left to run there — the suite prints reference readings, names the environment it measured in, and cannot fail a run): correctness on every change, one performance reading before a release |
+| `tests/smoke.sh`, `tests/perf.sh`, `tests/skill-load.mjs` | Teamsmith maintenance files in a matching-version source checkout, not an ordinary project's dispatch or verification gates; use the source commands above. **Fast mode**: `TEAM_SMOKE_FAST=1 team smoke` runs only sections that need no real tmux stage or agent process; it **does not cover** dispatch actually launching an agent, the non-Pi agent end-to-end segment, window/close behaviour, the pulse waking the PM, standby/monitor, real agent resume, cross-session guards, offline `say` delivery, or knock probing (those print `SKIP (FAST mode)`). Run the full suite before changing those paths or cutting a release. The suite lock and the conditional review handoff are defined in `references/protocol.md` §9b-2. **Performance** readings live in `tests/perf.sh` (`team perf`), separate from correctness: one reading before a release, never a review verdict |
 
 ## Requirements
 

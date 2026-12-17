@@ -445,22 +445,22 @@ cmd.teardown.arg.--all	tear down every seat in the roster.
 cmd.teardown.arg.--purge	remove the worktree as well, not only the window.
 cmd.teardown.arg.--force	go ahead even when something about the seat looks unexpected.
 cmd.teardown.arg.--register	remove the seat from the roster as well, through the audited writer.
-cmd.smoke.title	run the tool's own correctness suite
-cmd.smoke.what	Runs the project's correctness suite for teamsmith itself, in throwaway repositories under the temporary directory: the suite never touches the project it is called from.
-cmd.smoke.when	Use it after changing the tool, and when a gate result needs to be reproduced by hand.
-cmd.smoke.example	team smoke --select 51
-cmd.smoke.read	the tool's own tests
+cmd.smoke.title	run Teamsmith's source correctness suite
+cmd.smoke.what	Runs Teamsmith's own correctness suite from a matching source checkout. Ordinary npm installations do not include this maintenance suite; team review still runs the calling project's own gates.
+cmd.smoke.when	Use it for Teamsmith maintenance after changing the tool, not as a substitute for the calling project's checks.
+cmd.smoke.example	bash skills/teamsmith/scripts/team smoke --select 51
+cmd.smoke.read	the matching source checkout's Teamsmith tests
 cmd.smoke.write	only throwaway directories under the temporary directory
 cmd.smoke.see	`team perf`, `team doctor`
 cmd.smoke.arg.--select	run only the named sections, as a comma separated list of section keys.
-cmd.perf.title	run the performance decision
-cmd.perf.what	Runs the performance suite and decides whether the interactive panel still meets its budgets. It prefers the pinned reference environment and says so plainly when it is measuring the host instead.
-cmd.perf.when	Use it before a release, and after a change that could slow the panel down.
-cmd.perf.example	team perf --host
-cmd.perf.read	the tool's own tests and the machine
+cmd.perf.title	take Teamsmith performance readings
+cmd.perf.what	Runs Teamsmith's performance suite from a matching source checkout. Ordinary npm installations do not include it. Every result is a reading, never a correctness verdict.
+cmd.perf.when	Before a release, use bash skills/teamsmith/scripts/team perf --container to request the reference container. Only readings that report the designated image are release-reference readings; a successful host fallback is not. Use bash skills/teamsmith/scripts/team perf --host for explicitly non-reference host readings.
+cmd.perf.example	bash skills/teamsmith/scripts/team perf --container
+cmd.perf.read	the matching source checkout's tests and the machine
 cmd.perf.write	only throwaway directories under the temporary directory
 cmd.perf.see	`team smoke`, `team monitor`
-cmd.perf.arg.--host	measure the host and mark the result as not coming from the reference environment.
+cmd.perf.arg.--host	take host readings and mark them as not coming from the reference environment.
 cmd.merge.title	the removed merge shortcut
 cmd.merge.what	This name used to wrap a git merge and a pull request. It is now refused with the real commands to run instead, because owning the merge means a person and the PM run git themselves.
 cmd.merge.when	Run it only to read the route it prints: which git command merges a branch, and in which order a pull request and the local branch are handled.

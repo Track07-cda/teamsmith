@@ -19,12 +19,13 @@ against.
 
 ## Running the gates
 
-Everything the project promises is checked by the suite that ships with it:
+These commands maintain Teamsmith itself and run from a full source checkout. A project using Teamsmith keeps its
+own `TEAM_GATES`; `team review` runs those project commands, not this maintenance suite.
 
 ```bash
 openspec validate --all                   # the contract library (see the strictness note below)
-bash skills/teamsmith/tests/smoke.sh      # the full suite (long; it drives real tmux windows)
-TEAM_SMOKE_FAST=1 bash skills/teamsmith/tests/smoke.sh   # the fast subset
+bash skills/teamsmith/scripts/team smoke  # the full suite (long; it drives real tmux windows)
+TEAM_SMOKE_FAST=1 bash skills/teamsmith/scripts/team smoke   # the fast subset
 ```
 
 `openspec validate --all --strict` is the target, and it is what a new project should adopt: a
@@ -34,8 +35,19 @@ characters as a warning and `--strict` fails on warnings, and 237 of our require
 long. The burn-down list is `docs/team/tasks/P408-spec-burn-down.md`; `--strict` goes back into
 the command above when that list is empty.
 
-The suite is deliberately strict and it is the same suite CI runs. A change that reddens it is
+The correctness suite is deliberately strict and it is the same suite CI runs. A change that reddens it is
 not ready, and a test that cannot judge says so rather than passing.
+
+Performance readings are a separate source-maintenance step:
+
+```bash
+bash skills/teamsmith/scripts/team perf --container   # request the reference container; check the reported environment
+bash skills/teamsmith/scripts/team perf --host        # non-reference host readings
+```
+
+Only readings that report the designated container image are release-reference readings. `--container` requests
+that image; if it is unavailable, even a successful host fallback is non-reference. Neither command returns a
+correctness verdict.
 
 ## Changing the contract
 

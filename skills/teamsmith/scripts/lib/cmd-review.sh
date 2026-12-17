@@ -1360,8 +1360,13 @@ $(printf '%s\n' "$ignored_list" | head -5)
       local GATE_AGENT_V GATE_WT_V GATE_EXP_V GATE_BND_V GATE_SECS_V
       GATE_AGENT_V="$(gate_lock_seat_of_dir "${TEAM_CWD:-$PWD}")"
       GATE_WT_V="$(gate_lock_worktree_of_dir "${TEAM_CWD:-$PWD}")"
-      IFS=$'\t' read -r GATE_EXP_V GATE_BND_V GATE_SECS_V \
-        < <(gate_lock_expected "${TEAM_SKILL_DIR:-$SELF_DIR/..}/tests/smoke.sh" "${TEAM_SKILL_DIR:-$SELF_DIR/..}/tests/section-budgets.tsv")
+      # 普通项目验收没有 Teamsmith 套件估计：不要读取随维护源码提供的 smoke/预算表。
+      # 只有入口显式请求套件锁时才沿用原估计；精简安装缺表仍由 gate_lock_expected 返回既有的 0/0/0。
+      GATE_EXP_V=0 GATE_BND_V=0 GATE_SECS_V=0
+      if [ "$m_requested" = "1" ]; then
+        IFS=$'\t' read -r GATE_EXP_V GATE_BND_V GATE_SECS_V \
+          < <(gate_lock_expected "${TEAM_SKILL_DIR:-$SELF_DIR/..}/tests/smoke.sh" "${TEAM_SKILL_DIR:-$SELF_DIR/..}/tests/section-budgets.tsv")
+      fi
       export GATE_KIND=top GATE_CMD="team review $id" GATE_NOLOCK=0 GATE_ANCESTOR=-
       export GATE_AGENT="$GATE_AGENT_V" GATE_WT="$GATE_WT_V"
       export GATE_STARTED="$(date +%s)" GATE_HB=-

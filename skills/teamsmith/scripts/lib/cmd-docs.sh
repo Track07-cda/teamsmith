@@ -165,9 +165,26 @@ team_cmd_report() {
   team_ok "write $file"
 }
 
+team_maintenance_source_directions() {
+  local route="$1" missing="$2"
+  team_err "缺 $missing；维护检查在 teamsmith $TEAM_VERSION 源码中运行"
+  team_dim "  获取匹配版本源码：git clone --branch v$TEAM_VERSION https://github.com/Track07-cda/teamsmith.git"
+  team_dim "  在源码目录运行："
+  case "$route" in
+    smoke)
+      team_dim "    bash skills/teamsmith/scripts/team smoke" ;;
+    perf)
+      team_dim "    bash skills/teamsmith/scripts/team perf --container    # 请求参考容器，以实际环境为准"
+      team_dim "    bash skills/teamsmith/scripts/team perf --host         # 宿主机非参考读数" ;;
+  esac
+}
+
 team_cmd_smoke() {
   local t="$TEAM_SKILL_DIR/tests/smoke.sh"
-  [ -f "$t" ] || team_die "缺 $t"
+  if [ ! -f "$t" ]; then
+    team_maintenance_source_directions smoke "$t"
+    return 1
+  fi
   bash "$t" "$@"
 }
 
@@ -175,6 +192,9 @@ team_cmd_smoke() {
 # 默认在参考环境（ci/Containerfile 的钉死镜像）里跑；--host = 宿主（明确标注非参考环境）。
 team_cmd_perf() {
   local t="$TEAM_SKILL_DIR/tests/perf.sh"
-  [ -f "$t" ] || team_die "缺 $t（性能套件）"
+  if [ ! -f "$t" ]; then
+    team_maintenance_source_directions perf "$t"
+    return 1
+  fi
   bash "$t" "$@"
 }

@@ -232,23 +232,30 @@ Another worker uses the same tools for a long build without burning its turn. A 
 not have them: fall back to a background tmux window
 ([troubleshooting.md](troubleshooting.md) §17).
 
-### E3. Performance is a separate run (and a release step)
+### E3. Source maintenance: correctness and performance are separate runs
 
-The gate above judges **correctness only** — `openspec validate --all --strict && bash
-skills/teamsmith/tests/smoke.sh </dev/null` (front door `team smoke`). The performance readings (interactive first
-frame, frame assembly, steady-state pane CPU) live in a separate suite, are never part of a review, and are run
-**once before a release** in the reference image:
+`team review` runs the project's own configured checks in the independent checkout. Teamsmith's maintenance suite
+is not a substitute for those checks. To maintain Teamsmith itself, use the source matching the installed version
+and run these commands from its root:
 
 ```bash
-bash <skill>/scripts/team perf --container   # reference environment: the pinned ci/Containerfile image (default)
-bash <skill>/scripts/team perf --host        # this machine, explicitly labelled NOT the reference
+bash skills/teamsmith/scripts/team smoke
+bash skills/teamsmith/scripts/team perf --container   # request the reference container; check the reported environment
+bash skills/teamsmith/scripts/team perf --host        # non-reference host readings
 ```
 
-The suite only measures and prints reference readings, and names the environment it measured in: exit `0` = a reading
-was taken, `3` = it could not measure (setup failed, or the performance lock was unavailable). There is no threshold
-and no verdict to give, so a reading never delays a merge and never changes a review verdict. The suite takes its own
-lock (`TEAM_PERF_LOCK`, `TEAM_PERF_LOCK_WAIT`) and never queues behind the gate lock. Record the numbers where the
-release checklist says (`docs/team/PUBLISH.md`).
+The full correctness gate is `openspec validate --all --strict && bash skills/teamsmith/scripts/team smoke
+</dev/null`. An ordinary npm installation does not carry the suite; its smoke, test and perf execution gives this
+source route instead of fetching or substituting one.
+
+The performance readings (interactive first frame, frame assembly, steady-state pane CPU) live in a separate suite
+and are never part of a review. Release-reference readings are taken **once before a release** in the designated
+container. `--container` requests that environment; if it is unavailable, even a successful host fallback is
+non-reference. The host command is explicitly not the reference. The suite only measures and prints readings, and names the environment it measured
+in: exit `0` = a reading was taken, `3` = it could not measure (setup failed, or the performance lock was
+unavailable). There is no threshold and no verdict to give, so a reading never delays a merge and never changes a
+review verdict. The suite takes its own lock (`TEAM_PERF_LOCK`, `TEAM_PERF_LOCK_WAIT`) and never queues behind the
+gate lock. Record the numbers where the release checklist says (`docs/team/PUBLISH.md`).
 
 ## F. Merging and wrapping up
 

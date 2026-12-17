@@ -5,9 +5,10 @@
 #   bash skills/teamsmith/tests/install-shape.sh install conflict   # selected sections
 #   TEAM_INSTALL_KEEP=1 bash ...                                   # keep the fixture directory
 #   TEAM_INSTALL_TREE=<tree> bash ...                              # run against another checkout (the flip section builds scratch trees)
+#   TEAM_INSTALL_OLD_PACKAGE_FILES=<list> bash ...                 # feed a recorded old package manifest to the existing flip check
 #
 # Sections: surfaces install conflict shell pack doctor extension flip
-# Exit: 0 every selected section green, 1 at least one assertion failed, 3 setup failure.
+# Exit: 0 green; ordinary assertions 1; setup 3; required pack/flip steps retain their original nonzero status.
 #
 # Nothing here touches the caller's project: every fixture is a fresh git repo under $TMPDIR, the caller's
 # TEAM_*/TMUX identity is stripped first, and no tmux or pi process is started. The doctor section uses a
@@ -17,6 +18,7 @@ set -uo pipefail
 # ── 身份隔离（必须最先做）：绝不继承调用者的团队身份 ──────────────────────────────
 # （自己声明的树参数先存下来：下面的清理会把 TEAM_* 全清掉）
 _tree_arg="${TEAM_INSTALL_TREE:-}"
+_old_package_files_arg="${TEAM_INSTALL_OLD_PACKAGE_FILES:-}"
 _keep_arg="${TEAM_INSTALL_KEEP:-0}"
 _tmpkeep="${TEAM_TMP_KEEP:-}"
 while IFS='=' read -r _v _; do
@@ -51,7 +53,21 @@ trap cleanup EXIT
 
 section() { printf '\n\033[1m== %s ==\033[0m\n' "$1"; }
 ok()  { printf '  \033[32m✓\033[0m %s\n' "$1"; PASS=$((PASS + 1)); }
-bad() { printf '  \033[31m✗\033[0m %s\n' "$1"; FAIL=$((FAIL + 1)); }
+bad() {
+  printf '  \033[31m✗\033[0m %s\n' "$1"; FAIL=$((FAIL + 1))
+  if [ "${REQUIRED_MODE:-0}" = "1" ]; then
+    printf '  必要检查失败，停止后续打包、安装与反例。\n' >&2
+    exit 1
+  fi
+}
+required_fail() { # <步骤> <原退出> [详细输出]：主进程保留具体失败与原状态
+  local label="$1" rc="$2" details="${3:-}"
+  [ "$rc" -ne 0 ] || rc=1
+  printf '  \033[31m✗\033[0m %s（rc=%s）\n' "$label" "$rc" >&2
+  [ -z "$details" ] || printf '%s\n' "$details" >&2
+  FAIL=$((FAIL + 1))
+  exit "$rc"
+}
 skip() { printf '  \033[33mSKIP\033[0m %s\n' "$1"; SKIP=$((SKIP + 1)); }
 assert_eq() { [ "$2" = "$3" ] && ok "$1" || bad "$1（期望 [$3]，实际 [$2]）"; }
 assert_has() { grep -qF -- "$2" "$1" 2>/dev/null && ok "$3" || bad "$3（$1 里找不到 [$2]）"; }
@@ -548,16 +564,22 @@ print("bin 只有 team→bin/team.mjs（四个信号入口不占全局命令名�
 PYMANI
 }
 
-chk_pack_walk() { # <tree>：npm pack --dry-run 清单齐全且不含账本；四个必有入口写死，并与源技能清单取并集
-  local t="$1" json="$tmp/pack-walk.json" name src_skill_entries=()
+chk_pack_walk() { # <文件清单> <tree>：同一份判据服务实际样包、实装清单与私有反例
+  local list="$1" t="$2" name src_skill_entries=()
+  [ -f "$list" ] || { printf '文件清单不存在：%s\n' "$list"; return 1; }
   while IFS= read -r name; do
     [ -n "$name" ] && src_skill_entries+=("skills/$name/SKILL.md")
   done < <(src_skill_names "$t")
-  ( cd "$t" && npm pack --dry-run --json >"$json" 2>/dev/null ) || { printf 'npm pack --dry-run 失败\n'; return 1; }
-  python3 - "$json" "${src_skill_entries[@]}" <<'PYPACK'
-import json, sys
-data = json.load(open(sys.argv[1]))
-files = [f["path"] for f in data[0]["files"]]
+  python3 - "$list" "${src_skill_entries[@]}" <<'PYPACK'
+import sys
+files = []
+for raw in open(sys.argv[1], encoding="utf-8"):
+    path = raw.strip()
+    if not path or path.endswith("/"):
+        continue
+    if path.startswith("package/"):
+        path = path[len("package/"):]
+    files.append(path)
 mandatory = [
     "skills/teamsmith/SKILL.md",
     "skills/teamsmith-init/SKILL.md",
@@ -567,49 +589,166 @@ mandatory = [
 source_skills = list(sys.argv[2:])
 if not source_skills:
     print("源技能清单为空（无法确认源技能都在包里）"); sys.exit(1)
-want = list(dict.fromkeys(["bin/team.mjs", "install.sh", "skills/teamsmith/scripts/starter-task-labels.tsv"]
-                          + mandatory + source_skills))
+want = list(dict.fromkeys([
+    "bin/team.mjs",
+    "install.sh",
+    "skills/teamsmith/scripts/team",
+    "skills/teamsmith/scripts/starter-task-labels.tsv",
+    "skills/teamsmith/extension/team.ts",
+    "skills/teamsmith/scripts/lib/pulse-actions.sh",
+    "skills/teamsmith/scripts/panel/panel.js",
+    "skills/teamsmith/templates/PROTOCOL.md.tmpl",
+    "skills/teamsmith/tests/tmp-hygiene.sh",
+] + mandatory + source_skills))
 missing = [p for p in want if p not in files]
 forbidden = [p for p in files if p.startswith(("docs/team/", ".pi/", "openspec/")) or "node_modules" in p]
+maintenance = [p for p in files if p.startswith("skills/teamsmith/tests/") and p != "skills/teamsmith/tests/tmp-hygiene.sh"]
+problems = []
 if missing:
-    print("缺：" + "、".join(missing)); sys.exit(1)
+    problems.append("缺：" + "、".join(missing))
 if forbidden:
-    print("不该在包里：" + "、".join(forbidden[:3])); sys.exit(1)
-print("清单齐全（%d 项，含四个必有入口与源清单的 SKILL.md）且不含账本/node_modules" % len(files))
+    problems.append("不该在包里：" + "、".join(forbidden[:3]))
+if maintenance:
+    problems.append("维护文件不该在普通包里：" + "、".join(maintenance))
+if problems:
+    print("；".join(problems)); sys.exit(1)
+print("清单齐全（%d 项，含运行入口与源清单的 SKILL.md），不含账本/node_modules，tests/ 只有 tmp-hygiene.sh" % len(files))
 PYPACK
 }
 
-prepare_prefix_install() { # <tree> <private prefix> <pack dir>：真实打包并安装，不做安装后的检查
-  local t="$1" prefix="$2" pack_dir="$3" tgz
-  # npm pack 的正常清单走 stderr；保留原有的 tarball 检查和安装失败记录。
-  tgz="$(cd "$pack_dir" && npm pack "$t" 2>/dev/null | tail -1)"
+pack_tree() { # <tree> <pack dir>：只实际打包一次，PREPARED_TGZ 指向留存样包
+  local t="$1" pack_dir="$2" tgz rc
+  PREPARED_TGZ=""
+  tgz="$(cd "$pack_dir" && npm pack "$t" 2>"$pack_dir/npm-pack.stderr" | tail -1)"; rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf 'npm pack 失败（rc=%s，完整错误保存在 %s）\n' "$rc" "$pack_dir/npm-pack.stderr"
+    return "$rc"
+  fi
   [ -n "$tgz" ] && [ -f "$pack_dir/$tgz" ] || { printf 'npm pack 没产出 tgz\n'; return 1; }
-  rm -rf "$prefix"; mkdir -p "$prefix"
-  if ! npm install -g --prefix "$prefix" --no-audit --no-fund "$pack_dir/$tgz" >"$tmp/npm-i.log" 2>&1; then
-    printf 'npm install -g --prefix 失败：%s\n' "$(tail -1 "$tmp/npm-i.log")"; return 1
+  PREPARED_TGZ="$pack_dir/$tgz"
+}
+PREPARED_TGZ=""
+
+install_packed() { # <private prefix> <tarball> <install log>：安装调用方已核清单和哈希的同一文件
+  local prefix="$1" tgz="$2" log="$3" rc
+  rm -rf "$prefix"; rc=$?
+  [ "$rc" -eq 0 ] || { printf '无法清空私有 prefix：%s\n' "$prefix" >&2; return "$rc"; }
+  mkdir -p "$prefix"; rc=$?
+  [ "$rc" -eq 0 ] || { printf '无法建私有 prefix：%s\n' "$prefix" >&2; return "$rc"; }
+  npm install -g --prefix "$prefix" --no-audit --no-fund "$tgz" >"$log" 2>&1; rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf 'npm install -g --prefix 失败（rc=%s）：%s\n' "$rc" "$(tail -1 "$log")" >&2
+    return "$rc"
   fi
 }
 
-chk_prefix_install() { # <tree> [private prefix]：npm 安装后与 bash 入口一致
-  local t="$1" prefix="${2:-$tmp/prefix-$$}"
-  prepare_prefix_install "$t" "$prefix" "$tmp" || return 1
-  chk_installed_prefix "$t" "$prefix"
+prepare_prefix_install() { # 坏包沿用组合入口；正常包分开留存实际清单与哈希后再安装
+  local rc
+  pack_tree "$1" "$3"; rc=$?
+  [ "$rc" -eq 0 ] || return "$rc"
+  install_packed "$2" "$PREPARED_TGZ" "$3/npm-i.log"
 }
 
-prepare_flip_prefix() { # <tree> <fresh private prefix>：不用其它样本留下的同名包
-  local pack_dir="$2-pack"
-  mkdir "$pack_dir" && prepare_prefix_install "$1" "$2" "$pack_dir" ||
-    fail_setup "npm 打包安装准备失败：$1"
+normal_pack_dir="$tmp/normal package"
+normal_prefix="$tmp/normal prefix with spaces"
+normal_manifest="$normal_pack_dir/package-files.txt"
+normal_installed_manifest="$normal_pack_dir/installed-files.txt"
+normal_tgz=""
+normal_state="new"
+prepare_normal_install() { # 声明和实际清单通过后才安装；所有必要失败由原调用链停止
+  local rc
+  case "$normal_state" in
+    ready) return 0 ;;
+    failed) return 1 ;;
+  esac
+  normal_state="failed"
+  require_holds "声明面：bin 只有 team→bin/team.mjs + files 带 bin/" chk_pack_manifest "$tree"
+  mkdir -p "$normal_pack_dir"; rc=$?
+  [ "$rc" -eq 0 ] || { printf '无法建正常样包目录\n' >&2; return "$rc"; }
+  NPM_CONFIG_CACHE="$tmp/npm-cache" pack_tree "$tree" "$normal_pack_dir"; rc=$?
+  [ "$rc" -eq 0 ] || return "$rc"
+  normal_tgz="$PREPARED_TGZ"
+  python3 - "$normal_tgz" "$normal_manifest" <<'PYTAR'
+import sys, tarfile
+with tarfile.open(sys.argv[1], "r:gz") as archive:
+    files = []
+    for member in archive.getmembers():
+        if not member.isfile():
+            continue
+        if not member.name.startswith("package/"):
+            raise SystemExit("样包路径没有 package/ 前缀：" + member.name)
+        files.append(member.name[len("package/"):])
+if not files:
+    raise SystemExit("实际样包没有普通文件")
+if len(files) != len(set(files)):
+    raise SystemExit("实际样包有重复路径")
+with open(sys.argv[2], "w", encoding="utf-8") as out:
+    out.write("\n".join(sorted(files)) + "\n")
+PYTAR
+  rc=$?
+  [ "$rc" -eq 0 ] || { printf '无法留存实际样包清单\n' >&2; return "$rc"; }
+  ( cd "$normal_pack_dir" && sha256sum "$(basename "$normal_tgz")" ) >"$normal_pack_dir/package.sha256"
+  rc=$?
+  [ "$rc" -eq 0 ] || { printf '无法留存实际样包哈希\n' >&2; return "$rc"; }
+  require_holds "实际样包清单：运行入口、四类 Skill、handover、清理入口齐全，维护文件不随包" \
+    chk_pack_walk "$normal_manifest" "$tree"
+  NPM_CONFIG_CACHE="$tmp/npm-cache" install_packed "$normal_prefix" "$normal_tgz" "$normal_pack_dir/npm-i.log"; rc=$?
+  [ "$rc" -eq 0 ] || return "$rc"
+  ( cd "$normal_prefix/lib/node_modules/teamsmith" && find . -type f -printf '%P\n' | LC_ALL=C sort ) \
+    >"$normal_installed_manifest"
+  rc=$?
+  [ "$rc" -eq 0 ] || { printf '无法留存实装文件清单\n' >&2; return "$rc"; }
+  require_holds "实装清单：与样包使用同一判据" chk_pack_walk "$normal_installed_manifest" "$tree"
+  require_holds "实装文件清单与实际样包逐路一致" cmp -s "$normal_manifest" "$normal_installed_manifest"
+  normal_state="ready"
+}
+
+prepare_flip_prefix() { # <tree> <fresh private prefix>：构造成功后才有这一次坏包打包安装
+  local pack_dir="$2-pack" rc
+  mkdir "$pack_dir"; rc=$?
+  [ "$rc" -eq 0 ] || { printf '无法建坏包目录：%s\n' "$pack_dir" >&2; return "$rc"; }
+  prepare_prefix_install "$1" "$2" "$pack_dir"
+}
+
+omit_manifest_entry() { # <源清单> <目标清单> <精确路径>：反例必须真的删掉一项
+  local source="$1" dest="$2" entry="$3"
+  [ "$(grep -cxF "$entry" "$source")" = "1" ] || return 1
+  grep -vxF "$entry" "$source" >"$dest" || return 1
+  ! cmp -s "$source" "$dest"
 }
 
 chk_installed_prefix() { # <tree> <private prefix>：逐项检查已安装的包
-  local t="$1" prefix="$2" v1 v2
+  local t="$1" prefix="$2" check_dir rc installed_rc direct_rc
+  check_dir="$(mktemp -d "$tmp/installed-prefix-check.XXXXXX")"; rc=$?
+  [ "$rc" -eq 0 ] || { printf '无法建实装检查目录（rc=%s）\n' "$rc"; return "$rc"; }
   if [ ! -x "$prefix/lib/node_modules/teamsmith/bin/team.mjs" ]; then printf 'npm 没把 bin 目标 chmod 成可执行\n'; return 1; fi
-  v1="$("$prefix/bin/team" version 2>&1)"
-  v2="$(bash "$t/skills/teamsmith/scripts/team" version 2>&1)"
-  if [ "$v1" != "$v2" ]; then printf 'prefix 的 version 不一致：[%s] vs [%s]\n' "$v1" "$v2"; return 1; fi
-  if ! diff <("$prefix/bin/team" help 2>&1) <(bash "$t/skills/teamsmith/scripts/team" help 2>&1) >/dev/null; then
-    printf 'prefix 的 help 与 bash 入口不一致\n'; return 1
+  "$prefix/bin/team" version >"$check_dir/version-installed.out" 2>&1; installed_rc=$?
+  [ "$installed_rc" -eq 0 ] || {
+    printf '已安装入口 version 失败（rc=%s，输出见 %s）\n' "$installed_rc" "$check_dir/version-installed.out"
+    return "$installed_rc"
+  }
+  bash "$t/skills/teamsmith/scripts/team" version >"$check_dir/version-direct.out" 2>&1; direct_rc=$?
+  [ "$direct_rc" -eq 0 ] || {
+    printf '直接入口 version 失败（rc=%s，输出见 %s）\n' "$direct_rc" "$check_dir/version-direct.out"
+    return "$direct_rc"
+  }
+  if ! diff "$check_dir/version-installed.out" "$check_dir/version-direct.out" >/dev/null; then
+    printf 'prefix 的 version 不一致（已安装输出见 %s，直接输出见 %s）\n' \
+      "$check_dir/version-installed.out" "$check_dir/version-direct.out"; return 1
+  fi
+  "$prefix/bin/team" help >"$check_dir/help-installed.out" 2>&1; installed_rc=$?
+  [ "$installed_rc" -eq 0 ] || {
+    printf '已安装入口 help 失败（rc=%s，输出见 %s）\n' "$installed_rc" "$check_dir/help-installed.out"
+    return "$installed_rc"
+  }
+  bash "$t/skills/teamsmith/scripts/team" help >"$check_dir/help-direct.out" 2>&1; direct_rc=$?
+  [ "$direct_rc" -eq 0 ] || {
+    printf '直接入口 help 失败（rc=%s，输出见 %s）\n' "$direct_rc" "$check_dir/help-direct.out"
+    return "$direct_rc"
+  }
+  if ! diff "$check_dir/help-installed.out" "$check_dir/help-direct.out" >/dev/null; then
+    printf 'prefix 的 help 与 bash 入口不一致（已安装输出见 %s，直接输出见 %s）\n' \
+      "$check_dir/help-installed.out" "$check_dir/help-direct.out"; return 1
   fi
   # P378：npm 只应给 `team` 建链接 —— 四个信号入口靠窗口前缀注入，不能占用户的全局命令名。
   chk_prefix_bin_scope "$prefix" || return 1
@@ -761,13 +900,76 @@ check_breaks() { # <label> <chk fn> <args...>：判据必须红（翻转侧）
   out="$("$fn" "$@" 2>&1)"; rc=$?
   if [ "$rc" -ne 0 ]; then ok "$label：翻转后红（$out）"; else bad "$label：翻转后判据还绿（没钉住）"; fi
 }
+require_step() { # <步骤> <command...>：必要命令失败立即停，不改成通用 setup/ assertion 状态
+  local label="$1" rc; shift
+  "$@"; rc=$?
+  [ "$rc" -eq 0 ] || required_fail "$label" "$rc"
+}
 
-scratch_tree() { # <dir>：从被测树复制出一棵可运行的最小 CLI 树（不含 .git 与 node_modules）
-  local d="$1"
-  mkdir -p "$d"
+require_holds() { # <label> <chk fn> <args...>：正常对照失败不得进入安装或反例
+  local label="$1" fn="$2"; shift 2
+  local out rc
+  out="$("$fn" "$@" 2>&1)"; rc=$?
+  [ "$rc" -eq 0 ] || required_fail "$label" "$rc" "$out"
+  ok "$label：$out"
+}
+
+require_breaks_match() { # <label> <预期红因与准确路径> <chk fn> <args...>
+  local label="$1" needle="$2" fn="$3"; shift 3
+  local out rc
+  out="$("$fn" "$@" 2>&1)"; rc=$?
+  [ "$rc" -ne 0 ] || required_fail "$label：预期失败却通过" 1 "$out"
+  [[ "$out" == *"$needle"* ]] || required_fail "$label：实际失败原因或路径不符" "$rc" "$out"
+  ok "$label：按预期原因和路径拒绝（$out）"
+}
+
+require_prefix_break() { # <label> <global|missing> <tree> <prefix>：只接受指定的四入口故障
+  local label="$1" kind="$2" t="$3" prefix="$4" out rc expected
+  out="$(chk_installed_prefix "$t" "$prefix" 2>&1)"; rc=$?
+  [ "$rc" -ne 0 ] || required_fail "$label：坏包意外通过" 1 "$out"
+  case "$kind" in
+    global) expected='安装后 prefix/bin 里有 pkill killall pgrep pidof ——' ;;
+    missing) expected='安装包里没有可执行的信号闸门入口：pkill killall pgrep pidof' ;;
+    *) required_fail "$label：未知预期故障 $kind" 3 ;;
+  esac
+  case "$out" in
+    "$expected"*) ok "$label：四个入口按指定原因失败（$out）" ;;
+    *) required_fail "$label：不是指定的四入口故障" "$rc" "$out" ;;
+  esac
+}
+
+scratch_tree() { # <dir>：复制失败保留原退出，调用方可决定是否必须停止
+  local d="$1" rc
+  mkdir -p "$d"; rc=$?
+  [ "$rc" -eq 0 ] || { printf '无法建私有树：%s\n' "$d" >&2; return "$rc"; }
   ( cd "$tree" && tar -cf - --exclude='./.git' --exclude='*/node_modules' \
       package.json install.sh bin skills ) | tar -C "$d" -xf -
-  return 0
+  rc=$?
+  [ "$rc" -eq 0 ] || { printf '私有树复制失败：%s\n' "$d" >&2; return "$rc"; }
+}
+
+make_signal_symlinks() { # <tree>：四个原入口必须全部变成指定软链，缺一项都不准打包
+  local t="$1" name path target rc
+  for name in pkill killall pgrep pidof; do
+    path="$t/skills/teamsmith/scripts/shim/$name"
+    if [ ! -f "$path" ] || [ -L "$path" ] || [ ! -x "$path" ]; then
+      printf '⑥ 私有源不是四个可执行普通文件，问题入口：%s\n' "$path" >&2
+      return 1
+    fi
+  done
+  for name in pkill killall pgrep pidof; do
+    path="$t/skills/teamsmith/scripts/shim/$name"
+    rm -f "$path"; rc=$?
+    [ "$rc" -eq 0 ] || { printf '⑥ 删除入口失败：%s\n' "$path" >&2; return "$rc"; }
+    ln -s signal-gate "$path"; rc=$?
+    [ "$rc" -eq 0 ] || { printf '⑥ 建软链失败：%s\n' "$path" >&2; return "$rc"; }
+    target="$(readlink "$path")"; rc=$?
+    [ "$rc" -eq 0 ] || { printf '⑥ 回读软链失败：%s\n' "$path" >&2; return "$rc"; }
+    if [ ! -L "$path" ] || [ "$target" != "signal-gate" ]; then
+      printf '⑥ 软链目标不对：%s → %s\n' "$path" "$target" >&2
+      return 1
+    fi
+  done
 }
 
 NODE_BIN="$(command -v node 2>/dev/null || true)"
@@ -1215,7 +1417,9 @@ starter_in() { # <project> <receipt-name> <command...>
 }
 
 starter_require() { # same arguments, fail before dependent operations
-  starter_in "$@" || fail_setup "P514: $2 failed; see $starter_proof/$2.log"
+  local rc
+  starter_in "$@"; rc=$?
+  [ "$rc" -eq 0 ] || required_fail "P514: $2 failed" "$rc" "see $starter_proof/$2.log"
 }
 
 starter_check_file() {
@@ -1364,8 +1568,9 @@ starter_pack_checks() {
   starter_require "$copied" copy-delete "$BASH" "$copy_entry" board label delete Feature
   assert_not "$copied/work/ledger/task-labels.tsv" $'label\tFeature\t' 'copied project genuinely has a missing starter'
   # Report through the parent test process: assertions in the subshell would lose their counters.
-  starter_hidden "$source" starter_in "$copied" copy-restore "$BASH" "$copy_entry" board label add-starters --json ||
-    fail_setup "P514: copied Bash entry failed with its upstream asset hidden; see copy-restore.log"
+  starter_hidden "$source" starter_in "$copied" copy-restore "$BASH" "$copy_entry" board label add-starters --json
+  rc=$?
+  [ "$rc" -eq 0 ] || required_fail "P514: copied Bash entry failed with its upstream asset hidden" "$rc" "see $starter_proof/copy-restore.log"
   assert_eq 'copied Bash entry added a missing definition without the upstream asset' \
     "$(< "$starter_proof/copy-restore.log")" '{"result":"ok"}'
   starter_restore "$copied" work/ledger copy-restored "$copy_entry"
@@ -1476,15 +1681,12 @@ if want pack; then
   if ! command -v npm >/dev/null 2>&1; then
     skip "本机没有 npm：打包清单与 prefix 安装都跳过（可见 SKIP，不是静默通过）"
   else
-    check_holds "声明面：bin 只有 team→bin/team.mjs + files 带 bin/" chk_pack_manifest "$tree"
-    check_holds "打包清单：入口、技能、安装器、常用标签清单，不含账本" chk_pack_walk "$tree"
-    # The four signal-control checks still use the original prefix/check only.
-    if prefix_out="$(NPM_CONFIG_CACHE="$tmp/npm-cache" chk_prefix_install "$tree" "$tmp/starter-pack-prefix" 2>&1)"; then
-      ok "私有 prefix 安装：$prefix_out"
-      starter_pack_checks "$tmp/starter-pack-prefix"
-    else
-      bad "私有 prefix 安装：$prefix_out"
-    fi
+    require_step "正常样包与含空格的 prefix 准备" prepare_normal_install
+    ok "同一实际样包已留存：$(basename "$normal_tgz") · SHA-256 $(awk '{print $1}' "$normal_pack_dir/package.sha256") · 含空格的 prefix 只安装一次"
+    require_holds "私有 prefix 安装后 version/help、全局命令与包内信号入口" chk_installed_prefix "$tree" "$normal_prefix"
+    REQUIRED_MODE=1
+    require_step "已安装 starter 真用户路径" starter_pack_checks "$normal_prefix"
+    REQUIRED_MODE=0
   fi
 fi
 
@@ -1656,59 +1858,96 @@ PYBOOT
   pf="$tmp/f-boot-red"; git_new "$pf"; init_proj "$ft" "$pf" >/dev/null 2>&1; rm -rf "$pf/.pi/skills"
   check_holds "④ 对照：真实树 bootstrap 装 skill" chk_bootstrap_installs "$tree" "$pg"
   check_breaks "④ 翻转：bootstrap 去掉装 skill 一步" chk_bootstrap_installs "$ft" "$pf"
-  # ⑤ 声明面 flip：files 丢掉 bin/ → 声明面判据红；bin 目标文件不在 → 打包清单判据红
+  # ⑤ 声明面 flip：正常对照、私有构造、预期失败任一不符都停止后续准备
   if ! command -v npm >/dev/null 2>&1; then
     skip "没有 npm：打包相关翻转跳过"
   else
-    ft="$tmp/f-pack"; scratch_tree "$ft"
-    python3 - "$ft/package.json" <<'PYPACKF'
+    # flip ①–④ 仍用原判据；任何前置失败都不能带着计数进入实包构造与打包。
+    [ "$FAIL" -eq 0 ] || required_fail "⑤ 实包路径之前已有 $FAIL 项检查失败" 1
+    require_holds "⑤a 对照：真实树声明面齐全" chk_pack_manifest "$tree"
+    ft="$tmp/f-pack"
+    require_step "⑤a 私有树复制" scratch_tree "$ft"
+    require_step "⑤a 删除 files 中的 bin/" python3 - "$ft/package.json" <<'PYPACKF'
 import json, sys
 p = sys.argv[1]
 d = json.load(open(p))
 d["files"] = [f for f in d["files"] if f != "bin/"]
 json.dump(d, open(p, "w"), indent=2)
 PYPACKF
-    check_holds "⑤a 对照：真实树声明面齐全" chk_pack_manifest "$tree"
-    check_breaks "⑤a 翻转：files 丢掉 bin/（npm 仍会带 bin 目标，所以钉在声明面）" chk_pack_manifest "$ft"
-    ft="$tmp/f-pack2"; scratch_tree "$ft"; rm -f "$ft/bin/team.mjs"
-    check_holds "⑤b 对照：真实树打包清单齐全" chk_pack_walk "$tree"
-    check_breaks "⑤b 翻转：bin 目标文件不在（package 不完整）" chk_pack_walk "$ft"
-    ft="$tmp/f-pack-role"; scratch_tree "$ft"; rm -rf "$ft/skills/teamsmith-worker"
-    if pwalk_out="$(chk_pack_walk "$ft" 2>&1)"; then
-      bad "⑤b2 翻转：新角色目录从测试包源消失仍判清单齐全"
+    require_breaks_match "⑤a 翻转：files 丢掉 bin/（npm 仍会带 bin 目标，所以钉在声明面）" \
+      "files 白名单里没有 bin/" chk_pack_manifest "$ft"
+    require_step "正常样包与含空格的 prefix 准备" prepare_normal_install
+    require_holds "⑤b 对照：实际样包清单齐全" chk_pack_walk "$normal_manifest" "$tree"
+    require_step "⑤b 私有清单删除 bin/team.mjs" \
+      omit_manifest_entry "$normal_manifest" "$tmp/f-pack-bin.files" "bin/team.mjs"
+    require_breaks_match "⑤b 翻转：实际清单缺 bin/team.mjs" "缺：bin/team.mjs" chk_pack_walk "$tmp/f-pack-bin.files" "$tree"
+    for role in teamsmith-worker teamsmith-config; do
+      ft="$tmp/f-pack-$role"
+      require_step "⑤b2 $role 私有源复制" scratch_tree "$ft"
+      require_step "⑤b2 $role 私有源前提" test -f "$ft/skills/$role/SKILL.md"
+      require_step "⑤b2 $role 从私有源删除角色" rm -rf "$ft/skills/$role"
+      require_step "⑤b2 $role 私有源确已删除" test ! -e "$ft/skills/$role"
+      role_manifest="$tmp/f-pack-$role.files"
+      require_step "⑤b2 $role 同步删除私有清单项" \
+        omit_manifest_entry "$normal_manifest" "$role_manifest" "skills/$role/SKILL.md"
+      require_breaks_match "⑤b2 $role 源和清单同时缺项" "缺：skills/$role/SKILL.md" \
+        chk_pack_walk "$role_manifest" "$ft"
+      require_step "⑤b2 $role 恢复私有源" cp -a "$tree/skills/$role" "$ft/skills/$role"
+      require_holds "⑤b2 $role 恢复后原始实际清单仍通过" chk_pack_walk "$normal_manifest" "$ft"
+    done
+    require_step "⑤b3 私有清单删除清理入口" \
+      omit_manifest_entry "$normal_manifest" "$tmp/f-pack-hygiene.files" "skills/teamsmith/tests/tmp-hygiene.sh"
+    require_breaks_match "⑤b3 翻转：实际清单缺清理入口，独立点名 tmp-hygiene.sh" \
+      "缺：skills/teamsmith/tests/tmp-hygiene.sh" chk_pack_walk "$tmp/f-pack-hygiene.files" "$tree"
+    old_package_files="$_old_package_files_arg"
+    if [ -z "$old_package_files" ]; then
+      skip "⑤b4 未提供 V222 原始 package-files.txt；旧实包反例留待 3.3 用原件执行"
     else
-      case "$pwalk_out" in
-        *"skills/teamsmith-worker/SKILL.md"*) ok "⑤b2 翻转：新角色目录从测试包源消失 → 点名缺项 skills/teamsmith-worker/SKILL.md" ;;
-        *) bad "⑤b2 翻转：缺项没有点名新角色入口（$pwalk_out）" ;;
+      require_step "⑤b4 V222 原始清单是文件" test -f "$old_package_files"
+      require_step "⑤b4 V222 原始清单可读" test -r "$old_package_files"
+      old_package_out="$(chk_pack_walk "$old_package_files" "$tree" 2>&1)"; old_package_rc=$?
+      [ "$old_package_rc" -ne 0 ] || required_fail "⑤b4 V222 旧实包清单意外通过" 1 "$old_package_out"
+      case "$old_package_out" in
+        *"维护文件不该在普通包里："*"skills/teamsmith/tests/smoke.sh"*)
+          ok "⑤b4 V222 原始清单未改：按维护文件原因和准确路径拒绝（$old_package_out）" ;;
+        *)
+          required_fail "⑤b4 V222 实际失败原因不是超额维护文件" "$old_package_rc" "$old_package_out" ;;
       esac
     fi
-    cp -a "$tree/skills/teamsmith-worker" "$ft/skills/teamsmith-worker"
-    check_holds "⑤b2 恢复：新角色目录原样恢复后打包清单通过" chk_pack_walk "$ft"
-    # ⑤c P378：把四个信号入口加回 bin → npm 又在全局 prefix/bin 里遮蔽这四个命令，安装判据必须红
-    ft="$tmp/f-pack-bin-global"; scratch_tree "$ft"
-    python3 - "$ft/package.json" <<'PYPACKBIN'
-import json, sys
-p = sys.argv[1]
-d = json.load(open(p))
+    # ⑤c 正常对照先于坏包构造；四个全局映射和四个可执行源文件全部回读后才打包
+    require_holds "⑤c 对照：同一实装的 prefix/bin 只有 team，普通 shell 的 pkill/pgrep 仍是系统可执行" \
+      chk_installed_prefix "$tree" "$normal_prefix"
+    ft="$tmp/f-pack-bin-global"
+    require_step "⑤c 私有树复制" scratch_tree "$ft"
+    require_step "⑤c 四个全局入口构造与回读" python3 - "$ft/package.json" "$ft" <<'PYPACKBIN'
+import json, os, sys
+p, root = sys.argv[1:]
+with open(p, encoding="utf-8") as src:
+    d = json.load(src)
+expected = dict(d["bin"])
 for name in ("pkill", "killall", "pgrep", "pidof"):
-    d["bin"][name] = "./skills/teamsmith/scripts/shim/" + name
-json.dump(d, open(p, "w"), indent=2)
+    rel = "./skills/teamsmith/scripts/shim/" + name
+    source = os.path.join(root, rel)
+    if not os.path.isfile(source) or os.path.islink(source) or not os.access(source, os.X_OK):
+        print("⑤c 源入口不是可执行普通文件：" + source); sys.exit(1)
+    expected[name] = rel
+d["bin"] = expected
+with open(p, "w", encoding="utf-8") as out:
+    json.dump(d, out, indent=2)
+with open(p, encoding="utf-8") as src:
+    actual = json.load(src)
+if actual.get("bin") != expected:
+    print("⑤c 四个全局 bin 映射没有全部形成"); sys.exit(1)
 PYPACKBIN
-    # 两次对照各自检查同一份本轮安装物；两个坏包各装到自己的 prefix。
-    flip_clean_prefix="$tmp/flip-clean-prefix"
-    prepare_flip_prefix "$tree" "$flip_clean_prefix"
-    check_holds "⑤c 对照：真实树安装后 prefix/bin 只有 team，普通 shell 的 pkill/pgrep 仍是系统可执行" chk_installed_prefix "$tree" "$flip_clean_prefix"
-    prepare_flip_prefix "$ft" "$ft-prefix"
-    check_breaks "⑤c 翻转：四个信号入口加回 bin（npm 又全局遮蔽这四个命令）" chk_installed_prefix "$ft" "$ft-prefix"
-    # ⑥ P321：把四个信号入口改回 0.3.0 的软链形状 —— npm 的 tarball 丢掉它们，安装判据必须红
-    ft="$tmp/f-pack-symlink"; scratch_tree "$ft"
-    for _fs in pkill killall pgrep pidof; do
-      rm -f "$ft/skills/teamsmith/scripts/shim/$_fs"
-      ln -s signal-gate "$ft/skills/teamsmith/scripts/shim/$_fs"
-    done
-    check_holds "⑥ 对照：真实树的安装物带着四个可执行信号入口且判定生效" chk_installed_prefix "$tree" "$flip_clean_prefix"
-    prepare_flip_prefix "$ft" "$ft-prefix"
-    check_breaks "⑥ 翻转：入口退回 0.3.0 的软链形状（npm 的 tarball 不携带软链）" chk_installed_prefix "$ft" "$ft-prefix"
+    require_step "⑤c 指定坏包打包安装" prepare_flip_prefix "$ft" "$ft-prefix"
+    require_prefix_break "⑤c 翻转：四个入口造成全局冲突" global "$ft" "$ft-prefix"
+    # ⑥ 正常对照先于坏包构造；四个软链全部回读后才打包
+    require_holds "⑥ 对照：同一实装带着四个可执行信号入口且判定生效" chk_installed_prefix "$tree" "$normal_prefix"
+    ft="$tmp/f-pack-symlink"
+    require_step "⑥ 私有树复制" scratch_tree "$ft"
+    require_step "⑥ 四个入口改成指定软链并回读" make_signal_symlinks "$ft"
+    require_step "⑥ 指定坏包打包安装" prepare_flip_prefix "$ft" "$ft-prefix"
+    require_prefix_break "⑥ 翻转：四个入口在包内缺失" missing "$ft" "$ft-prefix"
   fi
   # ⑦ P59：安装步的信任提示行 —— 去掉它 → 判据红；让它在 --no-skills 下出现 → 判据红
   ft="$tmp/f-trustline"; scratch_tree "$ft"

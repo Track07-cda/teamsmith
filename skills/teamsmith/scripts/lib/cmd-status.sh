@@ -1481,6 +1481,14 @@ team_panel() { team_panel_text "$@"; }
 # 路径或数字读不到 → warn，绝不报 ok；inode 表不适用 → 说出来，不印数字也不因此判红。
 team_tmp_human_kb() { team_disk_human_kb "$@"; }   # P53 的名字保留（外部/文档引用），口径只有一份
 
+team_disk_remedy_rows() { # <path>：清理命令一行一条，不混进状态行或说明文字
+  local p="$1" cmd
+  [ "$(team_disk_label "$p")" = "临时根" ] || return 0
+  while IFS= read -r cmd; do
+    [ -n "$cmd" ] && printf 'remedy\t%s\n' "$cmd"
+  done < <(team_disk_remedy "$p")
+}
+
 team_disk_headroom_lines() { # [path...] → 每个被判文件系统一行 "ok|warn\t<行名>\t<人话>"
   local min_mb="${TEAM_TMP_MIN_FREE_MB:-1024}" min_ino="${TEAM_TMP_MIN_FREE_INODES:-100000}"
   case "$min_mb" in ''|*[!0-9]*) min_mb=1024 ;; esac
@@ -1510,8 +1518,14 @@ team_disk_headroom_lines() { # [path...] → 每个被判文件系统一行 "ok|
       srcnote="${srcnote% · }"   # 根已存在时助手返回空串，别留下悬空的「 · 」
     fi
     if [ -z "$a" ]; then
-      printf 'warn\t%s\t%s%s 的余量读不出来（df 失败、缺列或路径不可访问）—— 绝不当作充足；修法：%s%s\n' \
-        "$label" "$p" "$note" "$(team_disk_remedy "$p")" "$srcnote"
+      if [ "$label" = "临时根余量" ]; then
+        printf 'warn\t%s\t%s%s 的余量读不出来（df 失败、缺列或路径不可访问）—— 绝不当作充足；修法：%s\n' \
+          "$label" "$p" "$note" "$srcnote"
+        team_disk_remedy_rows "$p"
+      else
+        printf 'warn\t%s\t%s%s 的余量读不出来（df 失败、缺列或路径不可访问）—— 绝不当作充足；修法：%s%s\n' \
+          "$label" "$p" "$note" "$(team_disk_remedy "$p")" "$srcnote"
+      fi
       continue
     fi
     crossed=""
@@ -1522,8 +1536,14 @@ team_disk_headroom_lines() { # [path...] → 每个被判文件系统一行 "ok|
       crossed="${crossed:+$crossed、}inode 可用 ${iff} / 总 ${it} 低于底线 ${min_ino}"
     fi
     if [ -n "$crossed" ]; then
-      printf 'warn\t%s\t%s%s：%s —— 现在派单会被拒绝；修法：%s%s\n' \
-        "$label" "$p" "$note" "$crossed" "$(team_disk_remedy "$p")" "$srcnote"
+      if [ "$label" = "临时根余量" ]; then
+        printf 'warn\t%s\t%s%s：%s —— 现在派单会被拒绝；修法：%s\n' \
+          "$label" "$p" "$note" "$crossed" "$srcnote"
+        team_disk_remedy_rows "$p"
+      else
+        printf 'warn\t%s\t%s%s：%s —— 现在派单会被拒绝；修法：%s%s\n' \
+          "$label" "$p" "$note" "$crossed" "$(team_disk_remedy "$p")" "$srcnote"
+      fi
       continue
     fi
     if [ -z "$it" ]; then ino_note="inode 不适用（这个文件系统不报 inode 表）"
@@ -1563,6 +1583,10 @@ team_disk_doctor_rows() {
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     IFS=$'\t' read -r st label text <<<"$line"
+    if [ "$st" = "remedy" ]; then
+      printf '  %s\n' "$label"
+      continue
+    fi
     check "$label"
     if [ "$st" = "ok" ]; then pass "$text"; else warn "$text"; fi
   done < <(team_disk_headroom_lines; team_disk_lock_row)

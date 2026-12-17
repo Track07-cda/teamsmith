@@ -66,8 +66,9 @@ for src in "$REPO"/skills/*/; do
   else
     cp -R "${src%/}" "$dest" && echo "复制 $dest"
   fi
-  # 可执行位不能丢（systemd ExecStart、团队直接调用都依赖它）
-  chmod +x "$dest"/scripts/team "$dest"/tests/smoke.sh 2>/dev/null || true
+  # 已可执行的来源（含链接）不改权限；确需补权限时失败仍报错。
+  if [ -f "$dest/scripts/team" ] && [ ! -x "$dest/scripts/team" ]; then chmod +x "$dest/scripts/team"; fi
+  if [ -f "$dest/tests/smoke.sh" ] && [ ! -x "$dest/tests/smoke.sh" ]; then chmod +x "$dest/tests/smoke.sh"; fi
 
   # 冒烟自测（可选，失败不阻塞安装）
   if [ -x "$dest/scripts/team" ]; then

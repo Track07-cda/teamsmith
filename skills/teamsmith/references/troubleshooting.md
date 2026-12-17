@@ -695,6 +695,28 @@ warns one line without blocking the worker.
 | the OpenSpec CLI check cannot resolve the binary | install the OpenSpec CLI and put it on `PATH`, or set `TEAM_OPENSPEC_BIN` to its absolute path; `TEAM_REQUIRE_OPENSPEC=0` downgrades it to a warning |
 | the OpenSpec spec-directory check reports a missing `openspec/` | run `openspec init --tools none` in the project (the spec root is `TEAM_SPEC_DIR`, relative to the main worktree) |
 
+## 13a. Smoke, test or perf points to source instead of running
+
+An ordinary npm installation does not carry Teamsmith's maintenance suite. The doctor's `perf suite` row therefore
+shows the source route as a normal result, not a reinstall instruction. Project verification is unchanged:
+`team review` runs the project's own configured checks.
+
+To maintain Teamsmith, use the source matching the installed version and run from its root:
+
+```bash
+bash skills/teamsmith/scripts/team smoke
+bash skills/teamsmith/scripts/team perf --container   # request the reference container; check the reported environment
+bash skills/teamsmith/scripts/team perf --host        # non-reference host readings
+```
+
+`--container` requests the reference environment; if it is unavailable, even a successful host fallback is
+non-reference. Use the environment named in the output, not the option alone (§24).
+
+The smoke, test and perf commands return nonzero without downloading or substituting a suite when their target is
+absent. An old project script that calls a removed installed test path still fails as written; its owner migrates
+that reference by following [migration.md](migration.md) §5a. Do not replace the project's checks with Teamsmith
+smoke.
+
 ## 14. The PM does not come up with my CLI
 
 `team up` — and the pulse's restart path — starts the PM with `TEAM_PM_CMD`, or with the built-in Pi command

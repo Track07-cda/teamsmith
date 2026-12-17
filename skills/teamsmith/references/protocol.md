@@ -769,7 +769,19 @@ doctor` report from the same data source, and `team ps` adds the "how many more 
 
 ### 9b-2. The gate is the machine's one shared resource (queue)
 
-The full gate — `openspec validate … && bash skills/teamsmith/tests/smoke.sh` — spends the machine's tmux servers,
+**Project checks and Teamsmith maintenance are different.** `team review` runs the project's own configured
+checks; it does not inject Teamsmith's suite. An ordinary npm installation does not carry the maintenance suite.
+To maintain Teamsmith itself, select the source matching the installed version and run these commands from its
+root:
+
+```bash
+bash skills/teamsmith/scripts/team smoke
+bash skills/teamsmith/scripts/team perf --container   # request the reference container; check the reported environment
+bash skills/teamsmith/scripts/team perf --host        # non-reference host readings
+```
+
+The full Teamsmith source-maintenance gate — `openspec validate … && bash skills/teamsmith/scripts/team smoke`
+— spends the machine's tmux servers,
 node/bun processes and login shells, so it is serialised on **one gate lock**
 (`${TEAM_SMOKE_LOCK:-${TMPDIR:-/tmp}/teamsmith-smoke.lock}`, wait capped by `TEAM_SMOKE_LOCK_WAIT`, default
 1800 s — extended to `4 ×` that while the run it waits for keeps publishing heartbeats, see below). Use
@@ -925,9 +937,11 @@ against the current holder's ancestry: a leftover registration that is still ali
 while the real holder is stuck — accepted on purpose, and bounded at two hours by default. The verdict token
 set (`PASS|FAIL|TIMEOUT|SKIPPED|UNKNOWN`), the
 `queued Ns / ran Ns / limit Ns` accounting and the rule that a queue overrun is `FAIL` (never `TIMEOUT`) with
-the holder named are all unchanged. `team review` takes the same pair, in the same order, in its own process,
-and runs the project's gate with the lock descriptors closed: its gate record still separates `queued` from
-`ran`, and a broken mutex makes the verdict `FAIL` with its own marker (internal `mutexbroken`; rendered as
+the holder named are all unchanged. When a gate will run and `team review` receives a nonempty
+`TEAM_SMOKE_LOCK` at entry, it takes that suite pair in the same order in its own process; without that explicit
+handoff it does not wait for the suite lock. Its repository acceptance lock is still taken only when a gate will
+run, as above. The review runs the project's gate with the suite lock descriptors closed: its gate record still
+separates `queued` from `ran`, and a broken mutex makes the verdict `FAIL` with its own marker (internal `mutexbroken`; rendered as
 `gate mutex broken（互斥被破坏：判定不可信）` in the record's flags, alongside `queuecap`) — either before the
 gate runs (a live `top` record attesting another identity: the gate did **not** run, and the record says so,
 exactly as the `queuecap` shape does) or after it (the gate ran, the record says the verdict is not trustworthy,
@@ -959,8 +973,10 @@ sections and name what you did not run; **never** claim a full run you did not d
 mechanical: `bash skills/teamsmith/tests/section-select.sh --paths <path…>` answers `RUN`, `NONE` (records under `docs/**`) or `FULL`
 (a path no row claims — run the suite), `bash skills/teamsmith/tests/smoke.sh --paths <path…>` runs that answer, and a selected run
 lists the sections it did not run instead of claiming the full suite. **A selected run's green covers only the sections it
-ran, not the suite: a report citing one names the sections it did not run.** `team review` takes that same lock **before** starting its
-hard timeout: the queue is its own bounded phase, the record accounts it separately (`limit=Ns queued=Ns ran=Ns`),
+ran, not the suite: a report citing one names the sections it did not run.** `team review` takes its repository
+acceptance lock **before** starting its hard timeout when a gate will run. Only a nonempty `TEAM_SMOKE_LOCK`
+received at entry adds the suite lock to that request; the wait remains one bounded phase, and the record accounts
+it separately (`limit=Ns queued=Ns ran=Ns`),
 a queue that exceeds the cap is `FAIL` with the holder named (never `TIMEOUT`), a run that really overruns is still
 `TIMEOUT` with `ran=Ns`, and `SMOKE_LOCK_WRAPPED=1` tells a nested run that an ancestor already holds the lock (so
 it does not queue again and cannot deadlock against its own suite). Without `flock` the degradation is printed.
@@ -978,9 +994,10 @@ it never queues behind it. Its exit codes are `0` (a reading was taken) and `3` 
 was unavailable): there is no judgement, so there is no `2`/`4`. The gate's lock accounting (`limit=Ns queued=Ns
 ran=Ns`), the fixture-knob rule (those `TEAM_*` knobs only work under `TEAM_SMOKE_FIXTURE=1`, and in the real path
 they are ignored and printed) and the gate's time-independent half of that check (`tests/panel-knobs.sh`) are
-unchanged; a performance run changes no review verdict. Its readings are taken once before a release, in the
-pinned image, and pasted into that release's record (`docs/team/reviews/release-<version>.md`); the release
-checklist names the command. The contracts live in the specs
+unchanged; a performance run changes no review verdict. Its release-reference readings are taken once before a
+release in the designated image and pasted into that release's record (`docs/team/reviews/release-<version>.md`).
+`--container` requests that image; a successful host fallback remains non-reference, so the release record uses the
+environment named in the output, not the option alone. The release checklist names the command. The contracts live in the specs
 (`verification#The correctness gate judges correctness only, and a duration is a reading`,
 `verification#The performance suite is separate, self-describing, and its numbers are reference-only`,
 `verification#The hard timeout covers the gate run, not the queue`,

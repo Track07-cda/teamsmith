@@ -431,22 +431,22 @@ cmd.teardown.arg.--all	把名册里的席位全部拆掉。
 cmd.teardown.arg.--purge	连工作树一起删，而不是只关窗口。
 cmd.teardown.arg.--force	席位看起来有什么不对劲时也照做。
 cmd.teardown.arg.--register	同时把席位从名册里移除，走带审计的写入口。
-cmd.smoke.title	跑这套工具自己的正确性套件
-cmd.smoke.what	在临时目录里的一次性仓库中跑 teamsmith 自己的正确性套件：套件从不碰调用它的那个项目。
-cmd.smoke.when	改完工具之后用它，以及需要手工复现一次门禁结果时用它。
-cmd.smoke.example	team smoke --select 51
-cmd.smoke.read	工具自己的测试
+cmd.smoke.title	运行 Teamsmith 源码正确性检查
+cmd.smoke.what	在同版本 Teamsmith 源码检出中运行工具自身的正确性检查。普通 npm 安装不含这套维护检查，项目验收仍由 team review 执行项目自己的命令。
+cmd.smoke.when	维护 Teamsmith 时使用，不要用它代替调用项目的验收。
+cmd.smoke.example	bash skills/teamsmith/scripts/team smoke --select 51
+cmd.smoke.read	同版本源码中的 Teamsmith 测试
 cmd.smoke.write	只在临时目录下写一次性目录
 cmd.smoke.see	`team perf`、`team doctor`
 cmd.smoke.arg.--select	只跑点名的段，逗号分隔的段 key 列表。
-cmd.perf.title	跑性能判定
-cmd.perf.what	跑性能套件并判定可交互面板还满不满足它的预算。它优先用钉死的参考环境，退到宿主机测量时会明说。
-cmd.perf.when	发布之前用它，改了可能让面板变慢的东西之后也用它。
-cmd.perf.example	team perf --host
-cmd.perf.read	工具自己的测试与本机环境
+cmd.perf.title	读取 Teamsmith 性能数据
+cmd.perf.what	在同版本 Teamsmith 源码检出中运行性能套件。读数不是正确性判定；普通 npm 安装不含这套维护检查。
+cmd.perf.when	发布前用 bash skills/teamsmith/scripts/team perf --container 请求参考容器。只有实际报告指定镜像的读数才是发布参考；容器不可用时，即使宿主运行成功也不是参考。用 bash skills/teamsmith/scripts/team perf --host 读取明确标注为非参考的宿主数据。
+cmd.perf.example	bash skills/teamsmith/scripts/team perf --container
+cmd.perf.read	同版本源码中的测试与本机环境
 cmd.perf.write	只在临时目录下写一次性目录
 cmd.perf.see	`team smoke`、`team monitor`
-cmd.perf.arg.--host	测宿主机，并把结果标注成不来自参考环境。
+cmd.perf.arg.--host	读取宿主机数据，并标注为非参考环境。
 cmd.merge.title	已经移除的合并捷径
 cmd.merge.what	这个旧名字以前包装 git 合并与 PR。现在它被拒绝，并给出该跑的真实命令：合并这件事归人和 PM 自己用 git 做。
 cmd.merge.when	只在想读它打印的路线时跑它：哪条 git 命令合并分支、PR 与本地分支先后怎么处理。

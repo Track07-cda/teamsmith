@@ -61,9 +61,19 @@ page; first setup has its own init page. Role procedures are not restated here.
   non-implementer verifier runs `team review <ID> --dir <checkout>` and the tool writes the named central record/log.
 - A brief may require stricter commands than the project gates; the brief wins. A selected run says which sections it
   did not run instead of claiming the full suite.
-- **Correctness on every change**: `openspec validate --all --strict && bash {{SKILL_DIR}}/tests/smoke.sh </dev/null`.
-  **Performance separately, before a release**: `bash {{SKILL_DIR}}/tests/perf.sh` (front door `team perf`) — reference
-  readings only, never part of a review verdict. Gate policy and its queue: `{{SKILL_DIR}}/references/protocol.md` §9b-2.
+- Teamsmith maintenance is separate from this project's checks. From a source checkout matching the installed
+  Teamsmith release, run these commands from its root:
+
+  ```bash
+  bash skills/teamsmith/scripts/team smoke
+  bash skills/teamsmith/scripts/team perf --container   # request the reference container; check the reported environment
+  bash skills/teamsmith/scripts/team perf --host        # non-reference host readings
+  ```
+
+  Correctness runs on every Teamsmith source change; performance readings are separate and never part of a review
+  verdict. Only readings that report the designated image are release-reference readings; a successful host
+  fallback after `--container` is not. An ordinary npm installation need not contain these suites. Gate policy and its queue:
+  `{{SKILL_DIR}}/references/protocol.md` §9b-2.
 
 ## Model policy: task categories, not seats
 

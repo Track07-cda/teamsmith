@@ -788,10 +788,10 @@ team_cmd_doctor() {
   fi
 
   check "门禁 TEAM_GATES"; if [ -n "$TEAM_GATES" ]; then pass "$TEAM_GATES"; else warn "未配置门禁命令：复验无法自动判定，只能靠人读 diff"; fi
-  # M58：性能套件在不在 —— 性能判定已从正确性门禁搬到它身上；缺了是「下一步」（更新 skill），不是硬失败。
+  # 性能工具在匹配版本源码中运行，只提供读数，不作正确性判定。
   check "perf suite"; if [ -f "$TEAM_SKILL_DIR/tests/perf.sh" ]; then
-      pass "存在（$TEAM_CLI perf --container ｜ $TEAM_CLI perf --host）"
-    else warn "缺 tests/perf.sh：性能判定没地方跑 → 重新安装/更新 skill（pi install 或换到含 M58 的版本）"; fi
+      pass "源码维护套件存在（$TEAM_CLI perf --container 请求参考容器，以实际报告为准 ｜ $TEAM_CLI perf --host 为非参考读数）"
+    else pass "在匹配版本源码中运行：bash skills/teamsmith/scripts/team perf --container 或 bash skills/teamsmith/scripts/team perf --host"; fi
   # M29：名册为空不再是失败（PM-only 开局合法）；真正拦住的是 dispatch（没有 agent 可用）。
   check "名册 TEAM_AGENTS"
   if [ -n "$(team_agents)" ]; then pass "$(team_agents | tr '\n' ' ')"

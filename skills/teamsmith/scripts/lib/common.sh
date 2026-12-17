@@ -82,15 +82,21 @@ team_hash8() { # <字符串> → sha256 前 8 位十六进制（三种工具都�
 
 team_project_ns() {
   local lib g main slug
-  lib="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  g=""
-  [ -n "$lib" ] && g="$(git -C "$lib" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"   # 留：查不到=空答案（不是故障）
-  if [ -n "$g" ]; then
-    main="$(dirname "$g")"
-  elif [ -n "$lib" ]; then
-    main="$(cd -P "$lib/../../../.." 2>/dev/null && pwd || printf '%s' "$lib")"   # 留：查不到=空答案（不是故障）
+  if [ "${TEAM_IDENTITY_LOCKED:-0}" = "1" ] && [ -n "${TEAM_MAIN_ROOT:-}" ]; then
+    # 普通 CLI / 独立清理器：项目身份来自调用工作树，安装目录只提供代码。
+    main="$TEAM_MAIN_ROOT"
   else
-    main="unknown"
+    # 源码套件直接 source 本库、没有项目上下文：保留原维护检出作用域。
+    lib="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    g=""
+    [ -n "$lib" ] && g="$(git -C "$lib" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"   # 留：查不到=空答案（不是故障）
+    if [ -n "$g" ]; then
+      main="$(dirname "$g")"
+    elif [ -n "$lib" ]; then
+      main="$(cd -P "$lib/../../../.." 2>/dev/null && pwd || printf '%s' "$lib")"   # 留：查不到=空答案（不是故障）
+    else
+      main="unknown"
+    fi
   fi
   slug="${TEAM_PROJECT:-$(basename "$main")}"
   slug="$(printf '%s' "$slug" | tr -c 'A-Za-z0-9_' '_')"
@@ -985,6 +991,7 @@ team_load_config() {
   done
   TEAM_UPGRADE_CONFIRMED="${TEAM_ASSUME_YES:-0}"
   TEAM_CONFIG="$(team_find_config)" || TEAM_CONFIG=""
+  _TEAM_CONFIG_SOURCE_RC=0
   # Migration must refuse dynamic relevant shapes before sourcing them. Normal config remains trusted Bash.
   if [ -n "$TEAM_CONFIG" ] && [ "${CMD:-}" = config ] && [ "${ARGS[1]:-}" = upgrade-models ]; then
     team_config_model_source_shape "$TEAM_CONFIG" || return $?
@@ -995,7 +1002,7 @@ team_load_config() {
     # 环境变量优先于配置文件：用户临时覆盖（TEAM_MIN_FREE_SWAP_MB=0 team dispatch …）
     # 必须能赢过文件里的值，否则文档里的“临时绕过”根本不生效。
     # M40 例外：锁定模式下身份四件套不进这个覆盖表（继承值不许静默赢过 cwd）。
-    local _env_pairs=() _k
+    local _env_pairs=() _k _team_ifs_saved="" _team_ifs_was_set=0
     for _k in ${!TEAM_@}; do
       case "$_k" in TEAM_CONFIG_FILE|TEAM_ASSUME_YES|TEAM_CLI) continue ;; esac
       if [ "${TEAM_IDENTITY_LOCKED:-0}" = "1" ]; then
@@ -1003,9 +1010,13 @@ team_load_config() {
       fi
       _env_pairs+=("$_k=${!_k}")
     done
+    # 配置里的分隔符变化只限于 source 期间；返回后恢复调用方原来的 IFS（含原本未设置）。
+    if [ "${IFS+x}" = "x" ]; then _team_ifs_saved="$IFS"; _team_ifs_was_set=1; fi
     set +u
     # shellcheck disable=SC1090
     . "$TEAM_CONFIG"
+    _TEAM_CONFIG_SOURCE_RC=$?
+    if [ "$_team_ifs_was_set" = "1" ]; then IFS="$_team_ifs_saved"; else unset IFS; fi
     set -u
     for _k in "${_env_pairs[@]:-}"; do
       [ -n "$_k" ] || continue
@@ -4479,12 +4490,58 @@ team_disk_label() { # <path> → 临时根 / 工作树
   if [ -n "$tmp" ] && [ "$p" = "$tmp" ]; then printf '临时根'; else printf '工作树'; fi
 }
 
+# 生成一条可直接执行的清理命令：调用工作树、配置、脚本与路径全部 shell-quote。
+# 正常路线保留当前 resolver 来源；只有显式选择旧基准时才给该次调用设置 TMPDIR。
+team_tmp_hygiene_command() { # <status|dry-run|sweep> [旧基准] [附加参数…]
+  local mode="$1" legacy="${2:-}"
+  [ "$#" -gt 0 ] && shift
+  [ "$#" -gt 0 ] && shift
+  local script root config cmd arg
+  local -a env_unsets=() env_values=()
+  script="${TEAM_SKILL_DIR:-$SELF_DIR/..}/tests/tmp-hygiene.sh"
+  root="${TEAM_ROOT:-${TEAM_CWD:-$PWD}}"
+  config="${TEAM_CONFIG_FILE:-}"
+  case "$config" in
+    '') ;;
+    /*) ;;
+    *) config="${TEAM_CWD:-$PWD}/$config" ;;
+  esac
+  # 用 env 显式重放有效覆盖；原 shell 里可能仍导出的同名变量不能改变这次诊断。
+  if [ -n "$legacy" ]; then
+    env_values+=("TMPDIR=$legacy")
+  elif [ -n "${TMPDIR:-}" ]; then
+    env_values+=("TMPDIR=$TMPDIR")
+  else
+    env_unsets+=(-u TMPDIR)
+  fi
+  if [ "${TEAM_TMP_ROOT+x}" = "x" ]; then env_values+=("TEAM_TMP_ROOT=$TEAM_TMP_ROOT"); else env_unsets+=(-u TEAM_TMP_ROOT); fi
+  if [ "${TEAM_DOCS_DIR+x}" = "x" ]; then env_values+=("TEAM_DOCS_DIR=$TEAM_DOCS_DIR"); else env_unsets+=(-u TEAM_DOCS_DIR); fi
+  if [ "${TEAM_TMP_DEFAULT_BASE+x}" = "x" ]; then env_values+=("TEAM_TMP_DEFAULT_BASE=$TEAM_TMP_DEFAULT_BASE"); else env_unsets+=(-u TEAM_TMP_DEFAULT_BASE); fi
+  [ -n "$config" ] || env_unsets+=(-u TEAM_CONFIG_FILE)
+  printf -v cmd 'env'
+  # env 遇到首个 KEY=value 就结束选项解析：所有 -u 必须先于所有赋值。
+  for arg in "${env_unsets[@]}" "${env_values[@]}"; do printf -v cmd '%s %q' "$cmd" "$arg"; done
+  printf -v cmd '%s bash %q --root %q' "$cmd" "$script" "$root"
+  if [ -n "$config" ]; then printf -v cmd '%s --config %q' "$cmd" "$config"; fi
+  case "$mode" in
+    status) cmd="$cmd --status" ;;
+    dry-run) cmd="$cmd --sweep --dry-run" ;;
+    sweep) cmd="$cmd --sweep" ;;
+    *) return 2 ;;
+  esac
+  for arg in "$@"; do printf -v cmd '%s %q' "$cmd" "$arg"; done
+  printf '%s\n' "$cmd"
+}
+
 # 拒绝时的修法（D6：归属有据的回收才是修法 —— 临时根走 tmp-hygiene 的归属证明，工作树只腾自己的路径）
-team_disk_remedy() { # <path> → 一行修法
-  local p="$1" tmp skill_dir="${TEAM_SKILL_DIR:-skills/teamsmith}"
+team_disk_remedy() { # <path> → 可逐条执行的清单 / 预览 / 回收命令
+  local p="$1" tmp inventory preview sweep
   tmp="$(team_tmp_root 2>/dev/null || true)"   # 留：查不到=空答案（不是故障）
   if [ -n "$tmp" ] && [ "$p" = "$tmp" ]; then
-    printf 'bash %s/tests/tmp-hygiene.sh --status 看清单，再 --sweep 回收（只回收归属可证的根）' "$skill_dir"
+    inventory="$(team_tmp_hygiene_command status)" || return 1
+    preview="$(team_tmp_hygiene_command dry-run)" || return 1
+    sweep="$(team_tmp_hygiene_command sweep)" || return 1
+    printf '%s\n%s\n%s\n' "$inventory" "$preview" "$sweep"
   else
     printf '腾空这个文件系统：%s（清掉占用它的产物；本工具不代删）' "$p"
   fi
@@ -4523,7 +4580,8 @@ team_disk_guard() { # <path...>
     team_err "$(team_disk_label "$p") $p$note 磁盘不足（$crossed）：拒绝派单"
     team_err "  读数：$(team_disk_reading_text "$t" "$a" "$it" "$iff")（总 $(team_disk_human_kb "${t:-0}")）"
     [ "$(team_disk_label "$p")" = "临时根" ] && team_err "  来源：$(team_tmp_root_note)"
-    team_err "  修法：$(team_disk_remedy "$p")"
+    team_err "  修法："
+    team_disk_remedy "$p" >&2
     team_err "  或显式冒险：TEAM_TMP_MIN_FREE_MB=0（关字节腿）/ TEAM_TMP_MIN_FREE_INODES=0（关 inode 腿）team dispatch …"
   done
   return "$rc"

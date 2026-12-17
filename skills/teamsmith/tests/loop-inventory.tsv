@@ -63,10 +63,10 @@ smoke.sh	19596	cap="$P55_W" -lt "$P55_WMAX"	  while [ "$P55_W" -lt "$P55_WMAX" ]
 smoke.sh	19303	cap="$P55_W" -lt 600	  while [ "$P55_W" -lt 600 ]; do
 smoke.sh	19348	cap="$P55_W" -lt 1000	  while [ "$P55_W" -lt 1000 ]; do
 smoke.sh	22875	cap="$P238_FLIP_ELAPSED" -ge 7200	  while kill -0 "$P238_FLIP_PID" 2>/dev/null; do
-tmp-hygiene.sh	1696	cap="$_i" -lt 50	  while [ "$_i" -lt 50 ] && ! grep -q '^ROOT=' "$kr_out" 2>/dev/null; do sleep 0.1; _i=$((_i + 1)); done
-tmp-hygiene.sh	1790	cap="$_j" -lt 50	    local _j=0; while [ "$_j" -lt 50 ] && kill -0 "$orphan" 2>/dev/null; do sleep 0.1; _j=$((_j + 1)); done
-tmp-hygiene.sh	1842	cap="$_w" -lt 40	  while [ "$_w" -lt 40 ]; do
-tmp-hygiene.sh	1849	cap="$_w" -lt 40	  while [ "$_w" -lt 40 ]; do
+tmp-hygiene-checks.sh	841	cap="$_i" -lt 50	  while [ "$_i" -lt 50 ] && ! grep -q '^ROOT=' "$kr_out" 2>/dev/null; do sleep 0.1; _i=$((_i + 1)); done
+tmp-hygiene-checks.sh	949	cap="$_j" -lt 50	    local _j=0; while [ "$_j" -lt 50 ] && kill -0 "$orphan" 2>/dev/null; do sleep 0.1; _j=$((_j + 1)); done
+tmp-hygiene-checks.sh	1014	cap="$_w" -lt 40	  while [ "$_w" -lt 40 ]; do
+tmp-hygiene-checks.sh	1022	cap="$_w" -lt 40	  while [ "$_w" -lt 40 ]; do
 lib/bounded-spin.sh	75	cap="$cap_s"	  while _bs_parent_alive "$parent"; do
 lib/pty-wait.sh	190	cap="$i" -lt "$ceiling"	  while [ "$i" -lt "$ceiling" ]; do
 lib/pty-wait.sh	318	cap="$i" -le "${PTY_CLEANUP_ITERS:-4}"	  while [ "$i" -le "${PTY_CLEANUP_ITERS:-4}" ]; do

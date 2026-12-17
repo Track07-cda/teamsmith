@@ -220,6 +220,32 @@ one-line reaction.
 | the console brings three state files and one changed default: `TEAM_MONITOR_REFRESH` drops `5` → `3` | v1.38.0 (pulse-console B3) | the TUI keeps its own preferences in `state/panel.conf` (`lang`, `page`, `activity`, `mouse`, `density` and an optional `theme`), remembers the last page in `state/panel-page`, and holds the PM's compose draft in `state/draft.md`. All three are runtime state: deleting them is safe and `--print`/`--json` never read them. Set `TEAM_MONITOR_REFRESH=5` to keep the old cadence (`references/config.md` lists the key) |
 | the fixtures' and gates' temp root defaults to **disk** instead of the memory-backed `/tmp`: `/var/tmp/teamsmith-<ns>`, resolved by `team_tmp_root` (`TMPDIR` → `TEAM_TMP_ROOT` → default) and printed as `source=tmpdir|config|default` | v0.3.0 (tmp-root-on-disk) | nothing to migrate — the first write creates the new root (0700) and old `/tmp` residue stays where it is; `tmp-hygiene.sh --status` names the resolved root, its `source=` and the old root's leftovers, and `TMPDIR=/tmp bash skills/teamsmith/tests/tmp-hygiene.sh --sweep --dry-run` selects the old base explicitly. An explicit root (`TMPDIR` / `TEAM_TMP_ROOT`) must already exist and be writable — it is never created for you. Rollback: `TEAM_TMP_ROOT=/tmp` |
 
+## 5a. Moving Teamsmith maintenance calls to matching source
+
+An ordinary npm package does not carry Teamsmith's maintenance suite. This does not change a project's `TEAM_GATES`:
+`team review` still runs the project's own commands. Git and local-source installations keep the source suite.
+
+Before upgrading, the project owner checks `TEAM_GATES`, project scripts and CI for direct calls to an installed
+`skills/teamsmith/tests/smoke.sh`, `tests/perf.sh` or another maintenance file. Teamsmith does not rewrite those
+references. A direct call to a file the new package no longer carries fails as written; keep the previous known
+installation until the owner can migrate it. Do not replace a failed project command with Teamsmith smoke to get a
+green review.
+
+For actual Teamsmith maintenance, select the source with the same release tag as the installed version. If a source
+checkout is needed, clone `https://github.com/Track07-cda/teamsmith.git` and check out that tag. Then run from its
+root:
+
+```bash
+bash skills/teamsmith/scripts/team smoke
+bash skills/teamsmith/scripts/team perf --container   # request the reference container; check the reported environment
+bash skills/teamsmith/scripts/team perf --host        # non-reference host readings
+```
+
+Only readings that report the designated container image are release-reference readings. `--container` requests
+that image; if it is unavailable, even a successful host fallback is non-reference. Neither performance result is
+a correctness verdict. These directions describe the release carrying the
+separation; they do not migrate an existing project or fetch source automatically.
+
 ## 5b. The breaking model-policy upgrade (task categories)
 
 This is the one upgrade a re-render cannot do: it needs the four-key migration transaction. The retired keys

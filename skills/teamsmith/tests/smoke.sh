@@ -3855,7 +3855,9 @@ disk_row() { # <文件> <路径> <avail_kb> <itotal> <ifree>（avail_kb = "-" �
 disk_new() { : > "$1"; }
 disk_dispatch() { # <夹具表> <日志> [额外 env...] → dispatch --print（内存/swap 也走夹具，只看磁盘腿）
   local table="$1" log="$2"; shift 2
-  env "$MEMENV-plenty" "$SWAPENV" "TEAM_DISK_STATS_FILE=$table" "TMPDIR=$DISK_TMP" "$@" \
+  env -u TEAM_TMP_DEFAULT_BASE -u TEAM_TMP_ROOT -u TEAM_DOCS_DIR \
+    "$MEMENV-plenty" "$SWAPENV" "TEAM_DISK_STATS_FILE=$table" "TMPDIR=$DISK_TMP" \
+    "TEAM_CONFIG_FILE=$REPO/.pi/team/config.sh" "$@" \
     $TEAM dispatch dev T1.1 "$TASKFILE" --print >"$log" 2>&1
 }
 DISK_FULL="$TMP/disk-full.table";        disk_new "$DISK_FULL"
@@ -3890,7 +3892,15 @@ else ok "磁盘不足（字节 + inode 两条腿）→ 拒绝派单"; fi
 assert_has "$TMP/disk-full.log" "临时根 $DISK_TMP 磁盘不足" "拒绝点名临时根路径"
 assert_has "$TMP/disk-full.log" "可用 120.0 MB < 底线 1024MB" "拒绝点名实测字节与阈值"
 assert_has "$TMP/disk-full.log" "inode 可用 40000 < 底线 100000" "拒绝点名实测 inode 与阈值"
-assert_has "$TMP/disk-full.log" "tmp-hygiene.sh --status 看清单，再 --sweep" "拒绝给临时根的归属有据修法"
+# 独立按本夹具的实际选择构造，不调用被测生成器提供答案。
+printf -v P551_DISK_BASE 'env -u TEAM_TMP_DEFAULT_BASE TMPDIR=%q TEAM_TMP_ROOT= TEAM_DOCS_DIR=docs/team bash %q --root %q --config %q' \
+  "$DISK_TMP" "$SKILL_DIR/tests/tmp-hygiene.sh" "$REPO" "$REPO/.pi/team/config.sh"
+P551_DISK_STATUS="$P551_DISK_BASE --status"
+P551_DISK_PREVIEW="$P551_DISK_BASE --sweep --dry-run"
+P551_DISK_SWEEP="$P551_DISK_BASE --sweep"
+assert_eq "§6b 清单命令逐行完整出现" "$(grep -Fxc -- "$P551_DISK_STATUS" "$TMP/disk-full.log")" "1"
+assert_eq "§6b 预览命令逐行完整出现" "$(grep -Fxc -- "$P551_DISK_PREVIEW" "$TMP/disk-full.log")" "1"
+assert_eq "§6b 回收命令逐行完整出现" "$(grep -Fxc -- "$P551_DISK_SWEEP" "$TMP/disk-full.log")" "1"
 assert_has "$TMP/disk-full.log" "TEAM_TMP_MIN_FREE_MB=0" "拒绝给显式逃生口令"
 assert_not "$TMP/disk-full.log" "=== agent 命令" "拒绝发生在任何开窗动作之前（没有打出启动计划）"
 
@@ -12775,19 +12785,20 @@ os_pipeline_hits() { # <skill 目录> → 违规行（空 = 通过）
     os_need "$para" "$t" USER-CONFIRM-MISSING 'user' 'confirm' 'small, reversible' 'approved approach'
   done
   # ⑦ P404 · 规格点名的两处声明面（V125 实测：这两处此前**没有断言守着**，删掉整句、把冻结措辞改成
-  #    禁语，门禁都还是绿的）。判据取**段落里的实质**：先按空行取出那一段，再要求段落内同时有两条命令、
-  #    各自的时间位置、以及「性能读数不构成判决」的结论 —— 只查「两个词在不在文件里」是橡皮章：
-  #    删掉整句、把否定改成正命题都必须红。
+  #    禁语，门禁都还是绿的）。双门禁部分只核真实三条源码命令是否同段出现，说明含义由独立审阅判断；
+  #    协议侧仍要求「不判墙钟」的否定，改成正命题必须红。
   #
   #    ⑦a 双门禁分工（verification#The two gates are discoverable, and the doctor names the next step）
+  #    只定位真实的三条源码维护命令；句子含义由独立审阅判断，不用固定文案充当定位器。
   local g_para p_para a_sec a_row a_desc
-  g_para="$(os_para_with "$d/SKILL.md" 'two gates answer different questions')"
+  g_para="$(os_para_with "$d/SKILL.md" 'bash skills/teamsmith/scripts/team smoke')"
   if [ -z "$g_para" ]; then
     printf 'SKILL.md: TWO-GATES-MISSING\n'
   else
     os_need "$g_para" SKILL.md TWO-GATES-MISSING \
-      'on every change' 'before a release' 'openspec validate --all --strict' \
-      'tests/smoke.sh' 'tests/perf.sh' 'no verdict' 'never blocks a merge'
+      'bash skills/teamsmith/scripts/team smoke' \
+      'bash skills/teamsmith/scripts/team perf --container' \
+      'bash skills/teamsmith/scripts/team perf --host'
   fi
   # 协议侧同一分工，且**正确性门禁段落**必须仍写着「不判墙钟」：把否定改成正命题 = 红
   p_para="$(os_para_with "$d/references/protocol.md" 'correctness only')"
@@ -12870,9 +12881,22 @@ cp "$SKILL_DIR/SKILL.md" "$OS_SB/" 2>/dev/null || true
 
 os_flip_red() { # <说明> <期望 REASON> <相对文件> <sed 参数...>
   local what="$1" reason="$2" file="$3"; shift 3
-  local got
-  rm -rf "$OS_SB-x"; cp -r "$OS_SB" "$OS_SB-x"
-  sed -i "$@" "$OS_SB-x/$file"
+  local got cmp_rc=0
+  if ! rm -rf "$OS_SB-x" || ! cp -r "$OS_SB" "$OS_SB-x"; then
+    bad "翻转自测：$what 无法准备独立样本"
+    return
+  fi
+  if ! sed -i "$@" "$OS_SB-x/$file"; then
+    bad "翻转自测：$what 删改失败，不能当作预期红"
+    rm -rf "$OS_SB-x"
+    return
+  fi
+  cmp -s "$OS_SB/$file" "$OS_SB-x/$file" || cmp_rc=$?
+  if [ "$cmp_rc" -ne 1 ]; then
+    bad "翻转自测：$what 目标未实际改变或读取失败（cmp=$cmp_rc）"
+    rm -rf "$OS_SB-x"
+    return
+  fi
   got="$(os_pipeline_hits "$OS_SB-x")"
   if printf '%s\n' "$got" | grep -q -- "$reason"; then
     ok "翻转自测：$what → 点名 $reason"
@@ -12929,8 +12953,10 @@ os_flip_red "任务书模板删掉 phase: 头" "PHASE-FIELD-MISSING" "templates/
 os_flip_red "runbook 合并后缺同一 verifier" "references/workflows.md: POST-MERGE-OWNER-MISSING" "references/workflows.md" \
   '/^| 4 | `opsx-verify`/s/same verifier/PM/'
 # P404 · 两处声明面的红侧（V125 的三个变异：此前每一个都还能全绿）
-os_flip_red "删掉 SKILL.md 的双门禁分工那段" "TWO-GATES-MISSING" "SKILL.md" \
-  '/^The two gates answer different questions/,/^$/d'
+os_flip_red "删掉 SKILL.md 的真实三条源码维护命令" "TWO-GATES-MISSING" "SKILL.md" \
+  -e '/^bash skills\/teamsmith\/scripts\/team smoke$/d' \
+  -e '/^bash skills\/teamsmith\/scripts\/team perf --container/d' \
+  -e '/^bash skills\/teamsmith\/scripts\/team perf --host/d'
 os_flip_red "把 description 的冻结 seam 措辞换成统一口径" "CLAIMS-ANOTHER-HARNESS" "SKILL.md" \
   -E 's/Works with Pi; the launch\/notify seam is an internal seam \(frozen\) reserved for a possible future non-Pi adapter, with no compatibility promise\./Works with any TUI agent./'
 os_flip_red "删掉 SKILL.md 的 Agent adapters 小节" "ADAPTERS-SECTION-MISSING" "SKILL.md" \
@@ -21163,8 +21189,8 @@ P287N_ROOT1="$(cut -f1 "$P287N/r1.txt" 2>/dev/null)"; P287N_NS1="$(cut -f2 "$P28
 P287N_ROOT2="$(cut -f1 "$P287N/r2.txt" 2>/dev/null)"; P287N_NS2="$(cut -f2 "$P287N/r2.txt" 2>/dev/null)"
 assert_eq "34c 第一仓库的根标记带 ns=$P287N_NS_MAIN" "$P287N_NS1" "$P287N_NS_MAIN"
 assert_eq "34c 第二仓库的根标记带 ns=$P287N_NS_REPO2" "$P287N_NS2" "$P287N_NS_REPO2"
-P287N_STATUS="$(TMPDIR="$P287N_TMP" TEAM_TMP_HYGIENE_REPO="$P287N_REPO" \
-  bash "$SKILL_DIR/tests/tmp-hygiene.sh" --status 2>&1)"
+P287N_STATUS="$(TMPDIR="$P287N_TMP" \
+  bash "$SKILL_DIR/tests/tmp-hygiene.sh" --root "$P287N_REPO" --status 2>&1)"
 if printf '%s\n' "$P287N_STATUS" | grep -qF "[foreign] $P287N_ROOT2"; then
   ok "34c --status 把第二仓库的根归为外来（逐条点名，不当候选）"
 else
@@ -21175,6 +21201,25 @@ if printf '%s\n' "$P287N_STATUS" | grep -qxF "  $P287N_ROOT1"; then
 else
   bad "34c --status 没把本仓库的根列成候选"
 fi
+# 同一调用经软链接选择临时目录：物理 path/run 必须仍匹配，归属结论不得改变。
+P287N_ALIAS="$P287N/tmp-alias"; ln -s "$P287N_TMP" "$P287N_ALIAS"
+P287N_STATUS_LINK="$(TMPDIR="$P287N_ALIAS" \
+  bash "$SKILL_DIR/tests/tmp-hygiene.sh" --root "$P287N_REPO" --status 2>&1)"
+printf '%s\n' "$P287N_STATUS_LINK" >"$TMP/p287n-link.log"
+assert_has "$TMP/p287n-link.log" "[foreign] $P287N_ROOT2" "34c 软链接路径仍按物理路径点名外仓库"
+if printf '%s\n' "$P287N_STATUS_LINK" | grep -qxF "  $P287N_ROOT1"; then
+  ok "34c 软链接路径仍把本仓库的根列进候选"
+else
+  bad "34c 软链接路径丢了本仓库的物理 path/run 证据"
+fi
+# 显式配置缺失必须点名停止，不能回退到默认项目或临时根。
+P287N_MISSING_CONFIG="$P287N/missing config.sh"
+P287N_BAD_RC=0
+TMPDIR="$P287N_TMP" bash "$SKILL_DIR/tests/tmp-hygiene.sh" --root "$P287N_REPO" \
+  --config "$P287N_MISSING_CONFIG" --status >"$TMP/p287n-missing-config.log" 2>&1 || P287N_BAD_RC=$?
+assert_eq "34c 显式配置缺失退出 3" "$P287N_BAD_RC" "3"
+assert_has "$TMP/p287n-missing-config.log" "$P287N_MISSING_CONFIG" "34c 缺失配置点名实际路径"
+assert_not "$TMP/p287n-missing-config.log" "  $P287N_ROOT1" "34c 配置失败不列默认可回收候选"
 # 收尾：让两个主人退场（它们的 EXIT trap 会回收各自的根）
 : > "$P287N/r1.txt.stop"; : > "$P287N/r2.txt.stop"
 for _i in $(seq 1 40); do
@@ -22821,6 +22866,7 @@ if smoke_meta_begin "40"; then   # P410 二阶：默认不跑；TEAM_META=1 / me
 #    `TEAM_TMP_HYGIENE_FLIP=lint` 是门禁自己的红侧：把迁移后的 config-cli 夹具改回写死 /tmp
 #    的旧模板 → 这一段必须变红、并点名 file:line（证明门禁真的挡得住回归）。
 P53_FLIP="${TEAM_TMP_HYGIENE_FLIP:-}"
+P551_MAINT_ROOT="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
 P53_LINT_DIR="$SKILL_DIR/tests"
 mkdir -p "$TMP/lint-flip"
 # 诱饵模板拼在变量里：否则 lint 会把自己这个 sed 的字面量当成一条 finding
@@ -22828,7 +22874,7 @@ P53_BAD_TMPL='/tmp/config-cli.XXXXXX'
 sed "s|tmp=\"\$(tmp_root_create config-cli)\"|tmp=\"\$(mktemp -d $P53_BAD_TMPL)\"|" \
   "$SKILL_DIR/tests/config-cli.sh" >"$TMP/lint-flip/config-cli.sh"
 [ "$P53_FLIP" = "lint" ] && P53_LINT_DIR="$TMP/lint-flip"
-bash "$SKILL_DIR/tests/tmp-hygiene.sh" --lint --dir "$P53_LINT_DIR" >"$TMP/tmp-lint.log" 2>&1
+bash "$SKILL_DIR/tests/tmp-hygiene-checks.sh" --root "$P551_MAINT_ROOT" --lint --dir "$P53_LINT_DIR" >"$TMP/tmp-lint.log" 2>&1
 P53_LINT_RC=$?
 if [ "$P53_LINT_RC" = "0" ]; then
   ok "40 lint 干净：$(grep -a '检查了' "$TMP/tmp-lint.log" | tail -1)"
@@ -22837,7 +22883,7 @@ else
 fi
 if [ "$P53_FLIP" != "lint" ]; then
   # 敏感性（不空转）：同一份「写死 /tmp」副本必须被抓到
-  bash "$SKILL_DIR/tests/tmp-hygiene.sh" --lint --dir "$TMP/lint-flip" >"$TMP/tmp-lint-flip.log" 2>&1
+  bash "$SKILL_DIR/tests/tmp-hygiene-checks.sh" --root "$P551_MAINT_ROOT" --lint --dir "$TMP/lint-flip" >"$TMP/tmp-lint-flip.log" 2>&1
   P53_FLIP_RC=$?
   if [ "$P53_FLIP_RC" = "1" ] && grep -qE 'config-cli\.sh:[0-9]+:' "$TMP/tmp-lint-flip.log"; then
     ok "40 lint 敏感性：写死 /tmp 的副本被点名 $(grep -oE 'config-cli\.sh:[0-9]+' "$TMP/tmp-lint-flip.log" | head -1)"
@@ -22849,7 +22895,7 @@ fi
 # ③ P314 · 文档面一致性：真的文档面绿 + 两个方向的敏感性（放回残留串 / 拿掉必须 token）
 #    规格 tmp-root-on-disk 改了默认根与来源语义；文档里还在教老行为 = 下一个照文档操作的人被引回内存盘。
 #    判据只用**稳定 token**（路径形状 / 键名 / 单位），不锚整句 —— 措辞可以改，事实不能退回去。
-bash "$SKILL_DIR/tests/tmp-hygiene.sh" --docs-check >"$TMP/p314-docs.log" 2>&1
+bash "$SKILL_DIR/tests/tmp-hygiene-checks.sh" --root "$P551_MAINT_ROOT" --docs-check >"$TMP/p314-docs.log" 2>&1
 P314_DOCS_RC=$?
 if [ "$P314_DOCS_RC" = "0" ]; then
   ok "40 docs：$(sed 's/\x1b\[[0-9;]*m//g' "$TMP/p314-docs.log" | grep -a '文档面' | tail -1 | sed 's/^[[:space:]]*//')"
@@ -22863,7 +22909,7 @@ cp "$SKILL_DIR"/references/troubleshooting.md "$SKILL_DIR"/references/migration.
 # （token 拼开写：自己算临时根的 lint 会把字面量当 finding —— 这行说的是**文档里的旧写法**）
 P314_OLDTMP='${TMPDIR'":-"'/tmp}'
 printf '\nThe temp root is `%s`, the old default.\n' "$P314_OLDTMP" >> "$P314_DFLIP/references/troubleshooting.md"
-P314_DRC=0; bash "$SKILL_DIR/tests/tmp-hygiene.sh" --docs-check --dir "$P314_DFLIP" >"$TMP/p314-docs-residue.log" 2>&1 || P314_DRC=$?
+P314_DRC=0; bash "$SKILL_DIR/tests/tmp-hygiene-checks.sh" --root "$P551_MAINT_ROOT" --docs-check --dir "$P314_DFLIP" >"$TMP/p314-docs-residue.log" 2>&1 || P314_DRC=$?
 if [ "$P314_DRC" = "1" ] && grep -qF -- "[$P314_OLDTMP]" "$TMP/p314-docs-residue.log" \
    && grep -qE 'troubleshooting\.md:[0-9]+：残留 token' "$TMP/p314-docs-residue.log"; then
   ok "40 docs 红侧①：把旧基准写法放回文档 → 红并点名 $(grep -oE 'troubleshooting\.md:[0-9]+' "$TMP/p314-docs-residue.log" | head -1)"
@@ -22872,7 +22918,7 @@ else
 fi
 # 红侧②：拿掉**必须 token**（升级/回滚入口）→ 必须红并点名缺什么
 sed -i 's/TEAM_TMP_ROOT/（拿掉）/g' "$P314_DFLIP/references/migration.md"
-P314_DRC2=0; bash "$SKILL_DIR/tests/tmp-hygiene.sh" --docs-check --dir "$P314_DFLIP" >"$TMP/p314-docs-missing.log" 2>&1 || P314_DRC2=$?
+P314_DRC2=0; bash "$SKILL_DIR/tests/tmp-hygiene-checks.sh" --root "$P551_MAINT_ROOT" --docs-check --dir "$P314_DFLIP" >"$TMP/p314-docs-missing.log" 2>&1 || P314_DRC2=$?
 if [ "$P314_DRC2" = "1" ] && grep -qF 'migration.md：缺 token [TEAM_TMP_ROOT]' "$TMP/p314-docs-missing.log"; then
   ok "40 docs 红侧②：拿掉升级/回滚入口的 token → 红并点名缺什么"
 else
@@ -22898,8 +22944,8 @@ p314_state_hash() { # <dir> → 全树哈希（路径 + 大小 + mtime + 内容�
     find . -printf '%p\t%s\t%T@\n' | LC_ALL=C sort
     find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum ) | sha256sum | awk '{print $1}'
 }
-P314_ROOT="$(env -u TMPDIR -u TEAM_TMP_ROOT TEAM_PROJECT="$P314_TP" TEAM_TMP_DEFAULT_BASE="$P314_DJ/base" \
-  bash -c '. "$1/scripts/lib/common.sh"; team_tmp_root' _ "$SKILL_DIR" 2>/dev/null || true)"
+P314_ROOT="$(cd "$P314_DJ/proj" && env -u TMPDIR -u TEAM_TMP_ROOT TEAM_PROJECT="$P314_TP" TEAM_TMP_DEFAULT_BASE="$P314_DJ/base" \
+  bash -c '. "$1/scripts/lib/common.sh"; team_identity_resolve && team_load_config && team_tmp_root' _ "$SKILL_DIR" 2>/dev/null || true)"
 if [ -n "$P314_ROOT" ]; then
   P314_H0="$(p314_state_hash "$P314_DJ/proj/.pi/team/state")"
   ( cd "$P314_DJ/proj" && env -u TMPDIR -u TEAM_TMP_ROOT TEAM_TMP_DEFAULT_BASE="$P314_DJ/base" \
@@ -22945,8 +22991,8 @@ P314_MUT="$TMP/p314-common-prepare.sh"
 awk '/^team_inotify_probe\(\) \{/ { print; print "  team_tmp_root_prepare >/dev/null 2>&1 || true   # P314 红侧：把缺陷形状放回来"; next } { print }' \
   "$SKILL_DIR/scripts/lib/common.sh" > "$P314_MUT"
 rm -rf "$P314_DJ/base2"; mkdir -p "$P314_DJ/base2"
-P314_ROOT2="$(env -u TMPDIR -u TEAM_TMP_ROOT TEAM_PROJECT="$P314_TP" TEAM_TMP_DEFAULT_BASE="$P314_DJ/base2" \
-  bash -c '. "$1/scripts/lib/common.sh"; team_tmp_root' _ "$SKILL_DIR" 2>/dev/null || true)"
+P314_ROOT2="$(cd "$P314_DJ/proj" && env -u TMPDIR -u TEAM_TMP_ROOT TEAM_PROJECT="$P314_TP" TEAM_TMP_DEFAULT_BASE="$P314_DJ/base2" \
+  bash -c '. "$1/scripts/lib/common.sh"; team_identity_resolve && team_load_config && team_tmp_root' _ "$SKILL_DIR" 2>/dev/null || true)"
 if bash -n "$P314_MUT" 2>/dev/null && ! cmp -s "$SKILL_DIR/scripts/lib/common.sh" "$P314_MUT"; then
   # 判据与上面同一句：只读调用后，默认基准下**多了东西**。变异副本住在 $TMP 下，它的 ns 与真树
   # 不同（`team_project_ns` 按脚本位置推仓库），所以这里按「基准目录多了一个根」判，而不是按名字判。
@@ -23040,17 +23086,43 @@ rm -rf "$P122D"; mkdir -p "$P122D" "$P122_REPO/docs/team/reviews" "$P122_TMDS"
 ( cd "$P122_REPO" && git init -q -b main && git config user.email t@t && git config user.name t \
     && printf '# board\n' >docs/team/BOARD.md && printf 'r1\n' >docs/team/reviews/M8.2.md \
     && git add -A && git commit -qm init ) >/dev/null 2>&1
-P122_HYG() { env -u TEAM_TMP_HYGIENE_FLIP -u TEAM_SMOKE_FIXTURE -u TEAM_TMP_HYGIENE_TMUX_FAKE_SERVERS \
-  TEAM_TMP_HYGIENE_REPO="$P122_REPO" TEAM_TMP_HYGIENE_TMUX_DIR="$P122_TMDS" TMPDIR="$P122D" \
-  bash "$SKILL_DIR/tests/tmp-hygiene.sh" "$@"; }
-P122_HYG_FLIP() { env TEAM_SMOKE_FIXTURE=1 TEAM_TMP_HYGIENE_FLIP=reviewproof \
-  TEAM_TMP_HYGIENE_REPO="$P122_REPO" TEAM_TMP_HYGIENE_TMUX_DIR="$P122_TMDS" TMPDIR="$P122D" \
-  bash "$SKILL_DIR/tests/tmp-hygiene.sh" "$@"; }
+P122_HYG() { TMPDIR="$P122D" TMUX="$P122_TMDS/private,0" \
+  bash "$SKILL_DIR/tests/tmp-hygiene.sh" --root "$P122_REPO" "$@"; }
+# 红侧只在测试包装器里覆盖归属判定；运行脚本没有 reviewproof 开关。
+P122_FLIP_SCRIPT="$TMP/p122-reviewproof.sh"
+printf 'TMP_HYGIENE_LIBRARY_ONLY=1\n. %q\n' "$SKILL_DIR/tests/tmp-hygiene.sh" >"$P122_FLIP_SCRIPT"
+cat >>"$P122_FLIP_SCRIPT" <<'EOF'
+_review_verdict_of() { printf 'ours\t测试包装器关闭 Git 归属证明\n'; }
+case "${1:-}" in
+  --sweep) shift ;;
+  *) printf '测试包装器只接受 --sweep\n' >&2; exit 2 ;;
+esac
+cmd_sweep "$@"
+EOF
+P122_HYG_FLIP() { TMPDIR="$P122D" TMUX="$P122_TMDS/private,0" \
+  bash "$P122_FLIP_SCRIPT" --root "$P122_REPO" "$@"; }
 # 真 ID + 别仓库（本项目有同名已提交记录）；不明确的 .git；我们的、记录缺失；两个干净的可回收根
-mkdir -p "$P122D/foreign/.git/worktrees/review-M8.2" "$P122D/review-M8.2" "$P122D/review-U6.6" \
-  "$P122D/review-T5.5/skills/teamsmith" "$P122D/teamsmith-good.H1" "$P122D/teamsmith-good.H2"
-printf 'gitdir: %s\n' "$P122D/foreign/.git/worktrees/review-M8.2" >"$P122D/review-M8.2/.git"
+mkdir -p "$P122D/foreign-repo" "$P122D/review-U6.6" \
+  "$P122D/review-T5.5" "$P122D/teamsmith-good.H1" "$P122D/teamsmith-good.H2"
+( cd "$P122D/foreign-repo" && git init -q -b main && git config user.email t@t && git config user.name t \
+    && printf 'foreign\n' >README.md && git add README.md && git commit -qm foreign \
+    && git branch -q p551-foreign && git worktree add -q "$P122D/review-M8.2" p551-foreign ) >/dev/null 2>&1
 : >"$P122D/review-U6.6/.git"
+printf 'gitdir: %s\n' "$P122_REPO/.git" >"$P122D/review-T5.5/.git"
+for P122_PROVED in "$P122D/teamsmith-good.H1:p551-good-1" "$P122D/teamsmith-good.H2:p551-good-2"; do
+  P122_ROOT="${P122_PROVED%%:*}"; P122_RUN="${P122_PROVED#*:}"
+  printf 'kind=selftest\npid=999999\nstart=0\nrun=%s\n' "$P122_RUN" >"$P122_ROOT/.teamsmith-tmp"
+  P122_LEDGER="$P122D/.teamsmith-tmp-ledger.$P122_RUN"
+  printf '# teamsmith temp ledger run=%s owner=1 started=0 repo=%s\n' "$P122_RUN" "$P122_REPO" >"$P122_LEDGER"
+  printf '%s\t999999\t0\tselftest\t0\t%s\n' "$P122_ROOT" "$P122_RUN" >>"$P122_LEDGER"
+done
+P122_READY=1
+if [ ! -d "$P122D/review-M8.2" ] || ! git -C "$P122D/review-M8.2" rev-parse --show-toplevel >/dev/null 2>&1 \
+   || ! git -C "$P122_REPO" cat-file -e 'HEAD:docs/team/reviews/M8.2.md' 2>/dev/null; then
+  bad "40 P122 夹具：外仓库 worktree 或本地记录未准备好，停止，不执行清理"
+  P122_READY=0
+fi
+if [ "$P122_READY" = "1" ]; then
 touch -d '2 hours ago' "$P122D/review-M8.2" "$P122D/review-U6.6" "$P122D/review-T5.5" \
   "$P122D/teamsmith-good.H1" "$P122D/teamsmith-good.H2"
 P122_OUT="$(P122_HYG --status 2>&1)"
@@ -23099,16 +23171,22 @@ else
   bad "40 P122 sweep 跳过时没有逐条点名"
 fi
 # 红侧：把归属证明关掉 → 同一个影子进候选（带同名已提交记录 → 会被删）
-mkdir -p "$P122D/foreign/.git/worktrees/review-R5.5" "$P122D/review-R5.5" "$P122D/review-V6.6/skills/teamsmith"
-printf 'gitdir: %s\n' "$P122D/foreign/.git/worktrees/review-R5.5" >"$P122D/review-R5.5/.git"
+mkdir -p "$P122D/review-V6.6"
+( cd "$P122D/foreign-repo" && git branch -q p551-red \
+    && git worktree add -q "$P122D/review-R5.5" p551-red ) >/dev/null 2>&1
 printf 'r5\n' >"$P122_REPO/docs/team/reviews/R5.5.md"
 ( cd "$P122_REPO" && git add -A && git commit -qm r55 ) >/dev/null 2>&1
-touch -d '2 hours ago' "$P122D/review-R5.5" "$P122D/review-V6.6"
-P122_FLIP_RC=0; P122_HYG_FLIP --sweep --age 0 >"$TMP/p122-flip.log" 2>&1 || P122_FLIP_RC=$?
-if [ ! -d "$P122D/review-R5.5" ] && [ -d "$P122D/review-V6.6" ]; then
-  ok "40 P122 红侧：关掉归属证明后影子确实会被删（守门的就是这条证明）"
+if [ ! -d "$P122D/review-R5.5" ] || ! git -C "$P122D/review-R5.5" rev-parse --show-toplevel >/dev/null 2>&1 \
+   || ! git -C "$P122_REPO" cat-file -e 'HEAD:docs/team/reviews/R5.5.md' 2>/dev/null; then
+  bad "40 P122 红侧夹具：worktree 或记录未准备好，不执行清理"
 else
-  bad "40 P122 红侧：关掉归属证明后影子仍未被删（rc=$P122_FLIP_RC）"
+  touch -d '2 hours ago' "$P122D/review-R5.5" "$P122D/review-V6.6"
+  P122_FLIP_RC=0; P122_HYG_FLIP --sweep --age 0 >"$TMP/p122-flip.log" 2>&1 || P122_FLIP_RC=$?
+  if [ "$P122_FLIP_RC" = "0" ] && [ ! -d "$P122D/review-R5.5" ] && [ -d "$P122D/review-V6.6" ]; then
+    ok "40 P122 红侧：关掉归属证明后影子确实会被删（守门的就是这条证明）"
+  else
+    bad "40 P122 红侧：退出或目录结果不符（rc=$P122_FLIP_RC）"
+  fi
 fi
 # tmux 残留：status 数得出来；不给 --tmux-sockets 时 sweep 只报不动
 if command -v python3 >/dev/null 2>&1; then
@@ -23127,6 +23205,7 @@ P122PY
   [ -S "$P122_TMDS/stale-a" ] && ok "40 P122 没给 --tmux-sockets 时 sweep 不动 tmux 残留" \
     || bad "40 P122 sweep 没给开关就动了 tmux 残留"
 fi
+fi   # P122_READY：夹具前提不成立时不进入任何 status/sweep 动作
 
 # ② P223：`--keep` 必须**穿过机器锁的 re-exec** —— CI 的失败现场就靠它（2026-10-04，P214 的两次 CI 红）
 #    工作流的 gate 步是 `smoke.sh --keep`，而 `gate-failure-scene` 工件里只有一份 285 字节的锁文件。

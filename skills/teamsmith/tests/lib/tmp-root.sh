@@ -164,6 +164,12 @@ tmp_root_path_ok() {
 # 仓库身份（P122）：写进 run 台账头 —— 「归属」不只靠名字前缀，台账里可证到仓库
 _tmp_root_repo_id() {
   local lib g
+  if [ "${TEAM_IDENTITY_LOCKED:-0}" = "1" ] && [ -n "${TEAM_MAIN_ROOT:-}" ]; then
+    g="$(git -C "$TEAM_MAIN_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+    if [ -n "$g" ]; then dirname "$g"; else printf 'unknown\n'; fi
+    return 0
+  fi
+  # 源码套件没有项目上下文时，仍记录维护检出自己的身份。
   lib="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
   [ -n "$lib" ] || { printf 'unknown\n'; return 0; }
   g="$(git -C "$lib" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
