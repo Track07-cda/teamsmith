@@ -18,3 +18,5 @@ branch: task/P551-separate-maintenance-runtime
 本轮验收命令替代默认全套，仅静态走读、改动 shell 的 bash -n、git diff --check 和 Git 范围核查。所有行为验收均另交非实施人集中在私有环境，正常样包只装一次。禁止运行测试或脚本样例、review、清理、tmux 操作、删除目录、容器、打包、安装、模型或获取共享锁；不操作任何现用项目或真实数据。在本人工作树小步提交 P551 与 Agent: dev2；仅交 docs/team/reports/P551-dev2.md，列真实改动、原始静态结果、未验证范围、后续接入点，禁本机用户名/其他项目/凭据。不得推送、合并或改中央记录。
 
 06:03 UTC · 已核 00df0283。原分支继续 1.2，不重做 e96e8cdb。补授权 skills/teamsmith/tests/loop-inventory.tsv 仅原 66–69 行 tmp-hygiene.sh 的四条登记，随自检移至 tmp-hygiene-checks.sh 对应文件和行号。保留四条原顺序、原循环上限、逐字锚点和双向检查，不增删项、不改检查器。报告保留发现和解决依据；原其余限制不变，仍只静态，不执行清理、测试或样本。
+
+07:07 UTC · 续原任务，仅 1.2 返修。读 07d7742c:docs/team/reports/V234-dev-bob.md 与 PM reviews/V234.md 的完整处置。明确 smoke.sh 原 §6b:3893、§34c:21166 两处直接调用属于原范围，仅随清理入口改动保留原强度，不触碰 §19。W2 保留 P122 逐条跳过的已有行为，文字由 P554 处理。按 R1–R8/W1/W3/W4 反馈逐一给处理依据和最小修改，不扩到其他场景。仍仅静态，任何运行验证均另派。
