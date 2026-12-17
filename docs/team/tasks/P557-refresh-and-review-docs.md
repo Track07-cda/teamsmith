@@ -3,7 +3,7 @@ id: P557
 title: 统一 Pulse 默认刷新和验收排队说明
 agent: dev-bob
 deps: -
-category: routine
+category: docs
 phase: apply
 change: -
 specs: verification#The hard timeout covers the gate run, not the queue
