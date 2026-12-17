@@ -1,0 +1,18 @@
+---
+id: V238
+title: 独立核对单文件选测与测试窗口清理
+agent: dev2
+deps: -
+category: verify
+phase: verify
+change: -
+specs: verification#A changed-path list selects the sections to run, or the full suite
+deltas: -
+branch: task/V238-maintenance-selection-and-cleanup
+---
+
+读 AGENTS、本人线程、OWNERSHIP、D294/295/303、P561 任务与报告、P558 评审和 verification/spec.md:1177–1219,1346–1352。你曾调查 P558，不是实施者；独立挑战原推断，不拿调查或作者报告当运行证据。PM 独立检出原版 /var/tmp/p561-review.ocD228 @ 48f481ab、候选 /var/tmp/p561-review.T9Vr7H @ 88da5ea5，均只读。核 git rev-parse HEAD、git status --porcelain、git diff --name-status 和 git diff --check 两版，实际文字、定义位置、窗口与隔离风险。尤其核前移后清理的真实执行是否影响后续检查。若有阻塞先报。
+
+本轮只静态复核并准备最小私有验证，不运行。计划只比较两个版本 section-select.sh --paths skills/teamsmith/scripts/lib/common.sh 的结果和原因，候选 --check；若原已选 6d，先报反证。清理报错原版复用 PM 已核两份历史日志，见 reviews/P558.md，不重跑历史。确认哪一组既有 task-model-routing.sh --select dispatch 或 dispatch,resume 可一次覆盖 8 次调用和相关检查，保留真实执行、stderr 和窗口变化依据，不能从退出 0 推断清理成功。不执行整套、flip 或真实模型。优先复用既有隔离方式；必须保证父子私有项目、临时目录、测试终端、进程和锁、无外网，不触及真实终端或团队。当前脚本会清除 TEAM_*，不要依赖只设环境变量。
+
+仅允许准备 mktemp -d -p /var/tmp v238.XXXXXX 下个人最小启动材料，列路径、摘要、隔离与停止条件，运行另行书面安排。禁止启动容器、任何测试或校验、选择器、产品、终端或清理，不改仓内测试和产品。只提交本人分支 docs/team/reports/V238-dev2.md，不带私有路径或会话；git diff --check 和 git diff --cached --check，带 V238 与 Agent: dev2；不推送合并。合入版等另行安排。
