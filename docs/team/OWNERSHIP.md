@@ -56,10 +56,10 @@
 | `docs/team/reports/{P557-dev-bob,V237-verify}.md` | PM（P557、V237 已接受） | d1c4f6b2 合入版核对完成，文档临时写权结束 |
 | `docs/team/reports/{V238-dev2,V239-verify}.md` | PM（已接受） | ad6ba959、f30cda13；临时授权结束 |
 | `docs/team/reports/{P562-dev2,V240-verify}.md` | PM（已接受） | 62e40d4e、a3c29f3c；仅实验，不实施 |
-| `docs/team/reports/V241-dev-bob.md` | agent:dev-bob（仅 V241） | 仅本人报告，复核 f55fa817 合入版、两项要求和原证据，不重跑测试 |
-| `skills/teamsmith/{scripts/lib/cmd-review.sh,references/protocol.md,references/troubleshooting.md,tests/smoke.sh}`、`openspec/changes/safe-late-record-guidance/tasks.md`、`docs/team/reports/P563-dev3.md` | agent:dev3（仅 P563） | 仅批准方案 1.1–1.3，测试仅 48、50，不执行 |
+| `docs/team/reports/{P563-dev3,V241-dev-bob}.md` | PM（已接受） | f55fa817 合入版及 30de8058 复核通过，P563、V241 临时写权结束 |
 | `docs/team/reports/{P558-dev2,P559-dev}.md` | PM（调查已接受） | e813e41b、798e0614，无实施 |
-| `openspec/changes/safe-late-record-guidance/**`、`docs/team/reports/{P560-dev,P561-dev3}.md` | PM（已接受） | P560、P561 结束；仅 tasks.md 的指定项交 P563 |
+| `docs/team/reports/{P560-dev,P561-dev3}.md` | PM（已接受） | P560、P561 结束 |
+| `openspec/changes/{,archive/2026-12-17-}safe-late-record-guidance/**`、`openspec/specs/verification/spec.md`、`docs/team/reports/A30-dev-bob.md` | agent:dev-bob（仅 A30） | 仅 D305 的两项勾选、两条原文同步及移动、本人报告 |
 | `docs/team/reports/{P551-dev2,P553-dev3,P555-dev3,V233-verify,V235-verify}.md` | PM（验收完成） | 2ee57ce6、b175ac20，原临时写权收回 |
 | `openspec/changes/archive/2026-12-17-separate-maintenance-tests/**`、`docs/team/reports/A29-dev-bob.md` | PM（A29 已接受） | e9381439 已定稿，临时写权收回 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
