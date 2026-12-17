@@ -34,3 +34,5 @@ branch: task/P551-separate-maintenance-runtime
 10:18 UTC · 626622f8 复审仅余 _proc_stat_snapshot 读取分隔符问题（reviews/V235.md 末节）。仅在该次 read 明确按空格分列，避免受项目 IFS 影响，不改全局、配置或其它产品行；同步本人报告。沿用 10:11 静态检查与禁止执行范围，不新增测试。
 
 10:53 UTC · 55d32159 续办。先读主检出 reviews/V235.md 末节及 .pi/team/state/evidence/P555/9efc6eee/usage/ 下 r/meta/{machine,config.status,override.status,plain.status}、r/custom/.pi/team/config.sh。实装中配置修改 IFS 后既在 common.sh:962–964/1102 把多个变量名读成一个，又使 tmp-hygiene.sh:862–863 无法按空格读 df 列。本次只处理两者共因：将项目配置内的分隔符变化限于配置执行期间，配置返回后恢复调用方原有状态，保持 TEAM_* 赋值、原始配置退出码和环境覆盖顺序。优先只改 skills/teamsmith/scripts/lib/common.sh 的 team_load_config 加载边界，检查 Bash 作用域、不在多个调用点打补丁，不把自定义配置改回默认，不吞错、不改 Pulse 自身或锁。若需扩大到其他逻辑或文件先 BLOCKED。只读追踪同类调用，报告列影响、最小复核与证据局限。只允许该文件及本人报告，沿用 10:11 的静态限制，仅 bash -n 所改文件、Git 范围与差异；禁实测、命令样例、清理、改配置、打包重装等。
+
+11:13 UTC · e617830f 续办。读 fcaed472:docs/team/reports/V235-verify.md 末节与主检出 reviews/V235.md。配置修正保留。仅改 skills/teamsmith/tests/tmp-hygiene.sh:1019 清单合计标签「可回收」为「无占用」，与 :938–942 实际统计一致。不要改变计数、判断、变量或其他文案，不加测试。静态查同类显示与现有检查是否依赖旧标签，有阻塞只报告。仅 bash -n 所改文件、Git 差异与范围；不执行产品、测试、预览、清理、打包安装或修改配置。本人报告简述原件与改动边界，原任务分支小步提交。

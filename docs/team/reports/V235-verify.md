@@ -786,3 +786,14 @@ e2c2c78a3520f6c08c338565d2522cc5a1af18c25b7b70f2a99d9eae5b2b766e  usage.py
 - 最后同进程主线程 Z、线程数大于 1、存活线程仍持有原文件时，仅用普通包预览。无备用查询，须 3、stderr 空，stdout 明示占用证明不完整且无可回收项。与旧轮不同，**T5.5 仍在**，这次它与占用目录都应拒绝。首个清理命令前、每次命令后及线程变化时比较快照，核文件与目录、两仓 HEAD 和登记、配置与记录、台账、私有锁样本、终端 PID/启动值、两 socket 与 fd；任一额外错误、缺证、状态或身份不符即停。验证者须逐份读原件并交 PM 复核，外层 0 不代替验收。
 
 未启动驱动、容器、产品或测试，未创建样本、清理、打包安装。没有 plain/old 命令、3.4 独立项或实收操作。
+
+## 11:11 UTC 续项 · 自定义配置只读实测，停在原件交审
+
+**旧两类报错消失，两次预览各只选中指定目录，三次应拒绝均拒绝；九份快照一致，无目标删除。BLOCKED: 清单仍把已登记工作树算入「可回收」，显示 2，预览实际只有 1。** 这不是此次 IFS 修订引入的差异。交 PM 判定，未继续实收，不判 3.2 整项通过。
+
+- 首处差异 `r/meta/config.status.stdout:20–21,41`：W1.1 无占用，末行「合计：3 个根（可回收 2 · 占用 1）」。`config.preview.stdout:14–21` 同样本明确 W1.1 已注册而保留，只选 T5.5。上一轮 `/run/host/var/tmp/p555-fixed.GUhixj/evidence/usage/r/meta/config.status:42`、`config.preview:15–22` 也是 2 对 1。`tests/tmp-hygiene.sh:931–943,1019` 只将无占用计入该数，`:1127–1134` 到预览才排除登记项。用户按清单会高估可删数量，未见预览误选；最小处理是将合计中的「可回收」改为「无占用」，不另造删除判断。已审驱动比较唯一计划而不比较清单末行，单次作业已完成，收取后核对原文发现；之后只读核证、未重试。
+- 执行上节唯一命令，`team_bg_run` / `team_bg_wait V235-config-preview`，14.3 秒，外层 0。原件 `E=/run/host/var/tmp/p555-config.YkaQsO/evidence/preview`，`cd "$E" && sha256sum preview.ok && sha256sum -c --quiet preview.ok && sha256sum -c --quiet binding` 成功。`preview.ok` SHA256 `b673467188ba3f3418b9527fca437c475276834021c19f3b17bb07314519cb80`。以完整 `preview.log` 为准，后台摘要不含开头。`preview.receipt`、`preview.image`、`preview.log:1–18` 五源设备/目录号全符，源及原安装只读，网络仅 lo，两个临时目录初始为空，无 lsof；源 c6b68875 / 40ff9b40、实装索引 80be8a6f…，结尾 `preview=ok`、`end=2026-12-17T11:11:29Z rc=0`。
+- 逐份核 `E/r/meta` 的 13 组 `.rc/.stdout/.stderr`（两路输出共 273 行）。`custom.init/board` 均 0、无错误输出。`config/override` 的 `refusal` 均 1，仅模拟余量不足一项，正常输出 1 行、错误输出各 11 行含原两提示；`doctor` 均 0，正常输出各 41 行，错误输出仅 0 失败 8 警告。两入口三条命令对应一致，分别 `source=config`、`source=tmpdir`，后者注明覆盖；120.0 MB 和 inode 40000 为模拟值，只执行前两条，不传模拟表。
+- `config/override` 的 `status` 与 `preview` 均 0、stderr 空；两份 `status.stdout:5` 均为 `bytes: 可用 22.2 GB / 总 930.2 GB · inode: 可用 0 / 总 0`，与 `preview.log:11–16` 的 Btrfs 23811088384 字节、可用 inode 0 及原件所在设备 `df -i .` 总/可用 0/0 相符，不是 `df 失败`。所有原件无 `invalid variable name`。`config.preview.stdout:8–21` 仅计划 `shared scratch/review-T5.5`，主树 `work/records/reviews/T5.5.md` 已提交；占用、已登记 W1.1、外仓 M8.2 和未标记目录分别保留。`override.preview.stdout:8–11` 仅计划 `override/teamsmith-override`，路径、run、项目均匹配；两份末行均明确未删。
+- `machine`、`bad-config` 均 3、stdout 空，前者 stderr 仅同版本源码提示两行，后者仅 `tmp-hygiene: 配置执行失败（rc=37）：/n/r/custom/nonzero.sh`。`preview.log` 中异名 PID 2138、启动值 29098808、S、单线程、fd 3 指向 `teamsmith-busy/held`，清单报存活、预览 `2138(fd)`；`:155–158` 同 PID 主线程 Z、2 线程，4161 仍 S 且持有同一文件。`threads.preview` 返回 3、stderr 空，stdout:14–21 同时拒绝 T5.5 和 busy，无回收项。
+- `cd "$E/r/meta" && sha256sum *.json` 九份均 `a5f4f52eac6f36fad6e4c61d45e1acc5bfcab0184c39a2e35bd915f89f1c0993`。初始、七次命令后及线程切换时共 34 项一致，包括两仓 HEAD、登记 4+2、所有目标及保护目录、台账、锁与注册、两 socket、server 2136 启动值 29098808、窗格 PID 2137。配置和记录每步对 HEAD 无差异。未实派、实收、重装或执行其它专项。
