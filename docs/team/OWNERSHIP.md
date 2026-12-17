@@ -48,8 +48,8 @@
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
 | `docs/team/reports/V229-verify.md` 及 P546 原件 | PM（已接受） | 3131b59b，临时授权收回 |
 | `openspec/changes/archive/2026-12-17-split-guidance-by-role/**`、`docs/team/reports/A28-dev-bob.md` | PM（A28 已接受） | 498bedd0 已定稿，A28 临时写权收回 |
-| `openspec/changes/separate-maintenance-tests/specs/init-skill/spec.md` 的 CLI 打包要求、`docs/team/reports/P552-dev.md` | agent:dev（仅 P552） | 覆盖 P544 只读，仅按设计第 4 节对齐已审的四入口与实包判据；另仅授权同步改 `openspec/specs/init-skill/spec.md:375` 的旧数量标题，正式正文及历史档案不变 |
-| `docs/team/reports/V232-verify.md` | agent:verify（仅 V232） | 只读核对 P552 方案勘误及正式标题，不改候选 |
+| P552 规格勘误和 P552、V232 报告 | PM（已接受） | df747b7e，收回临时写权 |
+| P553 任务书列明的诊断、帮助、迁移说明和本人报告 | agent:dev3（仅 P553） | 1.3；覆盖已交付的同路径约定。cmd-project.sh 仅 perf suite 一处，目录与磁盘提示仍归 P551 |
 | P551 任务书列明的运行路径、维护脚本和本人报告 | agent:dev2（仅 P551） | 仅 separate-maintenance-tests 1.1–1.2，覆盖早期已交付任务的同路径约定。不改规格或其它目录，不运行清理与测试 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
