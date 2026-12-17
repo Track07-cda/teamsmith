@@ -1,5 +1,7 @@
 # V235 · 普通安装包与维护工具分离
 
+**11:43 UTC · 本仓现行验收依据是 D226 的全库普通校验，结果待取。** 下述 strict 失败保留，不据此要求返工或声称通过；末节仅准备独立的新阶段，未执行。
+
 **11:41 UTC · BLOCKED: 候选 `120e5b49` 原生 P555 验收 FAIL，不建议合入。** 此次 change 通过，严格校验 21 项只通过 4 项。17 份现行规格因 225 条警告失败，包含 init-skill 和 verification；这些文件不在 26 项改动内。1.1–3.4 的分批行为证据仍有效，但不能代替全库严格校验。见末节原件。
 
 **截至 11:33 UTC，候选 3.1–3.4 分批实测证据齐备，交 PM 审核。** 最新 `120e5b49` 普通包 120 个文件与实装一致，自定义目录清理只删获准对象，五项补验符合预期；未变部分沿用原件，见 `dea85509`、`65a9ab49` 及末节。不是新版全量重跑，未执行后续正式 review、规格工具或合入版复核。
@@ -1037,3 +1039,21 @@ b7c5b9557c992c5885a760a03b22e02897db95fe60e34076848a6c2d88fff6d1  a/docs/team/re
 ```
 
 失败即停，未进入成功后的 /work 二次状态核对和 review.ok 生成。未执行工具建议的 Details 命令、降级校验、重试、额外测试、打包安装、清理、中央写入、合入或发布。原件全留；合入版无结论。
+
+## 11:43 UTC 续项 · 本仓标准核对及独立阶段（仅准备）
+
+**本仓在本次验收前已选用 `openspec validate --all`。** `docs/team/DECISIONS.md:2125–2131` D226 区分本仓与新项目默认，待既有长文处理完再恢复 strict。候选 `CONTRIBUTING.md:26,31–36`、`ci/Containerfile:120,187`（1.16.0）、`.github/workflows/gates.yml:5–11` 与主检出 `.pi/team/config.sh:22` 的规格命令一致。`docs/team/reports/A28-dev-bob.md:44` 已记录这两类警告，`openspec/specs/seat-visibility/spec.md:3–4` 的 Purpose 确为旧 TBD。不是失败后修改项目配置。
+
+- `git rev-parse e4b614c2:openspec 120e5b49:openspec` 两行均为 `e22484e866b76b15b916c80540562955b87685dd`；`git diff --exit-code e4b614c2 120e5b49 -- openspec` 空、0。原 `P555-verify.log` 摘要仍 1c6e3281…；复核仅 224 条长文、1 条 Purpose 占位，:200 本次 change 严格通过，未发现其他问题。历史清单数不作本次计数。
+- `revision.diff` 对 `/var/tmp/v235-review.1xjkA8`（原绑定 405129fd…）：只改准备目录、run.sh 与 inside.py 阶段名 review → project、review.py 规格命令去掉 `--strict`，更新绑定。observe.py、19 项源摘要及实际 P555 命令不变。新阶段尚未创建，宿主 `/var/tmp/p555-label.OgdGbK/{evidence,legacy,default}/project` 全部未用；只允许独占新建，不写旧 review。原生记录在新 `evidence/project/a/docs/team/reviews/P555{.md,-verify.log}`，另存 `m/meta` 与 `project.{receipt,image,log,ok}`。仍须逐项核只读 H、身份、私有锁、断网与遥测关闭、原始结果和退出；不从旧结果推断新结果。
+- 待 PM 审核，以下命令未执行。本轮未运行容器、候选或校验，未改配置、规格或旧原件。不重复行为测试、安装或清理。
+
+```text
+bash /var/tmp/v235-project.fbmvCs/run.sh project 8e0e8b5787912492fcf99c3b9ea37cf7d167babb6b97c8b69daedc3e5101d027
+2b84fc4e51af2669e4a8dbf52852244035db3b2b4cb9b03384b885b803eccf19  run.sh
+983fb76f9650dfd8a6e4f6765da0993716b1af22953b7f6ff9a8896e381ed175  inside.py
+50d61a31a4655fe0279e60cc3726f1a44a29158524ffc0b59628f68a840ec8fe  review.py
+3a0aaad111a5636bc2e422a2c159ea7d262315c955be38bb16ed52fad6d78a07  observe.py
+438206b66a5edb3f210cf75a0634224fb0df6a5fd9a1bc20754346ad8f86c01c  source.sha256
+400b4d887616e305f0762cea97febe6d0c977a9bfb6d8fee512cf454de046d66  revision.diff
+```
