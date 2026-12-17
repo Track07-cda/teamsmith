@@ -49,6 +49,7 @@
 | `docs/team/reports/V229-verify.md` 及 P546 原件 | PM（已接受） | 3131b59b，临时授权收回 |
 | `openspec/changes/archive/2026-12-17-split-guidance-by-role/**`、`docs/team/reports/A28-dev-bob.md` | PM（A28 已接受） | 498bedd0 已定稿，A28 临时写权收回 |
 | P552 规格勘误和 P552、V232 报告 | PM（已接受） | df747b7e，收回临时写权 |
+| `docs/team/reports/V234-dev-bob.md` | agent:dev-bob（仅 V234） | 仅独立静态审查 P551，禁止运行清理与测试 |
 | `docs/team/reports/V233-verify.md` | agent:verify（仅 V233） | 只读审查 P553，不改候选，不实装 |
 | P553 任务书列明的诊断、帮助、迁移说明和本人报告 | agent:dev3（仅 P553） | 1.3；覆盖已交付的同路径约定。cmd-project.sh 仅 perf suite 一处，目录与磁盘提示仍归 P551。V233 返修仅增授权 tests/smoke.sh 第 19 段原 TWO-GATES-MISSING 及对应删除样本，不碰其它段 |
 | P551 任务书列明的运行路径、维护脚本和本人报告 | agent:dev2（仅 P551） | 仅 separate-maintenance-tests 1.1–1.2，覆盖早期已交付任务的同路径约定。不改规格或其它目录，不运行清理与测试 |
