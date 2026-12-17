@@ -24,3 +24,11 @@ branch: task/P546-role-guidance-implementation
 本次仅静态核对、人工逐条走读和现有测试必要修订；不触发用户环境安装或真实模型调用。独立验证者按 1–3 复用原入口与原件。
 
 本任务的接受命令替代默认全套：所有改动 shell 用 bash -n，git diff --check "$(git merge-base HEAD main)" HEAD，OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate split-guidance-by-role --type change --strict --no-interactive。报告列实跑命令、原始结果与未验范围。不占、不试取、不删除共享锁；不跑全量或其他任务检查。只在本人工作树本任务分支小步提交，附 P546 和 Agent: dev；报告 docs/team/reports/P546-dev.md。公开账本不用真实用户名、其他项目名、绝对家目录或凭据。不改看板、项目运行状态、其他项目，不推送合并。
+
+## 2026-12-17 · 仅处理本地开发基准变化
+
+原任务按 D293 继续。V229 对真实 PM 的部分观察保持原判，不是本次返工理由，不重跑。P545 与 P550 已在 dev 完成，旧候选与当前基准有重叠，见主检出 reviews/V229.md 末段、D297–D299 和已定稿 authorize-development-merges/design.md 第 4 节。以本段为本轮范围。只在本人干净任务工作树、原分支 HEAD 30fe12046b8385560fec1fe80c94df6074d3eb46，确认后仅准将固定开发基准 de7cea4e371570df8af423f1d72b0e6070784409 同步进本人任务分支（git merge --no-commit --no-ff 该 SHA，正常冲突按下述处理，核后单独提交，带 P546 和 Agent: dev）。不可反向合入 dev、切换他人分支、改写历史或推送。旧候选保留可追。若工作树不净、出现范围外冲突或新产品取舍，停并交回，不以整页选边覆盖。
+
+仅手动调整本来允许的重叠指引。预览冲突在 skills/teamsmith/ 下 SKILL.md、references/{protocol,troubleshooting,workflows}.md、templates/{AGENTS.section.md.tmpl,PROTOCOL.md.tmpl,pm-prompt.md.tmpl}。同时核自动合成的 teamsmith-init/SKILL.md、references/migration.md 和 tests/smoke.sh，保留完整 P545 排队改动、P550 的专用开发分支授权、远端操作分开、禁止 PM 自改产品、原验证者复核等。保持角色分工与指路，不另造规则、不改检测逻辑，不借机改写非重叠区域。相对固定 dev 只可落原 20 条路径内；原 task 已有修复不可丢。仅另更新本人报告，列明逐处取舍、未变证据、尚需独立核查内容。
+
+本轮只准静态文本与 Git 差异核查，git diff --cached --check、git diff --check de7cea4e HEAD、git diff --name-status de7cea4e HEAD，核无遗留冲突标记及越界。仅确需动到已授权 shell 时 bash -n。禁止行为测试、安装、team review、运行示例、额外模型、锁操作或修改任何现用项目状态。不要改已定稿规格、其他项目记录或清单。独立验收另行安排。
