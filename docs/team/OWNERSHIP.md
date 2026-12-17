@@ -54,11 +54,11 @@
 | `docs/team/reports/P556-dev2.md` | PM（P556 已接受） | 调查结论 b0f91a54，取证方法以 V236 为准 |
 | `docs/team/reports/V236-verify.md` | PM（V236 已接受） | 5c660295 两组实测，仅调查，非修复验收 |
 | `docs/team/reports/{P557-dev-bob,V237-verify}.md` | PM（P557、V237 已接受） | d1c4f6b2 合入版核对完成，文档临时写权结束 |
-| `docs/team/reports/V238-dev2.md` | agent:dev2（仅 V238） | 13:11 仅实际合入版 73b7848d 只读复核和本人报告，不重复实测 |
-| `docs/team/reports/V239-verify.md` | agent:verify（仅 V239） | 13:01 仅在原独立检出补 D226 规格检查一次及本人报告，不运行产品或测试 |
+| `docs/team/reports/{V238-dev2,V239-verify}.md` | PM（已接受） | ad6ba959、f30cda13；临时授权结束 |
+| `docs/team/reports/P562-dev2.md` | agent:dev2（仅 P562） | 只备隔离实验，不改产品或启动测试 |
+| `skills/teamsmith/{scripts/lib/cmd-review.sh,references/protocol.md,references/troubleshooting.md,tests/smoke.sh}`、`openspec/changes/safe-late-record-guidance/tasks.md`、`docs/team/reports/P563-dev3.md` | agent:dev3（仅 P563） | 仅批准方案 1.1–1.3，测试仅 48、50，不执行 |
 | `docs/team/reports/{P558-dev2,P559-dev}.md` | PM（调查已接受） | e813e41b、798e0614，无实施 |
-| `openspec/changes/safe-late-record-guidance/**`、`docs/team/reports/P560-dev.md` | agent:dev（仅 P560） | 仅方案与报告 |
-| `skills/teamsmith/tests/{section-paths.tsv,task-model-routing.sh}`、`smoke.sh:23108` 及 `docs/team/reports/P561-dev3.md` | agent:dev3（仅 P561） | 12:56 增补 6b、19、34 精确路径与 40 独立样本名，不运行测试 |
+| `openspec/changes/safe-late-record-guidance/**`、`docs/team/reports/{P560-dev,P561-dev3}.md` | PM（已接受） | P560、P561 结束；仅 tasks.md 的指定项交 P563 |
 | `docs/team/reports/{P551-dev2,P553-dev3,P555-dev3,V233-verify,V235-verify}.md` | PM（验收完成） | 2ee57ce6、b175ac20，原临时写权收回 |
 | `openspec/changes/archive/2026-12-17-separate-maintenance-tests/**`、`docs/team/reports/A29-dev-bob.md` | PM（A29 已接受） | e9381439 已定稿，临时写权收回 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
