@@ -1,5 +1,54 @@
 # V235 · 普通安装包与维护工具分离
 
+## 11:48 UTC 续项 · dev 实际合入版
+
+**原验证者复核通过。** `2ee57ce69f88c93b3e18d4b19e175289e6e77d10` 与候选交付的完整改动一致；原生 P555 在合入版本实际核过身份、项目锁和 26/26 个文件。候选实包、安装及合入版 120 项文件的内容和模式一致，可沿用 1.1–3.4 证据。未发现合入引入的新问题。交 PM 核原件和完成条件，未勾清单、写中央记录、定稿或发布。
+
+### 合入前提与实物核实
+
+- PM 独立检出 `/var/tmp/p555-merged.DxWiHm`，唯一父 `5818636ae17be110ab2856b9b5d0bb9214f6dee0`，树 `ae6e3f95cbac5c096fc3695782c95f31415580be`，与候选 `/var/tmp/p555-review.cso7oR` 均干净。完整库 `git merge-base 120e5b49 2ee57ce6^` 为 e4b614c2；`git diff --check HEAD^ HEAD` 退出 0。分别对 e4b614c2→120e5b49 和 5818636a→2ee57ce6 执行 `git diff --binary`、`git diff --raw --no-abbrev`，两对 cmp 均相同，26 项 +3066/−1372，补丁 SHA256 `c0109afa66feff0983b7ddfd40b29dc7b8385185cdf49e2a2cb1be4cd254e93e`。两完整检出逐文件 cmp、stat 实际 23 份 0600、3 份 0700 一致。
+- 两棵完整树不同。父线 49 次记录提交的合计补丁与 120e5b49→2ee57ce6 的二进制补丁逐字节相同：仅 docs/team 的 BOARD、OWNERSHIP、V235 报告、P553/P555/V235 reviews 和 P551/P555/V235 任务书。排除 docs/team 后 `git diff --exit-code` 空、0。两版 openspec 树同 `e22484e866b76b15b916c80540562955b87685dd`；候选 `b90cd7d4` 的 D226 普通校验 21/21、此前 strict 4/21 均按原样保留，未再执行规格校验。
+- 只读重核 `dea85509` 的原包（11:17 节 T）。`pack.ok` baab277b…、`package.sha256` 均核过，原 tgz `1be66d4f882c7d3579c5e6c3e4fd4a59cc7a3baba771dd7c517a0b1e85180769`。Python tarfile 逐成员核普通文件、无重名；排序路径与两张清单 c0d293e4… 相同，逐项比较原包、原实装遍历、候选源和合入源，120/120 字节及模式完全相同（109 份 0600、11 份 0700）。按排序路径记录八进制模式、SHA256、路径，重建 `package.index` 与候选摘要一致。package.json、.npmignore、skills、bin、安装器及顶层说明/许可均未变，九处项目记录不在包内；不是新打包。
+
+### 实际原生复核与交付原件
+
+`team_bg_run` 一次，唤醒后 `team_bg_wait V235-merged`，10.8 秒、0。新 0700 私有根；仅从独立检出本地 file 取合入版单提交、无远端与借用对象。原件 **宿主 `/var/tmp/v235-merged-private.VZNFFH/evidence/merged`**（本环境加 /run/host）。`sha256sum -c merged.ok && sha256sum -c binding` 12+12 项 OK，路径、内容摘要、权限三对清单分别 cmp 相同。
+
+```text
+bash /var/tmp/v235-merged.MjkQgP/run.sh merged 1b62831cf740e68598f9bd5595ceea6878d84ce9c2a33f6a81457874515fdbd7
+bash /work/skills/teamsmith/scripts/team review P555 --dir /work --branch 2ee57ce69f88c93b3e18d4b19e175289e6e77d10
+python3 -I -B /e/observe.py 2ee57ce69f88c93b3e18d4b19e175289e6e77d10 ae6e3f95cbac5c096fc3695782c95f31415580be && sha256sum -c /e/candidate.sha256
+review rc= 0
+merged=ok
+end=2026-12-17T11:50:38Z rc=0
+1ee3e4ed76c06b1ac26e2258e1c5173863f9d10a65197524c716023d38fcad1d  merged.ok
+61a0d423c540df135069f3e76d86912750f5486ad5341d3c7302f7470aedcfb1  a/docs/team/reviews/P555.md
+690db4c406d8b51ee36a2b7ccb4c8e17ec583fd81dadffb6a091202e9cfe8ceb  a/docs/team/reviews/P555-verify.log
+69067dcc4624bdeae6d80b10f0b5ddddc301dc8863e383210d67d0c3b7c5ac5c  candidate.paths = merged.paths
+3b657be4b342433c2da1654fd49f047cc2e00250655517f1545ada05678eac59  candidate.sha256 = merged.sha256
+d47a75a268b245d534c048840126087ee4b28c71e239fa2f519d42be5d0e23ce  candidate.mode = merged.mode
+83ee6f6946f33e46616064cfeeaf26a29492cda0d1b4ba9c4dc6d71b17c5919d  package.index
+```
+
+- `merged.receipt`、`merged.image`、`merged.log:1–15` 及末段：同镜像 fb553021…，仅 lo、私有 PID、无继承团队和锁环境，四处挂载来源分别 32:446064273（只读 /work）及 32:446069676–678（/e、容器内两临时目录），实际值一致。/work 前后同版同树干净，收取后两份合入检出含忽略项也干净。
+- `a/docs/team/reviews/P555.md:3–17` 实际 verify，ran/PASS，整秒用时 0s。对应日志上部为实际提交、树和 A 的私有项目锁，祖先 PID 61 / start 29333787 与持有记录相符，fd 6 FLOCK WRITE inode 446079459；未请求共享锁。其余 26 行均 OK，提取路径与 candidate.paths 逐字节相等。只在 A 内将原受跟踪文件另存 `m/meta/P555.original.md`，摘要 df1b99c9…，与独立检出、只读源的旧记录逐字节相同。新记录仅在 A。
+
+### 合入版完成依据
+
+| 项 | 本次相等性核实后沿用的独立证据 |
+|---|---|
+| 1.1 | cmd-review、common、锁实现及 Pi 入口未偏离候选；V234 及 `6da739d6` 实装普通项目原命令仅一次。 |
+| 1.2 | 清理入口、维护助手、路径表及 smoke 同版；`a069136c`、`65a9ab49`、`3c79eb78` 证实归属、占用和源码专属操作。 |
+| 1.3 | doctor、双语帮助、模板及指引同版；`caa0315c`、`6da739d6` 核安装与生成物，perf 只证参数与返回值转交。 |
+| 2.1 | .npmignore、install.sh、install-shape 与实际清单相符；`ab57a114` 的正常准备只一次，`dea85509` 的最新实装及本轮四方比对成立。 |
+| 3.1 | 见 11:35 表和 `b90cd7d4`：实包、链接/复制、入口、普通 PASS 和旧路径 FAIL 按修订影响复用，非新安装。 |
+| 3.2 | `65a9ab49` 所列三批证据覆盖默认、旧目录、自定义与覆盖；旧自定义意外输出未即时停的偏差仍见 `f20e589c`，不用该组证明通过。 |
+| 3.3 | `ab57a114` 原清单多余 179 路径、四处单缺项及两个真实故障包；共用判据与故障构造未变。 |
+| 3.4 | `96b34031` 保留原 38/4/0，`a069136c` 补四处、3.2 重合项及 `3c79eb78` 补五项；未重跑整段或做性能测量。 |
+
+本次只复核合入版本及可复用前提，未重做行为、打包、安装、清理或执行合并。以下为候选阶段历史记录。
+
+
 **11:45 UTC · 候选 `120e5b49` 独立验收通过，交 PM 审核。** 按本仓 D226，原生 P555 实际执行 PASS，21/21 项通过。1.1–3.4 依据 11:35 表中分批证据，不是重跑全套。225 条既有警告仍在，11:41 strict FAIL 原件与结论保留。实际合入版仍须本人复核。以下时间段各自记录当时判断，最新证据见末节。
 
 **11:43 UTC · 本仓现行验收依据是 D226 的全库普通校验，结果待取。** 下述 strict 失败保留，不据此要求返工或声称通过；末节仅准备独立的新阶段，未执行。

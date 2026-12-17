@@ -51,11 +51,8 @@
 | P552 规格勘误和 P552、V232 报告 | PM（已接受） | df747b7e，收回临时写权 |
 | P554 勘误和 `docs/team/reports/P554-dev.md` | PM（P554 已接受） | ffd12290，仅 P122 既有处理范围 |
 | `docs/team/reports/V234-dev-bob.md` | PM（V234 已接受） | bcc8c8e3，限静态复审 |
-| `docs/team/reports/V235-verify.md` | agent:verify（仅 V235） | 独立验收 P551/P553/P555，候选只读；保留旧现场，仅 11:48 同人复核合入版 2ee57ce6 一次及本人报告，禁重试、清理或重装 |
-| `skills/teamsmith/.npmignore`、`install.sh`、`skills/teamsmith/tests/install-shape.sh` 及 `docs/team/reports/P555-dev3.md` | agent:dev3（仅 P555） | 2.1；覆盖早期同路径维护权；P551、P553 已审改动仅作基线，不改动，不打包安装 |
-| `docs/team/reports/V233-verify.md` | PM（V233 已接受） | ffd12290，仅 P553 静态审阅，不是实装结果 |
-| P553 任务书列明的诊断、帮助、迁移说明和本人报告 | agent:dev3（仅 P553） | 1.3；覆盖已交付的同路径约定。cmd-project.sh 仅 perf suite 一处，目录与磁盘提示仍归 P551。V233 返修仅增授权 tests/smoke.sh 第 19 段原 TWO-GATES-MISSING、对应删除样本及复用 os_flip_red 所需最小调整，不碰其它段 |
-| P551 任务书列明的运行路径、维护脚本和本人报告 | agent:dev2（仅 P551） | 仅 P551 11:13 的 tests/tmp-hygiene.sh 清单合计一处文字及本人报告，禁止实测与清理 |
+| `docs/team/reports/{P551-dev2,P553-dev3,P555-dev3,V233-verify,V235-verify}.md` | PM（验收完成） | 2ee57ce6、b175ac20，原临时写权收回 |
+| `openspec/changes/separate-maintenance-tests/` 的清单与原件移动、对应 archive 目录、`openspec/specs/{init-skill,verification}/spec.md`、`docs/team/reports/A29-dev-bob.md` | agent:dev-bob（仅 A29） | D302 仅同步已审条文，覆盖上方只读约定，产品只读 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
 | `skills/teamsmith/tests/checkout-shape-probe.sh` 仅 ⑨ 现有三侧样本、`docs/team/reports/P536-dev-bob.md` | agent:dev-bob（仅 P536） | 0.5.0 测试同目录归属前提，不改 lint 或产品 |
@@ -116,7 +113,7 @@
 | `openspec/changes/archive/2026-11-20-reminder-test-temp-root-ownership/**`、`openspec/specs/verification/spec.md` | PM（A15 已接受） | 一条已验证要求同步，五份工件原样移动，收回临时写权 |
 | `openspec/changes/archive/2026-11-23-pm-autonomy-guidance/**`、`openspec/specs/init-skill/spec.md` | PM（A16 已接受） | 一条已验证的文字要求同步，收回临时写权 |
 | `skills/teamsmith/templates/AGENTS.section.md.tmpl`、`skills/teamsmith/templates/pm-prompt.md.tmpl`、`skills/teamsmith/SKILL.md` | PM（P488、P490 已接受） | 自主规则与原授权已核；一行升级措辞在 c34e1468 的自检通过 |
-| `skills/teamsmith/tests/loop-inventory.tsv` | PM（P489 已接受）；agent:dev2（仅 P551 四条登记） | 仅将旧 66–69 行随自检迁移到新文件名与行号，原上限和锚点不变，交回即止 |
+| `skills/teamsmith/tests/loop-inventory.tsv` | PM（P489、P551 已接受） | 维护脚本迁移完成，临时写权结束 |
 | `skills/teamsmith/tests/smoke.sh` §10 的 P440 路径断言 | PM（P491 已验收） | 候选 47/0、合并版字节一致，收回临时写权 |
 | `skills/teamsmith/tests/smoke.sh` §28/§38 的设置检查、`skills/teamsmith/tests/panel-p21.sh` | PM（P492 已验收） | 原操作与单行补验、合并文件均已独立核对，收回临时写权 |
 | `skills/teamsmith/tests/remind-tool-real.mjs` 中两例诊断启动 | PM（P494 已验收） | 两例实际 2/0、合并版与运行文件一致，收回临时写权 |
