@@ -1,14 +1,18 @@
 # {{PROJECT}} · Directory ownership
 
 > **Only change directories you own.** For cross-directory work, write `BLOCKED:` in your report naming who should
-> change what, and hand it back to the PM. Anything not listed here belongs to the PM.
+> change what, and hand it back to the PM. Directory ownership administers who may write; a brief grants an eligible
+> worker the explicit product scope it needs. The PM keeps authorized project-management records and clean
+> integration of independently verified worker changes, and does not make product edits (including code, shipped
+> guidance, templates, tests, build/config artifacts or lockfiles). Anything not listed here is assigned through a
+> brief, not an automatic PM write grant.
 
 | Path | Owner | Purpose |
 |---|---|---|
 | `<path>/**` | agent:<name> | <what this directory is responsible for> |
 | `docs/**` | PM | Briefs / reports / verification / decisions. Narrow review exception: only `team review` may write the brief-named `docs/team/reviews/<ID>.md` and `<ID>-verify.log` in the main checkout; the verifier's own report stays on its task branch, and no other manual main-checkout write is granted |
-| `.pi/**`, `AGENTS.md` | PM | Team protocol and configuration |
-| `scripts/team*`, root config (lockfile/tsconfig, ...) | PM | New dependencies → raise them in the report |
+| `.pi/**`, `AGENTS.md` | PM | Team protocol and project-management configuration records (not product files) |
+| Product code, tests, guidance, templates, build/config artifacts and lockfiles | the worker a brief grants them to | The brief grants the exact paths and scope; new dependencies or generated files are raised in the brief/report, never edited by the PM |
 
 ## Roster
 

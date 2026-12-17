@@ -42,7 +42,7 @@ team_project_extension_target() {
 #   ② 源在、没声明   → 明说 `note`（照装，但喊出来；声明面因此不会悄悄漂移）。
 # 三处布局都要对：包内 skills/（检出 / npm 包）、~/.agents/skills（全局软链）、项目本地 .pi/skills（副本）。
 # 软链布局下兄弟目录也是软链（install.sh 建的），所以「真实目录」只约束**发现**那一条，不约束名字解析。
-team_skill_declared() { printf '%s\n' teamsmith teamsmith-init handover; return 0; }
+team_skill_declared() { printf '%s\n' teamsmith teamsmith-init teamsmith-worker teamsmith-config handover; return 0; }
 
 team_skill_parent() { dirname "$TEAM_SKILL_DIR"; }
 

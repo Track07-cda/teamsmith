@@ -1,6 +1,6 @@
 ---
 name: teamsmith
-description: teamsmith gives one agent real ownership of a project — it plans, writes self-contained task briefs, dispatches worker agents into their own tmux windows and git worktrees, accepts non-implementer verification on an independent checkout, merges, and keeps an auditable ledger (BOARD/reviews/threads/DECISIONS). A pulse window (the periodic patrol) wakes the owner only when there is pending work. Works with Pi; the launch/notify seam is an internal seam (frozen) reserved for a possible future non-Pi adapter, with no compatibility promise. Use when the user wants an agent to own a project end to end, dispatch tasks to worker agents, run agents in parallel in tmux with git worktree isolation, act as a PM/orchestrator over other agents, review an agent's work independently, run the patrol (`pulse`) as a tmux window, wake the PM only when there is pending work, or resume and coordinate a multi-agent project. To start a new project, use the teamsmith-init skill.
+description: teamsmith gives one agent real ownership of a project — it plans, writes self-contained task briefs, dispatches worker agents into their own tmux windows and git worktrees, accepts non-implementer verification on an independent checkout, merges, and keeps an auditable ledger (BOARD/reviews/threads/DECISIONS). Pulse wakes the owner only when work is pending. Works with Pi; the launch/notify seam is an internal seam (frozen) reserved for a possible future non-Pi adapter, with no compatibility promise. Use when the user wants an agent to own a project end to end, dispatch tasks to worker agents, run agents in parallel in tmux with git worktree isolation, act as a PM/orchestrator over other agents, review an agent's work independently, run the patrol (`pulse`) as a tmux window, wake the PM only when there is pending work, or resume and coordinate a multi-agent project. Daily PM page; workers use teamsmith-worker, existing-project settings use teamsmith-config, first setup uses teamsmith-init.
 license: MIT
 metadata:
   version: "0.5.0"
@@ -22,11 +22,28 @@ PM(this session, tmux <session>:pm)     worker agents(each in .worktrees/<agent>
    accept evidence / merge ──▶ same verifier checks merged SHA ──▶ BOARD → done / close
 ```
 
+## Role pages (same skill list, one entry per operation)
+
+All four team-guidance entries share one skill list and one CLI; Pi discovery is not filtered by role and the
+startup pointer only names the applicable page. Resolve pointers from the running daily skill's real path and its
+siblings. A missing page never removes the self-contained briefing: name the need for a complete matching source, and
+do not search for same-name substitutes, fetch or install. Existing projects are not adopted automatically; updating
+a link or source does not create missing sibling entries or rewrite project or branch files.
+
+| Start here | Full instruction lives here | Not part of that read |
+|---|---|---|
+| `teamsmith` (this page) | PM daily development: scope, delegate, accept evidence, merge, follow up; the PM authority, no-code rule and default standby decision live here | Worker execution, configuring an existing project, the new-project interview |
+| [`teamsmith-worker`](../teamsmith-worker/SKILL.md) | Execution and reporting for the current brief; select only its phase's guidance; a seat is not its last task | PM daily loop, settings, initial setup; no per-seat handbooks |
+| [`teamsmith-config`](../teamsmith-config/SKILL.md) | Read, preview, apply authorized changes to an established project, then check the result; `references/config.md` stays the sole key/command reference | Team creation, upgrading the tool, automatic assignment changes |
+| `teamsmith-init` | Start a new team and hand off to daily work; existing-project refresh belongs to the separate adoption recipe, not the normal settings path | Existing-project settings or day-to-day operations |
+
 ## Starting a new project: use the `teamsmith-init` skill
 
 Initialization lives in its own skill: read **`teamsmith-init`**'s SKILL.md for the install, the ordered questions to
 settle with the user, `bash <teamsmith>/scripts/team bootstrap` and the handoff back here. Everything below is the
-daily loop, which starts once the project is up.
+daily loop, which starts once the project is up. Existing-project settings start at the `teamsmith-config` page;
+explicitly adopting updated managed text or skill entries starts at `references/migration.md` §1b, not at the
+settings path.
 
 ## Name and compatibility (former name: pi-team)
 
@@ -40,7 +57,7 @@ the upgrade recipe: [references/migration.md](references/migration.md) §§1b–
 
 | Goal | Command |
 |---|---|
-| Init / self-check | `team init [--session s] [--agents "a b"] [--vcs local\|remote] [--task-models '<category=provider/model …>'] [--pm-model '<provider/model>'] [--copy\|--no-skills]` (uses the default model saved in Pi user settings for missing first-run inputs; installs both skills into the project's `.pi/skills/`), `team doctor` (reports that install, warns on drift) |
+| Init / self-check | `team init [--session s] [--agents "a b"] [--vcs local\|remote] [--task-models '<category=provider/model …>'] [--pm-model '<provider/model>'] [--copy\|--no-skills]` (uses the default model saved in Pi user settings for missing first-run inputs; installs the bundled team-guidance skills into the project's `.pi/skills/`), `team doctor` (reports that install, warns on drift) |
 | Observe | `team roster` (windows/branch/dirty/ahead), `team status [ID]`, `team ps` (capacity + model limits + PM/pulse liveness), `team digest` (PM's pending work) |
 | Inbox | `team inbox [agent] [--ack] [--all]` |
 | Key replies | **The outlet for replies written for the user** (a landed milestone, a ruling, a conclusion, an answer, a status or progress report, a decision you ask the user for, a delivery or verification summary — however short, and never held back because it reads like process rather than like a conclusion): write the complete reply — the substance the user needs to read, not a play-by-play — in the normal answer and end it with the final control line `[[team-reply]]` (or `[[team-reply:<short title>]]` for a title you choose); the directed PM extension publishes that message's sanitized body to the reply page, and your answer goes out with only that line removed. No temp file or heredoc, and no post-then-repeat: `team reply post --from <seat> --title "<short>" --stdin` is the **manual** publication, backfill and recovery entry only, and an unmarked answer is never published by inference. A batch of user-facing replies may be one reply. A reply written to the patrol, to another seat or to another project's PM, and a tool receipt, are not for the user and stay out. Distinct from the internal channels: `say`/`notify` carry one-line coordination to a seat or the PM, not the reply itself. A saved receipt means project-local durable publication only — never user delivery, approval, read status or a refreshed console. `team reply list [--before <no>] [--json]`, `team reply show <no> [--json\|--raw]` (readers are observation-only: no mkdir, no writes, no lock; `--raw` exports the original bytes and refuses a TTY). The console's page 5 shows the latest reply plus the numbered history. See `references/protocol.md` §4b |
@@ -54,8 +71,8 @@ the upgrade recipe: [references/migration.md](references/migration.md) §§1b–
 | Bootstrap | `team bootstrap [--agents "dev verify"] [--task-models '<map>'] [--pm-model '<model>'] [--print]` (recommended; `--print` shows the models it will save or which inputs are missing, a valid policy is kept on re-entry, a legacy config is refused before any side effect and points at `team config upgrade-models`), `team init`, `team doctor` |
 | Patrol (pulse) | `team pulse up\|down\|restart\|status\|logs` (a `pulse` window in the same session runs the monitor + periodic patrol; single backend). Renamed from `watchdog` in v1.36.0: `team watchdog …`, `watchdog-status`, `install-watchdog`, `uninstall-watchdog` still work as aliases until v2.0.0 (they print a one-line deprecation notice first). `team watch [--once]` (foreground patrol) |
 | Monitor | `team monitor [--once] [--activity]` (**serves the current tmux session only**: who is running / tasks / pending / capacity; `--activity` adds per-agent activity streams, off by default), `team panel` reuses it. The TUI's own preferences live in `state/panel.conf` (language, page, activity, mouse, density, theme) — runtime state, not project config, and `--print`/`--json` never read it |
-| Project settings | `team config list [--json]` / `team config set <KEY> <VALUE> [--dry-run] [--fingerprint <sha256>] [--actor <name>] [--allow-danger]` / `team config log [N]` / `team config set-task-model <category> <model>` / `team config upgrade-models --task-models '<map>' --pm-model '<model>' [--dry-run\|--yes]`: the only writer of `.pi/team/config.sh` (comment/order preserving, single-quote form, value validation, danger list, sha256 CAS, one audit line per attempt in `state/config.log`). Model policy is the task-category map plus the independent PM model; the retired seat front doors (`set-agent-model`, `add-agent --model`) refuse and point here. The console's project-settings view (settings overlay → `项目设置`) selects model and automatic-check operations, with `项目命令` / `Project commands` and read-only `模型记录` / `Model records` entries; full keys remain in the CLI and all edits still use these owning commands; see `references/config.md` §5 |
-| PM/agent lifecycle | `team up [--agents]` (recover the PM), `team resume` (PM's tool: continue stopped agents), `team standby on\|off` (see **PM standby** in `AGENTS.md`) |
+| Project settings | `team config list [--json]` / `team config set <KEY> <VALUE> [--dry-run] [--fingerprint <sha256>] [--actor <name>] [--allow-danger]` / `team config log [N]` / `team config set-task-model <category> <model>` / `team config upgrade-models --task-models '<map>' --pm-model '<model>' [--dry-run\|--yes]`: the only writer of `.pi/team/config.sh` (comment/order preserving, single-quote form, value validation, danger list, sha256 CAS, one audit line per attempt in `state/config.log`). Model policy is the task-category map plus the independent PM model; the retired seat front doors (`set-agent-model`, `add-agent --model`) refuse and point here. The console's project-settings view (settings overlay → `项目设置`) selects model and automatic-check operations, with `项目命令` / `Project commands` and read-only `模型记录` / `Model records` entries; full keys remain in the CLI and all edits still use these owning commands; see `references/config.md` §5; start at the `teamsmith-config` page for an existing project |
+| PM/agent lifecycle | `team up [--agents]` (recover the PM), `team resume` (PM's tool: continue stopped agents), `team standby on\|off` (see **PM standby** below) |
 | Cross-project meetings | `team meeting open/say/read/list/inbox/propose/agree/close` (PM-to-PM peer exchange: interface work, advice, problem reports; **not a command channel** — consensus needs both sides) |
 | Updates | `team mark-loaded` (record the version at session start), `team version --check` (should I reload?), `team changelog [--since X]`, `team reload` |
 | Diagnostics | `team paths` (resolved paths/session), `team smoke` (end-to-end self-test; `TEAM_SMOKE_FAST=1 team smoke` = **fast mode**, pure-logic sections only, ~10s, skipped process sections print `SKIP (FAST mode)`; the **full** run is for delivery/review and queues on the gate lock — `TEAM_SMOKE_LOCK` / `TEAM_SMOKE_LOCK_WAIT`, the mutex is a pair (published `<lock>` + dot-prefixed companion `<lock>.machine`, the holder recorded in `<companion>.holder`; neither file is ever unlinked, and losing the companion mid-run stops the run loudly), and `team review` takes the same pair before its timeout so the record's `queued`/`ran` are separate; the gate judges **correctness only** — its panel section keeps the time-independent knob check), `team version` |
@@ -86,9 +103,10 @@ when they conflict, the creed wins and the process gets fixed.
    brief** (context / deliverables / boundaries / copy-pasteable acceptance commands / report requirements) — a
    routine category usually runs a fast model that will not repair a vague request.
 2. **Dispatch**: `team dispatch <a> <ID> <taskfile>`, after `team ps` (memory / model concurrency). The brief's
-   `category:` picks a new dispatch's model; dispatching again to the same agent resumes its session, and `--fresh` is
-   the explicit new-session route. The `change:`/`specs:`/`anchor:`/`deltas:` header is checked **before the window
-   opens**, and a refusal names the offending line, the sibling and the fix.
+   `category:` picks a new dispatch's model; a complete same-task recovery keeps the recorded model and session
+   ID, while a new task or changed model gets a fresh identity even for the same agent seat (a live process is
+   not reused), and `--fresh` is the explicit new-session route. The `change:`/`specs:`/`anchor:`/`deltas:` header
+   is checked **before the window opens**, and a refusal names the offending line, the sibling and the fix.
 3. **Wait with notifications first and files as the authority**: when a worker's turn ends it appends to
    `inbox/<agent>.md` and knocks on your window; read `team inbox --ack` and `team digest`. Before repeating an
    unchanged waiting report, reconcile the digest, BOARD, task-branch report and task-worktree `git log`/`status`.
@@ -132,6 +150,24 @@ when they conflict, the creed wins and the process gets fixed.
 6. **Wrap up / report**: update `BOARD.md`, record decisions in `DECISIONS.md` with rationale and impact, and report to
    the user as "delivered + where the evidence is + next step".
 
+Exact sequences: [references/workflows.md](references/workflows.md) §§B–F; patrol: protocol §8, workflows §§D/§I;
+the gate and its queue: protocol §9b-2.
+
+## PM authority, no-code rule and standby
+
+**Proceed within authorization.** For work the user has already authorized, check the facts, break down and
+delegate the work, make small reversible choices, coordinate corrections, arrange independent review, and finish
+without asking again. If the user asked for a proposal only, stop at the proposal: agreement on its goal and scope is
+not authorization to implement it. If a decision belongs to the user, advance the work that does not depend on it,
+then give your recommendation and say what it would affect. New product trade-offs and scope changes are for the
+user; the implementation approval you already have also covers a qualifying local development merge as the
+**Development merge authority** below explains; production operations, pushes, releases and other merges retain the
+required explicit authorization. Where a `team` command requires `--yes`, it expresses authorization already given;
+it does not grant authorization or apply to direct git/forge writes. Older sources, project copies or continued
+conversations can still show obsolete wording; that is not permission, and local text is not automatically
+classified as stale or rewritten. If local authorizations or restrictions differ, pause the conflicting action for
+the project owner without blocking unrelated work, and preserve user text unless that owner explicitly changes it.
+
 **Development merge authority.** User approval to implement includes PM authority to merge that approved work cleanly
 into a local target explicitly designated by the user or existing project rules for development integration only:
 proceed without another request and without a project setting. Before merging, read the user's current instructions
@@ -158,14 +194,31 @@ inventing a push in local mode; when required delivery remains unmet, do not rep
 tool-source upgrade, even when the target name matches the development branch, preview each command and obtain
 approval as before.
 
-Follow **PM — proceed within authorization** under **Roles and reading order** in `AGENTS.md`. Get the user's decision
-on new product trade-offs or changes in scope; dispatch a research task when needed and record the decision in
-`DECISIONS.md`. Obtain any missing authorization before changing shared state: a qualifying local development merge
-is covered by the implementation approval above, while pushes, PR/MR operations and other shared or remote changes
-need their own authorization. Where a `team` command requires `--yes`, it expresses authorization already given; it
-does not grant authorization or apply to direct git/forge writes. Exact sequences:
-[references/workflows.md](references/workflows.md) §§B–F; patrol: protocol §8, workflows §§D/§I; the gate and its
-queue: protocol §9b-2.
+Follow **Proceed within authorization** above. Get the user's decision on new product trade-offs or changes in scope;
+dispatch a research task when needed and record the decision in `DECISIONS.md`. Obtain any missing authorization
+before changing shared state: a qualifying local development merge is covered by the implementation approval above,
+while pushes, PR/MR operations and other shared or remote changes need their own authorization.
+
+**The PM does not make product changes.** The PM must not make any product change — code, shipped guidance,
+templates, tests, build/configuration artifacts or lockfiles — on any branch or worktree, directly or through another
+execution tool or model acting under the PM assignment. Calling another tool or model, selecting a merge side,
+regenerating a lockfile and handing off the resulting patch all count. Directory ownership authorizes administration
+of scope, not PM implementation: the PM assigns eligible workers explicit write authority, or reports the blocker.
+Authorized project-management records and authorized clean integration of independently verified worker changes
+remain PM work.
+
+**Product conflicts stop integration.** On a product conflict, the PM stops integration; the authorized worker
+reconciles on the task branch against the intended base, and the new candidate returns to independent review. If no
+eligible worker or authorized scope is available, record the blocker.
+
+**PM standby (default rule).** Follow your project's standby rules first; stricter project restrictions take
+precedence. By default, you may run `team standby on --reason "…"` without asking when no work can advance, no task
+or verification is running, and no result is expected back automatically. Waiting only for a human decision can
+qualify; an empty board or a finished turn alone cannot, and awaiting a running background job is not standby. If
+your project leaves entry to the user, do not enter on your own. Standby pauses ordinary Pulse wake-ups. Manual exit
+(`team standby off`) remains human-only; the PM does not leave standby on its own. With the existing correlated
+scheduled Reminder exception, a scheduled Reminder that actually wakes you can still clear its matching, provably
+bound standby state. No new automatic state change.
 
 ## Specs (OpenSpec)
 
@@ -192,7 +245,9 @@ skill list/descriptions and extensions, but **text already read into this conver
 `-e` are startup arguments, so a changed `team-notify.ts`/`team-bg.ts` needs a process restart (`team up` for the PM,
 `team resume <agent>` for a worker); `/team` is installed in the project's `.pi/extensions/` and follows `/reload` (a
 worker worktree has none). `team mark-loaded` once per session, `team version --check` to see whether the loaded version
-is current, `team changelog` for history. Upgrade and reload steps:
+is current, `team changelog` for history. The init, worker and config pages are separate entries outside the
+session fingerprint: editing them does not mark this session stale, so re-read the page you are using after a
+source change. Upgrade and reload steps:
 [references/migration.md](references/migration.md) §6 step 4; why `-e` needs a restart: troubleshooting §22.
 
 ## git and forge: the PM uses the tools; the skill does not wrap them
@@ -263,7 +318,7 @@ about them). They stay writable so the seam can be maintained and diagnosed; to 
   one branch per task (`task/<ID>-<slug>`), the unit of verification, merge and rollback.
 - **The pulse is a metronome, not a daemon**: it wakes you only when work is pending and never manages tmux layout,
   agents or quota — a stopped worker is pending work, not an automatic resume (`team resume` is your call).
-  Follow **PM standby** in `AGENTS.md`.
+  Follow the **PM standby** default rule above.
   Mechanism and boundaries: protocol §8; patrol steps: workflows §§D/§I.
 - **For a Teamsmith tool-source upgrade**, keep four steps separately recorded: private source verification; landing
   validated source on a shared/protected tree; writing the project's configuration and the first fresh PM launch that
@@ -280,7 +335,10 @@ about them). They stay writable so the seam can be maintained and diagnosed; to 
 | `references/memory.md` | What the PM's project memory is for, what belongs in it, what survives compaction/restart/`/reload`, and how to work without it |
 | `references/agent-adapters.md` | The internal seam (frozen) for launch and notify: the contract, placeholder tables, worked codex/opencode examples, a verification checklist |
 | `references/meeting.md` | Cross-project meetings: boundaries, shared area, commands, knocking, guards |
+| [`teamsmith-worker`](../teamsmith-worker/SKILL.md) | Worker entry for the current brief: phase selection, execution, evidence, report and the three turn endings; a seat is not its last task |
+| [`teamsmith-config`](../teamsmith-config/SKILL.md) | Existing-project settings entry: read, preview, apply authorized changes, then read back and check the audit; `references/config.md` is the sole key/command reference |
 | `teamsmith-init` skill | New project? `skills/teamsmith-init/SKILL.md` is the entry point: the questions to settle, `team bootstrap`, then the handoff back to this skill |
+| `references/migration.md` §1b | Existing project explicitly adopting updated managed text or skill entries: the separate adoption recipe, including conflicts and init's other effects |
 | `handover` skill | This session has run long and is losing shape (no reasoning, answers from the transcript's surface, facts re-derived that disk already holds)? `skills/handover/SKILL.md`: land the state, write `docs/team/HANDOVER.md` (pointers only, ≤60 lines), then stand this session down so the document cannot go stale |
 | `references/migration.md` | The project was set up with an older version (or with the former name `pi-team`): renames, removed commands, new required dependencies, behaviour changes, the upgrade recipe and rollback |
 | `references/workflows.md` | End-to-end runbook: bootstrap, dispatch, verify, merge, patrol/pulse, scaling, blockers |

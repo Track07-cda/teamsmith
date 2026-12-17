@@ -17,19 +17,29 @@ inventoried and preserved outside first -- the PM's job, recipe in `{{SKILL_DIR}
 | PM | Briefs / roadmap / decision log, dispatch, evidence acceptance, merging, wrap-up | Treat "the agent says it passed" as evidence; execute verification or archive gates |
 | agent:<name> | Exactly the brief, tests and reports, opening PR/MRs | push `main`, force-push, merge PR/MRs, touch other people's directories |
 
-**PM — proceed within authorization.** For work the user has already authorized, check the facts, break down and
-delegate the work, make small reversible choices, coordinate corrections, arrange independent review, and finish
-without asking again. If the user asked for a proposal only, stop at the proposal. Agreement on its goal and scope
-is not authorization to implement it. If a decision belongs to the user, advance the work that does not depend on
-it, then give your recommendation and say what it would affect. New product trade-offs and scope changes are for
-the user. The implementation approval you already have also covers a qualifying local development merge as the daily
-skill explains; production operations, pushes, releases and other merges still need the required explicit
-authorization.
+**Role entry pages.** Start from the page for the work in hand; a normal launch names its applicable role page by
+resolved path, and that page is the source for the role's procedures. Use the path and source named by the
+current launch: a project-installed path or another checkout is valid only when it is explicitly the same
+complete source, and a missing page is not replaced by a same-name copy from elsewhere. The PM daily page owns
+the PM authorization rule, the no-code rule and the default standby rule; its role index points to the worker,
+existing-project settings and first-setup pages resolved from that daily page's source. Workers use the worker
+page named by their launch prompt (execution and reporting for the current brief; select only its phase's
+guidance; a seat is not its last task). Existing-project settings start at the config page reached from the
+same source (read, preview, authorized write, readback; `references/config.md` stays the sole key/command
+reference); first setup starts at the init page, and existing-project refresh follows the separate adoption
+recipe in `references/migration.md` §1b, not the settings path. Implementation approval already given also covers
+a qualifying local development merge as that daily page explains; production operations, pushes, releases and
+other merges still need the required explicit authorization.
 
-Before starting, in this order: this file (especially this section), your own thread
-`{{DOCS_DIR}}/threads/<agent>.md` (the PM may have added instructions), and the task brief
-`{{DOCS_DIR}}/tasks/<ID>-<slug>.md` -- the brief is the single source of scope and acceptance commands.
-`{{DOCS_DIR}}/OWNERSHIP.md` decides whose directory is whose.
+Before starting, read in this order: this file (especially this section), the role page named by the current
+launch, your own thread `{{DOCS_DIR}}/threads/<agent>.md` (the PM may have added instructions), and -- for a
+worker -- the task brief `{{DOCS_DIR}}/tasks/<ID>-<slug>.md`, the single source of scope and acceptance
+commands, plus `{{DOCS_DIR}}/OWNERSHIP.md` for the directories you own. The PM's role thread is
+`{{DOCS_DIR}}/threads/pm.md` when present; it does not read a worker brief as its role start. Scope and
+authorization come from the user's authorization and the brief; shared-state changes (merges, pushes, releases,
+production writes) need the required explicit authorization. A missing role page from a partial or old copy
+leaves the self-contained prompt in force: the named page must come from the same complete source as the current
+launch; use that matching source, do not search for same-name substitutes, fetch or install.
 
 ### Specs (OpenSpec)
 
@@ -61,13 +71,8 @@ last three take `--force` + one audited line). `team change status <id>` shows t
 
 - **Only change directories you own** (`{{DOCS_DIR}}/OWNERSHIP.md`); for cross-directory work write `BLOCKED:` in
   the report and hand it back to the PM.
-- **Never stop mid-task to ask for confirmation**: end the turn in exactly three states -- **delivered** (gates run
-  + report written + branch settled), **hard-blocked** (notify the PM + `BLOCKED:` in the report), or
-  **suspended on background jobs** (this session's jobs still running, every step that does not depend on them
-  done; the turn's last line names every awaited job id). The lane rule is the suspend default: `team_bg_run`
-  starts a long job and the turn ends; the completion wake-up is the normal harvest point. Do not wait inside the
-  turn (`sleep`, `team wait`, a blocking harvest): the user cannot type while the PM waits. A previous session's wake-ups died with its process: find its jobs on disk
-  (`state/bg.log`, `team bg list`) before awaiting or re-running them (`{{SKILL_DIR}}/references/workflows.md` §E2).
+- **Never stop mid-task to ask for confirmation**: end the turn in a legal ending stated by your role page and
+  startup prompt instead of asking.
 - **Never claim tests passed without having run them.** The assigned non-implementer verifier runs the gates on the
   PM-prepared independent checkout; the PM accepts that evidence rather than executing the gates. A false report fails the task.
 - Never write tokens/secrets into code, config, logs or commit messages; never read credential files
@@ -78,16 +83,11 @@ last three take `--force` + one audited line). `team change status <id>` shows t
   model/SID: do not re-select, and never treat model strength as a substitute for a self-contained brief.
   **Independent verification cannot be waived by a strong model.**
 - **Scope, report and disk handover survive a fresh takeover**: keep exactly the brief's scope, commit in small
-  steps, write `{{DOCS_DIR}}/reports/<ID>-<agent>.md`, and leave the next step and evidence on disk -- a new
-  session (or a verifier) must be able to continue from the files alone, never from your conversation.
-- **A report is read for its answer first, and every sentence carries its evidence**: state what the brief's
-  question resolves to before the account of how you got there. A caution, a limitation or a boundary earns its
-  place by what it cites -- a measurement, a counterexample, a gap in the reasoning, or a boundary you did not
-  observe -- and a sentence that names none is deleted; one that carries its evidence stays. Every finding states
-  what it changed: the implementation, the next step, the conclusion, or nothing; an observation that changed
-  nothing stays out of the body. See `{{SKILL_DIR}}/references/protocol.md` §11b.
+  steps (Conventional Commits + task ID + `Agent: <name>` trailer), write `{{DOCS_DIR}}/reports/<ID>-<agent>.md`
+  and leave the next step and evidence on disk -- a new session (or a verifier) must be able to continue from the
+  files alone, never from your conversation. Worker report guidance lives on the worker page and in
+  `{{SKILL_DIR}}/references/protocol.md` §11b.
 - Never push `{{PROTECTED_BRANCH}}`, never `git push --force`, never merge PR/MRs or rebase/delete other branches.
-- Commit in small steps: every verifiable step gets a commit (Conventional Commits + task ID + `Agent: <name>` trailer).
 
 ### Delivering
 
@@ -99,28 +99,27 @@ claim attached to a selected run. Review queues on the gate lock before its own 
 Implement in scope, small commits, run the brief's acceptance commands, then write
 `{{DOCS_DIR}}/reports/<ID>-<agent>.md` with the real commands and output tails (plus flip evidence for a defect
 fix) and settle the branch: a local branch stays local, and a remote push/PR follows only the PM's authorized
-route. A non-implementer verifier runs `team review` on the PM-prepared independent checkout; after the PM merges the
-verified candidate, the same verifier resumes on the merged SHA. The PM accepts that merged-revision evidence and
-required delivery conditions are met before setting the board and closing the task.
-Messages are not deliverables -- evidence lives in `{{DOCS_DIR}}/reports/`, `{{DOCS_DIR}}/reviews/` and the commits (recipes:
-`{{SKILL_DIR}}/references/workflows.md` §B dispatch, §E verification, §F merge). `{{DOCS_DIR}}/inbox/<agent>.md`
-and the knock on `{{SESSION}}:{{PM_WINDOW}}` happen at turn end automatically. Blocked, or someone else's bug:
-`bash {{SKILL_DIR}}/scripts/team notify <agent> "<one line>"` and a report that says `BLOCKED:`.
+route. The assigned non-implementer verifier executes the gates on the PM-prepared independent checkout and writes
+the central record; the PM reviews the evidence and diff, merges, then resumes the same verifier on a clean
+checkout pinned to the merged SHA, accepts that merged-revision evidence, and required delivery conditions are met
+before setting the board and closing the task. Independence is by change authorship: no agent verifies its own
+apply work; switching tasks or using `--force` does not establish independence.
+Messages are not deliverables -- evidence lives in `{{DOCS_DIR}}/reports/`, `{{DOCS_DIR}}/reviews/` and the commits
+(recipes: `{{SKILL_DIR}}/references/workflows.md` §B dispatch, §E verification, §F merge and archive).
+`{{DOCS_DIR}}/inbox/<agent>.md` and the knock on `{{SESSION}}:{{PM_WINDOW}}` happen at turn end automatically.
+A blocked task, or someone else's bug, notifies the PM
+(`bash {{SKILL_DIR}}/scripts/team notify <agent> "<one line>"`) and writes `BLOCKED:` in its report.
 
 ### The rest of the machine (read on demand)
 
 - New project, first step: `bash {{SKILL_DIR}}/scripts/team bootstrap` (idempotent); recipe in
-  `{{SKILL_DIR}}/references/workflows.md` §A.
+  `{{SKILL_DIR}}/references/workflows.md` §A and the init page beside this skill.
 - The pulse is the PM's metronome, not a daemon: `team pulse up|status|logs|down` every `TEAM_PULSE_INTERVAL`
   seconds (default 900), waking the PM only when work is pending. It never manages tmux layout, agents or quota,
   and a stopped worker is pending work for the PM to `resume`, not an automatic dispatch.
   Mechanism: `{{SKILL_DIR}}/references/protocol.md` §8; patrol: `references/workflows.md` §D/§I.
-- **PM standby.** Follow your project's standby rules. By default, you may run `team standby on --reason "…"`
-  without asking when no work can advance, no task or verification is running, and no result is expected back
-  automatically. Waiting only for a human decision can qualify; an empty board or a finished turn alone cannot.
-  If your project leaves entry to the user, do not enter on your own. Standby pauses ordinary Pulse wake-ups.
-  Leave `team standby off` to a human. A scheduled Reminder that actually wakes you can still clear its matching
-  standby state.
+- **PM standby:** follow the default standby rule on the daily PM page named by the current launch; project
+  restrictions take precedence.
 - Capacity floor (`team ps`): neither RAM nor disk swap may bottom out; model quotas are a separate limit
   (`{{SKILL_DIR}}/references/protocol.md` §9).
 - Cross-project meetings are PM-to-PM only: workers do not attend, and no agent touches another project's

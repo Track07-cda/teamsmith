@@ -16,12 +16,12 @@ npm install -g teamsmith     # the `team` CLI (one npm bin entry; it checks bash
 team init                    # in this project: config + docs skeleton + the skills and the /team extension
 ```
 
-`team init` installs both skills into the project's **`.pi/skills/`** (Pi's project-level search path) and the
-`/team` extension into **`.pi/extensions/`**; the default is a symlink to the package, `--copy` copies, `--no-skills`
-skips both. Because both are project resources Pi asks about, the **first interactive `pi` run shows a
-project-trust prompt** — one line names the answers: `pi --approve`, `/trust` in Pi, `team init --no-skills`.
-Alternatives to npm: `pi install …` at a released tag, `./install.sh` from a checkout. Everything after setup
-(dispatch, the pulse, review, merge) belongs to the daily skill.
+`team init` installs the bundled team-guidance skills (`teamsmith`, `teamsmith-worker`, `teamsmith-config`, `teamsmith-init`) into the
+project's **`.pi/skills/`** (Pi's project-level search path) and the `/team` extension into **`.pi/extensions/`**; the default is a
+symlink to the package, `--copy` copies, `--no-skills` skips both. Because they are project resources Pi asks about, the
+**first interactive `pi` run shows a project-trust prompt** — one line names the answers: `pi --approve`, `/trust` in Pi, `team init --no-skills`. Alternatives to npm: `pi install …` at a released tag, `./install.sh` from a checkout. Everything after setup
+(dispatch, the pulse, review, merge) belongs to the daily skill; existing-project settings start at the `teamsmith-config` page,
+and explicit adoption of updated managed text or installed entries uses the daily skill's `references/migration.md` §1b, not this setup.
 
 ## 1. Settle these with the user, in this order
 

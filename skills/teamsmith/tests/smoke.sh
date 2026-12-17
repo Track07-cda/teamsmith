@@ -34,6 +34,8 @@ if [ "${SMOKE_SEL_CHILD:-0}" = "1" ] && [ -n "${SMOKE_SEL_SKILL_DIR:-}" ] \
 fi
 # P16：初始化指引是兄弟 skill（本仓库 skills/teamsmith-init；安装后 ~/.agents/skills/ 里并排的两条软链）。
 SKILL_INIT_DIR="$(cd -P "$SKILL_DIR/.." && pwd)/teamsmith-init"
+SKILL_WORKER_DIR="$(cd -P "$SKILL_DIR/.." && pwd)/teamsmith-worker"
+SKILL_CONFIG_DIR="$(cd -P "$SKILL_DIR/.." && pwd)/teamsmith-config"
 # P361：技能源清单的真源 —— 包内 skills/ 下每个**真实目录**，且 SKILL.md 的 name: 与目录名一致。
 # 凡是要「遍历所有随包技能」的地方（0b 的解析器加载、14b 的文档扫描、装技能的计数断言）都走这里：
 # 写死名字的代价实测了两次 —— 夹具数「两个」时第三个技能对两边都不可见；§0b 写死 `handover` 时，
@@ -9578,7 +9580,7 @@ fi
 # 那个面」。四处断言按场景名自称：One contract across the shipped surfaces / A template without the
 # lane placeholder / The built-in Pi prompt carries the three states / The resume guidance points at the
 # on-disk evidence。
-P237_TMPL="$SKILL_DIR/templates/AGENTS.section.md.tmpl"
+P237_TMPL="$SKILL_WORKER_DIR/SKILL.md"
 P237_PMP="$SKILL_DIR/templates/pm-prompt.md.tmpl"
 P237_PROTO="$SKILL_DIR/references/protocol.md"
 P237_WF="$SKILL_DIR/references/workflows.md"
@@ -9602,6 +9604,22 @@ p237_absent() { # <面> <文件> <ERE> <说明>
     ok "One contract across the shipped surfaces：$surface 没有$what"
   fi
 }
+p237_absent_lit() { # <面> <文件> <字面串> <说明>：含字面括号的旧措辞必须按字面查，不能让它变成正则分组
+  local surface="$1" file="$2" token="$3" what="$4" rc
+  if [ ! -r "$file" ]; then
+    bad "One contract across the shipped surfaces：$surface 读不到 $file（无法确认没有$what）"
+    return 0
+  fi
+  rc=0
+  grep -qF -- "$token" "$file" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    bad "One contract across the shipped surfaces：$surface 还有$what（[$token]）"
+  elif [ "$rc" -eq 1 ]; then
+    ok "One contract across the shipped surfaces：$surface 没有$what"
+  else
+    bad "One contract across the shipped surfaces：$surface 读取失败（$file，grep rc=$rc），无法确认没有$what"
+  fi
+}
 
 # 场景 1（内置 Pi 提示词）：§6 的 --print 现场就是这份提示词
 assert_has "$TMP/print.log" "$P237_STATE3" "The built-in Pi prompt carries the three states：第三态点名 suspended on background jobs"
@@ -9620,11 +9638,11 @@ assert_has "$TMP/print.log" "team bg list" "The resume guidance points at the on
 
 # 场景 3（一份合同跨面）：四个面向同一组三态、同一条车道规则（同一个预算数字），零退休措辞；
 # PM 模板是参照措辞 —— 既有规则行仍在，且没被写成别的口径（其余面缺第三态即在这里红）。
-P237_SURFACES=("worker prompt:$TMP/print.log" "AGENTS template:$P237_TMPL" "PM prompt template:$P237_PMP" "protocol.md:$P237_PROTO" "workflows.md §E2:$P237_WF")
+P237_SURFACES=("worker prompt:$TMP/print.log" "worker Skill:$P237_TMPL" "PM prompt template:$P237_PMP" "protocol.md:$P237_PROTO" "workflows.md §E2:$P237_WF")
 for P237_PAIR in "${P237_SURFACES[@]}"; do
   P237_SURFACE="${P237_PAIR%%:*}"; P237_FILE="${P237_PAIR#*:}"
   p237_has "$P237_SURFACE" "$P237_FILE" "harvest point" "收割点措辞在"
-  p237_absent "$P237_SURFACE" "$P237_FILE" "$P237_BUDGET" "内联等待预算（已于 2026-11-05 取消）"
+  p237_absent_lit "$P237_SURFACE" "$P237_FILE" "$P237_BUDGET" "内联等待预算（已于 2026-11-05 取消）"
   p237_has "$P237_SURFACE" "$P237_FILE" "delivered" "第一态 delivered"
   p237_has "$P237_SURFACE" "$P237_FILE" "hard-blocked" "第二态 hard-blocked"
   p237_has "$P237_SURFACE" "$P237_FILE" "$P237_STATE3" "第三态 suspended on background jobs"
@@ -12278,14 +12296,17 @@ p16_desc_pollution() { # <日常 SKILL.md> <init SKILL.md>：命中描述（空 
 }
 P16_DAILY_DESC="$(p16_desc_of "$SKILL_DIR/SKILL.md")"
 P16_INIT_DESC="$(p16_desc_of "$SKILL_INIT_DIR/SKILL.md")"
+P16_WORKER_DESC="$(p16_desc_of "$SKILL_WORKER_DIR/SKILL.md")"
+P16_CONFIG_DESC="$(p16_desc_of "$SKILL_CONFIG_DIR/SKILL.md")"
 P16_POLL="$(p16_desc_pollution "$SKILL_DIR/SKILL.md" "$SKILL_INIT_DIR/SKILL.md")"
 [ -z "$P16_POLL" ] && ok "两条 description 路由干净（init 短语只在 init 侧，日常短语只在日常侧）" \
   || bad "description 交叉污染：$P16_POLL"
 case "$P16_DAILY_DESC" in *teamsmith-init*) ok "日常 description 点名 teamsmith-init（新项目指路）";;
   *) bad "日常 description 没有指路 teamsmith-init";; esac
 [ "${#P16_DAILY_DESC}" -le 1024 ] && [ "${#P16_INIT_DESC}" -le 1024 ] \
-  && ok "两条 description 都在 1024 上限内（日常 ${#P16_DAILY_DESC} / init ${#P16_INIT_DESC} 字符）" \
-  || bad "description 超长（日常 ${#P16_DAILY_DESC} / init ${#P16_INIT_DESC}）"
+  && [ "${#P16_WORKER_DESC}" -le 1024 ] && [ "${#P16_CONFIG_DESC}" -le 1024 ] \
+  && ok "四条 description 都在 1024 上限内（日常 ${#P16_DAILY_DESC} / init ${#P16_INIT_DESC} / worker ${#P16_WORKER_DESC} / config ${#P16_CONFIG_DESC} 字符）" \
+  || bad "description 超长（日常 ${#P16_DAILY_DESC} / init ${#P16_INIT_DESC} / worker ${#P16_WORKER_DESC} / config ${#P16_CONFIG_DESC}）"
 # 翻转自测：注入变体必须被抓到；干净副本不得误报（正对照）
 P16_SB_DESC="$TMP/p16-desc"; rm -rf "$P16_SB_DESC"; mkdir -p "$P16_SB_DESC"
 cp "$SKILL_DIR/SKILL.md" "$P16_SB_DESC/daily.md"; cp "$SKILL_INIT_DIR/SKILL.md" "$P16_SB_DESC/init.md"
@@ -12322,26 +12343,46 @@ printf '# probe: bootstrap-prompt.md.tmpl\n' > "$P16_SB_TOOL/scripts/p16-probe2.
   && ok "翻转自测：注入的 bootstrap-prompt 引用会被抓到" || bad "翻转自测：bootstrap-prompt 的注入竟然漏报"
 rm -rf "$P16_SB_TOOL"
 
-# R5：指纹范围不变 —— team_skill_hash 只吃日常 SKILL.md + extension；init 文本变化不得改变指纹，
-# 日常文本变化必须改变指纹（后半句是证明这条断言非空跑的正对照）。
+# R5：指纹范围不变 —— team_skill_hash 只吃日常 SKILL.md + 五个通知/后台/回复输入；init / worker / config
+# 三份独立正文变化不得改变指纹，其余六个输入逐个改动必须改变指纹（逐项改动、恢复、回基线）。
 P16_FIX="$TMP/p16-hash"; rm -rf "$P16_FIX"
-mkdir -p "$P16_FIX/skills/teamsmith/extension" "$P16_FIX/skills/teamsmith-init"
+mkdir -p "$P16_FIX/skills/teamsmith/extension" "$P16_FIX/skills/teamsmith/scripts" \
+  "$P16_FIX/skills/teamsmith-init" "$P16_FIX/skills/teamsmith-worker" "$P16_FIX/skills/teamsmith-config"
 cp "$SKILL_DIR/SKILL.md" "$P16_FIX/skills/teamsmith/"
-cp "$SKILL_DIR/extension/team-notify.ts" "$P16_FIX/skills/teamsmith/extension/"
+cp "$SKILL_DIR/extension/team-notify.ts" "$SKILL_DIR/extension/team-bg.ts" "$SKILL_DIR/extension/team-reply.ts" \
+  "$P16_FIX/skills/teamsmith/extension/"
+cp "$SKILL_DIR/scripts/reply-capture.mjs" "$SKILL_DIR/scripts/replies.mjs" "$P16_FIX/skills/teamsmith/scripts/"
 cp "$SKILL_INIT_DIR/SKILL.md" "$P16_FIX/skills/teamsmith-init/"
+cp "$SKILL_WORKER_DIR/SKILL.md" "$P16_FIX/skills/teamsmith-worker/"
+cp "$SKILL_CONFIG_DIR/SKILL.md" "$P16_FIX/skills/teamsmith-config/"
 p16_hash() { TEAM_SKILL_DIR="$P16_FIX/skills/teamsmith" bash -c \
   '. "'"$SKILL_DIR"'/scripts/lib/common.sh"; . "'"$SKILL_DIR"'/scripts/lib/cmd-update.sh"; team_skill_hash'; }
 P16_H0="$(p16_hash)"
-printf '\n<!-- P16 flip: init skill text changes -->\n' >> "$P16_FIX/skills/teamsmith-init/SKILL.md"
-P16_H1="$(p16_hash)"
-assert_eq "改 init SKILL.md：会话指纹不变（init 文本不吵醒在跑的 PM）" "$P16_H1" "$P16_H0"
-printf '\n<!-- P16 flip: daily skill text changes -->\n' >> "$P16_FIX/skills/teamsmith/SKILL.md"
-P16_H2="$(p16_hash)"
-if [ -n "$P16_H0" ] && [ "$P16_H2" != "$P16_H0" ]; then
-  ok "改日常 SKILL.md：指纹确实变（证明上面那条不是空跑）"
-else
-  bad "指纹口径坏了：改日常 SKILL.md 指纹没变（基线 [$P16_H0] / 现在 [$P16_H2]）"
-fi
+for p16_in in SKILL.md extension/team-notify.ts extension/team-bg.ts extension/team-reply.ts scripts/reply-capture.mjs scripts/replies.mjs; do
+  cp -p "$P16_FIX/skills/teamsmith/$p16_in" "$P16_FIX/input.bak"
+  printf '\n<!-- P16 flip: fingerprint input changes -->\n' >> "$P16_FIX/skills/teamsmith/$p16_in"
+  P16_H1="$(p16_hash)"
+  if [ -n "$P16_H0" ] && [ "$P16_H1" != "$P16_H0" ]; then
+    ok "改指纹输入 $p16_in：指纹确实变"
+  else
+    bad "指纹口径坏了：改 $p16_in 指纹没变（基线 [$P16_H0] / 现在 [$P16_H1]）"
+  fi
+  cp -p "$P16_FIX/input.bak" "$P16_FIX/skills/teamsmith/$p16_in"
+  assert_eq "恢复指纹输入 $p16_in：基线指纹还原" "$(p16_hash)" "$P16_H0"
+done
+p16_check_guidance_page() { # <label> <fixture path> <assertion label>
+  local label="$1" f="$2" assertion="$3" h
+  cp -p "$f" "$P16_FIX/page.bak"
+  printf '\n<!-- P16 flip: guidance page changes -->\n' >> "$f"
+  h="$(p16_hash)"
+  assert_eq "$assertion" "$h" "$P16_H0"
+  cp -p "$P16_FIX/page.bak" "$f"
+  assert_eq "恢复 $label guidance：基线指纹还原" "$(p16_hash)" "$P16_H0"
+  rm -f "$P16_FIX/page.bak"
+}
+p16_check_guidance_page init "$P16_FIX/skills/teamsmith-init/SKILL.md" "改 init SKILL.md：会话指纹不变（init 文本不吵醒在跑的 PM）"
+p16_check_guidance_page worker "$P16_FIX/skills/teamsmith-worker/SKILL.md" "改 worker SKILL.md：会话指纹不变（三份独立正文不计入指纹）"
+p16_check_guidance_page config "$P16_FIX/skills/teamsmith-config/SKILL.md" "改 config SKILL.md：会话指纹不变（三份独立正文不计入指纹）"
 rm -rf "$P16_FIX"
 
 # R6：存量项目零改动 —— 三个启动/协议模板不带 init skill，dispatch --print 渲染出的命令照旧
@@ -18914,6 +18955,59 @@ I_FORCE="$(p24_dispatch "$P24I" dev V1 docs/team/tasks/V1-fixture.md --force)"
 assert_has_echo "$I_FORCE" "显式覆盖（--force）：verification 不再独立" "12i --force 打印自验覆盖警告"
 assert_has_echo "$I_FORCE" "verification 不再独立" "12i --force 仍说清损失（verification 不再独立）"
 assert_eq "12i --force 越过守卫" "$([ "$(p24_shim_windows)" -ge 1 ] && echo yes || echo no)" "yes"
+# 记录式 tmux 只请求开窗、不能完成启动确认，不要求它写成功审计；同一次覆盖派单在真实私有 tmux 路径重跑，
+# 先核启动成功，再读该次落盘审计（只在已成立的本轮私有 tmux 中执行，绝不进入调用者会话）。
+if [ "$FAST" = "1" ]; then
+  fast_skip "12i·--force 审计落盘" "要真实 tmux 场地（真派单成功才写审计）"
+elif [ "$HAVE_TMUX" != "1" ]; then
+  cond_skip "12i·--force 审计落盘" "未验：没有 tmux"
+elif [ "${SMOKE_PRIVATE_TMUX:-0}" != "1" ] || [ -z "${SMOKE_TMUX_SOCK:-}" ] \
+     || [ "${TMUX_TMPDIR:-}" != "${SMOKE_TMUX_TMPDIR:-}" ]; then
+  cond_skip "12i·--force 审计落盘" "未验：本轮私有 tmux 未成立（不会进入调用者会话）"
+else
+  live_mark
+  I_LOG="$P24I/.pi/team/state/watchdog.log"
+  I_FAKE_PI="$FAKE/pi-p24i"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" >> "%s"\nsleep 5\n' "$TMP/p24-12i-pi-args.log" > "$I_FAKE_PI"
+  chmod +x "$I_FAKE_PI"
+  printf 'TEAM_PI_BIN="%s"\n' "$I_FAKE_PI" >> "$P24I/.pi/team/config.sh"
+  p24_wt "$P24I" dev V1
+  : > "$I_LOG"
+  I_REAL="$( ( cd "$P24I" && $TEAM dispatch dev V1 docs/team/tasks/V1-fixture.md --force ) 2>&1 )"; I_REAL_RC=$?
+  assert_eq "12i [real] --force 派单成功" "$I_REAL_RC" "0"
+  assert_has_echo "$I_REAL" "显式覆盖（--force）：verification 不再独立" "12i [real] --force 仍打印覆盖警告"
+  I_AUDIT_N="$(grep -cF -- '覆盖自验' "$I_LOG")"; I_AUDIT_RC=$?
+  if [ "$I_AUDIT_RC" -eq 0 ]; then
+    assert_eq "12i [real] 审计恰好一行" "$I_AUDIT_N" "1"
+    assert_has "$I_LOG" "覆盖自验（change alpha 的 apply 作者 M1 来 verify V1）" "12i [real] 同一次派单的真实审计落盘（先核成功）"
+  elif [ "$I_AUDIT_RC" -eq 1 ]; then
+    bad "12i [real] 审计日志无匹配（期望 1 行，实际 0 行：$I_LOG）"
+  else
+    bad "12i [real] 读取审计日志失败（grep rc=$I_AUDIT_RC：$I_LOG）"
+  fi
+  # 只收本例私有会话（kill-session 已连同窗口收掉）；has-session 的非 0 是预期分支：
+  # 派单失败可能尚未建会话；若会话存在，kill-session 的非 0 会保留诊断并计失败。
+  I_SESS="p24-12i"
+  I_HAS_OUT="$(tmux has-session -t "$I_SESS" 2>&1)"; I_HAS_RC=$?
+  if [ "$I_HAS_RC" -eq 0 ]; then
+    I_KILL_OUT="$(tmux kill-session -t "$I_SESS" 2>&1)"; I_KILL_RC=$?
+    if [ "$I_KILL_RC" -eq 0 ]; then
+      ok "12i [real] 已清理本例私有会话"
+    else
+      bad "12i [real] 清理本例私有会话失败（rc=$I_KILL_RC：${I_KILL_OUT}）"
+    fi
+  elif [ "$I_REAL_RC" -eq 0 ]; then
+    bad "12i [real] 派单成功后本例私有会话不存在（无法确认清理：$I_SESS；诊断：${I_HAS_OUT}）"
+  else
+    ok "12i [real] 派单失败且未建本例私有会话（无需清理）"
+  fi
+  I_RM_OUT="$(rm -f "$I_FAKE_PI" 2>&1)"; I_RM_RC=$?
+  if [ "$I_RM_RC" -eq 0 ]; then
+    ok "12i [real] 已清理本例假 Pi 文件"
+  else
+    bad "12i [real] 清理本例假 Pi 文件失败（rc=$I_RM_RC：${I_RM_OUT}）"
+  fi
+fi
 
 # ---------------------------------------------------------------- 12j · 归档前提（B6）
 section "12j · 归档前提（P24/B6）"

@@ -61,19 +61,21 @@ bash <skill>/scripts/team dispatch dev T1.1 docs/team/tasks/T1.1-*.md --print   
 Dispatch does this: guards (memory, model concurrency, **session size vs the model window**) → resolves the launch
 identity (a **new** task takes the brief's `category:` model from `TEAM_TASK_MODELS`, or `--model` as a one-launch
 override, and gets a fresh SID; a complete same-task recovery keeps the recorded model/SID/category even after the
-category leaves the map) → builds the prompt (scope, red lines, delivery process) → starts an interactive pi in
-`<session>:dev` (`--session-id <session>-dev`, `-e` loading the notify extension, `--skill` loading this skill) →
-**waits for launch proof**: the pane harness writes a per-attempt nonce right before it execs the agent, and only
+category leaves the map; a live process is not duplicated) → builds the prompt (scope, red lines, delivery
+process, the worker page resolved beside the running daily skill, and the brief's phase when declared) → starts
+an interactive pi in `<session>:dev` using the launch's resolved `--session-id` (`-e` loading the notify
+extension, `--skill` loading this skill) → **waits for launch proof**: the pane harness writes a per-attempt nonce right before it execs the agent, and only
 that proof is reported as success (the line says the launch was verified). The complete assignment is published
 atomically only after the proof; previews and refusals never write one. No proof → the window is killed, the old
 record stays, and the command reports a clear failure ("the dispatch was sent but the launch could not be
 confirmed") with what to check. A dispatch never claims success for a command that never ran.
 
-Resuming: dispatch the same agent for the same task and the recorded session is reused; `--fresh` starts a new one
-(keeping the recorded model/category, only the SID changes) and is required when the model would change (thinking
-suffix included). Use `--fresh` when the task is new and the session carries a long history from an earlier task,
-when you switch model family/provider, or when the session is wedged (the `Context full` / connection-error loop —
-troubleshooting §4a).
+Recovery and new tasks: a complete same-task recovery (same task, brief, category, branch and worktree) keeps the
+recorded model and session ID; a new task picks a fresh identity for that task even on the same agent seat (an
+in-flight live process is not reused), and a changed model requires `--fresh` (thinking suffix included). `--fresh`
+starts a new session for the current task (keeping the recorded model/category unless an explicit model change is
+authorized). Use `--fresh` when switching model family/provider or when the session is wedged (the `Context full` /
+connection-error loop — troubleshooting §4a).
 
 **One agent, one unfinished task.** Before launching, dispatch also reads what that agent is already carrying: the
 recorded task (`state/<agent>.env`), its board row and the worktree's checked-out branch. If another task is still
@@ -163,9 +165,10 @@ The verify brief names the implementation task ID, target revision and exactly `
 `<ID>-verify.log` as the tool-written main-checkout exception. The generated record identifies the actual verifier,
 checkout and reviewed SHA; it does not attribute execution to the PM or the implementer. The verifier's report stays on
 its own task branch. The exception excludes manual main edits, other records, code/spec writes, merges and pushes.
-When the verify assignment ID differs from the implementation ID, the PM writes `docs/team/reviews/<verify-task>.md`
-as a separate **PM acceptance** record linking that implementation-ID execution record, the verifier report and the
-verified merged SHA; it is not execution evidence.
+Independence is judged by change authorship: no agent verifies its own apply work; changing tasks or using
+`--force` does not establish independence. When the verify assignment ID differs from the implementation ID, the PM
+writes `docs/team/reviews/<verify-task>.md` as a separate **PM acceptance** record linking that implementation-ID
+execution record, the verifier report and the verified merged SHA; it is not execution evidence.
 
 Artefact `docs/team/reviews/T1.1.md`: actual executor, HEAD, diffstat, commit list, file list, tail of the gate output
 and verdict checklist. When the gates fail the command returns non-zero — do not ignore it. A shell PASS is not a
@@ -183,8 +186,9 @@ rules are in [references/troubleshooting.md](troubleshooting.md) §17.
 **Read for what each finding changes.** While you read the report and the review record, check that every finding
 states what it changed — the implementation, the next step, the conclusion, or nothing. A caution that names no
 fact, counterexample, reasoning gap or unobserved boundary is a finding to delete, not evidence of thoroughness,
-and a longer or more defensive report is not stronger evidence. This is a reading rule, not a gate: no section
-checks the wording (see [references/protocol.md](protocol.md) §11b).
+and a longer or more defensive report is not stronger evidence. This is a reading rule, not a gate: no tool
+verifies a live author's compliance — the gate claims nothing about it (see [references/protocol.md](protocol.md)
+§11b).
 
 ### E2. The verifier's background gate (the team's own lane, no extra window)
 
@@ -260,6 +264,14 @@ authorization or basis — the development merge does not include any of them. A
 keeps that route; a 403 never authorizes an alternative. After any merge the original verifier checks the actual
 merged revision, the PM accepts, and required delivery conditions are met before `board set <ID> done`.
 
+**Product conflicts are not the PM's to resolve.** The PM records every unmerged path with
+`git -C <root> diff --name-only --diff-filter=U`, stops integration, leaves the candidate branches alone, and
+records the blocker. An authorized worker reconciles the conflict on the task branch against the intended base and
+commits the resolution there; the new candidate returns to independent review before any authorized integration
+([protocol.md](protocol.md) §8e). The PM never selects a merge side, regenerates a lockfile, stages or commits
+conflict resolutions, or retries/aborts the merge as a workaround. The clean integration commit below is only for
+an unchanged, conflict-free branch that already passed independent review.
+
 **Local mode (`TEAM_VCS=local`, no remote — no push)**:
 
 Use this route only when the project allows landing locally first and the daily rule qualifies the merge. If
@@ -269,8 +281,8 @@ obtain it; never use this route when the project requires forge-first delivery.
 ```bash
 git -C <root> status                    # the main worktree must be clean and on the protected branch
 # Only after this exact candidate's independent review passed and the PM checked the actual evidence and authority:
-git -C <root> merge --squash <branch>    # a product-file conflict stops integration: see protocol.md §8e
-git -C <root> commit -m "T1.1: <title>"
+git -C <root> merge --squash <branch>    # conflict-free integration only; on a product conflict stop (protocol.md §8e)
+git -C <root> commit -m "T1.1: <title>"  # clean integration commit, not conflict resolution
 git -C <root> worktree add --detach /tmp/review-T1.1-merged <merged-SHA>   # PM prepares the merged checkout
 # The same verifier resumes and runs: team review T1.1 --dir /tmp/review-T1.1-merged --branch <merged-SHA>
 bash <skill>/scripts/team board set T1.1 done   # only after the PM accepts passing merged-revision evidence and required delivery conditions
@@ -512,7 +524,7 @@ counts, startup safeguards and restart quota still apply. Standby pauses ordinar
 
 ### Standby
 
-Follow **PM standby** in `AGENTS.md`.
+Follow the default **PM standby** rule in the daily PM page (`../SKILL.md`); project restrictions take precedence.
 
 ```bash
 bash <skill>/scripts/team standby on --reason "waiting for user authorization to merge"   # pause ordinary Pulse wake-ups

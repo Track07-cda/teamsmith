@@ -481,10 +481,15 @@ means the previous dispatch never got going — the same refusal repeats until i
   last `TEAM_SQUASH_LOOKBACK` commits on the protected branch, they report "already merged (squash, same content)"
   and stop suggesting a push. It is a heuristic — an older squash, or one that also changed something else, shows up
   as `ahead N` again (the safe direction: the signal comes back, it is never suppressed silently).
-- Conflict handling: a conflict in product files stops integration — do not narrow this to conflicts that need a
-  further product or design decision. The PM does not pick a side, regenerate files, reinstall dependencies, commit a
-  partial resolution or patch product code; an authorized worker reconciles on the task branch and the new candidate
-  needs independent verification (record a blocker if no eligible worker has scope).
+- Product conflicts are not the PM's to resolve: a conflict in product files stops integration — do not narrow
+  this to conflicts that need a further product or design decision. `git merge --squash` can leave conflict state
+  behind; record every unmerged path with `git -C <root> diff --name-only --diff-filter=U`, stop integration, leave
+  the candidate branches alone and record the blocker. The PM does not pick a side, regenerate files, reinstall
+  dependencies, commit a partial resolution or patch product code, stage/commit conflict resolutions, regenerate a
+  lockfile, or retry/abort as a workaround. An authorized worker reconciles on the task branch against the intended
+  base, commits there, and the new candidate returns to independent review before authorized integration (record a
+  blocker if no eligible worker has scope). The clean integration commit remains only for a conflict-free,
+  independently verified branch.
 - Before merging, the main worktree must be clean and on the protected branch — deliberately so: it stops an agent's
   dirty state from slipping into the merge commit.
 

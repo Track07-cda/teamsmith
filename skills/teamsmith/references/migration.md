@@ -73,6 +73,41 @@ existing ledger documents keep their bytes; `--force` may replace config and led
 refused before any write, with or without `--force`. An existing generated `PROTOCOL.md` is skipped by a non-force
 init and keeps its old text.
 
+### Adopting the updated role pages in an existing project
+
+This requires an owner's explicit decision; an existing project is not adopted automatically. Settings changes in an
+established project are a different path — start at the sibling config page (`../../teamsmith-config/SKILL.md`), not
+here. A normal new launch from a newer complete source can point to its role pages without adoption; an unchanged old
+copy or pinned old link has no new cross-links, a reused live process or special Reminder resume gets no new briefing,
+and updating a shared link target changes its bytes without creating missing sibling entries or rewriting project or
+branch files.
+
+When the owner chooses to adopt, follow the existing ordinary `team init` refresh path with these steps:
+
+1. **Verify the actual inputs first.** Confirm which CLI and source will run (`team paths`, the resolved skill
+   directory and version), the project's restrictions, and the current state of every installed entry (`.pi/skills/`
+   links or copy bytes for the four team-guidance entries and the unchanged `handover` entry; `.pi/extensions/team.ts`).
+2. **Preserve original bytes and rule text.** Record the original project-file bytes and exact link/copy targets;
+   inventory custom text inside the Teamsmith markers and preserve it outside the markers under the owner's approval
+   before refreshing. `init` replaces everything inside the markers and classifies nothing.
+3. **Rehearse in a private copy.** Run the ordinary `team init` with this project's actual parameters in a private
+   copy, with `--print` where the command supports it, and diff the result. Do not use `--force` as the refresh
+   switch.
+4. **Run only the approved invocation.** Preview the exact command and get the owner's authorization before running
+   it. `init` can also touch prerequisites/permissions, create missing files and update `.gitignore`; an install
+   failure may occur after AGENTS has already changed. A conflict diagnostic is not permission to run `--force`:
+   back up the touched entry, resolve only the identified installed entry, and retry only with authorization.
+   `--no-skills` skips installation, not the AGENTS refresh.
+5. **Inspect the result.** Check the installed entries and rendered instructions (the role index and the
+   `AGENTS.md`/`PROTOCOL.md` text) and confirm no missing sibling entry is silently assumed. If the source or text
+   proves wrong, stop further adoption and restore only the authorized touched files or entries from the recorded
+   originals; choose the prior known CLI for subsequent launches. Do not reset in-flight branches or roll back a
+   shared link target on behalf of other projects.
+
+`bootstrap` on an existing config, `team up`, and package upgrades are not managed-text refresh, and they are not
+substitutes for this adoption. This adoption is separate from the separately approved tool-source upgrade and first
+fresh PM launch procedure in §6.
+
 ## 2. The rename: `pi-team` → `teamsmith` (v1.13.0)
 
 The name change touched three things and only one of them needs a command from you.
@@ -385,8 +420,8 @@ team resume --dry-run   # what --agents would do, without doing it
 ```
 
 Text already read into a running session does not change under it: restart each project's own agent sessions (or
-`/reload` the PM in Pi) so they read the new `SKILL.md` and `references/**`. `team up` starts the PM and nothing
-else; the patrol window is created by `team pulse up`, and `team pulse status` shows its state.
+`/reload` the PM in Pi) so they read the new role pages (`SKILL.md`) and `references/**`. `team up` starts the PM and
+nothing else; the patrol window is created by `team pulse up`, and `team pulse status` shows its state.
 
 ### Step 5 — prove it
 

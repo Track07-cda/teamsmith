@@ -1,8 +1,9 @@
 # {{PROJECT}} · Collaboration protocol (teamsmith)
 
-> **A short operational summary, not the rule book.** The shared constitution is the teamsmith section of
-> `AGENTS.md`; detailed procedures live in the skill's `references/`. Tooling entry point:
-> `bash {{SKILL_DIR}}/scripts/team help`
+> **A short pointer-oriented summary, not the rule book or a second manual.** The shared constitution is the
+> teamsmith section of `AGENTS.md`; the PM daily page is `{{SKILL_DIR}}/SKILL.md` (its role index points to the
+> worker, existing-project settings and first-setup pages), and detailed procedures live in the skill's
+> `references/`. Tooling entry point: `bash {{SKILL_DIR}}/scripts/team help`
 
 ## Roles
 
@@ -11,24 +12,37 @@
 | PM | tmux `{{SESSION}}:pm` | Milestones/board/briefs/decisions; dispatch; evidence acceptance; merging; wrap-up | Never let an agent's own account replace evidence or execute verification/archive gates; never write tokens into any artifact |
 | agent:<name> | `{{WORKTREES_DIR}}/<name>` | Implementation + tests + report + the branch it was given | Never push the protected branch, force-push, merge, or change directories it does not own |
 
+The PM daily page `{{SKILL_DIR}}/SKILL.md` owns the PM authorization, no-code and default standby rules. Workers
+follow their applicable role page and the current brief; existing-project settings start at the sibling config
+page; first setup has its own init page. Role procedures are not restated here.
+
 ## Lifecycle of a task
 
-1. **PM**: write the brief `{{DOCS_DIR}}/tasks/<ID>-<slug>.md` (context / deliverables / boundaries / acceptance commands / report requirements).
+1. **PM**: write the brief `{{DOCS_DIR}}/tasks/<ID>-<slug>.md` (context / deliverables / boundaries / acceptance
+   commands / report requirements).
 2. **PM**: `team add-agent <a>` for the long-lived worktree → `team dispatch <a> <ID> <taskfile>`.
-3. **agent**: implement in the worktree; commit in small steps; run the acceptance commands; write the report
-   `{{DOCS_DIR}}/reports/<ID>-<a>.md`; settle the branch (local: the commits stay on the task branch; remote: the
-   PM's authorized push/PR route). The PM is notified automatically when the turn ends (inbox + tmux wake-up).
-4. **PM**: `team digest` for pending work → prepare an independent checkout and dispatch a non-implementer verifier.
-   **Verifier**: `team review <ID> --dir <checkout>` runs the gates and writes the named central record/log; the PM reads
-   the evidence and diff without running the gates.
-5. **Pass** → apply the daily skill's **Development merge authority**: a qualifying local merge into a target
-   explicitly designated for development integration only is covered by the implementation approval; push, PR/MR
-   steps, branch deletion and other extra actions need their own authority, and a project requiring forge-first
-   keeps that route. The PM runs git itself (with a PR, merge it first only under that authorization, then
-   `fetch && merge --ff-only`) → the same verifier resumes on the merged SHA → the PM accepts passing evidence and required
-   delivery conditions → `team board set <ID> done` → `team close <ID>`. **Fail** → send the concrete failure evidence
-   back; on a product conflict stop and leave the correction on the task branch to an authorized worker, with fresh
-   independent verification.
+3. **Worker**: read `AGENTS.md`, your own thread, the brief and the worker page for your role; execute only the
+   brief's scope and phase, commit in small steps, run its acceptance commands, write the report
+   `{{DOCS_DIR}}/reports/<ID>-<a>.md`, and settle the branch as the prompt states. The PM is notified
+   automatically when the turn ends (inbox + tmux wake-up).
+4. **PM**: `team digest` for pending work → prepare an independent checkout and dispatch a non-implementer
+   verifier. **Verifier**: `team review <ID> --dir <checkout>` runs the gates and writes the named central
+   record/log; the PM reads the evidence and diff without running the gates.
+5. **Pass** → apply the daily skill's **Development merge authority** and choose the project's route first; the
+   local-first and platform-first routes are mutually exclusive. **Local-first** (only when the project allows
+   landing locally first and the daily rule qualifies the merge into a target explicitly designated for development
+   integration only): the PM runs `git -C <root> merge --squash <branch>` and commits locally, never appending a
+   push by default. **Platform-first** (a project requiring forge-first delivery): never land locally first; only
+   after the same candidate has independent passing evidence, the PM checked the actual evidence/diff and the
+   required platform merge/PR authority exists, merge via the authorized platform route and then
+   `fetch && merge --ff-only`. Push, PR/MR steps, branch deletion and other extra actions need their own authority;
+   missing verification means verify the same candidate first, missing authority stops, and a failed or unrun
+   verification stops before merging. On a product conflict the PM stops integration and an authorized worker
+   reconciles on the task branch against the intended base; the new candidate returns to independent review
+   (`{{SKILL_DIR}}/references/protocol.md` §8e); the PM does not pick a side or patch product code. After either
+   route, the same verifier resumes on a clean checkout pinned to the merged SHA; the PM accepts passing evidence
+   and required delivery conditions before `team board set <ID> done` → `team close <ID>`. **Fail** → send the
+   concrete failure evidence back.
 
 ## Hard rules
 
@@ -60,8 +74,9 @@
   rationale in the brief when the choice is not obvious.
 - Shared-token concurrency: strong models are the scarce resource (`TEAM_MODEL_LIMITS`); `team ps` shows occupancy.
 - Changing the project's own contract, launching a fresh PM, landing source on a shared branch/skill path and adopting
-  a shared source are **distinct gates**: preview the exact command and get authorization per operation.
-- Full policy: `{{SKILL_DIR}}/references/protocol.md` §6 and `references/config.md`.
+  a shared source are **distinct gates**: preview the exact command and get authorization per operation. Existing-project
+  settings start at the sibling config page (`references/config.md` is the key/command reference); policy rationale is
+  in `{{SKILL_DIR}}/references/protocol.md` §6.
 
 ## Specs (OpenSpec)
 
@@ -93,7 +108,8 @@ bash {{SKILL_DIR}}/scripts/team pulse up      # the pulse window runs the monito
 
 - The pulse is a **metronome that wakes the PM**: every 15 minutes by default it checks for work and wakes the PM only
   when there is pending work. It never manages tmux layout, agents or quota — a stopped worker is pending work, not an
-  automatic resume. Follow **PM standby** in `AGENTS.md`.
+  automatic resume. Follow the **PM standby** rule in `{{SKILL_DIR}}/SKILL.md` (the daily page); project restrictions
+  take precedence.
 - **Capacity floor**: neither RAM nor disk swap may bottom out — the dispatch contract judges `MemAvailable`,
   RAM+swap, free disk swap (zram excluded), and the free bytes and inodes of the filesystem the worker writes to (the
   resolved temp root and the worktree), refusing below `TEAM_MIN_AVAIL_MB` / `TEAM_MIN_TOTAL_MB` /

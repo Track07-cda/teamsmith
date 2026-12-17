@@ -20,7 +20,10 @@ reasons are what stop a future you (and future agents) from treating them as bur
 Splitting "writing code" from "judging whether the code is acceptable" across different sessions is what creates
 **independent verification**: the agent's report is a **claim**, and the gate results a non-implementer verifier
 obtains on the PM-prepared independent worktree are **evidence**. The PM reviews and accepts that evidence without
-executing the gates.
+executing the gates. Role procedures and authoritative authority boundaries live on the role pages: the PM daily
+page (`../SKILL.md`), the worker page (`../../teamsmith-worker/SKILL.md`), the existing-project config page
+(`../../teamsmith-config/SKILL.md`) and the first-setup init page; this document explains the reasoning behind the
+shared rules.
 
 > A real CEP lesson: a report claimed 28/28 tests passing, the PM re-ran it and 4 specs failed (the cause was a value
 > import used to import a pure type under `verbatimModuleSyntax`). Conclusion: a report ≠ evidence, verification has
@@ -433,8 +436,9 @@ What each liveness state means and what the PM should do:
 merely busy with something else in this project (the pre-`exec` start command, a `sleep`, an editor) is `unknown:<cmd>`
 — it does not suppress starting the PM. The internal pane-busy probe is only used to tell an empty prompt (`idle`) from
 an occupant (`unknown`).
-- Standby pauses ordinary notices and PM startup without taking new work out of digest. Follow **PM standby** in
-  `AGENTS.md`. See [Standby](workflows.md#standby) for commands and the Reminder exception.
+- Standby pauses ordinary notices and PM startup without taking new work out of digest. Follow the **PM standby**
+  rule in the daily PM page (`../SKILL.md`); project restrictions take precedence. See
+  [Standby](workflows.md#standby) for commands and the Reminder exception.
 - `TEAM_PULSE_NUDGE_GAP` sets the minimum delay before retrying a proven refusal before queueing or submission.
   Queued, submitted and uncertain attempts are not replayed. An attempt is not acceptance.
 - Turn notifications, manual mail, meetings, dedicated death notices and scheduled Reminders keep their original
@@ -639,10 +643,15 @@ The delivery and authority side is the PM's:
   revision which the PM accepted;
 - only then `team board set <ID> done` and `team close <ID>`.
 
-Conflict handling: a conflict in product files stops integration. The PM does not pick a side, regenerate files,
-reinstall dependencies, commit a partial resolution or patch product code; this applies to the conflict itself, not
-only when a further product decision seems needed. An authorized worker reconciles on the task branch and the new
-candidate needs independent verification; if no eligible worker has scope, record a blocker.
+Product conflicts stop integration: record every unmerged path with
+`git -C <root> diff --name-only --diff-filter=U`, stop the attempted integration without editing product files,
+leave the candidate branches alone, and record the blocker. This applies to a conflict in product files itself, not
+only when a further product or design decision seems needed: the PM does not pick a side, regenerate files or
+lockfiles, reinstall dependencies, stage or commit a partial resolution, or patch product code. The authorized
+worker reconciles the conflict on the task branch against the intended base, commits the resolution there, and the
+new candidate returns to independent review; if no eligible worker or authorized scope is available, the PM records
+the blocker. The PM never retries/aborts the merge as a workaround; the clean integration commit is only for a
+conflict-free, independently verified branch.
 
 **Conflict markers do not ride along**: `smoke.sh` §0d greps every tracked file for a line starting with
 `<<<<<<<` / `=======` / `>>>>>>>` and fails with `file:line`, so an unresolved merge committed with conflict markers

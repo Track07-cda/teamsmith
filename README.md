@@ -24,7 +24,9 @@ Design rationale: [references/philosophy.md](skills/teamsmith/references/philoso
 
 | Skill | Notes |
 |---|---|
-| [`teamsmith`](skills/teamsmith/SKILL.md) | See above. Former name: `pi-team` (the `skills/pi-team` compatibility symlink was removed — old absolute paths must be updated) |
+| [`teamsmith`](skills/teamsmith/SKILL.md) | The PM daily page: scope, delegation, evidence acceptance, merge and follow-up; owns the PM authorization, no-code and default standby rules. Former name: `pi-team` (the `skills/pi-team` compatibility symlink was removed — old absolute paths must be updated) |
+| [`teamsmith-worker`](skills/teamsmith-worker/SKILL.md) | The worker page: execution and reporting for the current brief, selecting only its phase's guidance; a seat is not its last task |
+| [`teamsmith-config`](skills/teamsmith-config/SKILL.md) | Existing-project settings: read, preview, apply authorized changes, then read back and check the audit; `references/config.md` stays the key/command reference |
 | [`teamsmith-init`](skills/teamsmith-init/SKILL.md) | The new-project entry point: settles the setup questions with the user, then runs the one command that writes config, the `docs/team/` skeleton and the protocol section |
 | [`handover`](skills/handover/SKILL.md) | Cutting a long session over to a fresh one: land the state on disk, write a pointer-only `docs/team/HANDOVER.md`, then stand the old session down. For when compaction keeps the size right but the session's *shape* degrades |
 
@@ -39,7 +41,7 @@ you install is the product (this file, `skills/`, `bin/`, `openspec/specs/`), no
 ```bash
 npm install -g teamsmith     # the `team` CLI: one npm bin entry, checks bash >= 5 and prints the fix if it is missing
 cd your-project
-team init                    # config + docs skeleton + all three bundled skills into the project's .pi/skills/
+team init                    # config + docs skeleton + the bundled skills into the project's .pi/skills/
 ```
 
 A new project uses the default model saved in Pi user settings for `routine`, `analysis`, `verify`, and PM.
@@ -50,7 +52,7 @@ Use `--task-models` to replace the full task map or `--pm-model` to set just the
 > answer `pi --approve` (this once) or approve the project in Pi's UI — nothing else is needed, and the skills are
 > not modified either way.
 
-`team init` installs `teamsmith`, `teamsmith-init` and `handover` into the project's **`.pi/skills/`** — Pi's project-level
+`team init` installs the four team-guidance skills (`teamsmith`, `teamsmith-worker`, `teamsmith-config`, `teamsmith-init`) and `handover` into the project's **`.pi/skills/`** — Pi's project-level
 skill search path — so any session in that project sees the toolkit (the `openspec init` model: per project, and
 version-lockable). The default is a symlink to the package, so package updates are live; `--copy` copies the files
 instead (for an ephemeral source such as an `npx` cache, excluding `.git/` and `node_modules/`), and `--no-skills`
@@ -102,8 +104,8 @@ On a non-Pi host, `install.sh` puts the skill **files** where a skill directory 
 
 ### What the package declares — and what it deliberately does not
 
-The manifest (`package.json`) declares the three bundled skills (`pi.skills: ["./skills"]` loads `teamsmith`,
-`teamsmith-init` and `handover`) and exactly one npm `bin` entry — `team` → `bin/team.mjs`, a transparent wrapper that runs the
+The manifest (`package.json`) declares the bundled skills (`pi.skills: ["./skills"]` loads `teamsmith`,
+`teamsmith-worker`, `teamsmith-config`, `teamsmith-init` and `handover`) and exactly one npm `bin` entry — `team` → `bin/team.mjs`, a transparent wrapper that runs the
 bash CLI with your argv, stdio and exit status. The files under `skills/teamsmith/extension/` (`team-notify.ts`, `team-bg.ts`,
 `team-inbox-watch.ts`) are deliberately **not** in the manifest: teamsmith injects each of them with `-e` when it
 starts a PM or a worker window, so they exist only inside team windows. Installing the package adds no global

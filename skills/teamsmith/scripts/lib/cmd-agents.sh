@@ -75,6 +75,7 @@ team_pi_args() { # <model> → 打印已转义的 pi 参数
 team_build_prompt() { # <agent> <ID> <taskfile-abs> <worktree> <model> [<session_id>] [<branch>] [<branch-source>]
   local agent="$1" id="$2" taskfile="$3" wt="$4" model="$5" sid="${6:-$TEAM_SESSION-$1}" br="${7:-}" br_src="${8:-}"
   local issue="" cli="$TEAM_SKILL_DIR/scripts/team" rel abs_docs rel_report rel_note notify_block="" bg_block=""
+  local worker_page worker_line phase=""
   case "$taskfile" in
     "$TEAM_MAIN_ROOT"/*) rel="${taskfile#"$TEAM_MAIN_ROOT"/}" ;;
     *) rel="" ;;
@@ -85,6 +86,17 @@ team_build_prompt() { # <agent> <ID> <taskfile-abs> <worktree> <model> [<session
   else rel_note=" (absolute path; it is outside the project main worktree)"; fi
   abs_docs="$TEAM_DOCS_ABS"
   rel_report="$TEAM_DOCS_DIR/reports/$id-$agent.md"
+  # The worker entry is a sibling of the running daily skill's real path; the brief's phase selects which
+  # guidance row applies. An absent page keeps the self-contained prompt and names the missing source.
+  phase="$(team_brief_field "$taskfile" phase)"
+  case "$phase" in explore|propose|apply|verify|archive) ;; *) phase="" ;; esac
+  worker_page="$(dirname "$TEAM_SKILL_DIR")/teamsmith-worker/SKILL.md"
+  if [ -f "$worker_page" ]; then
+    worker_line="2. Worker guidance \`$worker_page\` -- execution and reporting for this brief"
+    [ -n "$phase" ] && worker_line="$worker_line (phase: \`$phase\`; follow only that phase's guidance, with the phase table in \`$TEAM_SKILL_DIR/references/openspec.md\`)"
+  else
+    worker_line="2. Worker guidance: this source does not carry the \`teamsmith-worker\` page; the briefing below is self-contained -- use a complete matching teamsmith source for the full worker guidance (do not search for same-name substitutes, fetch or install)."
+  fi
   grep -qE '^[[:space:]]*issue:' "$taskfile" 2>/dev/null && \
     issue="$(grep -E '^[[:space:]]*issue:' "$taskfile" | head -1 | grep -oE '[0-9]+' | head -1 || true)"
 
@@ -139,8 +151,9 @@ anyone else's branch.
 
 Read these first, in order:
 1. \`AGENTS.md\` (contains the teamsmith team protocol section)
-2. Your thread \`$abs_docs/threads/$agent.md\` (the PM may have added instructions before you started)
-3. The task brief \`$taskfile\`$rel_note -- the single source of scope and acceptance commands
+$worker_line
+3. Your thread \`$abs_docs/threads/$agent.md\` (the PM may have added instructions before you started)
+4. The task brief \`$taskfile\`$rel_note -- the single source of scope and acceptance commands
 
 Scope discipline: do only what the brief says, and only change directories that OWNERSHIP assigns to you.
 For cross-directory work, do not do it yourself: write \`BLOCKED:\` naming who should change what, then end the turn.
@@ -169,8 +182,9 @@ advice, problem reports); workers do not attend**. Only decisions that need the 
     **Never work around a boundary on your own.**
 
 Delivery process:
-1. Actually run the acceptance commands from the brief. **Never claim something passed without running it** (the PM
-   re-verifies independently; a false report fails the task).
+1. Actually run the acceptance commands the brief names. **Never claim something passed without running it** (an
+   assigned non-implementer verifier checks it independently; the PM accepts that evidence; a false report fails
+   the task).
 2. Commit every verifiable small step (\`git commit\`, Conventional Commits + task ID + trailer \`Agent: $agent\`${issue:+ + \`Refs #$issue\`}); never one big dump at the end.
 3. Write the report \`$rel_report\` and commit it on your branch, following \`$TEAM_SKILL_DIR/templates/report.md.tmpl\`
    (deliverables, the real command/output tails, the ledger-ban line, and flip evidence for a defect fix): the PM

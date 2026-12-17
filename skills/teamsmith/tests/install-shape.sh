@@ -319,25 +319,25 @@ chk_skill_no_note() { # <tree> <repo>：声明面完整 → 全部装上且**没
   return 0
 }
 
-chk_skill_unregistered_reported() { # <tree> <repo>：源里有、声明里没有 → 照装（rc=0）并点名它是未登记
-  local t="$1" p="$2" out rc want got
+chk_skill_unregistered_reported() { # <tree> <repo> <name>：源里有、声明里没有 → 照装（rc=0）并点名它是未登记
+  local t="$1" p="$2" name="$3" out rc want got
   out="$(init_proj "$t" "$p")"; rc=$?
   if [ "$rc" -ne 0 ]; then printf '未登记只是「照装并喊一声」，不该 rc=%s\n' "$rc"; return 1; fi
-  case "$out" in *'  note  handover '*) ;; *) printf '没有可见地说 handover 未登记：%s\n' "$(printf '%s' "$out" | head -2 | tr '\n' ' ')"; return 1 ;; esac
+  case "$out" in *"  note  $name "*) ;; *) printf '没有可见地说 %s 未登记：%s\n' "$name" "$(printf '%s' "$out" | head -2 | tr '\n' ' ')"; return 1 ;; esac
   want="$(src_skill_names "$t" | tr '\n' ' ')"; got="$(ls -1A "$p/.pi/skills" 2>/dev/null | sort | tr '\n' ' ')"
   if [ "$got" != "$want" ]; then printf '未登记的技能没被装上：装成 [%s]，源里 [%s]\n' "$got" "$want"; return 1; fi
-  printf 'rc=0，点名 note handover，%s 个技能全部照装（%s）\n' "$(printf '%s' "$want" | wc -w | tr -d ' ')" "$want"
+  printf 'rc=0，点名 note %s，%s 个技能全部照装（%s）\n' "$name" "$(printf '%s' "$want" | wc -w | tr -d ' ')" "$want"
   return 0
 }
 
-chk_skill_missing_reported() { # <tree> <repo>：源里少一个技能 → 不崩（rc=0）且可见地点名少了谁
-  local t="$1" p="$2" out rc n_n m_n
+chk_skill_missing_reported() { # <tree> <repo> <name>：源里少一个技能 → 不崩（rc=0）且可见地点名少了谁
+  local t="$1" p="$2" name="$3" out rc n_n m_n
   out="$(init_proj "$t" "$p")"; rc=$?
   if [ "$rc" -ne 0 ]; then printf '少一个技能源就 rc=%s（安装不该崩）\n' "$rc"; return 1; fi
-  case "$out" in *'  miss  handover（源 '*) ;; *) printf '没有可见地说少了 handover：%s\n' "$(printf '%s' "$out" | head -2 | tr '\n' ' ')"; return 1 ;; esac
+  case "$out" in *"  miss  $name（源 "*) ;; *) printf '没有可见地说少了 %s：%s\n' "$name" "$(printf '%s' "$out" | head -2 | tr '\n' ' ')"; return 1 ;; esac
   n_n="$(src_skill_names "$t" | wc -l | tr -d ' ')"; m_n="$(ls -1A "$p/.pi/skills" 2>/dev/null | wc -l | tr -d ' ')"
   if [ "$n_n" != "$m_n" ]; then printf '装了 %s 个，源里 %s 个\n' "$m_n" "$n_n"; return 1; fi
-  printf 'rc=0，点名 miss handover，其余 %s 个照装\n' "$m_n"
+  printf 'rc=0，点名 miss %s，其余 %s 个照装\n' "$name" "$m_n"
   return 0
 }
 
@@ -548,24 +548,34 @@ print("bin 只有 team→bin/team.mjs（四个信号入口不占全局命令名�
 PYMANI
 }
 
-chk_pack_walk() { # <tree>：npm pack --dry-run 清单齐全且不含账本
-  local t="$1" json="$tmp/pack-walk.json"
+chk_pack_walk() { # <tree>：npm pack --dry-run 清单齐全且不含账本；四个必有入口写死，并与源技能清单取并集
+  local t="$1" json="$tmp/pack-walk.json" name src_skill_entries=()
+  while IFS= read -r name; do
+    [ -n "$name" ] && src_skill_entries+=("skills/$name/SKILL.md")
+  done < <(src_skill_names "$t")
   ( cd "$t" && npm pack --dry-run --json >"$json" 2>/dev/null ) || { printf 'npm pack --dry-run 失败\n'; return 1; }
-  python3 - "$json" "$(src_skill_names "$t" | tr '\n' ' ')" <<'PYPACK'
+  python3 - "$json" "${src_skill_entries[@]}" <<'PYPACK'
 import json, sys
 data = json.load(open(sys.argv[1]))
 files = [f["path"] for f in data[0]["files"]]
-names = sys.argv[2].split()
-if not names:
-    print("源里一个技能都没找到"); sys.exit(1)
-want = ["bin/team.mjs", "install.sh", "skills/teamsmith/scripts/starter-task-labels.tsv"] + ["skills/%s/SKILL.md" % n for n in names]
+mandatory = [
+    "skills/teamsmith/SKILL.md",
+    "skills/teamsmith-init/SKILL.md",
+    "skills/teamsmith-worker/SKILL.md",
+    "skills/teamsmith-config/SKILL.md",
+]
+source_skills = list(sys.argv[2:])
+if not source_skills:
+    print("源技能清单为空（无法确认源技能都在包里）"); sys.exit(1)
+want = list(dict.fromkeys(["bin/team.mjs", "install.sh", "skills/teamsmith/scripts/starter-task-labels.tsv"]
+                          + mandatory + source_skills))
 missing = [p for p in want if p not in files]
 forbidden = [p for p in files if p.startswith(("docs/team/", ".pi/", "openspec/")) or "node_modules" in p]
 if missing:
     print("缺：" + "、".join(missing)); sys.exit(1)
 if forbidden:
     print("不该在包里：" + "、".join(forbidden[:3])); sys.exit(1)
-print("清单齐全（%d 项，含 %d 个技能的 SKILL.md）且不含账本/node_modules" % (len(files), len(names)))
+print("清单齐全（%d 项，含四个必有入口与源清单的 SKILL.md）且不含账本/node_modules" % len(files))
 PYPACK
 }
 
@@ -1663,6 +1673,17 @@ PYPACKF
     ft="$tmp/f-pack2"; scratch_tree "$ft"; rm -f "$ft/bin/team.mjs"
     check_holds "⑤b 对照：真实树打包清单齐全" chk_pack_walk "$tree"
     check_breaks "⑤b 翻转：bin 目标文件不在（package 不完整）" chk_pack_walk "$ft"
+    ft="$tmp/f-pack-role"; scratch_tree "$ft"; rm -rf "$ft/skills/teamsmith-worker"
+    if pwalk_out="$(chk_pack_walk "$ft" 2>&1)"; then
+      bad "⑤b2 翻转：新角色目录从测试包源消失仍判清单齐全"
+    else
+      case "$pwalk_out" in
+        *"skills/teamsmith-worker/SKILL.md"*) ok "⑤b2 翻转：新角色目录从测试包源消失 → 点名缺项 skills/teamsmith-worker/SKILL.md" ;;
+        *) bad "⑤b2 翻转：缺项没有点名新角色入口（$pwalk_out）" ;;
+      esac
+    fi
+    cp -a "$tree/skills/teamsmith-worker" "$ft/skills/teamsmith-worker"
+    check_holds "⑤b2 恢复：新角色目录原样恢复后打包清单通过" chk_pack_walk "$ft"
     # ⑤c P378：把四个信号入口加回 bin → npm 又在全局 prefix/bin 里遮蔽这四个命令，安装判据必须红
     ft="$tmp/f-pack-bin-global"; scratch_tree "$ft"
     python3 - "$ft/package.json" <<'PYPACKBIN'
@@ -1801,29 +1822,29 @@ PYNAME
   check_breaks "⑩ 翻转：handover 的 name: 改成 handover-x" chk_skill_sources_ok "$ft" "$pf"
   check_holds "⑩ 红侧点名：非 0 且点名源目录与错名字" chk_skill_bad_name_reported "$ft" "$pf"
   # ⑪ P361：源里整个少一个技能 → 不崩（rc=0），并且**可见地**说出少了一个（读数 4 的红侧②）
-  ft="$tmp/f-skill-missing"; scratch_tree "$ft"; rm -rf "$ft/skills/handover"
+  ft="$tmp/f-skill-missing"; scratch_tree "$ft"; rm -rf "$ft/skills/teamsmith-worker"
   pg="$tmp/f-skill-missing-green"; git_new "$pg"
   pf="$tmp/f-skill-missing-red"; git_new "$pf"
   check_holds "⑪ 对照：真实树没有 miss 行" chk_skill_sources_ok "$tree" "$pg"
-  check_breaks "⑪ 翻转：源里删掉 handover 整个目录" chk_skill_sources_ok "$ft" "$pf"
-  check_holds "⑪ 红侧点名：rc=0 且可见地说少了 handover" chk_skill_missing_reported "$ft" "$pf"
+  check_breaks "⑪ 翻转：源里删掉 teamsmith-worker 整个目录" chk_skill_sources_ok "$ft" "$pf"
+  check_holds "⑪ 红侧点名：rc=0 且可见地说少了 teamsmith-worker" chk_skill_missing_reported "$ft" "$pf" teamsmith-worker
   # ⑫ P361：声明面漏登记 → 源里的技能**照装**，但必须喊出来（未登记分支的抗体；V93 实测它原先没人钉）
   ft="$tmp/f-skill-unregistered"; scratch_tree "$ft"
   python3 - "$ft/skills/teamsmith/scripts/lib/cmd-init.sh" <<'PYDECL'
 import sys
 p = sys.argv[1]
 s = open(p, encoding='utf-8').read()
-old = "team_skill_declared() { printf '%s\\n' teamsmith teamsmith-init handover; return 0; }"
+old = "team_skill_declared() { printf '%s\\n' teamsmith teamsmith-init teamsmith-worker teamsmith-config handover; return 0; }"
 if old not in s:
     print("声明面形状变了，夹具需要跟着改：" + repr([l for l in s.splitlines() if "team_skill_declared()" in l]))
     sys.exit(1)
-open(p, "w", encoding="utf-8").write(s.replace(old, old.replace(" handover;", ";"), 1))
+open(p, "w", encoding="utf-8").write(s.replace(old, old.replace(" teamsmith-config", ""), 1))
 PYDECL
   pg="$tmp/f-skill-unregistered-green"; git_new "$pg"
   pf="$tmp/f-skill-unregistered-red"; git_new "$pf"
   check_holds "⑫ 对照：真实树声明面完整、没有 note 行" chk_skill_no_note "$tree" "$pg"
-  check_breaks "⑫ 翻转：声明面删掉 handover（源里还有）" chk_skill_no_note "$ft" "$pf"
-  check_holds "⑫ 红侧点名：rc=0 且可见地说 handover 未登记、照装" chk_skill_unregistered_reported "$ft" "$pf"
+  check_breaks "⑫ 翻转：声明面删掉 teamsmith-config（源里还有）" chk_skill_no_note "$ft" "$pf"
+  check_holds "⑫ 红侧点名：rc=0 且可见地说 teamsmith-config 未登记、照装" chk_skill_unregistered_reported "$ft" "$pf" teamsmith-config
   # ⑬–⑮ P400（tasks 3.6 a/b/c/d）：受管段的三个承诺各打一个窄变异，红侧必须落在对应断言上
   # ⑭ 对照：真实树的四例整文件比较绿
   pg="$tmp/f-agents-green"; git_new "$pg"; init_proj "$tree" "$pg" >/dev/null 2>&1
