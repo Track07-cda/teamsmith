@@ -81,3 +81,16 @@ bash "$D/plan/run.sh" bee775cdcc5381504964b6ffc5a9b294c75da15af6c1ded5de5497ede5
 `ip` 仅列已启用的回环网卡，随后用于核对网卡名的命令失败。只读 `ls -l`、`readlink -f` 确认 `/usr/bin/awk → /etc/alternatives/awk → /usr/bin/mawk`；`plan/run.sh:15–17` 挂入 `/usr` 但未提供中间链接。`out/` 只生成 `run.log`（211 字节，SHA-256 `fa98f8d82f56421e6208a6023ab767cd30d710a1443dab0ea77bea60571f8489`）和 `network.txt`（163 字节，`f5cd82f826835002d3832cf95ea8e3281342b62d9c6ef2f78a83a40f7d766969`），未走到 `inside.sh:8–16` 创建项目目录及启动驱动。Pi、终端、两个扩展均未启动，零请求；未操作任何待命，未取得提醒、答复、资格或写入次数证据。不能把未运行判为零次保存。
 
 按授权停止，未降级、未重试、未清理。建议 PM 另行安排仅在隔离环境补该链接，保留原失败和新旧清单差异后再决定是否执行；本次未改脚本。
+
+## 12:22 UTC 续办 · 新目录准备完毕，未再运行
+
+**仅在新私有目录的 `plan/run.sh` 更换自身目录并加一行 `--symlink /usr/bin/mawk /etc/alternatives/awk`。** 目标是原先只读 `/usr` 已有的可执行文件，不挂载宿主的 alternatives 目录，不改变可见目录、网络、进程或样本。原 `inputs.sha256`、`out/run.log`、`out/network.txt` 摘要分别仍以 `bee775cd`、`fa98f8d8`、`f5cd82f8` 开头；旧目录未写入，新目录无 `out`。
+
+- 新目录保留 `run.sh.diff` 和 `inputs.sha256.diff`，用 `diff -U0` 与旧版比较：4 个准备文件换路径，仅 `run.sh` 内容变动，`inside.sh`、`pair.mjs`、`observe.ts` 字节摘要不变。其余 17 项原输入路径、摘要不变，新增第 22 项 `/usr/bin/mawk`，摘要 `094cdcbd065029bf296201180c2ca69fa4ce61b06f61d09d2c70a01800d99a80`。新入口摘要 `fbf1844ab06aace37c00ef89ba052ad5bd9e58817990486d752329dfcb0d32f6`。
+- `find` 枚举系统命令目录中经 `/etc/alternatives/` 的链接，`ls -l` 及调用处核对：`ip`、`tee`、`mkdir`、`env`、`bash`、`tmux`、`git`、`getconf`、`flock` 都在 `/usr`；`sh → dash`、`node → /usr/local/bin/node` 均不经过 alternatives。原启动、回环控制、PM 身份核验、写入和提醒相关入口未见另一个必须通过 alternatives 的命令（`plan/inside.sh:4–16`，`tests/remind-tool-real.mjs:46–55,142–179,230–275`，`scripts/reply-capture.mjs:304,544–564,599`，`extension/team-inbox-watch.ts:121,281`）。这是路径检查，不是运行证明。
+
+新清单已生成；以下命令仅供另行授权，`D` 指本次新目录。未启动隔离、程序或校验，未重试。
+
+```sh
+bash "$D/plan/run.sh" 730de98ac03cdec6aca2346065ba7d29688def2d01bf10b407f963119353e793
+```
