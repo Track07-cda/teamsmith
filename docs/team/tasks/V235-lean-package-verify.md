@@ -74,3 +74,5 @@ branch: task/V235-lean-package-verify
 11:11 UTC · 8a132777 已审。原验证人原工作树仅一次 team_bg_run 执行 bash /var/tmp/v235-config-preview.6enRgK/run.sh preview b560387f8534efbc26ea22ad577fc0879a3218d48b1ce7e6508c3a5a36f3af85，结束本轮待唤醒收取。只准上述已审五挂载、断网、专属新环境、c6b68875 及原位只读实装，自定义样本两种来源清单和预览、三项拒绝预览，均不得删除任何目标。核所有 stdout/stderr 与状态、两次真实容量读数、登记、占用、保护和逐次快照，不只看返回码。首个意外、缺证、差异即停留证，不重试。提交原件位置和报告后停，禁正式回收、其它专项、打包重装、触及宿主项目或共享锁。
 
 11:13 UTC · fcaed472 已核，配置修复预览证据保留；清单合计将未占用误称为可回收，退 P551。3.2 未通过，停止，不准备或执行实际清理、样本、测试、打包安装等操作。
+
+11:15 UTC · 续原任务，先只读复核 /var/tmp/p555-review.cso7oR @ 120e5b49032932e56b976b103cb8dbd53c9d046a 树 2c20ef0fc3ff687b8b5354bee564eb41b3d74dae 相对 c6b68875 仅 ecb064fe 的脚本文字、作者报告；核 fcaed472 所指计数、依赖及复用范围。无阻塞才限在 /var/tmp/v235-label.xeHxmY 复用 10:58 身份检查 /var/tmp/v235-config.x9JRUW，宿主 /var/tmp/p555-label.OgdGbK 经 /run/host，source 为 PM 已核同树独立单提交无远端无外部对象，只读 /work；原输入副本、镜像断网、四处挂载、identity 专属空目录与 10:58 同等。仅路径、版本树与 tmp-hygiene.sh 摘要变化，留差异和绑定，符合才 team_bg_run 一次 identity，结束本轮待唤醒收取。意外即停、禁重试。只核隔离，不打包、安装、清理、样本、取锁或运行产品测试。报告建议怎样将新清单合计实测并入尚缺的自定义实际回收场景，不重复原已证项目。
