@@ -893,3 +893,31 @@ a17613d8d4c45f63b6206422cc239a34595dbca25d1c2756c5093acc910ec9b5  sweep.log
 2. `:936–965`：源码显式 tmux 操作的选择性结果，包含陈旧非默认 socket、指定孤儿与默认、监听及无关对象的区分。包内拒绝和默认不动不能证明显式操作。
 3. `:968–994`：`ledgerrepo` 路径和 run 正确而仅仓库不同，正常清单不列为本仓、`[foreign]`、3 且保留；如计反例，须有误列及内层 0 且异仓目录确实消失，不能以外层 1 代替。M8.2 是 Git 归属，不是台账归属。
 4. `help-surface.sh claims`：V233 仅静态核过 `--host` 参数、调用目录、退出 23 与六项指纹；在已核材料中未见可沿用的同前提执行原件。非性能测量。
+
+## 11:24 UTC 续项 · 3.4 剩余证据方案，待审未执行
+
+**建议限一条 perf 转交正例和原维护助手的四个缺项。** 仅在 `/var/tmp/v235-remaining.8foVut` 准备，不启动容器或样本，不执行脚本、测试或清理。未重跑 §40、整套自检、安装、性能测量或已证的包内操作。
+
+- 已核 `section40.log` 93f5c51a…（e3941c18，38/4/0，`:169–211`）中 lint、硬编码对照、doctor、归属不明和外仓 Git、默认不动 socket、子锁与用量，保留原失败。重核 `targeted.ok` 0df7a6d6…（9efc6eee）及绑定：文档原正反例、两个已退单线程进程、同仓 H1/H2 和误删 M8.2/R5.5 的原反例见 `a069136c`。后两轮只有配置外 IFS 恢复与状态合计文字，未改变这些判据。`fcaed472` 与 `65a9ab49` 另证普通包拒绝、配置失败、主线程退出但仍有活线程、fd 占用、登记工作树、锁、异仓 Git、台账匹配、自定义合计与默认不动终端，不重复。以下只补不同的前提。
+- 按 PM 线索核主检出 `.pi/team/state/evidence/P483`，`sha256sum -c V183-raw.sha256` OK（ca2cd707…）。只读 `tar xOzf` 得 `healthy/fixture.log` 2/0/0、唯一 `23 …/fx/p-perf 1 --host`，见 V183:41–73。`git diff 282b9dc7 HEAD` 核 `help-surface.sh` 未改，`cmd-docs.sh:193–200` 新缺路径分支在记录器存在时不走，转交语句未变。但 `scripts/team:73–110` 必经的项目识别和配置加载、`common.sh:994–1020` 及项目初始化已变；旧回执不能单独证新调用前后项目文件未改。只计划 `TEAM_HELP_SURFACE_ONLY=perf TEAM_HELP_SURFACE_KEEP=1 bash -x skills/teamsmith/tests/help-surface.sh --select claims`，不做故障对照或真实测量。原 `:1045–1089,1212–1220` 只跑词表及 perf，临时 CLI 旁仅有记录器。须两项通过、无失败/跳过、初始化成功、唯一回执为物理目录及 `1 --host`、CLI 返回 23、六项指纹不变，留 `m/meta/claims.trace`、`m/t/.teamsmith-help-surface.*/{fx/p-perf,logs,perf-cli}`。
+
+```text
+bash /var/tmp/v235-remaining.8foVut/run.sh remaining b8e4c222aa205fbd2e00fdca34ae856609db274ed81ce809933f41e4d9b8cda3
+f8433de9e4c2e201083d242c93ba59bb8bed6d52cc7f128ddc6cc6b782bb3e08  run.sh
+8e947e80da67298ec36616bb0c991a97b6feba4920277cef291208a1871f0fb8  inside.py
+df573451a444b81a6e30c6ee1898046b25de71f1017686bf3667457222366d7e  cases.py
+438206b66a5edb3f210cf75a0634224fb0df6a5fd9a1bc20754346ad8f86c01c  source.sha256
+74039259099b2943e60dec03c5a315e4083d31e1921e1b8a801300f38f3daa9c  revision.diff
+```
+
+- `revision.diff` 对 `v235-label-pack.AfogZH`：四处挂载和 `identity.ok` ab701bc4… 不变，只换工作目录及阶段、删除打包入口、加入 `cases.py` 和输出摘要；四项绑定已核。仍是固定 120e5b49 / 2c20ef0f、fb553021… 断网镜像，源只读 `/work`，`/var/tmp/p555-label.OgdGbK/{evidence,legacy,default}/remaining` 尚未创建，分别专用于 `/e`、`/tmp`、`/var/tmp`。私有 PID/IPC/终端目录，空 HOME、Git、临时目录和锁目录在 `/e/m`；只用此阶段空目录，既有安装、环境及锁不挂载。claims 用自己的 tmux 替身，不启动真实窗口。下列每组独占 `D=/e/m/<组名>`、`TMPDIR=D`，锁解析只在 D 内，项目为只读 `/work`，配置为每次独立的空文件。
+- `C=skills/teamsmith/tests/tmp-hygiene-checks.sh` 的 `--self-test --break=…` 不是选段。拟在固定摘要核实后只取 C:360–504 的 `_hy` 原函数保存为 `m/meta/helper.bash`，逐次由它调用 C:502–503 的维护入口 `bash "$mut/tests/tmp-hygiene-checks.sh" --root /work --config "$mut/empty-config.sh" …`。其余自检、全套退出清理均不引入。用原函数自己的 `.hy-selftest-owner`、范围判定、独立 `hy-private.*` 副本和私有服务器名单；并不修改冻结源。`cases.py` 仅安排样本与逐次取证，以下 sweep 均 `--sweep --age 0`，依次为：
+
+|独立组|原入口与预期|唯一允许的实际影响|
+|---|---|---|
+|unknown|C:606–621 的 `_hy noproc`。镜像无 lsof，私有副本按原助手把 `/proc/` 指向真实空目录。`teamsmith-unknown.D4` 已具完整正证，应点名 `[refuse]`、无机制及退出 3，不接受归属失败代替|无删除；不以 `unknown` 故障开关伪造不可用|
+|orphan|C:595–602 的 `_hy ''`。登记 PID 999998 不存在，唯一在用证据是私有子进程的 cwd 在 `teamsmith-orph.C3`。应 0、`[occupied]`、实 PID 和 `(cwd)`|目录不动，子进程仍活着，验证后关闭其输入自然退出|
+|ledger|C:968–993 对同一 `teamsmith-ledgerforeign.G9`，标记、路径及 fr9 均吻合，只有 repo 不同。正常 `--status` 0 不列为本仓、sweep 3 且 `[foreign]`，再 `_hy ledgerrepo` 复用原私有故障，清单须误列、内层 0 且点名已回收；以实输出和退出码交原 `:976–981,983–993` 判定，必须看到 `:978,985,993` 三处具名失败，而非 `:987` 场景未形成|只有故意改坏的这一次准删除 **D 内** `teamsmith-ledgerforeign.G9` 和普通 `.teamsmith-tmp`；台账保留，`/some/other/project` 只是字段值，不创建或操作该路径|
+|tmux|C:936–961 的同样本开关对照。`D/tmux-sock` 真 socket，额外保留监听对照。以 `ss -xlH` 和活子进程核身份，未带开关须点名唯一模拟孤儿、两个陈旧 socket 且不动，才加 `--tmux-sockets`，两次均须 0|显式时才准删除 `stale-a`、`stale-b`，并仅 TERM `D/fake-servers` 登记的本轮占位子进程（须 -15）。`default`、监听 socket 和旁观进程不动。不是扫描或结束真实 tmux 服务；旁观进程由关闭输入自然退出|
+
+每条原始命令、身份与结果保留在 `evidence/remaining/remaining.{receipt,image,log}`、`m/meta/*.{stdout,stderr,rc}`；每次 `_hy` 前后单独留 JSON，比目录条目、inode、模式、修改时间和文件内容，除 `_hy` 的新私有副本外只减表中指定项。任一缺证、额外错误、身份不符、预期失败未形成或意外差异即停，不重试，不另行清理。以上命令尚未执行。
