@@ -131,21 +131,43 @@ presented as a passing gate run.
 
 ### Requirement: The hard timeout covers the gate run, not the queue
 
-When gates are configured, `team review` SHALL serialize the gate run on the shared gate lock
-(`${TEAM_SMOKE_LOCK:-${TMPDIR:-/tmp}/teamsmith-smoke.lock}`) **before** the hard-timeout clock starts, so the
-queue wait is never counted against `TEAM_REVIEW_TIMEOUT`. While waiting it MUST print the holder recorded in
-`<lock>.holder`; the queue wait MUST be bounded by `TEAM_SMOKE_LOCK_WAIT` (default 1800 s), extended to `4 ×`
-that while the live run's heartbeat keeps moving (below). When that cap is exceeded the verdict MUST be `FAIL` with
-the record stating that the gate did not run and naming the holder — the queue MUST NOT produce a `TIMEOUT`
-verdict. When the environment already records that an ancestor holds the gate lock, the review MUST NOT queue
-again. When no queue mechanism is available (no `flock`), the review MUST print that the queue is not enforced
-instead of degrading silently.
+When gates are configured and will run, `team review` SHALL serialize independent invocations from the same
+repository's Git common directory, regardless of worktree, checkout under review, temporary directory or project
+name. Ordinary reviews from different repositories SHALL NOT queue on each other or on the Teamsmith suite lock.
+A nonempty `TEAM_SMOKE_LOCK` received at entry SHALL preserve a request for its published path and companion in
+addition to the repository lock, including when inherited from an old or external caller. New review and suite
+entries MUST NOT synthesize that request for descendants. The repository lock MUST NOT be passed to the gate as a
+suite lock; `SMOKE_LOCK` alone MUST NOT request a suite lock from review. Inspection-only reviews and reviews with
+no gate to run SHALL NOT take an acceptance lock.
+
+Any top-level wait SHALL finish **before** the hard-timeout clock starts. When more than one lock is known to be
+needed before launch, the waiter MUST release partial claims before sleeping. While waiting it MUST print the holder
+of the resource it is waiting for, as recorded by that resource. The wait MUST be bounded by
+`TEAM_SMOKE_LOCK_WAIT` (default 1800 s), extended to `4 ×` only by usable heartbeat evidence from the blocking
+queue. The elapsed wait is not restarted when the blocking resource changes. When that cap is exceeded the verdict
+MUST be `FAIL`, naming the holder and stating the gate did not run — the queue MUST NOT produce a `TIMEOUT` verdict.
+With no queue mechanism (no `flock`), the review MUST print that the queue is not enforced instead of degrading
+silently.
+
+An entry inside a process tree with a proved live holder of the same resource SHALL reuse that claim without
+waiting. If the tree holds a different acceptance lock and this entry needs an additional one, the new claim MUST
+be attempted without waiting; a busy resource MUST be named and the inner step MUST NOT start. The entry MUST release
+any new partial claim and MUST NOT replay a gate command. A review refused before launch MUST record `FAIL`, no run
+duration and no judgement of the code. A supported inner refusal SHALL be attributed to every still-running review
+in the same visible ancestry through a current-run event, independent of the shell environment or exit handling.
+An already running outer review MUST keep its real run duration and command result. If an attributable refusal is
+present, it MUST mark the review incomplete (`FAIL`, CLI nonzero, no merge-ready checklist), even for a shell result
+of zero, without calling the refusal a failed test assertion. Once a supported entry has updated the current run's
+pre-existing refusal state, failure to publish its event details MUST NOT erase the refusal or permit `PASS`.
+Evidence of a genuine hard timeout takes precedence and the refusal is noted separately. Text, shell status alone
+and earlier runs are not events. This does not certify execution across detached processes, unobservable ancestry,
+entries that do not report events, or filesystem failures that prevent updating the pre-existing state itself.
 
 The record SHALL account for the two intervals separately (`queued Ns / ran Ns / limit Ns`) and SHALL name the
-outcome distinguishably: `PASS` (gates ran, exit 0), `FAIL` (gates ran and failed, or the queue cap was
-exceeded), `TIMEOUT` (the run was killed by the hard timeout, whose record MUST carry the run duration as
-`ran=Ns`). The verdict line MUST keep the closed token (`PASS|FAIL|TIMEOUT|SKIPPED|UNKNOWN`), so
-`team_review_verdict` still parses the record.
+outcome distinguishably: `PASS` (gates ran, exit 0, no verified incomplete entry or broken lock), `FAIL` (gates
+failed, entry was refused including the queue cap, or required evidence is incomplete), `TIMEOUT` (the run was
+killed by the hard timeout, whose record MUST carry `ran=Ns`). The verdict line MUST keep the closed token
+(`PASS|FAIL|TIMEOUT|SKIPPED|UNKNOWN`), so `team_review_verdict` still parses the record.
 
 The queue cap SHALL follow the running gate's heartbeat instead of a projection of the record's expected
 duration. The waiter SHALL read the heartbeat from **any** live record of that lock — the holder record or a run
@@ -168,10 +190,11 @@ the record and be printed, and they MUST NOT decide patience. A moving heartbeat
 
 #### Scenario: A long queue does not consume the run budget
 
-- **GIVEN** a fixture that holds the gate lock for 3 s, `TEAM_REVIEW_TIMEOUT=5` and a gate that needs 3 s
-- **WHEN** `team review T1.1 --dir <checkout>` runs
-- **THEN** the verdict is `PASS` and the record shows `queued 3s / ran 3s / limit 5s` as separate intervals —
-  counting the queue inside the timeout is what turns the same run into a `TIMEOUT`
+- **GIVEN** a fixture holding the caller's repository lock, a gate that reports its actual entry and completion,
+  and an independently configured run timeout
+- **WHEN** `team review T1.1 --dir <checkout>` reports that it is waiting, then the holder releases the lock
+- **THEN** the gate starts only after release, exits successfully, and the record accounts for
+  `queued` / `ran` / `limit` separately; the queue is outside the timeout-wrapped command
 
 #### Scenario: A queue beyond its cap fails loudly and names the holder
 
@@ -189,10 +212,11 @@ the record and be printed, and they MUST NOT decide patience. A moving heartbeat
 
 #### Scenario: A gate that already holds the lock does not queue again
 
-- **GIVEN** a review invoked inside a gate that holds the gate lock, with the wrapped marker in its environment
-- **WHEN** `team review T1.1 --dir <checkout>` runs
-- **THEN** it does not wait on the lock, the record accounts for it as already held, and the nested run
-  completes instead of deadlocking against its own ancestor
+- **GIVEN** a review invoked inside a gate whose live ancestor already holds the same requested lock,
+  with or without the old wrapped marker in its environment
+- **WHEN** `team review T1.1 --dir <checkout>` runs and any other required resource is free
+- **THEN** it does not wait on the ancestor's lock, records it as already held, and proceeds without
+  granting any project-lock reuse on the strength of a suite-lock record
 
 #### Scenario: Without a queue mechanism the degradation is printed
 
@@ -245,13 +269,51 @@ the record and be printed, and they MUST NOT decide patience. A moving heartbeat
 
 #### Scenario: A review's holder record without a heartbeat follows the run it spawned
 
-- **GIVEN** a `team review` holding the gate lock whose own record publishes `heartbeat=-` and whose gate spawned a
+- **GIVEN** a `team review` holding an explicitly requested suite lock whose record on that lock publishes
+  `heartbeat=-` and whose gate spawned a
   suite that registered itself with a heartbeat that keeps moving, and a waiter whose
   `TEAM_SMOKE_LOCK_WAIT=2`
 - **WHEN** the waiter runs
 - **THEN** the waiter is still waiting after its own `TEAM_SMOKE_LOCK_WAIT` has elapsed because the live
   registration's heartbeat is moving, it names that state in its queue line, and it takes the lock when the review
   releases it
+
+#### Scenario: An ordinary review does not wait on another repository or on the suite
+
+- **GIVEN** repository A has entered an ordinary gate, its linked worktree has a different temporary directory
+  and review checkout, repository B has the same project name, and the suite lock is separately held
+- **WHEN** A's linked worktree and B each start an ordinary review without a suite lock override
+- **THEN** B can enter and complete while both holders remain active; A's second review reports the wait on
+  A's holder without entering the gate, then enters after A releases; no ordinary review claims the suite lock
+
+#### Scenario: A busy second resource does not keep a partial claim queued
+
+- **GIVEN** a top-level review requesting both its project lock and an explicit suite lock held by another run
+- **WHEN** the review reports that it is waiting for the suite
+- **THEN** neither its command nor its run timeout has started; an ordinary review from its project can enter
+  and finish before the suite holder releases; the dual claim enters only after it can hold both resources
+
+#### Scenario: Opposite nested requests return without waiting for each other
+
+- **GIVEN** an ordinary review already running its command in A and a separate suite holding the suite lock
+- **WHEN** that review's command reaches a nested suite and that suite calls a nested review in A while both
+  original holders are still active
+- **THEN** neither nested body enters; both requests name the busy resource and return before either holder
+  releases; the inner review records no gate execution and the outer review retains its actual shell execution
+  with the refused suite separately identified, not as a business test failure or a timeout
+- **AND** after release the relevant entry can obtain its missing resource and actually execute once
+
+#### Scenario: Reported entry conflicts and real command results stay distinct
+
+- **GIVEN** a supported inner entry refuses a busy resource and the outer command has already executed work
+- **WHEN** the outer review completes
+- **THEN** its record includes the linked refusal and actual command result and marks the review incomplete
+  (`FAIL`, CLI nonzero, no merge-ready checklist), even if two command shells handle the refusal and return zero
+- **AND** if the refusal updated the current run's state but its detail could not be published, a readable but
+  empty set of event details still gives `FAIL` and identifies missing detail rather than clearing the refusal
+- **AND** a genuine hard timeout is still `TIMEOUT`, and retains the linked refusal as a separate fact
+- **AND** an otherwise successful command printing similar text or returning the same shell status without a current
+  refusal can pass, even after a previous review of the same task recorded a real refusal
 
 ### Requirement: The gate refuses tracked files that still hold conflict markers
 
@@ -1651,9 +1713,10 @@ duration, fixed time saving or whole-suite result SHALL be inferred from the foc
 
 ### Requirement: The gate lock's holder record names its kind, its owner, its elapsed time and its bound
 
-The record a waiter reads while the shared gate lock is held SHALL describe the run that holds it instead of
-naming the suite alone. The lock's holder record and one record per live run (a top-level run and every nested
-run inside it) SHALL carry the same fields: the run kind (`top` or `nested`), the seat and the worktree the run
+The record a waiter reads while an acceptance lock is held SHALL identify the resource (repository or suite)
+and the run that holds it instead of naming the suite alone. The lock's holder record and one record per live run
+(a top-level run and every nested run registered on it) SHALL carry the same fields: the run kind
+(`top` or `nested`), the seat and the worktree the run
 belongs to, the run's start time, its expected duration and its bound (the sum of the section table's measured
 band and of its per-section budgets over the sections the run will execute), the number of sections counted, and
 whether the run took the lock or opted out of it. A nested run's record SHALL additionally name its ancestor.
@@ -1664,7 +1727,14 @@ holder record: a run that merely inherited the wrapped marker MUST NOT overwrite
 waiter never reads a process that does not hold the lock and never reads `holder unknown` while the real holder
 is alive. A waiter SHALL print this record when it starts queueing and again when it hits its cap, and SHALL
 derive `elapsed` from the recorded start time. Records whose process is gone SHALL be reported as stale and
-ignored; the gate MUST NOT remove records it did not write.
+ignored; the gate MUST NOT remove records it did not write. A run registration can supply activity but cannot
+confer ownership of this or another resource. Repository holder records SHALL NOT be written at suite lock paths,
+and a repository's lock and records SHALL NOT be discovered by scanning other repositories.
+
+A repository gate MUST identify the file it actually locked. Before launching another command, a live prior holder
+with a different recorded file identity MUST prevent entry and MUST NOT be overwritten. A review whose original
+lock is gone or replaced before its final evidence check MUST NOT pass. The detected overlap risk MUST name the
+resource and observed identities without claiming that two different files still provide mutual exclusion.
 
 #### Scenario: A nested run holding the lock is named as nested, with its seat and its elapsed time
 
@@ -1683,15 +1753,26 @@ ignored; the gate MUST NOT remove records it did not write.
 - **WHEN** that inner run finishes while the fixture is still holding the lock
 - **THEN** the holder record still names the fixture, and it is still present after the inner run exits
 
+#### Scenario: Replacing a live project's lock does not produce valid review evidence
+
+- **GIVEN** a review has entered its gate, and a second review uses the same repository from another worktree
+- **WHEN** the project lock is replaced and the second review actually attempts to enter while the first live holder
+  still records its original file identity
+- **THEN** the second gate does not enter and reports the live holder and mismatch; its command marker is absent
+- **AND** the original review cannot pass after observing the replacement, even if its gate exits zero
+
 ### Requirement: A nested run does not queue on the machine lock, and its work stays inside the section that spawned it
 
-The machine lock SHALL serialize top-level gate runs only. A run that is nested inside a run holding the lock —
-proved by walking the process ancestry to the recorded holder and matching its start time, not by an inherited
-marker that a fixture may clear — SHALL NOT queue on the lock, because queueing there hands the machine's single
-shared resource to a fixture and can deadlock against its own ancestor. It SHALL instead register itself in the
+The machine lock SHALL serialize independent lock-taking suite runs that use the same published path and
+companion; merely running an ordinary review SHALL NOT acquire it. The default suite path, explicit private
+paths, old published-path compatibility and lock order remain as defined for the machine lock. A run nested
+under a live holder of the **same machine lock** SHALL NOT queue on it. Proof SHALL bind the requested
+resource and actual held object to a live ancestor with matching start time, not a bare environment marker or
+a nested or opted-out registration. Queueing on the same lock would wait on its own ancestor. It SHALL instead register itself in the
 lock's run records with its kind, its owner, its start, its expected duration, its bound and its ancestor, so a
-waiter can attribute what it is waiting for. A run that cannot prove a live ancestor holding the lock SHALL be
-treated as a top-level run and queue exactly as before, so skipping the queue is never unconditional. A nested
+waiter can attribute what it is waiting for. A run that cannot prove a live holder of that lock MUST NOT borrow it. If it can prove that its process tree
+already holds another acceptance lock, it MUST try the missing resource without waiting and report a busy
+resource before executing a section; otherwise it waits as a top-level run. A nested
 run SHALL be bounded by the section that spawned it: its own section guard SHALL be armed with a deadline taken
 from the ancestor's currently armed section (the holder record publishes the section guard's heartbeat, and the
 nested run reads the ancestor's armed budget from it), falling back to its own table budget when that heartbeat
@@ -1702,7 +1783,8 @@ be reported in one visible line naming that run, and only pids the fixture regis
 residual window in which two seats' nested runs could overlap is the explicit opt-out (`TEAM_SMOKE_NO_LOCK=1`,
 no `flock`, or the fast mode, which runs no real-process section); the record SHALL mark that window, and the
 documented discipline SHALL state it, so it is observable rather than assumed away. Without `/proc` the
-ancestry cannot be proved and every run SHALL be treated as top-level.
+ancestry cannot be proved and a run without proof SHALL NOT claim that it reused an ancestor's lock; the old
+top-level fallback remains outside the nested no-wait guarantee.
 
 #### Scenario: A nested run skips the queue and registers itself
 
@@ -1714,7 +1796,7 @@ ancestry cannot be proved and every run SHALL be treated as top-level.
 #### Scenario: A run that cannot prove its ancestor queues like a top-level run
 
 - **GIVEN** a run whose environment carries the wrapped marker but whose process ancestry contains no live
-  recorded holder
+  recorded holder of either acceptance resource
 - **WHEN** it reaches the lock block
 - **THEN** it queues on the lock and is recorded as `top`, so clearing the marker cannot be used to skip the queue
 
@@ -1870,8 +1952,8 @@ pair configured in `TEAM_GATES` and run by `team review` — SHALL contain no wa
 red line. No assertion in it may fail because a correct operation took longer than a threshold, and no fixture it
 runs (transitively) may make such a judgment; slower-but-correct behaviour MUST stay green. The gate's sources
 SHALL carry a pure-logic guard that fails when a duration comparison against a threshold reappears in the gate's
-sources, when the gate names a measuring fixture, or when a reading script gains a judging exit code (`2`/`4`). The one shared gate lock and its accounting (`TEAM_SMOKE_LOCK`, `TEAM_SMOKE_LOCK_WAIT`, the
-`queued`/`ran`/`limit` record) are unchanged, and the gate keeps the time-independent knob-integrity check of
+sources, when the gate names a measuring fixture, or when a reading script gains a judging exit code (`2`/`4`). Acceptance queue scope and nesting are specified under `verification#The hard timeout covers the gate run, not the queue`;
+the queue and run accounting remains separate. The gate keeps the time-independent knob-integrity check of
 `panel#Frame assembly is asynchronous, cached and never blocks input`.
 
 A fixture that waits for a real process to reach a state SHALL treat its wait horizon as a **failure detector,
