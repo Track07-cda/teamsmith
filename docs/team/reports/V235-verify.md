@@ -509,3 +509,67 @@ b20b0a2ba632fdc09f371f10fa4b185c23f5ab3aba46dff92faf829b48851d59  revision.diff
 - 内层仅 `TEAM_INSTALL_KEEP=1 bash skills/teamsmith/tests/install-shape.sh pack </dev/null`。`:658–704,1679–1692` 原顺序先查声明、打包、清单，再安装、核实装与命令、执行同一前缀的 starter。不单调 starter，不跑 flip、§39 或 §40。身份、必需项失败立即停；查看 `pack.log` 原退出和跳过，查两个私有缓存的 npm 日志 argv/cwd/exit，应仅一个真正 pack 和一次该包的 global 安装；缺证、跳过、额外调用或差异不符均不接受，不另跑。`pack.ok` 只覆盖运行输入和日志，不能代替下面的逐文件核对。
 - **只读比较方案。** 本轮已核上文 09:53 的 `E`（e3941c18）：`pack.ok` ed877ea7…、`sha256sum -c pack.ok && sha256sum -c binding` 九项 OK；原 `T/normal package` 里 `sha256sum -c package.sha256` OK，包 d5ff07b1…，两份清单均为 `c0d293e46c5b08a07bfe1c516e981f3d592c9ca319850421dcb119218da6106c`、120 行。获准执行完成后从新日志的保留目录确定新 T。沿用上次只读 Python `tarfile`，不展开到磁盘，分别按去除 `package/` 后路径记录普通文件字节、模式和 SHA-256，检查重名、增减、模式变化及精确大小；两版清单均须与实包排序结果相同。预期 119 项字节不变，唯一差异从 `bbf45e05…` 变成 `86fe8e40…`，须与只读新源同字节。另遍历新 T 的 `normal prefix with spaces/lib/node_modules/teamsmith` 与新包逐项比较，120 项均须相同。保留新 tgz、两份清单、SHA、npm 原件、starter 两个项目及完整安装；后续另审时须保持容器内 `/e/p/t/<新 T 名>/…` 绝对路径，不能拿旧安装替代或再装一次。
 - **复用条件。** 仅在上述实际差异符合时，沿用 09:53 `e3941c18` 的 3.3：V222 过量、四个缺项及恢复、两份坏包 `fe4a6671…` 和 `fbb17744…` 分别触发全局冲突和包内信号入口缺失。`install-shape.sh` 未变，这些检查针对路径、声明、链接、命令及信号入口，不跑清理逻辑，不受该脚本内部变化影响。上节定点通过只证源码；包内清理、普通项目与其余 3.1–3.2、3.4 专项不在此次命令内。
+
+## 10:31 UTC 续项 · 新正常包与同一次安装通过
+
+**9efc6eee 只打包一次、安装一次，60 通过、0 失败、0 跳过。** 两版实包 120 个路径和模式完全相同，119 项内容不变，唯一更新的 `skills/teamsmith/tests/tmp-hygiene.sh` 与两处冻结源码逐字节相同。新包与同次安装全部 120 项路径、字节和模式均相符。故可按上节的具体范围沿用 `e3941c18` 的 3.3 证据，未在新版重跑反例。
+
+按上节原命令 `team_bg_run` 一次 → 唤醒后 `team_bg_wait V235-packonly`，15.9 秒。原件 `E=/run/host/var/tmp/p555-fixed.GUhixj/evidence/pack`，`T=E/p/t/teamsmith-install-shape-work-0c9a453f.tJEvLD`。`pack.image`、`pack.receipt`、`pack.log:1–16,116–126`：镜像 fb553021…，9efc6eee / ebb1ebd8，绑定 8393690d…，仅 lo；`/work:ro` 的 32:445877246、三个新可写来源的 32:445898951–953 全部相符，两处临时目录初始为空。E 下 `sha256sum -c pack.ok && sha256sum -c binding` 九项 OK；`pack.log` 187 行 9,976 字节，尾部：
+
+```text
+== 结果 ==  ✓ 60  ✗ 0  SKIP 0
+保留夹具目录：/e/p/t/teamsmith-install-shape-work-0c9a453f.tJEvLD
+exit 0 ['bash', 'skills/teamsmith/tests/install-shape.sh', 'pack']
+pack=ok
+end=2026-12-17T10:31:55Z rc=0
+```
+
+**实际调用。** `find p -name '*-debug-*.log'` 恰两份，均在 T 的 `npm-cache/_logs/`，npm 11.19.1。以容器内 `/e/p/t/teamsmith-install-shape-work-0c9a453f.tJEvLD` 记作 R：
+
+- `2026-12-17T10_31_44_648Z-debug-0.log`：cwd `R/normal package`，argv `pack /work`，无 dry-run，退出 0；`npm-pack.stderr` 的 120 项、shasum `6fb1971135bef8fda93a28891996f67acc24ecb4` 与实包一致。
+- `2026-12-17T10_31_45_254Z-debug-0.log`：cwd `/work`，argv `install --global --prefix "R/normal prefix with spaces" --no-audit --no-fund "R/normal package/teamsmith-0.5.0.tgz"`，退出 0；`npm-i.log` 为 `added 1 package in 277ms`。该前缀 `bin` 仅 `team → ../lib/node_modules/teamsmith/bin/team.mjs`，version/help、四个包内入口和同一命令内 starter 通过。`starter/{linked,copied}` 均在；linked 的五个 Skill 和 `team.ts` 是指向该安装的绝对链接，后续必须保持 R 不变。
+
+**独立比对。** 在 `T/normal package` 执行 `sha256sum -c package.sha256` → `teamsmith-0.5.0.tgz: OK`。`python3 -I -B` 用 `tarfile` 逐成员确认两份包全为非重复普通文件，按去掉 `package/` 的路径比对，重建清单与各自 `package-files.txt`、`installed-files.txt` 完全一致。新包 1,496,956 字节（比旧包多 465），解包文件合计 4,451,226 字节（多 1,445），含头及填充 4,544,512 字节。唯一变化的脚本 63,381 → 64,826 字节，模式 0600 未变。新包与新安装的 109 项 0600、11 项 0700 逐一相同，无额外链接。复核索引按路径排序、每项 `八进制模式 空格 文件SHA256 空格 相对路径 LF` 拼接 UTF-8 后计算，模式不带前导零。
+
+```text
+48b867d1da38dcc759d924e365a00c2bbf8df529009f623d67775efca96619cd  pack.ok
+1b9d47f2f39d02a25175dc9eead8433de64b2e786b3ce2edad9f8493933dd483  pack.log
+1b97e23a666e5db838449c62333616b4b2dd2c002431eda2cec0a94080f0ba92  .pi/team/state/bg/V235-packonly.log
+c574b6262e0ac3889bdf4990134b2c3b1506962ca804f2bcb2a5a0841b95d889  teamsmith-0.5.0.tgz
+c0d293e46c5b08a07bfe1c516e981f3d592c9ca319850421dcb119218da6106c  package-files.txt = installed-files.txt
+86fe8e404e46f544eea7b2a1758d3061d198a82dca1c8c36bfce6c5bf9dcf4e3  tmp-hygiene.sh
+e1e16f5590aa30b627b61efdf4d11c0ad540c82fa082ed184e2f2cee5c0bc7fb  e3941c18 旧包索引
+031c5469668c37319028a0e98f15c11a793ac1657bba019fa3c1d297ec148740  9efc6eee 新包索引 = 新安装索引
+```
+
+所有现场保留，不重打或重装。没有另跑 starter、flip、§39、§40、清理或其它专项，未访问远端或发布。剩余普通项目和包内清理等 3.1–3.2、3.4 待另审。
+
+## 10:33 UTC 续项 · 3.1 余项待审，未执行
+
+**不需要重装、再初始化链接和副本项目或另跑 starter。** 已交 `11871f1e`；本轮只读核已有产物，准备下列命令。余项是两种来源的安装器、普通包 doctor、帮助与缺套件时的实际命令、一次正常 review 和一次遗留路径失败。未启动容器、创建样本、执行工具产品或测试，未写旧现场。
+
+### 已有证据逐项对照
+
+- **包、包装器、入口**：上节同一包及同次安装，`pack.log:116–126` 和 `T/normal package`；`bin/team` 的目标、同版 version/help、包内信号入口和真实 120 项清单均已核。任务 3.1 不要求重跑 3.3 或源码壳环境组。
+- **链接、复制、项目 CLI、`/team`**：`install-shape.sh:1541–1562` 分两项目调用实装入口，随后实际调用两份项目内脚本恢复标签（`pack.log:127–144`）。本轮只读 `T/starter`：linked 的五个技能和 `.pi/extensions/team.ts` 六个目标均是 R 下同一次安装的绝对路径；`diff -qr --no-dereference` 比较实装 `skills/` 与 `copied/.pi/skills/` 无差异，`cmp` 实装 `extension/team.ts` 与 `copied/.pi/extensions/team.ts` 相同，SHA-256 `0bab1072896cdcbf7582f45e909175fa0f1ebfa776bb72220cd4401fbd25d3a3`，`:421` 注册 `team`。证明项目入口的安装来源，不声称启动过 Pi 会话。源码项目安装复用 V229 报告 `:198,251–253` 的 `30fe1204` 实际安装和旧链接/副本对照，`git diff --exit-code 30fe1204 HEAD -- skills/teamsmith/scripts/lib/cmd-init.sh package.json skills/teamsmith/extension/team.ts` 为 0；不把 V229 的 §18b 当成 §18 的根安装器实测。
+- **说明**：读同次实装 `skills/teamsmith/SKILL.md:81–98`、`references/protocol.md:771–783`、`references/migration.md:223–246`、`T/starter/{linked/work/linked-ledger,copied/work/ledger}/PROTOCOL.md:59–75`。项目照配置验收；匹配安装版本的源码根运行 `bash skills/teamsmith/scripts/team` 加 `smoke`、`perf --container` 或 `perf --host`，参考环境看实际结果，性能不判正确性。迁移明确先查项目命令、脚本、CI，旧直调会原样失败，不自动换命令。未取外网材料。
+
+### 待审入口与隔离
+
+```text
+bash /var/tmp/v235-normal.EnGxgb/run.sh normal 7a3b075dea4cd96d1cf4ac33d1d280c5b83a6deca5209bb4225fce6af148e1d2
+f90f7bf94595ce4d01805348994db565874c664dc136d8da1fa4988ab8f8c3b6  run.sh
+9b93bef79eee17e0458dc7ce662277c9e08838d3091fa7d43d139a812a2a6daa  inside.py
+82274644118cea9980b953318b46daa6123bbc81bfa6f500dca7403a0fbeeb79  normal.sh
+68d087975c3fb93e5eaa0cf7d6e943bdcfd0f09e9764d3a43894c71b7f95771e  source.sha256
+d0d536b4cda5f12e9f37cf1346ec5aaca28af2797900061b22ba95f466964b0a  revision.diff
+```
+
+`revision.diff` 对上轮 `v235-packonly.RaQJYH`，四份 `sha256sum -c binding` OK。去掉打包入口，只读核 `identity/targeted/pack` 三份既有结果、tgz c574b626…、原源及驱动摘要。`/work:ro` 仍是 9efc6eee；新增唯一只读来源 `T/normal prefix with spaces` 原位挂到 `R/normal prefix with spaces`，不挂原证据父目录、starter 项目或其它安装。新 `P/{evidence,legacy,default}/normal` 三处分别挂 `/n`、`/tmp`、`/var/tmp`，准备时均不存在。挂载表把 `\040` 还原为空格后逐项核五处来源、权限、无嵌套和独占，重算实装 031c5469… 及 bin 目标。固定镜像、断网、无 TTY、私有进程和空环境，`/n/r/{h,t,u}` 分别放 HOME、TMPDIR、tmux socket，Git、缓存及状态均在新目录，不能访问宿主真实项目或终端。
+
+### 预定检查与停止条件
+
+1. `/n/r` 下按 §18 的 `install.sh --target` 短路径，只读实际包、只读匹配源各做一次默认链接，源另做一次 `--copy`，目标全新。两方 `scripts/team` 已可执行，只有源码有可执行 `tests/smoke.sh`；旧版链接后无条件 chmod 会因来源只读退出。核安装器返回、实际目标、可执行位、自检提示和原件目录，不执行 smoke，也不人为破坏原权限。无 npm 操作。
+2. 两个全新 Git 项目 `/n/r/{ordinary,legacy}` 用原实装 `bin/team init --no-skills` 写不同 `--gates`，不让项目副本替换正在验的入口。在 ordinary 的主工作树执行 doctor；为新项目准备 `openspec/specs`，保留 OpenSpec、Pi、JS 实际检查。私有空 HOME 没有用户插件，**仅此命令**按 `tests/install-shape.sh:216–218` 现有做法以 `TEAM_REQUIRE_MAGIC_CONTEXT=0` 将无关的插件缺失报为警告。不放假 Pi、不改项目配置；不是默认依赖全通过证明。期望退出 0，由原输出判断是否明确要求同版源码而非重装。随后 `smoke/test/perf` 各一次英文 `help <命令>`、中文 `<命令> --help` 应 0；各一次实际命令应 1 并给出版本来源。预先确认包内没有两套脚本，断网，不运行源码套件或测量。
+3. 复用 §10 `smoke.sh:6505–6518,6559–6566,6704–6706` 的不同作者/验证者、独立检出、命令与判定原件，不用显式套件锁样例。各项目在 `.worktrees/dev` 提交候选，`.worktrees/verify` 从 main 分离，分别在后者真实 cwd 调用同一含空格的 `bin/team review T1.1 --dir /n/r/<项目>-checkout` **仅一次**，目标是从候选分离的第三处干净工作树。父进程不传锁参数，不设 `TEAM_SMOKE_LOCK` 或 `SMOKE_LOCK`；由 Git 公共目录得到各自 `/n/r/<项目>/.git/.teamsmith-review.lock` 及旁侧登记，运行状态在 `/n/r/t`，`cmd-review.sh:1126–1133,1437–1466` 子命令切至该 checkout、关闭 fd 6–9，不再调 review 或任何套件。默认套件锁即使被误用也在私有 TMPDIR，事后查记录与现场。
+4. 正常配置 `bash project-check.sh` 真实检查候选 `feature.txt`，向 `/n/r/check.receipt` 追加 cwd、完整 SHA、实际退出，必须恰一行且退出 0。遗留配置直接 `bash '<实装 skills/teamsmith/tests/smoke.sh 绝对路径>'`，预期外层 1、记录 FAIL、原始日志点名该文件 `No such file or directory`，不用包装脚本替换原命令。两次分别留 `config.{before,after}`、实际 `command.{before,after}` 对照输入和主树、`docs/team/reviews/T1.1.md` 与 `T1.1-verify.log`、各 `*.out`、cwd/argv/rc，人工查执行者、SHA、命令、排队与实际结果。首个隔离、准备、退出、预期错误或回执不符即停；原件不符不予通过，不重试。未包含 3.2、3.4 或宿主清理。
