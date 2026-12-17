@@ -4,9 +4,9 @@
 
 ## 1. 缩减提示，同批调整用法和原检查
 
-- [ ] 1.1 提示：在 `skills/teamsmith/scripts/lib/cmd-review.sh` 删合并后补交命令及其专用准备，更新用法、记录、重叠和冲突提示。逐分支核对单侧、目标变化、删除及本地改动四个新场景；差异中无新增写入、分类、基准选择、验收或退出路径变动。
-- [ ] 1.2 提示：同步 `skills/teamsmith/references/protocol.md` 和 `skills/teamsmith/references/troubleshooting.md` 的合并后示例及处置说明。对照原三个场景核无取整份捷径、无授权扩大，仍要求核实际提交、原人复核、PM 接受及完成交付。
-- [ ] 1.3 原检查替换及提示：按设计第 3 节在 `skills/teamsmith/tests/smoke.sh` 原 §48、§50 替换命令断言及执行，保留其余判断和反例；列出旧检查到新证据的对应关系，核不执行输出、不新增测试段。实施者仅做静态检查：`bash -n skills/teamsmith/scripts/lib/cmd-review.sh && bash -n skills/teamsmith/tests/smoke.sh && git diff --check`，交固定版本及差异。
+- [x] 1.1 提示：在 `skills/teamsmith/scripts/lib/cmd-review.sh` 删合并后补交命令及其专用准备，更新用法、记录、重叠和冲突提示。逐分支核对单侧、目标变化、删除及本地改动四个新场景；差异中无新增写入、分类、基准选择、验收或退出路径变动。
+- [x] 1.2 提示：同步 `skills/teamsmith/references/protocol.md` 和 `skills/teamsmith/references/troubleshooting.md` 的合并后示例及处置说明。对照原三个场景核无取整份捷径、无授权扩大，仍要求核实际提交、原人复核、PM 接受及完成交付。
+- [x] 1.3 原检查替换及提示：按设计第 3 节在 `skills/teamsmith/tests/smoke.sh` 原 §48、§50 替换命令断言及执行，保留其余判断和反例；列出旧检查到新证据的对应关系，核不执行输出、不新增测试段。实施者仅做静态检查：`bash -n skills/teamsmith/scripts/lib/cmd-review.sh && bash -n skills/teamsmith/tests/smoke.sh && git diff --check`，交固定版本及差异。
 
 ## 2. 独立验收
 

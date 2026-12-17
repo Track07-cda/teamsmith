@@ -548,27 +548,29 @@ records does not replace that.
 
 **After the merge, check whether the branch moved again.** A squash merge freezes the branch as it was *at that
 moment*: commits the author lands afterwards are not in the protected branch (2026-09-22: P82 added two record-only
-commits after the merge and `main` kept the older records). Any late delivery gets one command, before taking
-anything:
+commits after the merge and `main` kept the older records). Run this read-only inspection on any late delivery:
 
 ```bash
 team review <ID> --post-merge
 ```
 
-It compares `main..task/<branch>` **per path** and reports only what the branch added *after* the merge: a path the
+It compares the branch against this task's squash commit — falling back to the protected branch's tip only when no
+squash commit can be identified — **per path** and reports only what the branch added *after* the merge: a path the
 branch never changed since the fork, a path whose `main` version came later from elsewhere, and a path whose branch
 version `main` already had at some point all belong to other work, not to this task. Without that filter a stale
-branch would list every later task's files — and even advise "taking" records that would delete them. `<docs>/**`
-paths → *records updated: take them* — only after checking each record is individually verified, you are authorized
-to commit it, the whole-file replacement is safe, no path has changes on both sides, and it is not a pure deletion —
-plus a copy-paste `git -C <root> checkout <branch> -- <paths>` (a record the branch deleted comes as `git rm -f`),
-exit 0. If both sides changed the same path or the change is a pure deletion, do not copy the recipe: hand the
-actual differences to an authorized person. Taking late records forms a new merged revision that still needs the
-original verifier's merged-revision check and PM acceptance; checking the actual commit is required, and a recheck
-returning 0 does not prove success. Paths under `skills/**` (or anything else outside `<docs>/**`) → exit
-non-zero with "code has unmerged changes — do not just take the records, re-merge and re-run the gates". Versions
-that fit neither side (conflict resolution, a never-merged branch, a late change colliding with someone else's) are
-named too rather than dropped. No branch → rc 2: "not checked" never looks like "nothing wrong".
+branch would list every later task's files. `<docs>/**` paths → *records updated*: exit 0, listing each path and
+marking deletions, with no record write command — not even for a subset. A person with commit permission inspects
+each difference against the landed version, the current target, the task version and local work (staged, unstaged
+and untracked), includes only approved record changes, and stops and hands back when the basis or permission is
+insufficient; product differences cannot be fixed by the PM. Checking the actual commit and re-inspecting are
+required. Late records form a new merged revision that still needs the original verifier's merged-revision check, PM
+acceptance and required delivery before completion; a recheck returning 0 does not prove incorporation, approval or
+completion. Paths under `skills/**` (or anything else outside
+`<docs>/**`) → exit non-zero with "code has unmerged changes — do not just take the records, re-merge and re-run the
+gates". Versions that fit neither side (conflict resolution, a never-merged branch, a late change colliding with
+someone else's) are named too rather than dropped. If no squash commit can be identified the check says it falls
+back to comparing against the protected branch's tip; that comparison is not proof of a merge. No branch → rc 2:
+"not checked" never looks like "nothing wrong".
 
 The inspection does not prove the merged revision passed and does not authorize another merge. A late code change is a
 new candidate requiring applicable authority and independent verification. Missing evidence means verify the same

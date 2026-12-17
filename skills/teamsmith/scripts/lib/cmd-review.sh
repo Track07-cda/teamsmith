@@ -383,12 +383,12 @@ team_cmd_review_premerge() { # <ID>：合并前的未入账记录检查（只读
 # 事实（D49，2026-09-22）：P82 被 squash 合并（16 个提交）之后，作者又在分支上提交了两条**只动记录**
 # 的提交 → main 的记录停在旧版。P76 的 --pre-merge 看不到这个形状（它查的是合并**前**工作树里未入账
 # 的文件）。合并后要能一条命令核对 `main..task/<分支>`，并把 <docs>/ 与 skills/ 两条线分开说：
-#   <docs>/ 下有差异 → 记录有更新：取它（`git checkout <分支> -- <路径>`）；
+#   <docs>/ 下有差异 → 记录有更新：列出路径与删除标记，供逐项核对；
 #   skills/ 下有差异 → 更响：**代码有未合并的改动 —— 不能只取记录，必须重新合并并重跑门禁**（非零退出）。
 #
 # 判定必须经得起「分支已经落后」的现场：main 上别的任务合进来之后，`main..<分支>` 会把**别人的**工作
 # 当成「分支删掉了它们」—— 照字面报出来就是假红（P82 的分支现在落后 main 几十个提交：直接列会给出
-# 上百个与它无关的路径，还会给出「取别人的记录」这种会把它们删掉的修法）。所以逐路径做三路比较
+# 上百个与它无关的路径，还会把别人的记录算成这条任务的晚到记录）。所以逐路径做三路比较
 # （base = merge-base(main, 分支)）：
 #   ① 分支相对分叉点没动过这个路径（分支版 == base 版）→ 差异在 main 一侧（别的工作）→ 不是它的新增；
 #   ② main 没动过这个路径（main 版 == base 版）→ 分支有 main 没有的内容 → **合并后新增**；
@@ -484,7 +484,7 @@ team_review_postmerge_squash() { # <ID> → 打印 `<sha>\t<subject>\t<note>`（
 
 team_review_postmerge_versions_collide() { # <branch> <path> → 0 = 保护分支的 tip 与分支这一版互不来自对方（两边都动过、版本对不上）
   # 只给「分支有而合并提交没有」的路径用：合并提交那一版可能是解冲突的结果，保护分支的 tip 又可能被
-  # 后来者动过 —— 这时重新合并/取记录都要按内容解，不能机械覆盖。
+  # 后来者动过 —— 这时重新合并 / 核对记录差异都要按内容解，不能机械覆盖。
   local branch="$1" path="$2" root="$TEAM_MAIN_ROOT" pbsha bsha
   bsha="$(git -C "$root" rev-parse --verify --quiet "$branch:$path" 2>/dev/null || true)"
   pbsha="$(git -C "$root" rev-parse --verify --quiet "$TEAM_PROTECTED_BRANCH:$path" 2>/dev/null || true)"
@@ -582,35 +582,6 @@ team_review_postmerge_paths() { # <branch> [<basis-ref>] → 每行 `<kind>\t<st
   return 0
 }
 
-team_review_postmerge_take_cmd() { # <root> <branch> <id> <keep|drop>:<路径>… → 打印一条自带提交的「取记录」命令
-  # P96/F1（并入 P95）：修法必须**自带收敛** —— 只 checkout 不提交的话，下一次 --post-merge 还会报同一个
-  # 非零（记录没进保护分支的树里）。所以打印的是一行 `checkout … && rm … && commit -- <路径>`：
-  #   · commit 用 pathspec 形式（只提交这些路径的工作树状态），PM 手上别的暂存改动不会被顺手带走；
-  #   · 删除的路径（分支上删掉、main 上还在）走 `git rm -f`，同样进那次 commit；
-  #   · 提交信息不带 `<ID>[: ]` 前缀也不带 `Agent:` trailer —— 别让这条「取记录」的提交混进
-  #     「该任务的 squash 提交」的候选集里（基准必须仍是合并那一次）。
-  local root="$1" branch="$2" id="$3"; shift 3
-  local -a keep=() drop=() spec=() a
-  for a in "$@"; do
-    case "$a" in
-      keep:*) keep+=("${a#keep:}"); spec+=("${a#keep:}") ;;
-      drop:*) drop+=("${a#drop:}"); spec+=("${a#drop:}") ;;
-    esac
-  done
-  printf '    git -C %s' "$root"
-  if [ "${#keep[@]}" -gt 0 ]; then
-    printf ' checkout %s --' "$branch"
-    printf ' %q' "${keep[@]}"
-  fi
-  if [ "${#drop[@]}" -gt 0 ]; then
-    printf ' && git -C %s rm -f --' "$root"
-    printf ' %q' "${drop[@]}"
-  fi
-  printf ' && git -C %s commit -m "docs(team): take %s'\''s late records from %s" --' "$root" "$id" "$branch"
-  printf ' %q' "${spec[@]}"
-  printf '\n'
-}
-
 team_cmd_review_postmerge() { # <ID>：合并后的「分支又动了」核对（只读；0=没有代码未合并 / 1=有合并后新增 / 2=无法核对）
   local id="$1" rc=0 branch="" root="$TEAM_MAIN_ROOT" mtip="" btip=""
   team__resolve_branch "$id" || rc=$?
@@ -649,7 +620,7 @@ team_cmd_review_postmerge() { # <ID>：合并后的「分支又动了」核对�
   else
     printf 'review %s --post-merge：分支 %s（tip %s）vs %s（tip %s）\n' \
       "$id" "$branch" "$btip" "$TEAM_PROTECTED_BRANCH" "$mtip"
-    printf '  基准：未找到这个任务的合并提交（约定：subject 以「%s:」/「%s 」开头，或带 `Agent:` trailer）—— 回落与 %s 的 tip 比较\n' \
+    printf '  基准：未找到这个任务的合并提交（约定：subject 以「%s:」/「%s 」开头，或带 `Agent:` trailer）—— 回落与 %s 的 tip 比较（比较结果不证明该分支已经合并）\n' \
       "$id" "$id" "$TEAM_PROTECTED_BRANCH"
   fi
 
@@ -665,7 +636,7 @@ team_cmd_review_postmerge() { # <ID>：合并后的「分支又动了」核对�
           skills/*)           late_code+=("$path") ;;
           *)                  late_other+=("$path") ;;
         esac
-        # 分支这一版不存在（删除了这个路径）→ 取记录要用 git rm，不是 checkout
+        # 分支这一版不存在（删除了这个路径）→ 清单里标 [删除]（不是写入命令）
         [ "$st" = "D" ] && gone["$path"]=1 ;;
       behind)    nbehind=$((nbehind + 1)) ;;
       other)     nother=$((nother + 1)) ;;
@@ -676,7 +647,7 @@ team_cmd_review_postmerge() { # <ID>：合并后的「分支又动了」核对�
   done < <(team_review_postmerge_paths "$branch" "$basis")   # 定位不到 merge-base 时上面已经挡掉（rc 2）
 
   # P95：基准是合并提交时，「分支有而合并提交没有」的路径若在保护分支的 tip 上又跟别人撞了版本，
-  # 重新合并 / 取记录都要按内容解 —— 单独点出来（旧口径里这就是那句「版本对不上」）。
+  # 重新合并 / 核对记录差异都要按内容解 —— 单独点出来（旧口径里这就是那句「版本对不上」）。
   local p
   if [ -n "$basis" ] && [ "$(( ${#late_code[@]} + ${#late_other[@]} + ${#late_records[@]} ))" -gt 0 ]; then
     for p in "${late_code[@]:-}" "${late_other[@]:-}" "${late_records[@]:-}"; do
@@ -689,9 +660,9 @@ team_cmd_review_postmerge() { # <ID>：合并后的「分支又动了」核对�
   local nlate=$(( nred + ${#late_records[@]} ))
   if [ "$nlate" = "0" ] && [ "${#resolved_paths[@]}" = "0" ]; then
     if [ "$((nbehind + nother + nconverged))" = "0" ]; then
-      printf '  已核对：两边的树相同 —— 没有合并后新增（刚合并完、分支没再动）\n'
+      printf '  已核对：两边的树相同 —— 没有合并后新增（分支相对基准没有差异）\n'
     else
-      printf '  已核对：没有合并后新增 —— 共 %d 个路径的差异来自基准一侧、或已经在 %s 上（取过 / 覆盖过），不是这条分支合并后又提交的内容\n' \
+      printf '  已核对：没有合并后新增 —— 共 %d 个路径的差异来自基准一侧、或已经在 %s 上（取过 / 覆盖过），不是这条分支相对比较基准的新增\n' \
         "$((nbehind + nother + nconverged))" "$TEAM_PROTECTED_BRANCH"
     fi
     return 0
@@ -703,15 +674,17 @@ team_cmd_review_postmerge() { # <ID>：合并后的「分支又动了」核对�
       [ -n "$p" ] || continue
       printf '      %s%s\n' "$p" "$([ -n "${gone[$p]:-}" ] && printf '  [删除]' || true)"
     done
-    printf '  做什么：先核对这些路径的变化与授权，按内容核对（`git diff %s..%s -- <路径>` / grep 关键符号）确认分支的改动确实进了合并提交；\n' \
+    printf '  按内容核对（`git diff %s..%s -- <路径>` / grep 关键符号）确认分支的改动确实进了合并提交；先查授权。\n' \
       "$(printf '%.10s' "$basis")" "$branch"
-    printf '          两边都有新内容的路径不要照抄整份取回命令：只补实际差异，交获权人员处理。只有逐项核实并获准、整份替换安全、无重叠修改且不是纯删除的晚到记录才可按差异取；形成的新提交仍由原验证者复核实际合并版本，PM 接受\n'
+    printf '  记录差异由有提交权限的人逐项核对合入版、目标最新版、任务版与本地改动（含暂存、未暂存与同名未跟踪文件）；依据或权限不足就停下交还。\n'
+    printf '  只补经核准的记录差异，不整份覆盖；产品/技能差异不能由 PM 自行补，须按 daily 合并规则确认目标与授权并由非作者验收新版。\n'
+    printf '  形成新提交仍由原验证者复核实际合并版本，PM 接受且交付条件满足后才恢复收尾。\n'
   fi
   if [ "$nlate" = "0" ]; then
     return 0
   fi
   if [ "${#late_unclear[@]}" -gt 0 ]; then
-    team_err "review $id --post-merge：✗ 两边都动过、版本对不上（main 那一版不来自这条分支，分支这一版 main 也没有过）—— 自己看一眼，别直接取："
+    team_err "review $id --post-merge：✗ 两边都动过、版本对不上（main 那一版不来自这条分支，分支这一版 main 也没有过）—— 自己看一眼，按实际差异处理："
     for p in "${late_unclear[@]}"; do printf '      %s\n' "$p"; done
   fi
   if [ "${#late_code[@]}" -gt 0 ]; then
@@ -723,7 +696,7 @@ team_cmd_review_postmerge() { # <ID>：合并后的「分支又动了」核对�
     for p in "${late_other[@]}"; do printf '      %s\n' "$p"; done
   fi
   if [ "${#collide[@]}" -gt 0 ]; then
-    printf '  另：这些路径在 %s 的 tip 上两边都动过、版本对不上（tip 那一版不来自这条分支，分支这一版 tip 也没有过）—— 不要机械覆盖，也不要照抄下方整份取回命令；交获权人员按实际差异处理：\n' "$TEAM_PROTECTED_BRANCH"
+    printf '  另：这些路径在 %s 的 tip 上两边都动过、版本对不上（tip 那一版不来自这条分支，分支这一版 tip 也没有过）—— 不要机械覆盖或整份恢复；交获权人员按实际差异处理：\n' "$TEAM_PROTECTED_BRANCH"
     for p in "${collide[@]}"; do printf '      %s\n' "$p"; done
   fi
   if [ "${#late_code[@]}" -gt 0 ] || [ "${#late_other[@]}" -gt 0 ] || [ "${#late_unclear[@]}" -gt 0 ]; then
@@ -736,16 +709,15 @@ team_cmd_review_postmerge() { # <ID>：合并后的「分支又动了」核对�
     return 1
   fi
 
-  # 只有记录：先逐项核实、确认授权与整份替换条件；取回形成新提交仍由原验证者复核实际合并版本。
-  printf '  记录有更新（合并后分支上又提交了 %s/ 下的记录）。先逐项核实并确认授权、整份替换安全、无两边重叠修改且不是纯删除；否则不要照抄下方命令，交获权人员按实际差异处理：\n' "$TEAM_DOCS_DIR"
-  local -a keep=() drop=() take=()
+  # 只有记录：列出路径与删除标记，给出核对步骤；授权与复核要求不变。
+  printf '  记录有更新（%s/ 下与比较基准不同的记录）—— 待核对清单：\n' "$TEAM_DOCS_DIR"
   for p in "${late_records[@]}"; do
-    if [ -n "${gone[$p]:-}" ]; then drop+=("$p"); take+=("drop:$p"); else keep+=("$p"); take+=("keep:$p"); fi
     printf '      %s%s\n' "$p" "$([ -n "${gone[$p]:-}" ] && printf '  [删除]' || true)"
   done
-  printf '  示例（仅在上述条件都满足时可用。记录无需重跑整套门禁；形成的新提交仍由原验证者复核实际合并版本，PM 接受且交付条件满足后才恢复收尾。命令是否成功以实际提交与核对为准，重查返回 0 不证明已取回或通过）：\n'
-  team_review_postmerge_take_cmd "$root" "$branch" "$id" "${take[@]}"
-  printf '  → 取回后先核对实际提交内容，再运行：%s review %s --post-merge；重查返回 0 不证明已取回或通过\n' "$TEAM_CLI" "$id"
+  printf '  由有提交权限的人逐项核对能确认的合入版、目标最新版、任务版与本地改动（含暂存、未暂存与同名未跟踪文件）；依据或权限不足就停下交还。\n'
+  printf '  只补经核准的记录差异，不整份覆盖或恢复已删除记录，不带入其他暂存内容；产品差异不能由 PM 自行修；核对实际提交后再重查。\n'
+  printf '  形成新提交仍由原验证者复核实际合并版本，PM 接受且交付条件满足后才恢复收尾；重查返回 0 不证明已补交、已核准或已完成。\n'
+  printf '  → 核对实际提交后重跑：%s review %s --post-merge\n' "$TEAM_CLI" "$id"
   return 0
 }
 
@@ -949,7 +921,7 @@ team_cmd_review() {
   done
   [ -n "$id" ] || team_usage_die "review <ID> --dir <独立checkout> [--no-gates] [--strong] [--allow-unresolved-branch]
   或：review <ID> --pre-merge   # 合并前查这个任务工作树里未入账的 <docs>/ 记录（D45/P76；不跑门禁、不写记录）
-  或：review <ID> --post-merge  # 合并后查这条分支相对 <保护分支> 又新增了什么（D49/P91；记录→取它，代码→非零）"
+  或：review <ID> --post-merge  # 合并后查这条分支相对 <保护分支> 又新增了什么（D49/P91；记录→列出待核记录，代码→非零）"
   [ "$pre_merge" = "0" ] || [ "$post_merge" = "0" ] || team_usage_die "review $id --pre-merge 与 --post-merge 不同用（一个是合并前、一个是合并后）"
   # P76/D45：--pre-merge 是合并门前置检查（只读；干净时零输出、退出码 0）。它不是一次复验：不跑门禁、
   # 不写记录、不动工作树，所以与复验专用的旋钮互斥 —— 含混用法直接拒绝，不猜。

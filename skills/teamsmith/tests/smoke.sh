@@ -24804,7 +24804,7 @@ section "48 · P91 合并后的「分支又动了」核对（D49 的另一半）
 # 事实（D49，2026-09-22）：P82 被 squash 合并（16 个提交）之后，作者又在分支上提交了两条**只动记录**
 # 的提交 → main 的记录停在旧版。P76 的 --pre-merge 看不到（它查合并**前**工作树里未入账的文件）。
 # 本节钉住合并后的那半：`team review <ID> --post-merge` 把 `main..task/<分支>` 分成三条线——
-#   <docs>/ 有差异 → 「记录有更新：取它」+ 可粘贴的 `git checkout <分支> -- <路径>`（非删除）；退出 0；
+#   <docs>/ 有差异 → 「记录有更新」+ 清单与核对要求、无写入命令（删除项带 [删除] 标记）；退出 0；
 #   skills/ 有差异 → 更响「代码有未合并的改动 —— 不能只取记录，必须重新合并并重跑门禁」（非零退出）；
 #   两条都有 → 记录照列、代码定退出码。
 # 判定的关键不是差异，而是**谁的差异**：main 上别的任务合进来后，`main..<分支>` 会把别人的工作当成
@@ -24835,13 +24835,24 @@ p91_commit() { # <worktree> <message>
 p91_squash() { # <branch> <message>：主工作树里做一次 squash 合并（夹具模拟 PM 的合并步）
   ( cd "$P91R" && git merge -q --squash "$1" && git -c user.email=smoke@teamsmith -c user.name=smoke commit -qm "$2" ) >/dev/null 2>&1
 }
+p91_no_recipe_line() { # <log> <label>：确认旧写入行及删除/命令链残句整行消失；读取失败报错
+  local rc=0
+  grep -qE '^[[:space:]]*(&&[[:space:]]*)?(git -C([[:space:]]|$)|git[[:space:]]+(checkout|commit|rm)([[:space:]]|$)|rm[[:space:]]+-[a-zA-Z]*f)' "$1" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    bad "$2（仍有旧写入行或残句）"
+  elif [ "$rc" -eq 1 ]; then
+    ok "$2"
+  else
+    bad "$2（读取核对日志失败，rc=$rc）"
+  fi
+}
 P91_BR="task/P91-smoke"; P91_WT="$P91R/.worktrees/dev"
 git -C "$P91R" worktree add -q -b "$P91_BR" "$P91_WT" main >/dev/null 2>&1
 mkdir -p "$P91R/.pi/team/state"
 printf 'window=dev\ntask=P91\nbranch=%s\n' "$P91_BR" > "$P91R/.pi/team/state/dev.env"
 [ -e "$P91_WT/.git" ] && ok "P91 夹具：任务工作树就位（.worktrees/dev @ $P91_BR）" || bad "P91 夹具：工作树起不来（后续断言无意义）"
 
-# ── ① 合并后只动了记录 → 「记录有更新：取它」+ 可粘贴修法；退出 0 ────────────────────────────
+# ── ① 合并后只动了记录 → 「记录有更新」+ 只读清单与核对要求、无写入命令；退出 0 ─────────────────
 echo 'v2' > "$P91_WT/skills/x.sh"
 echo 'record-v1' > "$P91_WT/docs/team/DECISIONS.md"
 p91_commit "$P91_WT" "P91: pre-merge work (code + record)"
@@ -24859,9 +24870,10 @@ assert_eq "P91 ①：合并后只动了记录 → 退出码 0（能当收尾核�
 assert_has "$TMP/p91-records.log" "记录有更新" "P91 ①：说清是记录有更新"
 assert_has "$TMP/p91-records.log" "docs/team/reports/P91-dev.md" "P91 ①：点名晚到的报告（新文件）"
 assert_has "$TMP/p91-records.log" "docs/team/DECISIONS.md" "P91 ①：点名晚到的记录改动（已跟踪文件）"
-assert_has "$TMP/p91-records.log" "git -C $P91R checkout $P91_BR -- docs/team/DECISIONS.md docs/team/reports/P91-dev.md" \
-  "P91 ①：修法是一条可粘贴的 git checkout（列出全部路径）"
-assert_has "$TMP/p91-records.log" "review P91 --post-merge" "P91 ①：给出取完后再看一次的下一步"
+p91_no_recipe_line "$TMP/p91-records.log" "P91 ①：旧写入行及残句消失"
+assert_has "$TMP/p91-records.log" "只补经核准的记录差异" "P91 ①：要求只补经核准的记录差异"
+assert_match "$TMP/p91-records.log" '^  → 核对实际提交后重跑：.*review P91 --post-merge$' \
+  "P91 ①：重查在后续指引行（不只匹配抬头）"
 assert_not "$TMP/p91-records.log" "代码有未合并的改动" "P91 ①：不误报代码（合进去的 skills/x.sh 不算新增）"
 assert_eq "P91 ①：只读核对不替 PM 取记录（main 的 HEAD 不动）" "$(git -C "$P91R" rev-parse HEAD)" "$P91_HEAD0"
 
@@ -25061,12 +25073,15 @@ rm -f "$P94_DEAD" "$P94_ST/$P94_A.env"
 # 同一份解冲突夹具必须翻回非零 —— 这就是 P95 修掉的那个假红（①组里的探针）。
 section "50 · P95 合并基准 = 该任务的 squash 提交（解冲突不再假红）"
 P95R="$TMP/p95repo"; rm -rf "$P95R"; mkdir -p "$P95R/skills"
+P95_GATE_MARK="$TMP/p95-gate-ran.marker"; rm -f "$P95_GATE_MARK"
+P95_GATE_CMD="touch '$P95_GATE_MARK'; exit 7"
 ( cd "$P95R" && git init -q -b main && git config user.email smoke@teamsmith && git config user.name smoke \
     && printf 'base-code\n' > skills/a.sh && git add -A && git commit -qm init ) >/dev/null 2>&1
 P95_SES="teamsmith-smoke-p95-$$"
 ( cd "$P95R" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT -u TEAM_SESSION \
-    $TEAM init --session "$P95_SES" --agents dev --vcs local --gates true --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/p95-init.log" 2>&1 \
+    $TEAM init --session "$P95_SES" --agents dev --vcs local --gates "$P95_GATE_CMD" --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/p95-init.log" 2>&1 \
   && ok "P95 夹具：init 成功" || bad "P95 夹具：init 失败（见 $TMP/p95-init.log）"
+assert_has "$P95R/.pi/team/config.sh" "$P95_GATE_CMD" "P95 夹具：真实配置的门禁是可观察的调用标记（路径加引号）"
 ( cd "$P95R" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT -u TEAM_SESSION $TEAM paths ) >"$TMP/p95-paths.json" 2>&1 || true
 assert_eq "P95 隔离：team paths 的 main_root 就是 P95 夹具仓库" \
   "$(sed -n 's/.*"main_root": "\([^"]*\)".*/\1/p' "$TMP/p95-paths.json")" "$P95R"
@@ -25076,11 +25091,106 @@ p95_commit() { # <repo|worktree> <message>
   git -C "$1" -c user.email=smoke@teamsmith -c user.name=smoke commit -qm "$2" >/dev/null 2>&1
 }
 p95_state() { printf 'window=dev\ntask=%s\nbranch=%s\n' "$1" "$2" > "$P95R/.pi/team/state/dev.env"; }
+p95_no_recipe_line() { # <log> <label>：确认旧写入行及删除/命令链残句整行消失；读取失败报错
+  local rc=0
+  grep -qE '^[[:space:]]*(&&[[:space:]]*)?(git -C([[:space:]]|$)|git[[:space:]]+(checkout|commit|rm)([[:space:]]|$)|rm[[:space:]]+-[a-zA-Z]*f)' "$1" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    bad "$2（仍有旧写入行或残句）"
+  elif [ "$rc" -eq 1 ]; then
+    ok "$2"
+  else
+    bad "$2（读取核对日志失败，rc=$rc）"
+  fi
+}
+p95_commit_only() { # <repo|worktree> <message> <path>...：只暂存并提交指定记录路径，不带入其它暂存内容
+  local where="$1" msg="$2"; shift 2
+  git -C "$where" add -A -- "$@" || { bad "P95 夹具：git add 失败（$msg）"; return 1; }
+  git -C "$where" -c user.email=smoke@teamsmith -c user.name=smoke commit -qm "$msg" -- "$@" \
+    || { bad "P95 夹具：git commit 失败（$msg）"; return 1; }
+}
+p95_side_state() { # <label> <dir> <outfile>：追加一个工作树的只读快照；任一读取失败返回非零
+  local label="$1" dir="$2" out="$3" f head
+  {
+    printf '=== %s ===\n' "$label"
+    head="$(git -C "$dir" rev-parse HEAD)" || return 1
+    printf 'head=%s\n' "$head"
+    printf -- '--status--\n'
+    git -C "$dir" status --porcelain=v1 --untracked-files=all || return 1
+    printf -- '--staged--\n'
+    git -C "$dir" diff --cached || return 1
+    printf -- '--unstaged--\n'
+    git -C "$dir" diff || return 1
+    printf -- '--samples--\n'
+    for f in docs/team/OLD-ONE.md docs/team/OLD-TWO.md docs/team/OLD-THREE.md docs/team/NEW-FOUR.md \
+             docs/team/reports/P95-dev-extra.md docs/team/reports/P95-dev-extra2.md \
+             docs/team/reports/P95-new-report.md skills/a.sh; do
+      printf '### %s\n' "$f"
+      if [ -f "$dir/$f" ]; then cat "$dir/$f" || return 1; else printf '(absent)\n'; fi
+    done
+    printf -- '--reviews--\n'
+    if [ -d "$dir/docs/team/reviews" ]; then
+      for f in "$dir"/docs/team/reviews/*; do
+        [ -f "$f" ] || continue
+        printf '### %s\n' "${f##*/}"
+        cat "$f" || return 1
+      done
+    else
+      printf '(none)\n'
+    fi
+  } >> "$out"
+}
+p95_state_now() { # <repo> <task-worktree> <outfile>：快照两端 HEAD、暂存、工作区/未跟踪、样本、验收记录与门禁标记
+  local repo="$1" wt="$2" out="$3"
+  : > "$out" || return 1
+  p95_side_state "main worktree" "$repo" "$out" || return 1
+  p95_side_state "task worktree" "$wt" "$out" || return 1
+  {
+    printf -- '--gate-marker--\n'
+    if [ -e "$P95_GATE_MARK" ]; then printf 'ran\n'; else printf 'not-run\n'; fi
+  } >> "$out"
+}
+p95_state_before() { # <repo> <task-worktree> <file> <label>：检查前快照，读取失败直接判红
+  p95_state_now "$1" "$2" "$3" || { bad "$4：读取检查前状态失败（不把失败当作一致）"; return 1; }
+}
+p95_state_after() { # <repo> <task-worktree> <before-file> <label>：检查后快照并与检查前比对，保留前后文件
+  local repo="$1" wt="$2" before="$3" label="$4" after before_text after_text
+  after="${before%.txt}.after.txt"
+  if ! p95_state_now "$repo" "$wt" "$after"; then
+    bad "$label：读取检查后状态失败（不把失败当作一致）"
+    return 1
+  fi
+  if ! before_text="$(cat "$before")"; then
+    bad "$label：读取检查前快照失败（不把失败当作一致）"
+    return 1
+  fi
+  if ! after_text="$(cat "$after")"; then
+    bad "$label：读取检查后快照失败（不把失败当作一致）"
+    return 1
+  fi
+  assert_eq "$label：检查前后两端工作树 HEAD、暂存、工作区/未跟踪、样本正文、验收记录与门禁标记未变" \
+    "$after_text" "$before_text"
+}
+p95_checklist_paths() { # <log>：只取待核对清单标题下的路径行（不含重叠组）
+  awk '/^  记录有更新/{on=1;next} on && /^  [^ ]/{on=0} on && /^      /{print}' "$1" | LC_ALL=C sort
+}
+p95_overlap_paths() { # <log>：只取重叠诊断标题下的路径行
+  awk '/^  另：这些路径在 /{on=1;next} on && /^  [^ ]/{on=0} on && /^      /{print}' "$1" | LC_ALL=C sort
+}
 if git -C "$P95R" add -A >/dev/null 2>&1 && git -C "$P95R" commit -qm "chore: init scaffold" >/dev/null 2>&1; then
   ok "P95 夹具：init 脚手架已入账"
 else
   bad "P95 夹具：init 脚手架提交失败"
 fi
+# 分叉前准备普通记录和一份已知旧验收记录（合入时不改）：供 ⑥ 的纯删除、混合晚到及验收原文对照使用
+mkdir -p "$P95R/docs/team" "$P95R/docs/team/reviews"
+printf 'old-one-v1\n' > "$P95R/docs/team/OLD-ONE.md"
+printf 'old-two-v1\n' > "$P95R/docs/team/OLD-TWO.md"
+printf 'old-three-v1\n' > "$P95R/docs/team/OLD-THREE.md"
+P95_OLD_REVIEW="# P95 existing verification record
+old-review-body-v1"
+printf '%s\n' "$P95_OLD_REVIEW" > "$P95R/docs/team/reviews/P95.md" || bad "P95 夹具：旧验收记录写入失败"
+p95_commit_only "$P95R" "docs(team): pre-fork records for P95 fixture" \
+  docs/team/OLD-ONE.md docs/team/OLD-TWO.md docs/team/OLD-THREE.md docs/team/reviews/P95.md
 P95_BR="task/P95-confl"; P95_WT="$P95R/.worktrees/dev"
 git -C "$P95R" worktree add -q -b "$P95_BR" "$P95_WT" main >/dev/null 2>&1
 mkdir -p "$P95R/.pi/team/state"
@@ -25111,8 +25221,9 @@ assert_not "$TMP/p95-confl.log" "未找到这个任务的合并提交" "P95 ①�
 assert_has "$TMP/p95-confl.log" "解冲突形状" "P95 ①：解冲突形状被单独点出来（不是「代码没合并」）"
 assert_has "$TMP/p95-confl.log" "skills/a.sh" "P95 ①：点名被解过冲突的代码路径"
 assert_has "$TMP/p95-confl.log" "docs/team/NOTES.md" "P95 ①：点名被解过冲突的记录路径"
-assert_has "$TMP/p95-confl.log" "记录有更新" "P95 ①：晚到的记录照旧说清「取它」"
+assert_has "$TMP/p95-confl.log" "记录有更新" "P95 ①：晚到的记录列清单（不给写入命令）"
 assert_has "$TMP/p95-confl.log" "docs/team/reports/P95-dev.md" "P95 ①：点名晚到的报告（新文件）"
+p95_no_recipe_line "$TMP/p95-confl.log" "P95 ①：旧写入行及残句消失"
 assert_not "$TMP/p95-confl.log" "代码有未合并的改动" "P95 ① 反假红：解冲突的代码路径不报「代码没合并」"
 assert_not "$TMP/p95-confl.log" "重新合并这条分支" "P95 ① 反假红：不劝重合并"
 
@@ -25157,8 +25268,7 @@ assert_has "$TMP/p95-latecode.log" "代码有未合并的改动" "P95 ②：点�
 assert_has "$TMP/p95-latecode.log" "skills/late.sh" "P95 ②：点名那条晚到的代码路径"
 assert_has "$TMP/p95-latecode.log" "重新合并这条分支" "P95 ②：给出口径（重新合并 + 重跑门禁）"
 
-# ── ③ 未合并的分支 → 明说「未找到合并提交」+ 回落旧口径（代码差异仍非零）────────────────────
-# ── ③ 未合并的分支（这个仓库里没有任何 `<ID>[: ]` / `Agent:` 约定的提交）→ 明说「未找到合并提交」+ 回落 ─
+# ── ③ 未合并的分支（这个仓库里没有任何 `<ID>[: ]` / `Agent:` 约定的提交）→ 明说「未找到合并提交」+ 回落
 P95R3="$TMP/p95repo-unmerged"; rm -rf "$P95R3"; mkdir -p "$P95R3/skills"
 ( cd "$P95R3" && git init -q -b main && git config user.email smoke@teamsmith && git config user.name smoke \
     && printf 'base\n' > skills/a.sh && git add -A && git commit -qm init ) >/dev/null 2>&1
@@ -25171,8 +25281,20 @@ P95C_BR="task/P95-unmerged"; P95C_WT="$P95R3/.worktrees/dev"
 git -C "$P95R3" worktree add -q -b "$P95C_BR" "$P95C_WT" main >/dev/null 2>&1
 mkdir -p "$P95R3/.pi/team/state"
 printf 'window=dev\ntask=P95\nbranch=%s\n' "$P95C_BR" > "$P95R3/.pi/team/state/dev.env"
+# 先只放一份单侧新增记录：共同祖先存在、找不到约定的合入提交 → 明示回落、列清单、0、无写入命令
+mkdir -p "$P95C_WT/docs/team/reports"; printf '# P95 unmerged late report\n' > "$P95C_WT/docs/team/reports/P95-unmerged.md"
+p95_commit_only "$P95C_WT" "docs(P95): late record on an unmerged branch" docs/team/reports/P95-unmerged.md
+( cd "$P95R3" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_SKILL_DIR -u TEAM_PROJECT -u TEAM_SESSION \
+    bash "$SKILL_DIR/scripts/team" review P95 --post-merge ) >"$TMP/p95-unmerged-records.log" 2>&1; P95_RC5R=$?
+assert_eq "P95 ③：未合入但只有单侧新增记录 → 0（回落并只列清单）" "$P95_RC5R" "0"
+assert_has "$TMP/p95-unmerged-records.log" "未找到这个任务的合并提交" "P95 ③：明说找不到合并提交"
+assert_has "$TMP/p95-unmerged-records.log" "回落" "P95 ③：明说回落与保护分支的 tip 比较"
+assert_has "$TMP/p95-unmerged-records.log" "比较结果不证明该分支已经合并" "P95 ③：不把回落比较当作已合并的证据"
+assert_match "$TMP/p95-unmerged-records.log" '^      docs/team/reports/P95-unmerged\.md$' "P95 ③：列出单侧新增记录"
+p95_no_recipe_line "$TMP/p95-unmerged-records.log" "P95 ③：旧写入行及残句消失（回落单侧记录）"
+# 再加原来的代码变化：同一回落口径下代码差异仍非零，晚到记录照列且仍不给写入命令
 printf 'never-merged\n' > "$P95C_WT/skills/unmerged.sh"
-p95_commit "$P95C_WT" "wip: this branch was never merged (no squash convention)"
+p95_commit_only "$P95C_WT" "wip: this branch was never merged (no squash convention)" skills/unmerged.sh
 ( cd "$P95R3" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_SKILL_DIR -u TEAM_PROJECT -u TEAM_SESSION \
     bash "$SKILL_DIR/scripts/team" review P95 --post-merge ) >"$TMP/p95-unmerged.log" 2>&1; P95_RC5=$?
 assert_eq "P95 ③：未合并的分支 → 回落旧口径，代码差异非零" "$P95_RC5" "1"
@@ -25180,6 +25302,9 @@ assert_has "$TMP/p95-unmerged.log" "未找到这个任务的合并提交" "P95 �
 assert_has "$TMP/p95-unmerged.log" "回落" "P95 ③：明说回落与保护分支的 tip 比较"
 assert_has "$TMP/p95-unmerged.log" "代码有未合并的改动" "P95 ③：回落后照旧报代码差异"
 assert_has "$TMP/p95-unmerged.log" "skills/unmerged.sh" "P95 ③：点名那个未合并的代码路径"
+assert_has "$TMP/p95-unmerged.log" "记录也有更新" "P95 ③：代码非零时晚到记录仍被列出"
+assert_has "$TMP/p95-unmerged.log" "docs/team/reports/P95-unmerged.md" "P95 ③：点名那条晚到记录"
+p95_no_recipe_line "$TMP/p95-unmerged.log" "P95 ③：旧写入行及残句消失（代码非零）"
 
 # ── ④ 约定②：subject 不以 `<ID>[: ]` 开头、但带 `Agent:` trailer 且点名任务 → 也能定位基准 ─────
 P95R2="$TMP/p95repo-agent"; rm -rf "$P95R2"; mkdir -p "$P95R2/skills"
@@ -25206,7 +25331,7 @@ p95b $TEAM review P95 --post-merge >"$TMP/p95-agent-convention.log" 2>&1; P95_RC
 assert_eq "P95 ④：subject 不按 <ID>[: ] 开头、带 Agent: trailer → 也能定位基准并退出 0" "$P95_RC6" "0"
 assert_not "$TMP/p95-agent-convention.log" "未找到这个任务的合并提交" "P95 ④：Agent trailer 约定被认（没走回落）"
 assert_has "$TMP/p95-agent-convention.log" "基准 = 这个任务的 squash 提交" "P95 ④：抬头写明基准"
-assert_has "$TMP/p95-agent-convention.log" "记录有更新" "P95 ④：晚到的记录照旧「取它」"
+assert_has "$TMP/p95-agent-convention.log" "记录有更新" "P95 ④：晚到的记录列清单（不给写入命令）"
 
 # ── ⑤ 多个候选（两个 `<ID>[: ]` 提交）→ 取最新的那个当基准并说清（不静默）────────────────────
 printf 'again\n' > "$P95R2/docs/team/AGAIN.md"
@@ -25220,84 +25345,167 @@ assert_has "$TMP/p95-ambiguous.log" "取最新的那个" "P95 ⑤：说清取的
 assert_has "$TMP/p95-ambiguous.log" "$P95_AMBIG_NEW" "P95 ⑤：抬头点名最新那个候选（线性历史里它包含其余候选的内容）"
 assert_not "$TMP/p95-ambiguous.log" "未找到这个任务的合并提交" "P95 ⑤：多候选不当作「未合并」"
 
-# ── ⑥ 修法自带收敛（P96 的 F1，并入 P95）：把打印的那一行**原样**执行，重跑就已经是 0 ────────────────
-# 「取记录」只 checkout 不提交的话，记录没进保护分支的树 → 下一次 --post-merge 报同一个非零（P96/F1）。
-# 这里不手打等价命令：从输出里摘出**打印的那一行**，原样 bash -c 执行，再重跑。
-# 红侧不靠产品开关：把「修法打印器」影子成旧形状（只 checkout、不提交）→ 同一串步骤立刻不收敛（断言里的
-# 「旧形状取完再核对 → 仍非零」就是 P96/F1 那个病）。
+# ── ⑥ 只列清单、测试自备状态：第二份报告入账、纯删除、混合晚到、第三份报告只暂存 ────────────────
+# 检查不提供写入命令；测试自行准备提交与暂存，逐次核对真实提交路径、内容、本地工作与门禁未启动。
 # ② 在分支上留下的「晚到的代码」先退掉：⑥ 要的是「只有记录晚到」的形状（逐路径判定看的是树，不是历史）
 git -C "$P95_WT" rm -q -f -- skills/late.sh >/dev/null 2>&1
 p95_commit "$P95_WT" "revert(P95): retire the late code (⑥ needs the records-only shape)"
 mkdir -p "$P95_WT/docs/team/reports"; printf '# P95 late report 2\n' > "$P95_WT/docs/team/reports/P95-dev-extra.md"
-p95_commit "$P95_WT" "docs(P95): a second late record"
-p95 $TEAM review P95 --post-merge >"$TMP/p95-take-cmd.log" 2>&1; P95_RC_T1=$?
-assert_eq "P95 ⑥：又有晚到的记录 → 0 并打印修法" "$P95_RC_T1" "0"
-P95_FIX="$(sed -n 's/^    \(git -C .*\)$/\1/p' "$TMP/p95-take-cmd.log")"
-assert_eq "P95 ⑥：修法恰好一行（可原样粘贴）" "$(printf '%s\n' "$P95_FIX" | grep -c .)" "1"
-assert_has_echo "$P95_FIX" "checkout" "P95 ⑥：修法里有 checkout"
-assert_has_echo "$P95_FIX" "&& git -C" "P95 ⑥：修法是一条 && 链（不是分开的两条命令）"
-assert_has_echo "$P95_FIX" "commit -m" "P95 ⑥：修法自带提交（不是只 checkout —— 收敛靠这一半）"
-# 诱饵：main 的工作区里先暂存一处**与记录无关**的改动 —— 打印的命令只该提交它点名的路径
+p95_commit_only "$P95_WT" "docs(P95): a second late record" docs/team/reports/P95-dev-extra.md
+# 诱饵：main 的工作区里先暂存一处**与记录无关**的改动 —— 只读清单与测试自备提交都不得动它
 printf 'decoy\n' >> "$P95R/skills/a.sh"
-git -C "$P95R" add -- skills/a.sh >/dev/null 2>&1
-( cd "$P95R" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_SKILL_DIR -u TEAM_PROJECT -u TEAM_SESSION \
-    bash -c "$P95_FIX" ) >"$TMP/p95-take-run.log" 2>&1; P95_TAKE_RC=$?
-assert_eq "P95 ⑥：原样执行打印的修法 → 成功" "$P95_TAKE_RC" "0"
-assert_eq "P95 ⑥：取完之后 main 的树里就是分支那一版" \
-  "$(git -C "$P95R" show HEAD:docs/team/reports/P95-dev-extra.md 2>/dev/null)" "# P95 late report 2"
-assert_eq "P95 ⑥：这次提交只含它点名的路径" \
-  "$(git -C "$P95R" diff-tree --no-commit-id --name-only -r HEAD 2>/dev/null)" "docs/team/reports/P95-dev-extra.md"
-assert_has_echo "$(git -C "$P95R" status --porcelain -- skills/a.sh)" "M  skills/a.sh" \
-  "P95 ⑥：诱饵没被顺手提交（仍在暂存区）"
+git -C "$P95R" add -- skills/a.sh || bad "P95 ⑥ 夹具：暂存诱饵产品失败"
+assert_eq "P95 ⑥：首次检查前旧验收记录原文仍在" \
+  "$(cat "$P95R/docs/team/reviews/P95.md")" "$P95_OLD_REVIEW"
+assert_eq "P95 ⑥：首次检查前门禁标记不存在（未启动验收）" \
+  "$([ -e "$P95_GATE_MARK" ] && echo ran || echo not-run)" "not-run"
+p95_state_before "$P95R" "$P95_WT" "$TMP/p95-state-take.txt" "P95 ⑥：只读核对"
+p95 $TEAM review P95 --post-merge >"$TMP/p95-take-cmd.log" 2>&1; P95_RC_T1=$?
+p95_state_after "$P95R" "$P95_WT" "$TMP/p95-state-take.txt" "P95 ⑥：只读核对"
+assert_eq "P95 ⑥：又有晚到的记录 → 0 并只列清单" "$P95_RC_T1" "0"
+assert_match "$TMP/p95-take-cmd.log" '^      docs/team/reports/P95-dev-extra\.md$' "P95 ⑥：只读清单点名第二份报告"
+p95_no_recipe_line "$TMP/p95-take-cmd.log" "P95 ⑥：旧写入行及残句消失"
+# 测试自行准备只提交该报告的状态：只用指定记录路径，不带入诱饵暂存产品
+git -C "$P95R" show "$P95_BR:docs/team/reports/P95-dev-extra.md" > "$P95R/docs/team/reports/P95-dev-extra.md" \
+  || bad "P95 ⑥ 夹具：读取分支报告失败"
+p95_commit_only "$P95R" "docs(team): record late report P95-dev-extra" docs/team/reports/P95-dev-extra.md
+assert_eq "P95 ⑥：自备提交只含点名的报告路径" \
+  "$(git -C "$P95R" diff-tree --no-commit-id --name-only -r HEAD)" "docs/team/reports/P95-dev-extra.md"
+assert_eq "P95 ⑥：自备提交的正文就是分支那一版" \
+  "$(git -C "$P95R" show HEAD:docs/team/reports/P95-dev-extra.md)" "# P95 late report 2"
+assert_eq "P95 ⑥：诱饵产品没被顺手提交（仍在暂存区）" \
+  "$(git -C "$P95R" status --porcelain -- skills/a.sh)" "M  skills/a.sh"
+p95_state_before "$P95R" "$P95_WT" "$TMP/p95-state-converged.txt" "P95 ⑥：第二份报告入账后重查"
 p95 $TEAM review P95 --post-merge >"$TMP/p95-take-converged.log" 2>&1; P95_RC_T2=$?
-assert_eq "P95 ⑥：原样执行后立刻重跑 → 0（收敛）" "$P95_RC_T2" "0"
-assert_not "$TMP/p95-take-converged.log" "记录有更新" "P95 ⑥：重跑不再劝取记录"
-assert_has "$TMP/p95-take-converged.log" "解冲突形状" "P95 ⑥：解冲突形状仍在（与取记录无关）"
-assert_has "$TMP/p95-take-converged.log" "$P95_SQUASH" "P95 ⑥：取记录的提交没混进 squash 候选（基准照旧）"
+p95_state_after "$P95R" "$P95_WT" "$TMP/p95-state-converged.txt" "P95 ⑥：第二份报告入账后重查"
+assert_eq "P95 ⑥：第二份报告入账后重查 → 0" "$P95_RC_T2" "0"
+assert_not "$TMP/p95-take-converged.log" "记录有更新" "P95 ⑥：重跑不再列记录更新"
+assert_not "$TMP/p95-take-converged.log" "docs/team/reports/P95-dev-extra.md" "P95 ⑥：重查不再列已入账的报告"
+p95_no_recipe_line "$TMP/p95-take-converged.log" "P95 ⑥：重查的旧写入行及残句消失"
+assert_has "$TMP/p95-take-converged.log" "解冲突形状" "P95 ⑥：解冲突形状仍在（与记录无关）"
+assert_has "$TMP/p95-take-converged.log" "$P95_SQUASH" "P95 ⑥：自备提交没混进 squash 候选（基准照旧）"
 
-# ── ⑥红侧（可证伪）：把修法打印器影子成旧形状（只 checkout）→ 同一串步骤不再收敛 ─────────────────
+# ⑥-删：任务只删一份仍在目标的旧记录 → 0、标 [删除]，检查前后状态不变
+rm -- "$P95_WT/docs/team/OLD-ONE.md" || bad "P95 ⑥-删 夹具：删除任务旧记录失败"
+p95_commit_only "$P95_WT" "docs(P95): delete an old record" docs/team/OLD-ONE.md
+p95_state_before "$P95R" "$P95_WT" "$TMP/p95-state-delete.txt" "P95 ⑥-删"
+p95 $TEAM review P95 --post-merge >"$TMP/p95-pure-delete.log" 2>&1; P95_RC_D1=$?
+p95_state_after "$P95R" "$P95_WT" "$TMP/p95-state-delete.txt" "P95 ⑥-删"
+assert_eq "P95 ⑥-删：任务只删一份记录 → 0" "$P95_RC_D1" "0"
+assert_has "$TMP/p95-pure-delete.log" "记录有更新" "P95 ⑥-删：说清记录有更新"
+P95_PURE_CHECKLIST="$(p95_checklist_paths "$TMP/p95-pure-delete.log")"; P95_RC=$?
+if [ "$P95_RC" -ne 0 ]; then
+  bad "P95 ⑥-删：读取待核对清单失败（rc=$P95_RC）"
+else
+  assert_eq "P95 ⑥-删：待核对清单只有 OLD-ONE 且带 [删除] 标记" \
+    "$P95_PURE_CHECKLIST" "      docs/team/OLD-ONE.md  [删除]"
+fi
+P95_PURE_OVERLAP="$(grep -E '^  另：这些路径在 ' "$TMP/p95-pure-delete.log")"; P95_RC=$?
+if [ "$P95_RC" -eq 1 ]; then
+  ok "P95 ⑥-删：没有重叠诊断"
+elif [ "$P95_RC" -eq 0 ]; then
+  bad "P95 ⑥-删：不应有重叠诊断（读到：$P95_PURE_OVERLAP）"
+else
+  bad "P95 ⑥-删：读取重叠诊断失败（rc=$P95_RC）"
+fi
+p95_no_recipe_line "$TMP/p95-pure-delete.log" "P95 ⑥-删：旧写入行及删除残句消失"
+
+# ⑥-混：两侧分别修改/删除/追加/同名新建 + 任务另增报告；目标另留同路径暂存版与不同未暂存正文、
+# 同名未跟踪草稿和无关暂存产品 —— 仍只列清单、标删除、给原有重叠诊断、0、无写入行
+printf 'task-edit\n' >> "$P95_WT/docs/team/OLD-TWO.md"
+printf 'task-append\n' >> "$P95_WT/docs/team/OLD-THREE.md"
+printf 'task-fourth\n' > "$P95_WT/docs/team/NEW-FOUR.md"
+mkdir -p "$P95_WT/docs/team/reports"; printf '# P95 new report\n' > "$P95_WT/docs/team/reports/P95-new-report.md"
+p95_commit_only "$P95_WT" "docs(P95): mixed late records" \
+  docs/team/OLD-TWO.md docs/team/OLD-THREE.md docs/team/NEW-FOUR.md docs/team/reports/P95-new-report.md
+assert_eq "P95 ⑥-混：任务准备提交只含指定记录路径" \
+  "$(git -C "$P95_WT" diff-tree --no-commit-id --name-only -r HEAD | LC_ALL=C sort | tr '\n' ' ')" \
+  "docs/team/NEW-FOUR.md docs/team/OLD-THREE.md docs/team/OLD-TWO.md docs/team/reports/P95-new-report.md "
+printf 'target-edit\n' >> "$P95R/docs/team/OLD-ONE.md"
+rm -- "$P95R/docs/team/OLD-TWO.md" || bad "P95 ⑥-混 夹具：目标删除旧记录失败"
+printf 'target-append\n' >> "$P95R/docs/team/OLD-THREE.md"
+printf 'target-fourth\n' > "$P95R/docs/team/NEW-FOUR.md"
+p95_commit_only "$P95R" "docs(team): mixed target record changes" \
+  docs/team/OLD-ONE.md docs/team/OLD-TWO.md docs/team/OLD-THREE.md docs/team/NEW-FOUR.md
+assert_eq "P95 ⑥-混：目标准备提交只含指定记录路径" \
+  "$(git -C "$P95R" diff-tree --no-commit-id --name-only -r HEAD | LC_ALL=C sort | tr '\n' ' ')" \
+  "docs/team/NEW-FOUR.md docs/team/OLD-ONE.md docs/team/OLD-THREE.md docs/team/OLD-TWO.md "
+# 目标侧本地状态：同一路径的暂存版 + 不同的未暂存正文、新报告同名未跟踪草稿、无关暂存产品仍在
+printf 'target-staged\n' >> "$P95R/docs/team/OLD-THREE.md"
+git -C "$P95R" add -- docs/team/OLD-THREE.md || bad "P95 ⑥-混 夹具：目标暂存记录失败"
+printf 'target-unstaged\n' >> "$P95R/docs/team/OLD-THREE.md"
+printf '# untracked draft\n' > "$P95R/docs/team/reports/P95-new-report.md"
+p95_state_before "$P95R" "$P95_WT" "$TMP/p95-state-mixed.txt" "P95 ⑥-混"
+p95 $TEAM review P95 --post-merge >"$TMP/p95-mixed.log" 2>&1; P95_RC_MIX=$?
+p95_state_after "$P95R" "$P95_WT" "$TMP/p95-state-mixed.txt" "P95 ⑥-混"
+assert_eq "P95 ⑥-混：混合晚到记录 → 0" "$P95_RC_MIX" "0"
+assert_has "$TMP/p95-mixed.log" "记录有更新" "P95 ⑥-混：说清记录有更新"
+P95_MIXED_FOUR="      docs/team/NEW-FOUR.md
+      docs/team/OLD-ONE.md  [删除]
+      docs/team/OLD-THREE.md
+      docs/team/OLD-TWO.md"
+P95_MIXED_CHECKLIST="$P95_MIXED_FOUR
+      docs/team/reports/P95-new-report.md"
+P95_THIRD_CHECKLIST="$P95_MIXED_FOUR
+      docs/team/reports/P95-dev-extra2.md
+      docs/team/reports/P95-new-report.md"
+P95_MIXED_OVERLAP_EXPECTED="      docs/team/NEW-FOUR.md
+      docs/team/OLD-THREE.md"
+P95_MIXED_LIST="$(p95_checklist_paths "$TMP/p95-mixed.log")"; P95_RC=$?
+if [ "$P95_RC" -ne 0 ]; then
+  bad "P95 ⑥-混：读取待核对清单失败（rc=$P95_RC）"
+else
+  assert_eq "P95 ⑥-混：待核对清单恰为五项（删除项带标记）" \
+    "$P95_MIXED_LIST" "$P95_MIXED_CHECKLIST"
+fi
+P95_MIXED_OVERLAP_ACTUAL="$(p95_overlap_paths "$TMP/p95-mixed.log")"; P95_RC=$?
+if [ "$P95_RC" -ne 0 ]; then
+  bad "P95 ⑥-混：读取重叠诊断失败（rc=$P95_RC）"
+else
+  assert_eq "P95 ⑥-混：重叠诊断恰为 OLD-THREE 与 NEW-FOUR" \
+    "$P95_MIXED_OVERLAP_ACTUAL" "$P95_MIXED_OVERLAP_EXPECTED"
+fi
+assert_has "$TMP/p95-mixed.log" "解冲突形状" "P95 ⑥-混：无关的解冲突路径仍单独列出"
+p95_no_recipe_line "$TMP/p95-mixed.log" "P95 ⑥-混：旧写入行及删除残句消失"
+assert_eq "P95 ⑥-混：暂存+未暂存并存仍在" \
+  "$(git -C "$P95R" status --porcelain -- docs/team/OLD-THREE.md)" "MM docs/team/OLD-THREE.md"
+assert_eq "P95 ⑥-混：目标工作区正文保留暂存与未暂存内容" \
+  "$(cat "$P95R/docs/team/OLD-THREE.md")" "$(printf 'old-three-v1\ntarget-append\ntarget-staged\ntarget-unstaged')"
+assert_eq "P95 ⑥-混：目标暂存区正文保留暂存内容" \
+  "$(git -C "$P95R" show :docs/team/OLD-THREE.md)" "$(printf 'old-three-v1\ntarget-append\ntarget-staged')"
+assert_eq "P95 ⑥-混：无关暂存产品仍在暂存区" \
+  "$(git -C "$P95R" status --porcelain -- skills/a.sh)" "M  skills/a.sh"
+assert_eq "P95 ⑥-混：新报告同名未跟踪草稿仍在" \
+  "$(git -C "$P95R" status --porcelain -- docs/team/reports/P95-new-report.md)" "?? docs/team/reports/P95-new-report.md"
+assert_eq "P95 ⑥-混：新报告同名未跟踪草稿正文正确" \
+  "$(cat "$P95R/docs/team/reports/P95-new-report.md")" "# untracked draft"
+
+# ⑥-三：第三份报告只暂存（不提交）→ 重查按具体路径列出它；目标提交号、暂存与其他记录状态不动
 printf '# P95 late report 3\n' > "$P95_WT/docs/team/reports/P95-dev-extra2.md"
-p95_commit "$P95_WT" "docs(P95): a third late record"
-P95_TAKE_PROBE="$TMP/p95-take-probe.sh"
-cat > "$P95_TAKE_PROBE" <<'EOS'
-#!/usr/bin/env bash
-# <skill-dir> <repo>：把「取记录」的修法打印器影子成 P96/F1 之前的形状（只 checkout，不提交）
-set -u
-SKILL_DIR="$1"; REPO="$2"
-cd "$REPO"
-unset TEAM_ROOT TEAM_MAIN_ROOT TEAM_PROJECT TEAM_SESSION TEAM_SKILL_DIR
-. "$SKILL_DIR/scripts/lib/common.sh"
-for _f in "$SKILL_DIR"/scripts/lib/cmd-*.sh; do . "$_f" 2>/dev/null || true; done
-team_load_config >/dev/null 2>&1 || true
-team_review_postmerge_take_cmd() {
-  local root="$1" branch="$2" id="$3"; shift 3
-  local -a keep=(); local a
-  for a in "$@"; do case "$a" in keep:*) keep+=("${a#keep:}") ;; esac; done
-  printf '    git -C %s checkout %s --' "$root" "$branch"
-  printf ' %q' "${keep[@]}"
-  printf '\n'
-  : "$id"
-}
-team_cmd_review P95 --post-merge
-EOS
-chmod +x "$P95_TAKE_PROBE"
-bash "$P95_TAKE_PROBE" "$SKILL_DIR" "$P95R" >"$TMP/p95-take-old.log" 2>&1
-P95_FIX_OLD="$(sed -n 's/^    \(git -C .*\)$/\1/p' "$TMP/p95-take-old.log")"
-assert_has_echo "$P95_FIX_OLD" "checkout" "P95 ⑥ 红侧：影子出来的确实是修法（有 checkout）"
-assert_not_echo "$P95_FIX_OLD" "commit -m" "P95 ⑥ 红侧：旧形状没有 commit（这就是 P96/F1）"
-( cd "$P95R" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_SKILL_DIR -u TEAM_PROJECT -u TEAM_SESSION \
-    bash -c "$P95_FIX_OLD" ) >"$TMP/p95-take-old-run.log" 2>&1; P95_OLD_RC=$?
-assert_eq "P95 ⑥ 红侧：旧形状原样执行也「成功」（git 层面没错，错在没提交）" "$P95_OLD_RC" "0"
-p95 $TEAM review P95 --post-merge >"$TMP/p95-take-old-recheck.log" 2>&1; P95_RC_T3=$?
-# 这个形状（只有记录晚到）的退出码本来就是 0 —— 病在**每次重跑都还在劝取同一条记录**（原地打转），
-# 所以红侧的判据是那句劝告还在，不是退出码（P96 的 F1 原文：照字面执行会原地打转；提交后就收敛）。
-assert_has "$TMP/p95-take-old-recheck.log" "记录有更新" "P95 ⑥ 红侧：旧形状取完再跑 → 还在劝取同一条记录（不收敛）"
-assert_has "$TMP/p95-take-old-recheck.log" "docs/team/reports/P95-dev-extra2.md" "P95 ⑥ 红侧：劝的还是那个没进树的文件"
-assert_eq "P95 ⑥ 红侧：main 的 tip 没动（取完也没入账）" \
-  "$(git -C "$P95R" log -1 --format=%s)" "docs(team): take P95's late records from task/P95-confl"
-assert_eq "P95 ⑥ 红侧：记录下来在暂存区里（checkout 只动了索引/工作区）" \
-  "$(git -C "$P95R" status --porcelain -- docs/team/reports/P95-dev-extra2.md)" \
-  "A  docs/team/reports/P95-dev-extra2.md"
+p95_commit_only "$P95_WT" "docs(P95): a third late record" docs/team/reports/P95-dev-extra2.md
+P95_HEAD_B="$(git -C "$P95R" rev-parse HEAD)" || bad "P95 ⑥-三 夹具：读取准备暂存前目标提交号失败"
+git -C "$P95R" show "$P95_BR:docs/team/reports/P95-dev-extra2.md" > "$P95R/docs/team/reports/P95-dev-extra2.md" \
+  || bad "P95 ⑥-三 夹具：读取第三份报告失败"
+git -C "$P95R" add -- docs/team/reports/P95-dev-extra2.md || bad "P95 ⑥-三 夹具：暂存第三份报告失败"
+assert_eq "P95 ⑥-三：第三份报告只进了目标暂存区（未提交）" \
+  "$(git -C "$P95R" status --porcelain -- docs/team/reports/P95-dev-extra2.md)" "A  docs/team/reports/P95-dev-extra2.md"
+p95_state_before "$P95R" "$P95_WT" "$TMP/p95-state-third.txt" "P95 ⑥-三"
+p95 $TEAM review P95 --post-merge >"$TMP/p95-third-staged.log" 2>&1; P95_RC_T3=$?
+p95_state_after "$P95R" "$P95_WT" "$TMP/p95-state-third.txt" "P95 ⑥-三"
+assert_eq "P95 ⑥-三：第三份报告只暂存时重查 → 0" "$P95_RC_T3" "0"
+assert_has "$TMP/p95-third-staged.log" "记录有更新" "P95 ⑥-三：重查仍列出晚到记录"
+P95_THIRD_LIST="$(p95_checklist_paths "$TMP/p95-third-staged.log")"; P95_RC=$?
+if [ "$P95_RC" -ne 0 ]; then
+  bad "P95 ⑥-三：读取待核对清单失败（rc=$P95_RC）"
+else
+  assert_eq "P95 ⑥-三：待核对清单为原五项加第三份报告（保留删除标记）" \
+    "$P95_THIRD_LIST" "$P95_THIRD_CHECKLIST"
+fi
+p95_no_recipe_line "$TMP/p95-third-staged.log" "P95 ⑥-三：旧写入行及删除残句消失"
+assert_eq "P95 ⑥-三：重查前后目标提交号未变（相对准备暂存前）" \
+  "$(git -C "$P95R" rev-parse HEAD)" "$P95_HEAD_B"
+assert_eq "P95 ⑥-三：报告仍暂存且未提交" \
+  "$(git -C "$P95R" status --porcelain -- docs/team/reports/P95-dev-extra2.md)" "A  docs/team/reports/P95-dev-extra2.md"
 
 # ═════════════════════════════════════════════════════════════════════
 # 51 · 用法诚实性（P99 · roster-writer-and-route-truth / R1–R3）

@@ -1292,7 +1292,7 @@ note instead. The flip fixture is `tests/flip-p158.sh` (section `0i` runs it).
 ```console
 $ bash skills/teamsmith/scripts/team review <ID> --post-merge
 review P82 --post-merge：分支 task/P82-sender-apply（tip a4fb5a3f）vs main（tip 43a731c6）
-✗ 两边都动过、版本对不上（main 那一版不来自这条分支，分支这一版 main 也没有过）—— 自己看一眼，别直接取：
+✗ 两边都动过、版本对不上（main 那一版不来自这条分支，分支这一版 main 也没有过）—— 自己看一眼，按实际差异处理：
       docs/team/threads/dev-bob.md
       skills/teamsmith/tests/smoke.sh
   说明：这里只报告核对结果，不证明该版本通过；重新合并前须按 daily 开发合并规则核清目标与授权，新版本由非作者独立验收。
@@ -1315,33 +1315,34 @@ review P82 --post-merge：分支 task/P82-sender-apply（tip a4fb5a3f）vs main 
   解冲突形状（4 个路径）：合并提交那一版与分支这一版互不来自对方 —— 这不是「代码没合并」：
       docs/team/threads/dev-bob.md
       …
-  做什么：先核对这些路径的变化与授权，按内容核对（`git diff 0af22bcc0c..task/P82-sender-apply -- <路径>` / grep 关键符号）确认分支的改动确实进了合并提交；
-          两边都有新内容的路径不要照抄整份取回命令：只补实际差异，交获权人员处理。只有逐项核实并获准、整份替换安全、无重叠修改且不是纯删除的晚到记录才可按差异取；形成的新提交仍由原验证者复核实际合并版本，PM 接受
+  按内容核对（`git diff 0af22bcc0c..task/P82-sender-apply -- <路径>` / grep 关键符号）确认分支的改动确实进了合并提交；先查授权。
+  记录差异由有提交权限的人逐项核对合入版、目标最新版、任务版与本地改动（含暂存、未暂存与同名未跟踪文件）；依据或权限不足就停下交还。
+  只补经核准的记录差异，不整份覆盖；产品/技能差异不能由 PM 自行补，须按 daily 合并规则确认目标与授权并由非作者验收新版。
+  形成新提交仍由原验证者复核实际合并版本，PM 接受且交付条件满足后才恢复收尾。
 ```
 and exits 0. What the command says now:
 
 | Output | Exit | Meaning / what to do |
 |---|---|---|
-| late records list + a `git checkout … && git commit` recipe | 0 | the branch committed paths under `<docs>/` that the squash commit never saw → first confirm each record is individually checked and you are authorized to commit it, the whole-file replacement is safe, no path has changes on both sides and none is a pure deletion; with overlapping changes or a pure deletion do not copy the printed command — hand the actual differences to an authorized person. When those conditions hold, the command commits only the paths it names (unrelated staged work stays put). Taking late records changes the merged revision: check the actual commit, then the original verifier must check the actual merged revision and the PM accept before the task is finished; the recipe's 0 exit and a recheck returning 0 do not prove success. Before P96/F1 the recipe stopped at `checkout`/`git rm`, and running it left the record in the index only — the same take-it advice then came back on every run (P96's F1) |
+| late records list — paths and `[删除]` marks, no write command | 0 | the branch committed paths under `<docs>/` that the squash commit never saw → the list is for a person with commit permission, not a command to copy: check each difference against the landed version, the current target, the task version and local work (staged, unstaged and untracked), include only approved record changes, and stop and hand back if the basis or permission is insufficient; product differences cannot be fixed by the PM. Avoid whole-file replacement or restoring a deleted record, check the actual commit and re-inspect. Late records change the merged revision: the original verifier must check the actual merged revision and the PM accept before the task is finished; exit 0 and a recheck returning 0 do not prove incorporation, approval or completion |
 | `代码有未合并的改动 —— 不能只取记录，必须重新合并并重跑门禁` | ≠ 0 | the branch carries *code* the squash commit does not → check the daily merge authority and have the new candidate independently verified first, then re-merge (squash or a new PR) and re-run the gates (D49); after the merge the original verifier checks the actual merged revision and the PM accepts before `done` |
-| `解冲突形状` + a list of paths | 0 | both sides changed the path and neither version comes from the other's history — the normal shape when a conflict was resolved during the squash. It is **not** "the code was not merged", but neither side is a superset of the other: first check authority and what changed, then verify by content (`git diff <squash>..<branch> -- <path>`, `grep` the symbol) before taking anything. A whole-file `git checkout <branch> -- <path>` overwrites the merged version — in the P82 case the protected branch's `docs/team/threads/<agent>.md` carries PM entries the branch never had; if both sides changed the same path, do not copy a whole-file recipe, hand the actual differences to an authorized person. Taking any record forms a new merged revision: the original verifier still checks the actual merged revision and the PM accepts before `done`; the exit code and a recheck returning 0 are not proof of success |
-| `未找到这个任务的合并提交` | old behaviour | the branch was never squash-merged (no commit matches either convention) → the tool falls back to comparing against the protected branch's tip, says so on the spot, and a never-merged branch then reports its code as not merged — the honest answer |
+| `解冲突形状` + a list of paths | 0 | both sides changed the path and neither version comes from the other's history — the normal shape when a conflict was resolved during the squash. It is **not** "the code was not merged", but neither side is a superset of the other: first check authority and what changed, then verify by content (`git diff <squash>..<branch> -- <path>`, `grep` the symbol) before deciding anything. A whole-file replacement would overwrite the merged version — in the P82 case the protected branch's `docs/team/threads/<agent>.md` carries PM entries the branch never had; if both sides changed the same path, hand the actual differences to an authorized person. Any record change forms a new merged revision: the original verifier still checks the actual merged revision and the PM accepts before `done`; the exit code and a recheck returning 0 are not proof of success |
+| `未找到这个任务的合并提交` | old behaviour | no commit matches either convention, so the tool could not identify this task's squash commit (the merge may have another shape, or the branch may still be unmerged) → it says so on the spot and falls back to comparing against the protected branch's tip. That comparison is not proof of a merge; it reports the differences it finds, with records listed (exit 0) and code-like paths non-zero |
 
 **What to do**: read the verdict first. `解冲突形状` is a content question (`grep` the symbol, read
-`git diff <squash>..<branch> -- <path>`), not a re-merge instruction; before taking any record, check that the
-branch's version is genuinely newer, the record is individually verified, you are authorized to commit it, the
-whole-file replacement is safe, no path has changes on both sides and it is not a pure deletion — if not, stop or
-hand the actual differences to an authorized executor, and never blanket-`checkout` a path whose merged version
-carries content the branch lacks. When the tool does report `代码有未合并的改动`, first check the daily merge
-authority and have the new candidate independently verified by a non-author (a failed or unrun review stops); then
-re-merge the branch and re-run the gates (D49). After any merge the original verifier checks the actual merged
-revision, the PM accepts, and required delivery conditions are met before `done`. Taking late records after a merge
-also creates a new merged revision, so the same merged-revision check and acceptance still apply; the command's
-output itself proves neither a pass nor an authorization, and checking the actual commit is required before relying
-on it. The `--pre-merge` counterpart (P76/D45) covers the other half of the same trap: records that were never
-committed at all. Only when the conditions above all hold may the printed recipe be used; check the actual commit
-afterward, and if you retype it keep the commit, or the record stays in the index and the check keeps asking for it
-(P96/F1).
+`git diff <squash>..<branch> -- <path>`), not a re-merge instruction. For records, the check prints only the list
+and deletion marks — there is no write command to copy, even for a subset. A person with commit permission checks
+each difference against the landed version, the current target, the task version and local work (staged, unstaged
+and untracked), includes only approved record changes, and stops and hands back if the basis or permission is
+insufficient; product differences cannot be fixed by the PM. Avoid whole-file replacement or restoring a deleted
+record, check the actual commit and re-inspect. When the tool does report `代码有未合并的改动`, first check the daily
+merge authority and have the new candidate independently verified by a non-author (a failed or unrun review stops);
+then re-merge the branch and re-run the gates (D49). After any merge the original verifier checks the actual merged
+revision, the PM accepts, and required delivery conditions are met before `done`. Late records after a merge also
+create a new merged revision, so the same merged-revision check, PM acceptance and required delivery still apply;
+the command's output itself proves neither a pass nor an authorization, and checking the actual commit is required
+before relying on it. The `--pre-merge` counterpart (P76/D45) covers the other half of the same trap: records that
+were never committed at all.
 
 **When a task landed on the protected branch in several commits** (a propose commit, a partial merge and a
 final one, say), the check first narrows by the `Agent:` trailer and then takes the **newest** candidate as the
