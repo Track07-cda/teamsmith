@@ -54,7 +54,7 @@
 | `docs/team/reports/P556-dev2.md` | PM（P556 已接受） | 调查结论 b0f91a54，取证方法以 V236 为准 |
 | `docs/team/reports/V236-verify.md` | PM（V236 已接受） | 5c660295 两组实测，仅调查，非修复验收 |
 | `docs/team/reports/{P557-dev-bob,V237-verify}.md` | PM（P557、V237 已接受） | d1c4f6b2 合入版核对完成，文档临时写权结束 |
-| `docs/team/reports/V238-dev2.md` | agent:dev2（仅 V238） | 13:03 仅新版已核环境 check 一次，不启动窗口验证或所选测试 |
+| `docs/team/reports/V238-dev2.md` | agent:dev2（仅 V238） | 13:07 仅新版已核私有环境 dispatch 一次及本人报告，不运行其他组 |
 | `docs/team/reports/V239-verify.md` | agent:verify（仅 V239） | 13:01 仅在原独立检出补 D226 规格检查一次及本人报告，不运行产品或测试 |
 | `docs/team/reports/{P558-dev2,P559-dev}.md` | PM（调查已接受） | e813e41b、798e0614，无实施 |
 | `openspec/changes/safe-late-record-guidance/**`、`docs/team/reports/P560-dev.md` | agent:dev（仅 P560） | 仅方案与报告 |
