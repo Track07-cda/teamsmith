@@ -766,3 +766,23 @@ c0d293e46c5b08a07bfe1c516e981f3d592c9ca319850421dcb119218da6106c  package-files.
 ```
 
 未重试、另跑 starter、坏包、3.2 预览或其他实测，未进行清理、远端访问或发布。后续只读挂回 R 下的新前缀，先审不删除的实际输出。
+
+## 11:06 UTC 续项 · 仅自定义配置清单及预览，待审未执行
+
+**没有任何允许消失的样本。** 只准备 `/var/tmp/v235-config-preview.6enRgK`。`usage.py` 去掉所有实际回收分支。容量拒绝的三条命令逐字核对后，只保留前两行给执行端：`--status`、`--sweep --dry-run`。另三次预期拒绝统一从 `preview()` 生成 `--sweep --dry-run`，普通包整机拒绝在后面附 `--tmux-sockets`；不会执行提示中的源码命令。结束后停在交原件，不能自动接实际删除。
+
+```text
+bash /var/tmp/v235-config-preview.6enRgK/run.sh preview b560387f8534efbc26ea22ad577fc0879a3218d48b1ce7e6508c3a5a36f3af85
+f829e647d602a49e96696511cae018e3ca75a3c8069a199b1ed316b3c688bfd4  run.sh
+af2afc42a70cfe74b24401dc798e141c478cb474b97d3d2d96499c942e55dafe  inside.py
+e2c2c78a3520f6c08c338565d2522cc5a1af18c25b7b70f2a99d9eae5b2b766e  usage.py
+3becfd188db83cb43c397a45a9f2b59d49e9566c555d811aa13c0a465046d6c8  source.sha256
+3e2b7850b9bca50a6232cef258014eaa5c4ec8a07bce46e0ad8acd9e13fad918  revision.diff
+```
+
+- `revision.diff` 对 10:43 `v235-usage.X0N9nC`；旧、新绑定各四项核对一致。换用 c6b68875 / 40ff9b40、原镜像断网，前置仅本轮 identity 12bf2ca8…、pack 951f3b7b…，两份 ok 与其绑定、tgz ab194bbb… 已只读核实。五处来源分别为 `/var/tmp/p555-config.YkaQsO/source` → `/work:ro`、上节同次安装含空格前缀 → R 原位只读（索引 80be8a6f…）、新 `{evidence,legacy,default}/preview` → `/n`、`/tmp`、`/var/tmp`，准备时均未创建。无旧现场挂载，无 lsof，私有 HOME、Git、tmux 及其余隔离条件同前。
+- 只初始化 `/n/r/custom`，从 `.worktrees/verify` 使用主树配置，保留 `work/records` 和旧 `:135` 仅在清理器内设换行/制表符 IFS。`foreign` 只用 Git 提供同名外仓样本，不加载它的项目配置。拿原 §6b 模拟读数分别在无 TMPDIR、显式覆盖两种情况下 `dispatch --print` 和 doctor，不实派。拒绝须 1、只报容量原因，按旧原件和 `cmd-agents.sh:738–751,763,1140` 分查输出：stdout 仅一行 dev 无在办记录，stderr 11 行含三条实际命令、既有两条提示和一个阻塞项。doctor 须 0、stderr 仅原 0 失败 8 警告总结（仅该命令沿用插件降级），stdout 的来源、目录、120.0 MB、40000 和三行命令相符，显式覆盖须点名。清单和预览直接执行拒绝的原行，不传容量表。
+- `r/meta/<步骤>.{stdout,stderr,rc}` 分开保存。先查普通包整机预览：退出 3、stdout 空、stderr **恰为** `tmp-hygiene.sh:1070–1071` 两行，不接受旧 `machine:1` 混入。再选同配置加 `return 37` 的 `/n/r/custom/nonzero.sh` 预览，须 3、stdout 空、stderr 仅 `配置执行失败（rc=37）` 及准确路径。正常清单、预览均应 0、stderr 空；清单须有实际可用/总量和 inode 两数，不能有 `df 失败`。两次预览各只准计划 `shared scratch/review-T5.5`（主树非默认已提交记录）和 `override/teamsmith-override`，均须明示未删。占用进程的异名、启动值、fd、清单存活与预览占用相互核对；W1.1、M8.2、未标记目录分别因登记、外仓、无证明保留。
+- 最后同进程主线程 Z、线程数大于 1、存活线程仍持有原文件时，仅用普通包预览。无备用查询，须 3、stderr 空，stdout 明示占用证明不完整且无可回收项。与旧轮不同，**T5.5 仍在**，这次它与占用目录都应拒绝。首个清理命令前、每次命令后及线程变化时比较快照，核文件与目录、两仓 HEAD 和登记、配置与记录、台账、私有锁样本、终端 PID/启动值、两 socket 与 fd；任一额外错误、缺证、状态或身份不符即停。验证者须逐份读原件并交 PM 复核，外层 0 不代替验收。
+
+未启动驱动、容器、产品或测试，未创建样本、清理、打包安装。没有 plain/old 命令、3.4 独立项或实收操作。

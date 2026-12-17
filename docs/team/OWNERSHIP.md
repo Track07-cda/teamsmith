@@ -51,7 +51,7 @@
 | P552 规格勘误和 P552、V232 报告 | PM（已接受） | df747b7e，收回临时写权 |
 | P554 勘误和 `docs/team/reports/P554-dev.md` | PM（P554 已接受） | ffd12290，仅 P122 既有处理范围 |
 | `docs/team/reports/V234-dev-bob.md` | PM（V234 已接受） | bcc8c8e3，限静态复审 |
-| `docs/team/reports/V235-verify.md` | agent:verify（仅 V235） | 独立验收 P551/P553/P555，候选只读；保留旧现场，仅 11:06 自定义项目非删除预览准备与报告，不执行、不另装、不清理 |
+| `docs/team/reports/V235-verify.md` | agent:verify（仅 V235） | 独立验收 P551/P553/P555，候选只读；保留旧现场，仅 11:11 自定义项目隔离预览一次及报告，禁止实际删除或重装 |
 | `skills/teamsmith/.npmignore`、`install.sh`、`skills/teamsmith/tests/install-shape.sh` 及 `docs/team/reports/P555-dev3.md` | agent:dev3（仅 P555） | 2.1；覆盖早期同路径维护权；P551、P553 已审改动仅作基线，不改动，不打包安装 |
 | `docs/team/reports/V233-verify.md` | PM（V233 已接受） | ffd12290，仅 P553 静态审阅，不是实装结果 |
 | P553 任务书列明的诊断、帮助、迁移说明和本人报告 | agent:dev3（仅 P553） | 1.3；覆盖已交付的同路径约定。cmd-project.sh 仅 perf suite 一处，目录与磁盘提示仍归 P551。V233 返修仅增授权 tests/smoke.sh 第 19 段原 TWO-GATES-MISSING、对应删除样本及复用 os_flip_red 所需最小调整，不碰其它段 |
