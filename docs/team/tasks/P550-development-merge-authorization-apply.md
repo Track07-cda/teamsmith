@@ -20,3 +20,5 @@ branch: task/P550-development-merge-authorization-apply
 接受命令替代通用检查：OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" 分别执行 status --change authorize-development-merges --json、instructions apply --change authorize-development-merges --json、validate authorize-development-merges --type change --strict --no-interactive；bash -n 分别核上述两脚本；git diff --check 及相对任务起点的差异核对。仅静态读取已有测试依赖。提交前核本人工作树；分步本地提交 P550 和 Agent: dev3。报告 docs/team/reports/P550-dev3.md 说明改动、旧版反例、命令及输出、未验范围，供独立验收。禁用户名、密钥、其他项目路径，禁操作其他工作树、看板、推送、合并或升级。
 
 首轮返修：主检出 docs/team/reviews/V231.md 及 git show 9c38cabcecd9:docs/team/reports/V231-dev-bob.md。逐项收 R1–R5、W1–W2，修的是现有操作指引与示例、提示顺序，不改逻辑或测试，不扩文件。能删错例就删，避免每处都重复完整规则；保留既有可验证行为。检查清单勾选是否有据，未验继续不勾。原静态权限不扩大，未变内容不重复检查，仍不运行产品或测试。原分支分步提交，报告列修订与影响。
+
+第二轮仅修 W1 中晚到记录提示，见主检出 reviews/V231.md 末段与 git show 230523102a21:docs/team/reports/V231-dev-bob.md 第二轮。只改 cmd-review.sh 已有提示与 references/{troubleshooting,protocol}.md 相应指示和本人报告；把限制放在命令之前，短句，不再作无条件保证。命令生成、判断、返回值、测试不在此任务，已接受六项不重做。限对改动脚本 bash -n、git diff --check 和静态核对，不跑其他命令验证。
