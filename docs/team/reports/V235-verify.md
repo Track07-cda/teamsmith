@@ -719,3 +719,19 @@ a40355fe95c8beecad4cdcb19b56ba16115ae523e12e78b9eb6d4e8b03135fd5  inside.py
 原工作树 `team_bg_run` 一次，唤醒后 `team_bg_wait V235-config-identity`，10.5 秒。原件 `/run/host/var/tmp/p555-config.YkaQsO/evidence/identity`，`identity.image`、`identity.log:1–31,116–120` 核固定镜像 fb553021…，无终端、只有 lo；`/work:ro` 是新 source（32:445937858），`/e`、`/tmp`、`/var/tmp` 仅新 `{evidence,legacy,default}/identity`（32:445944269–271），实测逐一符合，未挂原包或旧现场。两个临时目录开始和结束均空，HOME、Git、npm、tmux 在 `/e/i`，退出后 i 下只有十个目录，锁目录空。V222 输入副本 297 行、4a074402…，58 个工具和六个源码入口可执行，proc 可读，无 lsof。在原件目录 `sha256sum -c identity.ok && sha256sum -c binding` 九项 OK。
 
 **下一步仅建议：** 以 `v235-packonly.RaQJYH` 的正常包单项为准，换本次路径、版本、19 项与本次 `identity.ok`，不带旧 targeted 前提，不用身份驱动里的 `pack flip`。一次打包、一次安装后按上节逐项核 120 文件；预览、人工核原件、正式回收拆开。未准备下一阶段，未运行产品或样例、取锁、打包安装、测试、清理或重试。
+
+## 11:00 UTC 续项 · c6b68875 单次正常包方案待审（未执行）
+
+**仅在 `/var/tmp/v235-repack.ufI0YU` 准备正常包单项。** 上节已提交 `9250c2e8`。拟在原工作树获准后仅一次 `team_bg_run`，收取后逐份核原始输出：
+
+```text
+bash /var/tmp/v235-repack.ufI0YU/run.sh pack c3a551ef14741834fee51c0a9e4627dde6ef040aa173a9ef99e7eb700286d7b9
+de660cfe820ec9f6fc1a320dc20f808472b3ce0e195a557ae98c02206d2cf4dd  run.sh
+312fe84fa698171ba9978e4becd50686c3f993f4c886804f4c22cb5cab7975f7  inside.py
+3becfd188db83cb43c397a45a9f2b59d49e9566c555d811aa13c0a465046d6c8  source.sha256
+6298bde6f36c49fe5aa20c2beda0e5142c71435e0739c69d22ab1d755f55f4f2  revision.diff
+```
+
+1. `revision.diff` 对 10:28 `v235-packonly.RaQJYH`：只改三个路径、提交和树、将前置换成新 `identity.ok` 12bf2ca8… 并去掉旧 targeted 输入；19 项仅 `common.sh` 摘要变更。`inside.py` 逐字相同，仍只允许 `pack`。旧绑定 8393690d… 与新绑定各三项、上节 identity 九项均核对相符；两处新源均 c6b68875 / 40ff9b40，干净，19 项相符。原镜像断网；仅 `/var/tmp/p555-config.YkaQsO/source` 只读挂 `/work` 和全新 `{evidence,legacy,default}/pack` 分别挂 `/e`、`/tmp`、`/var/tmp`。准备时三处均不存在。旧源、旧包和旧现场不挂、不传给验证命令。
+2. 内层仅 `TEAM_INSTALL_KEEP=1 bash skills/teamsmith/tests/install-shape.sh pack </dev/null`。身份、来源、执行前空目录、摘要不符不启动产品；原必需步骤非零即停、保留日志，不重试。查 pack 原输出及 npm 两份 argv/cwd/exit，确认仅一次实际打包和一次对该 tgz 的含空格安装，starter 仅随本命令执行。任何跳过、额外调用、意外报错、缺证或下述差异越界均不接受，不能只认 `pack=ok`。留存 tgz、哈希、两个清单、实际前缀原路径、两个 starter 项目和完整日志，后续不得挪动或另装。
+3. 旧包只作只读对照。重核 `11871f1e` 原 9efc6eee 实包 c574b626…，`sha256sum -c package.sha256` OK，两份清单各 120 行同 c0d293e4…，第 51 行 `skills/teamsmith/scripts/lib/common.sh`，旧安装该项 7d8f6b45…。新包产生后沿用 10:31 内存逐项比对，须无重复、额外链接、路径或模式变化，119 项同字节，只有这一项变为新源 333b54c5…；新包与同次安装 120 项全部相同。成立才按 `83c10cc3` 的前提沿用 3.1 其余普通路径、3.3 缺项/过量与坏包、3.2 默认和旧目录证据；旧 targeted 仅证未改的文档与 P122 既有场景，未在此版执行。不改判 3.2 自定义项目，预览及人工核对、实际删除分别另审。本轮未启动容器、运行产品、测试、打包安装或清理。
