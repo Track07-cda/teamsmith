@@ -1065,7 +1065,15 @@ $(printf '%s\n' "$ignored_list" | head -5)
   done
 
   # 门禁准备失败不算一次复验：不取锁，也不改旧记录或日志。
+  # 发起方仓库（TEAM_MAIN_ROOT）的 Git 公共目录物理路径决定项目验收锁 P(A)：主检出/worktree/物理别名共用，
+  # 独立 clone 不共用；不取 --dir 的仓库、不按 TMPDIR 或项目名选项目。
+  local repo_common="" repo_lock_path=""
   if [ "$no_gates" = "0" ] && [ -n "$TEAM_GATES" ]; then
+    repo_common="$(gate_lock_repo_common_dir "${TEAM_MAIN_ROOT:-}")" || {
+      team_err "review：解析发起方仓库的 Git 公共目录失败（TEAM_MAIN_ROOT=${TEAM_MAIN_ROOT:-}）"
+      return 1
+    }
+    repo_lock_path="$(gate_lock_project_path "$repo_common")"
     team_tmp_root_prepare || return 1
   fi
   mkdir -p "$TEAM_DOCS_ABS/reviews"
@@ -1073,9 +1081,11 @@ $(printf '%s\n' "$ignored_list" | head -5)
   local verdict="PASS" gates_out="" gate_timeout="${TEAM_REVIEW_TIMEOUT:-1800}" gates_marker="ran"
   local gate_elapsed="" gate_signal=""   # 门禁实际用时 / 被信号终止的信号名（写进复验记录）
   # G1（P26）：门禁锁的排队阶段与记账。queue_state: none（不执行门禁）/ held（祖先持有）/
-  # queued（本次自己排队）/ noqueue（无法取锁，降级）/ broken（入场互斥检查拒绝）。
+  # queued（本次自己排队）/ oneshot（持有其他受管锁的子树只试一次、直接取得）/ noqueue（无法取锁，降级）/
+  # broken（入场互斥检查拒绝）。
   local queue_state="none" queued_elapsed="" queue_holder="" used_lock="" lock_cap=""
-  local lock_note=""
+  local lock_note="" refusal_text="" refusal_count="" refusal_flag=""
+  local lock_broken="" lock_broken_kind="" lock_ancestor="" p_reused_pid=""
   if [ "$no_gates" = "1" ]; then
     verdict="SKIPPED"; gates_marker="none"
     gates_out="（--no-gates：PM 选择人工看 diff；**没有跑过任何门禁**，本记录不是 PASS 证据）"
@@ -1097,245 +1107,514 @@ $(printf '%s\n' "$ignored_list" | head -5)
       runner=(timeout --verbose --signal=TERM --kill-after=60 "$gate_timeout")
       used_timeout=1
     fi
-    # M25-①：门禁子进程**不许**继承复验覆盖项（TEAM_REVIEW_*）。它们是 review 自己的旋钮，
-    # 泄漏进去会让门禁里的夹具自己放行（现场：TEAM_REVIEW_ANY_DIR=1 把 smoke 里「拿错 checkout
-    # 必须拒绝」的三条断言放水成绿）。这里逐个剥掉环境里实际存在的 TEAM_REVIEW_*，review 自己在
-    # 父进程里照旧读得到（TEAM_REVIEW_TIMEOUT / GRACE 的行为不变）。
+    # M25-①：门禁子进程**不许**继承复验覆盖项（TEAM_REVIEW_*）。
     local -a gate_env=() rev_var
     while IFS= read -r rev_var; do
       [ -n "$rev_var" ] && gate_env+=(-u "$rev_var")
     done < <(env | sed -n 's/^\(TEAM_REVIEW_[A-Za-z0-9_]*\)=.*$/\1/p')
     team_info "跑门禁：$TEAM_GATES（硬超时 ${gate_timeout}s；可调 TEAM_REVIEW_TIMEOUT）"
-    # ── 排队阶段（P26/G1）：先拿共享门禁锁，再开硬超时时钟 ──────────────────────────────────
-    # 事故（M49，2026-09-20 07:49）：门禁命令自己会在 ${TMPDIR}/teamsmith-smoke.lock 上排队
-    # （smoke.sh 的 M23 互斥）—— 那一轮排了 930s、跑 870s，硬超时在 28-i 段掐断的是**运行**，
-    # 记录却写成 TIMEOUT，而同一个 HEAD 在机器安静后是 PASS 的。硬超时只该量运行：排队是 review
-    # 自己的、有上限、可记账的阶段。
-    #   held    —— **证明得出**「某个祖辈正握着这把锁」：沿进程树 + starttime 逐层核对记录（P281 的
-    #              gate_lock_prove_ancestor_pair），子树已被串行化，不再二次排队（否则每一层 team review
-    #              都会和自己的祖先死锁）。
-    #              P310（回归）：这里以前看 `SMOKE_LOCK_WRAPPED` 这个**可继承的环境标记**，而 P288
-    #              （6f1ed69d，F4 的正确修法）让套件拿到锁后 unset 了它 —— 于是嵌套 review 认不出
-    #              「祖辈正握着锁」，反向排到祖先前头（等满上限 / 段预算超时）。判断改成**读证明**，
-    #              不把标记恢复成可继承（写权仍只认记录里活着的 pid，F4 不放宽）。
-    #   noqueue —— 没有 flock：打印降级，照跑（**不是**静默跳过；见 references/protocol.md §9b）。
-    # 其它用具：TEAM_SMOKE_LOCK（路径，默认同 smoke）、TEAM_SMOKE_LOCK_WAIT（上限，默认 1800s）。
-    # P287（change: gate-lock-external-deletion）：与 smoke.sh **同一套**锁机器 ——
-    #   ① 取两把锁、顺序固定（发布路径 = 兼容声明 → 伴生锁 = 运行互斥；同行同目录、`.machine`、点开头）；
-    #   ② 记录写在**伴生锁**边上（`<companion>.holder`），由**取锁的那个进程**（本 shell）写，含
-    #      `lock_identity=fd` 与 `lock_dev_ino=<dev:ino>`；取锁时刷两把锁的 mtime；
-    #   ③ 有界轮询（每轮短 `flock -n`、每轮重新解析路径、每轮重算上限）—— 我再等的那把被换掉会印一行；
-    #   ④ 入场检查：拿到锁后读 `<companion>.runs/*`，活的 `top` 登记记着另一个身份 ⇒ 互斥已断 ⇒
-    #      **不跑门禁**、判定 FAIL（`gates_marker=mutexbroken`，与 `queuecap` 同形：门禁没有运行）。
-    #   ⑤ 门禁跑完后复核身份：运行期间互斥被破坏 ⇒ 这次判定不可信 ⇒ FAIL（同样点名）。
-    # 上限算式、marker 语义（P66）、超限与降级的文案/退出码**一字不改**。
-    # P309：锁的发布路径**不搬**（P287 的跨版本串行）—— 只从它的唯一实现处读。
-    local lock; lock="$(gate_lock_default_path)"
-    local lock_comp; lock_comp="$(gate_lock_companion_path "$lock")"
-    local lock_dev_ino="" lock_cap_hit=0 lock_broken="" gate_rc=0
-    local queue_started
-    # P281：排队上限不再是「一律 W」——它跟着**持有者的心跳**（change: gate-waiter-patience · P338）：
-    #   心跳还在动（任一活登记公布的心跳文件 < W 秒前更新）→ 4×W（硬顶）；
-    #   心跳停了 / 没有可用心跳（旧记录、`heartbeat=-`、文件不在）→ W（与今天一字不改）。
-    # 每轮**现算**（不缓存排队时的读数）：心跳停了，上限当轮就落回 W。
-    # `expected`/`bound` 仍写在记录里、仍被点名，但**不再决定耐心**（P316 之后没有生产者）。
+
+    # ── 排队阶段（scope-review-queue-by-project）───────────────────────────────────────────
+    # 两个资源、两种身份：
+    #   P(A)  项目验收锁：发起方仓库 Git 公共目录下的 `.teamsmith-review.lock`（fd 6，单文件）；
+    #   M     Teamsmith 套件锁：只在入口收到**非空** TEAM_SMOKE_LOCK 时请求（fd 8 发布路径 / 9 伴生锁）。
+    # 同仓同资源可复用祖先的证明；持有任何另一把受管锁的子树缺少资源时只试一次非阻塞取锁；
+    # 真正的顶层才按原有 W/4W 轮询排队。新版不为子调用合成 TEAM_SMOKE_LOCK；SMOKE_LOCK 只是套件内部路径。
+    local lock="" lock_comp="" m_requested=0
+    if [ -n "${TEAM_SMOKE_LOCK:-}" ]; then
+      m_requested=1; lock="$TEAM_SMOKE_LOCK"; lock_comp="$(gate_lock_companion_path "$lock")"
+    fi
+    local lock_dev_ino="" lock_identity="" lock_record_written=0 m_proof_fd=""
+    local m_reused=0 m_own=0 m_oneshot=0 m_degraded=0 m_run_registered=0 m_record_side=""
+    local p_own=0 p_oneshot=0 p_degraded=0 p_record_written=0 p_run_registered=0
+    local p_identity="" p_dev_ino="" p_proof_fd="" p_proof_path=""
+    local lock_cap_hit=0 gate_rc=0 gate_did_run=0
+    local queue_block_kind="" queue_block_path=""
+    # 显式双锁按实际等待对象分别记持有者；整体排队时间只在闸门计时记一次，不伪造每把锁各自的等候时长。
+    local p_blocked=0 m_blocked=0 p_blocked_holder="" m_blocked_holder=""
+    local inner_refused=0 inner_refused_resource="" inner_refused_holder="" inner_refused_reason=""
     local lock_wait lock_pat lock_silent
     lock_cap="${TEAM_SMOKE_LOCK_WAIT:-1800}"
     case "$lock_cap" in ''|*[!0-9]*) lock_cap=1800 ;; esac
     lock_wait="$lock_cap"
-    queue_started="$(date +%s)"
-    local lock_record_written=0
-    queue_holder="$(gate_lock_describe_pair "$lock")"
-    # P310：祖先持锁的判据 = **进程树 + starttime 的证明**（不是环境里一个可继承的标记）
-    local lock_ancestor=""
-    lock_ancestor="$(gate_lock_prove_ancestor_pair "$lock" 2>/dev/null || true)"
-    if [ -n "$lock_ancestor" ]; then
-      queue_state="held"
-      team_info "门禁锁：已由祖辈 pid=${lock_ancestor} 持有（进程树 + starttime 证明）→ 本次不排队"
-    elif ! command -v flock >/dev/null 2>&1; then
+    local queue_started; queue_started="$(date +%s)"
+    local entry_chain entry_msg
+    entry_chain="$(gate_lock_ancestry_chain "$$" | tr '\n' ' ')"
+    local lock_flock_ok=1
+    command -v flock >/dev/null 2>&1 || lock_flock_ok=0
+
+    # 1) 角色冲突：项目锁与显式套件配置若实际指向同一个文件，入场报告，不在一次调用里重复争抢同一 inode。
+    if [ "$lock_flock_ok" = "1" ] && [ "$m_requested" = "1" ]; then
+      local p_real m_real mc_real
+      # realpath 解析失败（路径不存在）时退回原路径比较：这里只做角色冲突诊断，不改变锁路径。
+      p_real="$(realpath -m -- "$repo_lock_path" 2>/dev/null || printf '%s' "$repo_lock_path")"
+      m_real="$(realpath -m -- "$lock" 2>/dev/null || printf '%s' "$lock")"
+      mc_real="$(realpath -m -- "$lock_comp" 2>/dev/null || printf '%s' "$lock_comp")"
+      if [ "$p_real" = "$m_real" ] || [ "$p_real" = "$mc_real" ]; then
+        lock_broken="入场角色冲突：项目验收锁与显式套件锁指向同一个文件（${p_real}）—— 同一次调用不在同一 inode 上重复争抢两个角色"
+        lock_broken_kind="conflict"
+        gate_rc=2
+      elif [ -e "$repo_lock_path" ] && [ -e "$lock" ] \
+        && [ "$(gate_lock_path_identity "$repo_lock_path")" = "$(gate_lock_path_identity "$lock")" ]; then
+        lock_broken="入场角色冲突：项目验收锁与显式套件锁指向同一个文件（$(gate_lock_path_identity "$repo_lock_path")）—— 同一次调用不在同一 inode 上重复争抢两个角色"
+        lock_broken_kind="conflict"
+        gate_rc=2
+      fi
+    fi
+
+    if [ -n "$lock_broken" ]; then
+      team_err "$lock_broken → 本次**不跑门禁**（这不是对代码的判定）"
+      queue_state="broken"
+      queued_elapsed=0
+    elif [ "$lock_flock_ok" != "1" ]; then
       queue_state="noqueue"
+      queued_elapsed=0
+      p_degraded=1; m_degraded=1
       team_warn "本机没有 flock → 门禁排队未启用（并发两套门禁时可能互相干扰；见 references/protocol.md §9b）"
-    elif ! mkdir -p "$(dirname "$lock")" 2>/dev/null || ! : >>"$lock" 2>/dev/null; then
-      queue_state="noqueue"
-      team_warn "锁文件 $lock 建不了 → 门禁排队未启用（并发两套门禁时可能互相干扰）"
     else
-      queue_state="queued"
-      # 有界轮询取**两把**锁（P287）；排队到取锁成功或等满上限为止。
-      local lock_probe=0 lock_reported=0 lock_waited_path="" lock_waited_id="" lock_probe_id=""
-      local lock_role=""
-      while :; do
-        lock_probe=0
-        gate_lock_acquire_pair "$lock" || lock_probe=$?
-        [ "$lock_probe" = "0" ] && break
-        if [ "$lock_probe" = "2" ]; then
-          queue_state="noqueue"
-          team_warn "锁文件 $lock 建不了 → 门禁排队未启用（并发两套门禁时可能互相干扰）"
-          break
-        fi
-        # 我上一轮等的那把还在吗？换过就印一行（两个身份），再按路径重新解析（P287）
-        if [ -n "$lock_waited_path" ]; then
-          lock_probe_id="$(gate_lock_path_identity "$lock_waited_path" 2>/dev/null || true)"
-          if [ "$lock_probe_id" != "$lock_waited_id" ]; then
-            team_warn "我等的那把锁（$lock_waited_path）已经变了 —— 旧身份 ${lock_waited_id:-（已不在）}，现在 ${lock_probe_id:-（已不在）}；按路径重新解析后继续等"
-          fi
-          lock_waited_id="$lock_probe_id"
-        fi
-        # 耐心跟着持有者的心跳（change: gate-waiter-patience · P338）：心跳还在动 → 4W，停了 / 没有
-        # 可用心跳（旧记录、`heartbeat=-`、文件不在）→ W（与今天一字不改）。**每轮现算**，不缓存。
-        IFS=$'\t' read -r lock_cap lock_pat lock_silent _ \
-          < <(gate_lock_patience_pair "$lock" "$lock_wait")
-        case "$lock_cap" in ''|*[!0-9]*) lock_cap="$lock_wait" ;; esac
-        lock_note="$(gate_lock_patience_note "$lock_pat" "$lock_silent")"
-        if [ "$lock_reported" = "0" ]; then
-          lock_reported=1
-          lock_role="$([ "$lock_probe" = "1" ] && printf '发布路径（兼容声明）' || printf '伴生锁（运行互斥）')"
-          queue_holder="$(gate_lock_describe_pair "$lock")"
-          team_info "门禁锁正被持有（${queue_holder}）；排队，最多等 ${lock_cap}s（${lock_note}；下限 TEAM_SMOKE_LOCK_WAIT=${lock_wait}s，上限 4×=$(( lock_wait * 4 ))s；TEAM_SMOKE_LOCK_WAIT 可调）"
-        fi
-        if [ "$lock_probe" = "1" ]; then lock_waited_path="$lock"; else lock_waited_path="$lock_comp"; fi
-        [ -n "$lock_waited_id" ] || lock_waited_id="$(gate_lock_path_identity "$lock_waited_path" 2>/dev/null || true)"
-        if [ "$(( $(date +%s) - queue_started ))" -ge "$lock_cap" ]; then
-          lock_cap_hit=1; gate_rc=1
-          break
-        fi
-        sleep 1
-      done
-      if [ "$queue_state" = "queued" ]; then
-        queued_elapsed=$(( $(date +%s) - queue_started ))
-        [ "$queued_elapsed" -lt 0 ] && queued_elapsed=0
+      # 2) 祖先证明（角色 + 锁文件身份 + 祖辈真实持锁描述符）；同锁复用，其它受管锁只试一次。
+      local p_proof="" m_proof="" tree_locks=""
+      # 证明读不到（/proc 缺失、记录不可读）就是「没有可复用的祖先持有」，随后按顶层等待（fail closed）。
+      p_proof="$(gate_lock_prove_ancestor_locked "$repo_lock_path" project)" || p_proof=""
+      if [ "$m_requested" = "1" ]; then
+        m_proof="$(gate_lock_prove_ancestor_locked "$lock" suite)" || m_proof=""
       fi
-      if [ "$lock_cap_hit" = "0" ] && [ "$queue_state" = "queued" ]; then
-        export SMOKE_LOCK_WRAPPED=1
-        export TEAM_SMOKE_LOCK="$lock"
-        used_lock="$lock"
-        # 记录由**取锁的进程**（本 shell）写：字段与 smoke.sh 同形 + 身份（P287 §3.1）
-        touch "$lock" "$lock_comp" 2>/dev/null || true      # P255 §1.6：按 age 的清理器不该删活锁
-        IFS=$'\t' read -r lock_identity lock_dev_ino < <(gate_lock_claim_identity "$lock_comp")
-        export GATE_KIND=top GATE_CMD="team review $id" GATE_NOLOCK=0 GATE_ANCESTOR=-
-        export GATE_AGENT="$(gate_lock_seat_of_dir "${TEAM_CWD:-$PWD}")" GATE_WT="$(gate_lock_worktree_of_dir "${TEAM_CWD:-$PWD}")"
-        export GATE_STARTED="$(date +%s)" GATE_HB=-
-        IFS=$'\t' read -r GATE_EXP GATE_BND GATE_SECS \
-          < <(gate_lock_expected "${TEAM_SKILL_DIR:-$SELF_DIR/..}/tests/smoke.sh" "${TEAM_SKILL_DIR:-$SELF_DIR/..}/tests/section-budgets.tsv")
-        export GATE_EXP GATE_BND GATE_SECS
-        if gate_lock_holder_claimable "$lock_comp" "$$"; then
-          # `write_holder` 会写 <lock>.holder —— 记录**绝不**写进锁文件本身（锁文件的内容永远不被写：
-          # 它是 flock 的对象、身份由 inode 认；写它 = 换 inode = 自己把自己的互斥判成「已替换」）
-          gate_lock_write_holder "$lock_comp" "$$" top "team review $id" "$GATE_AGENT" "$GATE_WT" \
-            "$GATE_STARTED" "$GATE_EXP" "$GATE_BND" "$GATE_SECS" 0 - - "$lock_identity" "$lock_dev_ino" \
-            && lock_record_written=1
+      if [ -n "$p_proof" ]; then
+        local pr_role pr_pid pr_fd pr_path pr_id cur_p_ino
+        IFS=$'\t' read -r pr_role pr_pid pr_fd pr_path pr_id <<< "$p_proof"
+        # 身份读不到（文件被移走等）时不复用祖先证明，随后照常尝试取锁。
+        cur_p_ino="$(gate_lock_path_identity "$repo_lock_path")" || cur_p_ino=""
+        if [ -n "$cur_p_ino" ] && [ "$cur_p_ino" = "$pr_id" ]; then
+          p_reused_pid="$pr_pid"; p_proof_fd="$pr_fd"; p_proof_path="$pr_path"
+        fi
+      fi
+      if [ -n "$m_proof" ]; then
+        local mr_role mr_pid mr_fd mr_path mr_id cur_m_ino
+        IFS=$'\t' read -r mr_role mr_pid mr_fd mr_path mr_id <<< "$m_proof"
+        if [ "$mr_path" = "$lock_comp" ]; then
+          cur_m_ino="$(gate_lock_path_identity "$lock_comp")" || cur_m_ino=""
         else
-          team_warn "拿到锁了，但 $(gate_lock_holder_file "$lock_comp") 里的持有记录是**另一个活着的进程**（$(gate_lock_describe_one "$(gate_lock_holder_file "$lock_comp")")）→ 不覆写它"
+          cur_m_ino="$(gate_lock_path_identity "$lock")" || cur_m_ino=""
         fi
-        # 入场检查（P287 §4.2）：活的 top 登记记着另一个身份 ⇒ 互斥已断 ⇒ 不跑门禁
-        local entry_chain entry_msg
-        entry_chain="$(gate_lock_ancestry_chain "$$" | tr '\n' ' ')"
-        entry_msg="$(gate_lock_entry_conflict "$lock_comp" "$lock_dev_ino" "$$" "$entry_chain")"
-        if [ -n "$entry_msg" ]; then
-          lock_broken="入场检查：$entry_msg"
-          team_err "入场检查：$entry_msg → 本次**不跑门禁**（互斥已经断了；这不是对代码的判定）"
-          gate_rc=2
+        if [ -n "$cur_m_ino" ] && [ "$cur_m_ino" = "$mr_id" ]; then
+          lock_ancestor="$mr_pid"; m_reused=1; m_record_side="$mr_path"; m_proof_fd="$mr_fd"
         fi
       fi
-      # P281：持有者记录由**真的拿到锁的那个进程**写（就是下面那个 bash -c，拿到锁之后、跑门禁之前），
-      # 字段与 smoke.sh 同形。行格式只在 gate-lock.sh 里定义一次：包装器 . 上那个库、调同一个写函数
-      # （`start=` 是**它自己**的 starttime，所以必须在包装器里算，不能在 review 进程里预算）。
-      export GATE_KIND=top GATE_CMD="team review $id" GATE_NOLOCK=0 GATE_ANCESTOR=-
-      export GATE_AGENT="$(gate_lock_seat_of_dir "${TEAM_CWD:-$PWD}")" GATE_WT="$(gate_lock_worktree_of_dir "${TEAM_CWD:-$PWD}")"
-      export GATE_STARTED="$(date +%s)" GATE_HB=-
-      IFS=$'\t' read -r GATE_EXP GATE_BND GATE_SECS \
+      tree_locks="$(gate_lock_ancestor_managed_locks)" || tree_locks=""
+
+      if [ -n "$p_reused_pid" ]; then
+        queue_state="held"; queued_elapsed=0
+        team_info "项目验收锁：已由祖辈 pid=${p_reused_pid} 持有（进程树 + starttime 证明 + 实际锁对象）→ 本次不排队"
+      fi
+      if [ "$m_reused" = "1" ]; then
+        queue_state="held"; queued_elapsed=0
+        team_info "门禁锁：已由祖辈 pid=${lock_ancestor} 持有（进程树 + starttime 证明 + 实际锁对象）→ 本次不排队"
+      fi
+
+      local p_have=0 m_have=0
+      [ -n "$p_reused_pid" ] && p_have=1
+      [ "$m_reused" = "1" ] && m_have=1
+      local p_needed=1 m_needed="$m_requested"
+      local tree_managed=0
+      [ -n "$tree_locks" ] && tree_managed=1
+
+      if [ "$tree_managed" = "1" ]; then
+        # 已持有任何受管锁的子树：缺少的资源只做一次不阻塞取锁；忙 → 释放本次已取的部分、点名不进场。
+        local nested_refuse=0 nf_resource="" nf_holder="" nf_reason=""
+        if [ "$p_needed" = "1" ] && [ "$p_have" != "1" ] && [ "$p_own" != "1" ]; then
+          local np=0
+          gate_lock_acquire_project "$repo_lock_path" || np=$?
+          if [ "$np" = "0" ]; then
+            p_own=1; p_oneshot=1
+            IFS=$'\t' read -r p_identity p_dev_ino < <(gate_lock_claim_identity_fd "$repo_lock_path" 6)
+          elif [ "$np" = "1" ]; then
+            nested_refuse=1; nf_resource="project"; nf_holder="$(gate_lock_describe "$repo_lock_path")"; nf_reason="同仓验收正在运行（内层不等待）"
+          else
+            p_degraded=1
+            team_warn "项目验收锁 $repo_lock_path 建不了 → 同仓验收串行未启用（并发同仓复验时可能互相干扰）"
+          fi
+        fi
+        if [ "$nested_refuse" = "0" ] && [ "$m_needed" = "1" ] && [ "$m_have" != "1" ] && [ "$m_own" != "1" ]; then
+          local nm=0
+          gate_lock_acquire_pair "$lock" || nm=$?
+          if [ "$nm" = "0" ]; then
+            m_own=1; m_oneshot=1
+          elif [ "$nm" = "1" ] || [ "$nm" = "3" ]; then
+            nested_refuse=1; nf_resource="suite"; nf_holder="$(gate_lock_describe_pair "$lock")"; nf_reason="机器门禁锁正被持有（内层不等待）"
+          else
+            m_degraded=1
+            team_warn "锁文件 $lock 建不了 → 门禁排队未启用（并发两套门禁时可能互相干扰）"
+          fi
+        fi
+        if [ "$nested_refuse" = "1" ]; then
+          if [ "$p_own" = "1" ]; then gate_lock_release_project; p_own=0; p_identity=""; p_dev_ino=""; fi
+          if [ "$m_own" = "1" ]; then gate_lock_release_pair; m_own=0; fi
+          inner_refused=1; inner_refused_resource="$nf_resource"; inner_refused_holder="$nf_holder"; inner_refused_reason="$nf_reason"
+          queued_elapsed=0
+          gate_rc=1
+          local nfr_rc=0
+          gate_lock_refusal_record "review" "$nf_resource" "$nf_holder" "$nf_reason" || nfr_rc=$?
+          team_err "内层验收未进入：资源=${nf_resource} 正被持有（${nf_holder}）→ 本次不等待、不重放命令（这不是对代码的判定）"
+          if [ "$nfr_rc" = "2" ]; then team_err "本次未能把拒绝详情写入祖辈的本次运行状态"; fi
+        elif [ "$p_own" = "1" ] || [ "$m_own" = "1" ]; then
+          if [ "$queue_state" != "held" ]; then queue_state="oneshot"; fi
+          queued_elapsed=0
+        elif [ -z "$lock_ancestor" ] && [ "$queue_state" != "held" ]; then
+          # 祖先只持有别的受管锁且所需资源都已在别处（无新增）时仍不是顶层排队
+          queue_state="oneshot"; queued_elapsed=0
+        fi
+      else
+        # 顶层：有界轮询，等满上限；显式双锁每轮先试 P、再试 M，一处忙即释放本轮新取得的全部部分。
+        queue_state="queued"
+        local lock_reported_for="" lock_waited_path="" lock_waited_id="" lock_probe_id=""
+        local blocked_kind="" blocked_holder="" blocked_path="" blocked_rc=0
+        while :; do
+          blocked_kind=""; blocked_holder=""; blocked_path=""; blocked_rc=0
+          local round_p=0 round_m=0 pp=0 mp=0
+          if [ "$p_have" != "1" ] && [ "$p_own" != "1" ] && [ "$p_degraded" != "1" ]; then
+            gate_lock_acquire_project "$repo_lock_path" || pp=$?
+            if [ "$pp" = "0" ]; then p_own=1; round_p=1
+            elif [ "$pp" = "1" ]; then blocked_kind="project"; blocked_rc=1
+            else
+              p_degraded=1
+              team_warn "项目验收锁 $repo_lock_path 建不了 → 同仓验收串行未启用（并发同仓复验时可能互相干扰）"
+            fi
+          fi
+          if [ -z "$blocked_kind" ] && [ "$m_needed" = "1" ] && [ "$m_have" != "1" ] && [ "$m_own" != "1" ] && [ "$m_degraded" != "1" ]; then
+            gate_lock_acquire_pair "$lock" || mp=$?
+            if [ "$mp" = "0" ]; then m_own=1; round_m=1
+            elif [ "$mp" = "1" ] || [ "$mp" = "3" ]; then blocked_kind="suite"; blocked_rc="$mp"
+            else
+              m_degraded=1
+              team_warn "锁文件 $lock 建不了 → 门禁排队未启用（并发两套门禁时可能互相干扰）"
+            fi
+          fi
+          if [ -n "$blocked_kind" ]; then
+            if [ "$round_p" = "1" ]; then gate_lock_release_project; p_own=0; fi
+            if [ "$round_m" = "1" ]; then gate_lock_release_pair; m_own=0; fi
+            if [ "$blocked_kind" = "project" ]; then
+              blocked_path="$repo_lock_path"
+              blocked_holder="$(gate_lock_describe "$repo_lock_path")"
+              IFS=$'\t' read -r lock_cap lock_pat lock_silent _ < <(gate_lock_patience "$repo_lock_path" "$lock_wait")
+              case "$lock_cap" in ''|*[!0-9]*) lock_cap="$lock_wait" ;; esac
+              lock_note="$(gate_lock_patience_note "$lock_pat" "$lock_silent")"
+            else
+              if [ "$blocked_rc" = "1" ]; then blocked_path="$lock"; else blocked_path="$lock_comp"; fi
+              blocked_holder="$(gate_lock_describe_pair "$lock")"
+              IFS=$'\t' read -r lock_cap lock_pat lock_silent _ < <(gate_lock_patience_pair "$lock" "$lock_wait")
+              case "$lock_cap" in ''|*[!0-9]*) lock_cap="$lock_wait" ;; esac
+              lock_note="$(gate_lock_patience_note "$lock_pat" "$lock_silent")"
+            fi
+            if [ "$blocked_kind" = "project" ]; then
+              p_blocked=1; p_blocked_holder="$blocked_holder"
+            else
+              m_blocked=1; m_blocked_holder="$blocked_holder"
+            fi
+            if [ -n "$lock_waited_path" ]; then
+              lock_probe_id="$(gate_lock_path_identity "$lock_waited_path")" || lock_probe_id=""
+              if [ "$lock_probe_id" != "$lock_waited_id" ]; then
+                team_warn "我等的那把锁（$lock_waited_path）已经变了 —— 旧身份 ${lock_waited_id:-（已不在）}，现在 ${lock_probe_id:-（已不在）}；按路径重新解析后继续等"
+              fi
+              lock_waited_id="$lock_probe_id"
+            fi
+            if [ "$lock_reported_for" != "$blocked_kind:$blocked_path" ]; then
+              lock_reported_for="$blocked_kind:$blocked_path"
+              queue_holder="$blocked_holder"
+              local role_label="门禁锁"
+              [ "$blocked_kind" = "project" ] && role_label="项目验收锁"
+              team_info "${role_label}正被持有（${queue_holder}）；排队，最多等 ${lock_cap}s（${lock_note}；下限 TEAM_SMOKE_LOCK_WAIT=${lock_wait}s，上限 4×=$(( lock_wait * 4 ))s；TEAM_SMOKE_LOCK_WAIT 可调）"
+            fi
+            if [ "$lock_waited_path" != "$blocked_path" ]; then
+              lock_waited_path="$blocked_path"
+              lock_waited_id="$(gate_lock_path_identity "$blocked_path")" || lock_waited_id=""
+            fi
+            queue_block_kind="$blocked_kind"; queue_block_path="$blocked_path"; queue_holder="$blocked_holder"
+            queued_elapsed=$(( $(date +%s) - queue_started ))
+            [ "$queued_elapsed" -lt 0 ] && queued_elapsed=0
+            if [ "$queued_elapsed" -ge "$lock_cap" ]; then
+              lock_cap_hit=1; gate_rc=1
+              break
+            fi
+            sleep 1
+          else
+            break
+          fi
+        done
+        if [ "$lock_cap_hit" = "0" ]; then
+          queued_elapsed=$(( $(date +%s) - queue_started ))
+          [ "$queued_elapsed" -lt 0 ] && queued_elapsed=0
+          if [ "$p_own" = "1" ] && [ -z "$p_dev_ino" ]; then
+            IFS=$'\t' read -r p_identity p_dev_ino < <(gate_lock_claim_identity_fd "$repo_lock_path" 6)
+          fi
+        fi
+      fi
+
+      # 3) 记录：只在完整取得所需资源后发布；P 侧入场检查先于写记录（不覆盖旧活持有者的记录）。
+      local GATE_AGENT_V GATE_WT_V GATE_EXP_V GATE_BND_V GATE_SECS_V
+      GATE_AGENT_V="$(gate_lock_seat_of_dir "${TEAM_CWD:-$PWD}")"
+      GATE_WT_V="$(gate_lock_worktree_of_dir "${TEAM_CWD:-$PWD}")"
+      IFS=$'\t' read -r GATE_EXP_V GATE_BND_V GATE_SECS_V \
         < <(gate_lock_expected "${TEAM_SKILL_DIR:-$SELF_DIR/..}/tests/smoke.sh" "${TEAM_SKILL_DIR:-$SELF_DIR/..}/tests/section-budgets.tsv")
-      export GATE_EXP GATE_BND GATE_SECS
+      export GATE_KIND=top GATE_CMD="team review $id" GATE_NOLOCK=0 GATE_ANCESTOR=-
+      export GATE_AGENT="$GATE_AGENT_V" GATE_WT="$GATE_WT_V"
+      export GATE_STARTED="$(date +%s)" GATE_HB=-
+      export GATE_EXP="$GATE_EXP_V" GATE_BND="$GATE_BND_V" GATE_SECS="$GATE_SECS_V"
+      if [ "$lock_cap_hit" = "0" ] && [ "$inner_refused" = "0" ] && [ -z "$lock_broken" ]; then
+        if [ "$p_own" = "1" ]; then
+          local pe_msg="" pe_rc=0
+          pe_msg="$(gate_lock_entry_conflict "$repo_lock_path" "$p_dev_ino" "$$" "$entry_chain")" || pe_rc=$?
+          if [ "$pe_rc" = "1" ]; then
+            lock_broken="项目验收锁入场检查：${pe_msg:-检测到另一个活着的运行登记着另一个身份}"
+            lock_broken_kind="conflict"
+            team_err "入场检查：${pe_msg:-另一个活着的运行登记着另一个身份} → 本次**不跑门禁**（互斥已经断了；这不是对代码的判定）"
+            gate_rc=2
+          elif [ "$pe_rc" != "0" ]; then
+            lock_broken="项目验收锁入场检查读取故障（rc=$pe_rc）：${pe_msg:-无详情}"
+            lock_broken_kind="read"
+            team_err "入场检查读取故障：${pe_msg:-无详情} → 本次**不跑门禁**（无法确认互斥；这不是对代码的判定）"
+            gate_rc=2
+          elif gate_lock_holder_claimable "$repo_lock_path" "$$"; then
+            gate_lock_write_holder "$repo_lock_path" "$$" top "team review $id" "$GATE_AGENT_V" "$GATE_WT_V" \
+              "$GATE_STARTED" "$GATE_EXP_V" "$GATE_BND_V" "$GATE_SECS_V" 0 - - "$p_identity" "$p_dev_ino" project \
+              && p_record_written=1
+          else
+            team_warn "拿到项目验收锁了，但 $(gate_lock_holder_file "$repo_lock_path") 里的持有记录是**另一个活着的进程**（$(gate_lock_describe_one "$(gate_lock_holder_file "$repo_lock_path")")）→ 不覆写它"
+          fi
+        elif [ -n "$p_reused_pid" ]; then
+          gate_lock_register_run "$p_proof_path" "$$" nested "team review $id" "$GATE_AGENT_V" "$GATE_WT_V" \
+            "$GATE_STARTED" "$GATE_EXP_V" "$GATE_BND_V" "$GATE_SECS_V" 0 "$p_reused_pid" - - - project
+          p_run_registered=1
+        fi
+        if [ -z "$lock_broken" ] && [ "$m_requested" = "1" ]; then
+          if [ "$m_own" = "1" ]; then
+            # 取锁时刷 mtime 让按年龄清理的清理器认出活锁；touch 失败只影响那一提示，不改变互斥。
+            touch "$lock" "$lock_comp" 2>/dev/null || true
+            IFS=$'\t' read -r lock_identity lock_dev_ino < <(gate_lock_claim_identity "$lock_comp")
+            if gate_lock_holder_claimable "$lock_comp" "$$"; then
+              gate_lock_write_holder "$lock_comp" "$$" top "team review $id" "$GATE_AGENT_V" "$GATE_WT_V" \
+                "$GATE_STARTED" "$GATE_EXP_V" "$GATE_BND_V" "$GATE_SECS_V" 0 - - "$lock_identity" "$lock_dev_ino" suite \
+                && lock_record_written=1
+            else
+              team_warn "拿到锁了，但 $(gate_lock_holder_file "$lock_comp") 里的持有记录是**另一个活着的进程**（$(gate_lock_describe_one "$(gate_lock_holder_file "$lock_comp")")）→ 不覆写它"
+            fi
+            local me_msg="" me_rc=0
+            me_msg="$(gate_lock_entry_conflict "$lock_comp" "$lock_dev_ino" "$$" "$entry_chain")" || me_rc=$?
+            if [ "$me_rc" = "1" ]; then
+              lock_broken="门禁锁入场检查：${me_msg:-检测到另一个活着的运行登记着另一个身份}"
+              lock_broken_kind="conflict"
+              team_err "入场检查：${me_msg:-另一个活着的运行登记着另一个身份} → 本次**不跑门禁**（互斥已经断了；这不是对代码的判定）"
+              gate_rc=2
+            elif [ "$me_rc" != "0" ]; then
+              lock_broken="门禁锁入场检查读取故障（rc=$me_rc）：${me_msg:-无详情}"
+              lock_broken_kind="read"
+              team_err "入场检查读取故障：${me_msg:-无详情} → 本次**不跑门禁**（无法确认互斥；这不是对代码的判定）"
+              gate_rc=2
+            fi
+          elif [ "$m_reused" = "1" ]; then
+            gate_lock_register_run "$m_record_side" "$$" nested "team review $id" "$GATE_AGENT_V" "$GATE_WT_V" \
+              "$GATE_STARTED" "$GATE_EXP_V" "$GATE_BND_V" "$GATE_SECS_V" 0 "$lock_ancestor" - - - suite
+            m_run_registered=1
+          fi
+          if [ "$m_own" = "1" ] || [ "$m_reused" = "1" ]; then used_lock="$lock"; fi
+        fi
+      fi
     fi
-    local gate_started grace deadline_min
+
+    local gate_started grace deadline_min lock_now
     local -a gate_cmd=()
-    # P287：锁由本 shell 自己握着（fd 8/9）—— 门禁**及其子孙**用 `8>&- 9>&-` 把这两个 fd 关掉，
-    # 等价于原来 `flock --close` 的那条保证（M23 的漏锁教训：夹具留下的后台进程继承 fd，脚本退出后
-    # 锁还挂着）。入场检查已经拒绝时（lock_broken 非空）不跑门禁。
     gate_cmd+=(${runner[@]+"${runner[@]}"} env ${gate_env[@]+"${gate_env[@]}"} bash -c "$TEAM_GATES")
-    # M25-②：门禁的 stdin 必须是 /dev/null，**不能**是调用者的 tty。实测（tests/smoke.sh 6i-b）：
-    # 后台进程组里的子进程一读 tty 就吃 SIGTTIN 被**停住**（STAT=TN，0% CPU，看着像挂死；
-    # 登录 profile 里的 host-spawn 就会碰 tty）。复验常在后台窗口里跑，门禁不能依赖 tty。
-    if [ -n "$lock_broken" ] || [ "$lock_cap_hit" = "1" ]; then
-      # 入场检查拒绝（互斥已断）或排队撞上限：**门禁不跑**（判定与记账在各分支里）
+    local review_state_dir="" state_failed=0 refusal_state="clean"
+    local review_tmp_root=""
+    if [ -n "$lock_broken" ] || [ "$lock_cap_hit" = "1" ] || [ "$inner_refused" = "1" ]; then
       : > "$log"
-      [ -n "$lock_broken" ] && queue_state="broken"
     else
-      # 只量实际命令，不把入场检查、排队或锁的收尾算进硬超时证据。
-      gate_started="$(date +%s)"
-      ( cd "$revdir" && "${gate_cmd[@]}" 8>&- 9>&- ) > "$log" 2>&1 < /dev/null || gate_rc=$?
-      gate_elapsed=$(( $(date +%s) - gate_started ))
+      # 4) 本次运行状态目录（fd 7；预建 not-refused）。预建/核对失败不允许通过。
+      # 预期故障：临时根解析/状态目录建立失败 → state_failed，下面按「验收未完成」判 FAIL，不静默通过。
+      review_tmp_root="$(team_tmp_root)" || state_failed=1
+      if [ "$state_failed" = "0" ]; then
+        review_state_dir="$(gate_lock_state_create "$review_tmp_root" "$$.$RANDOM")" || state_failed=1
+      fi
+      if [ "$state_failed" = "0" ]; then
+        # 预期故障：fd 7 打不开或 /proc 核对不到这个目录 → 无法归属内层拒绝 → state_failed 判 FAIL。
+        { exec 7<"$review_state_dir"; } 2>/dev/null || state_failed=1
+        if [ "$state_failed" = "0" ]; then
+          # /proc 不可读或 fd 7 不指向本轮目录都让核对为空/不符 → state_failed（不许当作干净通过）。
+          local fd7_link=""; fd7_link="$(readlink "/proc/$$/fd/7" 2>/dev/null)" || fd7_link=""
+          [ "$fd7_link" = "$review_state_dir" ] || state_failed=1
+        fi
+      fi
+      if [ "$state_failed" = "1" ]; then
+        gate_rc=1
+        : > "$log"
+      else
+        gate_did_run=1
+        # 只量实际命令，不把入场检查、排队或锁的收尾算进硬超时证据。
+        gate_started="$(date +%s)"
+        ( cd "$revdir" && "${gate_cmd[@]}" 6>&- 7>&- 8>&- 9>&- ) > "$log" 2>&1 < /dev/null || gate_rc=$?
+        gate_elapsed=$(( $(date +%s) - gate_started ))
+        # 预期故障：状态目录读失败不是 clean，而是 broken（下面按验收未完成判 FAIL）。
+        refusal_state="$(gate_lock_state_read "$review_state_dir")" || refusal_state=$'broken\t状态读取失败'
+      fi
     fi
-    # P287：收尾只删**自己**写的持有者记录（锁文件永不 unlink；别人的活记录绝不碰）——
-    # 留下一条陈旧记录会把后来者的排队上限与点名带偏（34②/34⑦ 实测过）。
-    if [ "$lock_record_written" = "1" ] && gate_lock_holder_claimable "$lock_comp" "$$"; then
+    # 收尾：只删**自己**写的持有者记录与本次登记（锁文件永不 unlink；别人的活记录绝不碰）；关闭 fd 7 并清状态目录。
+    if [ "$p_run_registered" = "1" ] && [ -n "$p_proof_path" ]; then gate_lock_remove_run "$p_proof_path" "$$"; fi
+    if [ "$m_run_registered" = "1" ] && [ -n "$m_record_side" ]; then gate_lock_remove_run "$m_record_side" "$$"; fi
+    if [ "$p_record_written" = "1" ] && gate_lock_holder_claimable "$repo_lock_path" "$$"; then
+      gate_lock_remove_holder "$repo_lock_path"
+      # 正常处理：runs 目录可能已被别人删掉或非空，收尾只尽力删空目录，不影响已写好的记录。
+      rmdir "$repo_lock_path.runs" 2>/dev/null || true
+    fi
+    if [ "$lock_record_written" = "1" ] && [ -n "$lock_comp" ] && gate_lock_holder_claimable "$lock_comp" "$$"; then
       gate_lock_remove_holder "$lock_comp"
+      # 正常处理：可选 runs 目录收尾删空，失败不影响判定（记录已在上一步删除）。
       rmdir "$lock_comp.runs" 2>/dev/null || true
     fi
-    # 只有等待循环确实等满上限才记 queuecap；未运行的路径不填写运行用时。
-    if [ "$queue_state" = "broken" ]; then
+    if [ -n "$review_state_dir" ]; then
+      # 正常处理：判定与状态读取都已完成，关闭 fd 7 并清私有状态目录；清理失败不改变判定。
+      { exec 7<&-; } 2>/dev/null || true
+      rm -rf "$review_state_dir" 2>/dev/null || true
+    fi
+    # 入场检查拒绝（互斥已断 / 角色冲突）或排队撞上限 / 内层拒绝 / 状态目录失败：门禁不跑。
+    if [ -n "$lock_broken" ] && [ "$gate_did_run" = "0" ]; then
       verdict="FAIL"
       gates_marker="mutexbroken"
-      queue_holder="$(gate_lock_describe_pair "$lock")"
-      gates_out="（互斥已断：**门禁没有运行**。${lock_broken}。实际持有者（读伴生锁边上的记录）：${queue_holder}。这不是对代码的判定 —— 等那个运行结束后重跑。）"
+      queue_state="broken"
+      [ -n "$lock_comp" ] && queue_holder="$(gate_lock_describe_pair "$lock")"
+      used_lock="${used_lock:-$lock}"
+      if [ "$lock_broken_kind" = "read" ]; then
+        gates_out="（入场检查读取故障：**门禁没有运行**。${lock_broken}。这不是对代码的判定 —— 修复锁记录读取后重跑。）"
+      else
+        gates_out="（互斥已断：**门禁没有运行**。${lock_broken}。这不是对代码的判定 —— 等那个运行结束后重跑。）"
+      fi
       used_timeout=0
-      used_lock="$lock"
     elif [ "$lock_cap_hit" = "1" ]; then
       verdict="FAIL"
       gates_marker="queuecap"
-      queue_holder="$(gate_lock_describe_pair "$lock")"   # 撞上限时**重读**：等的这段时间持有者可能换了
-      gates_out="（门禁锁排队超过上限 ${lock_cap}s：**门禁没有运行**。持锁者：${queue_holder}。${lock_note}这不是对代码的判定 —— 等持锁者结束，或抬 TEAM_SMOKE_LOCK_WAIT 后重跑。）"
+      if [ "$queue_block_kind" = "project" ]; then
+        queue_holder="$(gate_lock_describe "$repo_lock_path")"
+        used_lock="$repo_lock_path"
+        gates_out="（项目验收锁排队超过上限 ${lock_cap}s：**门禁没有运行**。持锁者：${queue_holder}。${lock_note}这不是对代码的判定 —— 等持锁者结束，或抬 TEAM_SMOKE_LOCK_WAIT 后重跑。）"
+        team_err "项目验收锁排队超过上限 ${lock_cap}s → 门禁没有运行（持锁者：${queue_holder}；${lock_note}）"
+      else
+        queue_holder="$(gate_lock_describe_pair "$lock")"
+        used_lock="$lock"
+        gates_out="（门禁锁排队超过上限 ${lock_cap}s：**门禁没有运行**。持锁者：${queue_holder}。${lock_note}这不是对代码的判定 —— 等持锁者结束，或抬 TEAM_SMOKE_LOCK_WAIT 后重跑。）"
+        team_err "门禁锁排队超过上限 ${lock_cap}s → 门禁没有运行（持锁者：${queue_holder}；${lock_note}）"
+      fi
       used_timeout=0
-      used_lock="$lock"
-      team_err "门禁锁排队超过上限 ${lock_cap}s → 门禁没有运行（持锁者：${queue_holder}；${lock_note}）"
+    elif [ "$inner_refused" = "1" ]; then
+      verdict="FAIL"
+      gates_marker="innerrefused"
+      used_timeout=0
+      gates_out="（内层验收未进入：资源=${inner_refused_resource} 正被持有（${inner_refused_holder}）；${inner_refused_reason}。**门禁没有运行** —— 不等待、不重放命令；这不是对代码的判定。）"
+    elif [ "$state_failed" = "1" ]; then
+      verdict="FAIL"
+      gates_marker="incomplete"
+      used_timeout=0
+      gates_out="（本次运行状态目录建立/核对失败：**门禁没有运行**；验收未完成，无法确认内层没有拒绝。）"
     fi
     grace="${TEAM_REVIEW_TIMEOUT_GRACE:-2}"
     case "$grace" in ''|*[!0-9]*) grace=2 ;; esac
     deadline_min=$(( gate_timeout - grace ))
     [ "$deadline_min" -lt 0 ] && deadline_min=0
-    if [ "$gate_rc" -eq 0 ]; then
-      verdict="PASS"
-    else
-      verdict="FAIL"
-      if [ "$used_timeout" = "1" ] && [ "$gate_elapsed" -ge "$deadline_min" ]; then
-        case "$gate_rc" in
-          124) verdict="TIMEOUT"
-               printf '\n[teamsmith] 门禁在 %ss 未结束，被硬超时终止（timeout 包装器退出码 124：TERM 生效；实际用时 %ss；判定 TIMEOUT→按失败处理）\n' "$gate_timeout" "$gate_elapsed" >> "$log" ;;
-          137) verdict="TIMEOUT"
-               printf '\n[teamsmith] 门禁在 %ss 未结束，TERM 被忽略后被 kill-after KILL（timeout 包装器退出码 137；实际用时 %ss；判定 TIMEOUT→按失败处理）\n' "$gate_timeout" "$gate_elapsed" >> "$log" ;;
+    if [ "$gate_did_run" = "1" ]; then
+      if [ "$gate_rc" -eq 0 ]; then
+        verdict="PASS"
+      else
+        verdict="FAIL"
+        if [ "$used_timeout" = "1" ] && [ -n "$gate_elapsed" ] && [ "$gate_elapsed" -ge "$deadline_min" ]; then
+          case "$gate_rc" in
+            124) verdict="TIMEOUT"
+                 printf '\n[teamsmith] 门禁在 %ss 未结束，被硬超时终止（timeout 包装器退出码 124：TERM 生效；实际用时 %ss；判定 TIMEOUT→按失败处理）\n' "$gate_timeout" "$gate_elapsed" >> "$log" ;;
+            137) verdict="TIMEOUT"
+                 printf '\n[teamsmith] 门禁在 %ss 未结束，TERM 被忽略后被 kill-after KILL（timeout 包装器退出码 137；实际用时 %ss；判定 TIMEOUT→按失败处理）\n' "$gate_timeout" "$gate_elapsed" >> "$log" ;;
+          esac
+        fi
+        if [ "$verdict" = "FAIL" ]; then
+          case "$gate_rc" in
+            124) printf '\n[teamsmith] 门禁退出码 124，但实际只跑了 %ss（< 硬超时 %ss − %ss 宽限）：这是门禁**自己**返回 124，不是被 deadline 杀死的 → 判定 FAIL\n' "$gate_elapsed" "$gate_timeout" "$grace" >> "$log" ;;
+            137) gate_signal="SIGKILL"
+                 printf '\n[teamsmith] 门禁退出码 137（SIGKILL），但实际只跑了 %ss（< 硬超时 %ss − %ss 宽限）：不是被 deadline 杀死的（外部 kill -9 / OOM 也会这样） → 判定 FAIL\n' "$gate_elapsed" "$gate_timeout" "$grace" >> "$log" ;;
+            125) printf '\n[teamsmith] timeout 包装器自身失败（退出码 125，如不支持 --verbose）：门禁结果未知 → 判定 FAIL（实际用时 %ss）\n' "$gate_elapsed" >> "$log" ;;
+            *)   if [ "$gate_rc" -gt 128 ]; then
+                   gate_signal="$(team_review_signal_name "$(( gate_rc - 128 ))")"
+                   printf '\n[teamsmith] 门禁被信号终止（退出码 %s，$gate_signal；实际用时 %ss）：不是超时 → 判定 FAIL\n' "$gate_rc" "$gate_elapsed" >> "$log"
+                 fi ;;
+          esac
+        fi
+      fi
+      # 门禁跑完后复核「我还握着入场时那个 inode 吗」—— P 与 M 各自持有才复核。
+      if [ "$p_own" = "1" ] && [ -n "$p_dev_ino" ]; then
+        p_now="$(gate_lock_snapshot "$repo_lock_path" "$p_identity" "$p_dev_ino" "$$")"
+        case "$p_now" in
+          ok|'') ;;
+          *) lock_broken="$(printf '%s' "$p_now" | cut -s -f1) 现场：$(printf '%s' "$p_now" | cut -s -f2-)"
+             team_err "项目验收锁运行期间互斥被破坏（$(printf '%s' "$p_now" | tr '\t' ' ')）→ 这次判定不可信，判 FAIL"
+             verdict="FAIL"; gates_marker="mutexbroken" ;;
         esac
       fi
-      if [ "$verdict" = "FAIL" ]; then
-        case "$gate_rc" in
-          124) printf '\n[teamsmith] 门禁退出码 124，但实际只跑了 %ss（< 硬超时 %ss − %ss 宽限）：这是门禁**自己**返回 124，不是被 deadline 杀死的 → 判定 FAIL\n' "$gate_elapsed" "$gate_timeout" "$grace" >> "$log" ;;
-          137) gate_signal="SIGKILL"
-               printf '\n[teamsmith] 门禁退出码 137（SIGKILL），但实际只跑了 %ss（< 硬超时 %ss − %ss 宽限）：不是被 deadline 杀死的（外部 kill -9 / OOM 也会这样） → 判定 FAIL\n' "$gate_elapsed" "$gate_timeout" "$grace" >> "$log" ;;
-          125) printf '\n[teamsmith] timeout 包装器自身失败（退出码 125，如不支持 --verbose）：门禁结果未知 → 判定 FAIL（实际用时 %ss）\n' "$gate_elapsed" >> "$log" ;;
-          *)   if [ "$gate_rc" -gt 128 ]; then
-                 gate_signal="$(team_review_signal_name "$(( gate_rc - 128 ))")"
-                 printf '\n[teamsmith] 门禁被信号终止（退出码 %s，$gate_signal；实际用时 %ss）：不是超时 → 判定 FAIL\n' "$gate_rc" "$gate_elapsed" >> "$log"
-               fi ;;
+      if [ "$m_own" = "1" ] && [ -n "$lock_dev_ino" ]; then
+        lock_now="$(gate_lock_snapshot "$lock_comp" "$lock_identity" "$lock_dev_ino" "$$")"
+        case "$lock_now" in
+          ok|'') ;;
+          *) lock_broken="$(printf '%s' "$lock_now" | cut -s -f1) 现场：$(printf '%s' "$lock_now" | cut -s -f2-)"
+             team_err "门禁运行期间互斥被破坏（$(printf '%s' "$lock_now" | tr '\t' ' ')）→ 这次判定不可信，判 FAIL"
+             verdict="FAIL"; gates_marker="mutexbroken" ;;
         esac
       fi
-    fi
-    # P287 §3.2 的等价物（review 侧）：门禁跑完后复核「我还握着入场时那个 inode 吗」——
-    # 运行期间锁被外部删/换 ⇒ 这次判定不可信（与哨兵同一判据、同一措辞）；正常时一行不加。
-    if [ "$queue_state" = "queued" ] && [ -n "$lock_dev_ino" ]; then
-      local lock_now
-      lock_now="$(gate_lock_snapshot "$lock_comp" "$lock_identity" "$lock_dev_ino" "$$")"
-      case "$lock_now" in
-        ok|'') ;;    # 完好；或读不出来（/proc 不在等）—— 不误报
-        *) lock_broken="$(printf '%s' "$lock_now" | cut -s -f1) 现场：$(printf '%s' "$lock_now" | cut -s -f2-)"
-           team_err "门禁运行期间互斥被破坏（$(printf '%s' "$lock_now" | tr '\t' ' ')）→ 这次判定不可信，判 FAIL"
-           verdict="FAIL"; gates_marker="mutexbroken" ;;
+      # 构造最终判定前读取本次状态：真硬超时仍 TIMEOUT 并另记已知拒绝；否则取消「尚无拒绝」即 FAIL。
+      local rf_kind="${refusal_state%%$'\t'*}" rf_rest="" rf_lines=""
+      [ "$refusal_state" != "$rf_kind" ] && rf_rest="${refusal_state#*$'\t'}"
+      case "$rf_kind" in
+        clean) ;;
+        refused)
+          rf_lines="$(printf '%s\n' "$refusal_state" | sed -n '2,$p')"
+          # grep -c 在 0 行时返回 1：计数为 0 是正常结果（详情文件存在但为空），保留 0 继续判未完成。
+          refusal_count="$(printf '%s\n' "$rf_lines" | grep -c .)" || refusal_count=0
+          local refusal_detail="" rf_line
+          while IFS= read -r rf_line; do
+            [ -n "$rf_line" ] || continue
+            rf_line="${rf_line//$'\t'/ }"
+            if [ -n "$refusal_detail" ]; then refusal_detail="$refusal_detail；$rf_line"; else refusal_detail="$rf_line"; fi
+          done <<< "$rf_lines"
+          refusal_text="验收未完成：内层步骤未运行（已知拒绝 ${refusal_count} 条）：${refusal_detail}"
+          if [ "$verdict" = "TIMEOUT" ]; then
+            refusal_flag="· inner refusal recorded（另记内层拒绝）"
+          else
+            refusal_flag="· gate incomplete（内层步骤未运行：验收未完成）"
+            verdict="FAIL"; gates_marker="incomplete"
+          fi ;;
+        refused-nodetail)
+          refusal_text="验收未完成，未能保存内层拒绝详情"
+          if [ "$verdict" = "TIMEOUT" ]; then
+            refusal_flag="· inner refusal recorded（另记内层拒绝）"
+          else
+            refusal_flag="· gate incomplete（内层步骤未运行：验收未完成）"
+            verdict="FAIL"; gates_marker="incomplete"
+          fi ;;
+        broken)
+          refusal_text="验收未完成：本次运行状态无法读取/核对（${rf_rest:-读取失败}）"
+          if [ "$verdict" = "TIMEOUT" ]; then
+            refusal_flag="· inner refusal recorded（另记内层拒绝）"
+          else
+            refusal_flag="· gate incomplete（内层步骤未运行：验收未完成）"
+            verdict="FAIL"; gates_marker="incomplete"
+          fi ;;
       esac
     fi
-    gates_out="$(tail -25 "$log")"
-    if [ -n "$lock_broken" ] && [ "$queue_state" = "queued" ]; then
+    if [ "$gate_did_run" = "1" ]; then gates_out="$(tail -25 "$log")"; fi
+    if [ -n "$lock_broken" ] && [ "$gate_did_run" = "1" ]; then
       gates_out="（互斥在运行期间被破坏，这次判定不可信；判 FAIL。现场：${lock_broken}）$(printf '\n')${gates_out}"
     fi
-    team_ok "门禁输出：${log#"$TEAM_MAIN_ROOT"/}（${verdict}，${gate_elapsed}s）"
+    if [ -n "$refusal_text" ]; then
+      gates_out="（${refusal_text}）$(printf '\n')${gates_out}"
+    fi
+    if [ "$gate_did_run" = "1" ]; then
+      team_ok "门禁输出：${log#"$TEAM_MAIN_ROOT"/}（${verdict}，${gate_elapsed}s）"
+    else
+      team_ok "门禁输出：${log#"$TEAM_MAIN_ROOT"/}（${verdict}，未运行）"
+    fi
   fi
-
   # F9 的后半：门禁自己会在 checkout 里造东西（未跟踪/被忽略的产物）——
   # 也要记进记录（前/后对比），这样“盖章的代码”和“门禁实际读到的树”之间的差别是可见的。
   local artifacts_after="" artifacts_new=""
@@ -1372,6 +1651,9 @@ $(printf '%s\n' "$ignored_list" | head -5)
   # P287：互斥被破坏（入场检查拒绝 → 门禁没跑；或跑完复核发现锁没了 → 判定不可信）。抬头里点名，
   # 与 `queuecap` 同形 —— 这条也必须是机器可读的。
   [ "$gates_marker" = "mutexbroken" ] && head_flags="$head_flags · gate mutex broken（互斥被破坏：判定不可信）"
+  [ "$gates_marker" = "innerrefused" ] && head_flags="$head_flags · gate inner refused（内层验收未进入：门禁没跑）"
+  [ -n "$refusal_flag" ] && head_flags="$head_flags $refusal_flag"
+  [ "$gates_marker" = "incomplete" ] && [ -z "$refusal_flag" ] && head_flags="$head_flags · gate incomplete（内层步骤未运行：验收未完成）"
   # 被信号终止（不是超时）：把信号名写进抬头，别拿「超时」顶替「被杀」（M6.5 / F15）
   [ -n "$gate_signal" ] && head_flags="$head_flags · gate killed: $gate_signal"
   local executor; executor="$(team_sender_from_dir)"; [ -n "$executor" ] || executor="unknown"
@@ -1390,25 +1672,66 @@ $(printf '%s\n' "$ignored_list" | head -5)
       local q_acc r_acc
       case "$queued_elapsed" in ''|*[!0-9]*) q_acc="?" ;; *) q_acc="$queued_elapsed" ;; esac
       case "$gate_elapsed" in ''|*[!0-9]*) r_acc="?" ;; *) r_acc="$gate_elapsed" ;; esac
-      case "$queue_state" in
-        queued)  if [ "$gates_marker" = "queuecap" ]; then
-                   printf -- '- 门禁锁：`%s`；排队等满上限 %ss 仍未拿到（持有者：%s）\n' "${used_lock:-$lock}" "$lock_cap" "${queue_holder:-未知}"
-                 else
-                   printf -- '- 门禁锁：`%s`；本次排队 %ss（上限 %ss，持有者：%s）\n' "${used_lock:-$lock}" "$q_acc" "$lock_cap" "${queue_holder:-未知}"
-                 fi ;;
-        held)    printf -- '- 门禁锁：`%s`；**已由祖先持有**（进程树 + starttime 证明：祖辈 pid=%s）→ 本次不排队（queued=0s；避免与自己祖先死锁）\n' "${used_lock:-$lock}" "${lock_ancestor:--}" ;;
-        noqueue) printf -- '- 门禁锁：**排队未启用**（本机无 flock 或锁文件建不了）→ 并发两套门禁时可能互相干扰\n' ;;
-        *)       ;;
-      esac
+      if [ -n "${repo_lock_path:-}" ]; then
+        if [ "${queue_state:-}" = "queued" ] && [ "${queue_block_kind:-}" = "project" ] && [ "$gates_marker" = "queuecap" ]; then
+          printf -- '- 项目验收锁：`%s`；排队等满上限 %ss 仍未拿到（持有者：%s）\n' "$repo_lock_path" "$lock_cap" "${queue_holder:-未知}"
+        elif [ -n "${p_reused_pid:-}" ]; then
+          printf -- '- 项目验收锁：`%s`；**已由祖先持有**（进程树 + starttime 证明：祖辈 pid=%s；实际锁对象 fd=%s）→ 本次不排队（queued=0s）\n' "$repo_lock_path" "$p_reused_pid" "${p_proof_fd:--}"
+        elif [ "${p_own:-0}" = "1" ]; then
+          if [ "${p_oneshot:-0}" = "1" ]; then
+            printf -- '- 项目验收锁：`%s`；直接取得（未排队；持有其他受管锁只试一次）\n' "$repo_lock_path"
+          elif [ "${m_requested:-0}" = "1" ]; then
+            if [ "${p_blocked:-0}" = "1" ]; then
+              printf -- '- 项目验收锁：`%s`；本次等待后取得（持有者：%s；整体排队见闸门计时）\n' "$repo_lock_path" "${p_blocked_holder:-未知}"
+            else
+              printf -- '- 项目验收锁：`%s`；本次直接取得（未阻塞；整体排队见闸门计时）\n' "$repo_lock_path"
+            fi
+          else
+            printf -- '- 项目验收锁：`%s`；本次排队 %ss（上限 %ss，持有者：%s）\n' "$repo_lock_path" "$q_acc" "$lock_cap" "${queue_holder:-未知}"
+          fi
+        fi
+      fi
+      if [ "${m_requested:-0}" = "1" ]; then
+        if [ "${m_reused:-0}" = "1" ]; then
+          printf -- '- 门禁锁：`%s`；**已由祖先持有**（进程树 + starttime 证明：祖辈 pid=%s；实际锁对象 fd=%s）→ 本次不排队（queued=0s；避免与自己祖先死锁）\n' "${lock:-}" "${lock_ancestor:--}" "${m_proof_fd:--}"
+        elif [ "${m_own:-0}" = "1" ]; then
+          if [ "${queue_state:-}" = "queued" ] && [ "${queue_block_kind:-}" = "suite" ] && [ "$gates_marker" = "queuecap" ]; then
+            printf -- '- 门禁锁：`%s`；排队等满上限 %ss 仍未拿到（持有者：%s）\n' "${lock:-}" "$lock_cap" "${queue_holder:-未知}"
+          elif [ "${m_oneshot:-0}" = "1" ]; then
+            printf -- '- 门禁锁：`%s`；直接取得（未排队；持有其他受管锁只试一次）\n' "${lock:-}"
+          elif [ "${m_requested:-0}" = "1" ]; then
+            if [ "${m_blocked:-0}" = "1" ]; then
+              printf -- '- 门禁锁：`%s`；本次等待后取得（持有者：%s；整体排队见闸门计时）\n' "${lock:-}" "${m_blocked_holder:-未知}"
+            else
+              printf -- '- 门禁锁：`%s`；本次直接取得（未阻塞；整体排队见闸门计时）\n' "${lock:-}"
+            fi
+          else
+            printf -- '- 门禁锁：`%s`；本次排队 %ss（上限 %ss，持有者：%s）\n' "${lock:-}" "$q_acc" "$lock_cap" "${queue_holder:-未知}"
+          fi
+        elif [ "${queue_state:-}" = "queued" ] && [ "${queue_block_kind:-}" = "suite" ] && [ "$gates_marker" = "queuecap" ]; then
+          printf -- '- 门禁锁：`%s`；排队等满上限 %ss 仍未拿到（持有者：%s）\n' "$lock" "$lock_cap" "${queue_holder:-未知}"
+        fi
+      fi
+      if [ "${queue_state:-}" = "noqueue" ]; then
+        printf -- '- 门禁锁：**排队未启用**（本机无 flock 或锁文件建不了）→ 并发两套门禁时可能互相干扰\n'
+      fi
       if [ "$queue_state" = "noqueue" ]; then
-        printf -- '- 闸门计时：limit=%ss ran=%ss（无排队机制，`queued` 无意义）\n' "$gate_timeout" "$r_acc"
+        if [ "$gate_did_run" = "1" ]; then
+          printf -- '- 闸门计时：limit=%ss ran=%ss（无排队机制，`queued` 无意义）\n' "$gate_timeout" "$r_acc"
+        else
+          printf -- '- 闸门计时：limit=%ss ran=未跑（无排队机制，门禁没有运行）\n' "$gate_timeout"
+        fi
       elif [ "$gates_marker" = "queuecap" ]; then
         printf -- '- 闸门计时：limit=%ss queued=%ss（等满上限）ran=未跑（持锁者未释放）\n' "$gate_timeout" "$q_acc"
-      elif [ "$queue_state" = "held" ]; then
-        printf -- '- 闸门计时：limit=%ss queued=0s ran=%ss（硬超时只量 ran；锁已由祖先持有）\n' "$gate_timeout" "$r_acc"
+      elif [ "$gate_did_run" = "1" ]; then
+        if [ "$queue_state" = "held" ]; then
+          printf -- '- 闸门计时：limit=%ss queued=0s ran=%ss（硬超时只量 ran；锁已由祖先持有）\n' "$gate_timeout" "$r_acc"
+        else
+          printf -- '- 闸门计时：limit=%ss queued=%ss ran=%ss（硬超时只量 ran；排队超限不会得到 TIMEOUT）\n' \
+            "$gate_timeout" "$q_acc" "$r_acc"
+        fi
       else
-        printf -- '- 闸门计时：limit=%ss queued=%ss ran=%ss（硬超时只量 ran；排队超限不会得到 TIMEOUT）\n' \
-          "$gate_timeout" "$q_acc" "$r_acc"
+        printf -- '- 闸门计时：limit=%ss queued=%ss ran=未跑（门禁没有运行）\n' "$gate_timeout" "$q_acc"
       fi
       if [ "$verdict" = "TIMEOUT" ]; then
         printf -- '- 超时证据：ran=%ss（包装器退出码 %s + 用时贴住 deadline %ss）\n' "$r_acc" "${gate_rc:-?}" "$gate_timeout"
@@ -1421,8 +1744,20 @@ $(printf '%s\n' "$ignored_list" | head -5)
       none)         printf -- '- 门禁：**none（--no-gates：没有跑过任何门禁）** —— 本记录不是 PASS 证据，digest 会继续把它列为待复验\n' ;;
       unconfigured) printf -- '- 门禁：**unconfigured（TEAM_GATES 未配置）** —— 没有自动判定，只能人工评审\n' ;;
       queuecap)     printf -- '- 门禁：**queuecap（排队超上限，门禁没有运行）** —— 持锁者：%s；上限 %ss。这不是对代码的判定\n' "${queue_holder:-未知}" "$lock_cap" ;;
+      innerrefused) printf -- '- 门禁：**innerrefused（内层验收未进入，门禁没有运行）** —— 资源：%s；持锁者：%s；%s。这不是对代码的判定\n' "${inner_refused_resource:-?}" "${inner_refused_holder:-未知}" "${inner_refused_reason:-}" ;;
+      incomplete)   printf -- '- 门禁：**incomplete（验收未完成：内层步骤未运行/状态不可确认）** —— %s\n' "${refusal_text:-验收未完成}" ;;
+      mutexbroken)
+        if [ "$gate_did_run" = "1" ]; then
+          printf -- '- 门禁：**mutexbroken（互斥在运行期间被破坏，判定不可信）** —— 门禁已运行，结果不可采信，判定 FAIL\n'
+        else
+          printf -- '- 门禁：**mutexbroken（入场检查未通过，门禁没有运行）** —— %s。这不是对代码的判定\n' "${lock_broken:-?}"
+        fi ;;
       *)            printf -- '- 门禁：ran（判定 %s）\n' "$verdict" ;;
     esac
+    if [ -n "$refusal_text" ]; then
+      printf -- '- 内层拒绝：%s\n' "$refusal_text"
+      printf -- '- 本次门禁命令退出码：%s（已执行部分照实保留；内层未运行不是对代码的失败判定）\n' "${gate_rc:-?}"
+    fi
     printf -- '- 输出：`%s`\n' "${log#"$TEAM_MAIN_ROOT"/}"
     if [ "$dirty_override" = "1" ]; then
       printf -- '- **checkout dirty: %s files (override TEAM_REVIEW_ALLOW_DIRTY=1)** —— 门禁在**脏树**上跑的，本记录的判定不可复现\n' "$dirty_n"

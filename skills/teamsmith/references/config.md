@@ -356,6 +356,23 @@ see it.
 | `TEAM_DISK_STATS_FILE` | the disk-reading fixture (`TEAM_MEMINFO_FILE`'s sibling): rows `path<TAB>total_kb<TAB>avail_kb<TAB>itotal<TAB>ifree`, longest matching path prefix wins; a path with no row reads as unreadable — tests only |
 | `TMPDIR` | the **first** source of the temp root (`team_tmp_root`): a non-empty value wins over `TEAM_TMP_ROOT` and the disk default `/var/tmp/teamsmith-<ns>`; `TMPDIR=D bash tests/config-cli.sh` is the shape of the temp-root flip, the override is printed as `source=tmpdir`, and no fixture template may hardcode `/tmp` |
 
+**Acceptance queues (no config keys).** Ordinary `team review` runs serialize per Git repository: the lock is
+`<git-common-dir>/.teamsmith-review.lock` (physical path of the initiator's `TEAM_MAIN_ROOT` common directory), so
+linked/detached worktrees and path aliases of one repository share it while an independent clone, another project
+name, another `TMPDIR` or a different `--dir` checkout do not. Reviews from different repositories never queue on
+each other or on the Teamsmith suite lock. `TEAM_SMOKE_LOCK` (nonempty, including inherited) still requests the
+published suite lock pair for that path in addition to the repository lock; `SMOKE_LOCK` alone is only a suite
+internal path and does not request a suite lock from review. New `review`/`smoke` entries (including
+`TEAM_SMOKE_FAST=1`) no longer synthesize `TEAM_SMOKE_LOCK` for children. `TEAM_SMOKE_LOCK_WAIT` (default 1800 s,
+4× with a moving usable heartbeat) bounds the single top-level wait; a cap hit is `FAIL` with the holder named and
+the gate not run, never `TIMEOUT`. `TEAM_SMOKE_NO_LOCK=1` / absent `flock` / fast mode still print and record their
+degraded `no_lock=1` window. Compatibility is unchanged in value and file scope: old writers (fixed original
+`v0.5.0` commit `1aa63294`) lock only the published `${TMPDIR:-/tmp}/teamsmith-smoke.lock` and write
+`teamsmith-smoke.lock.holder`; new suites still take that published file first and then the companion
+`.teamsmith-smoke.lock.machine`, so old published-only writers still block them, while a plain new `review`
+without `TEAM_SMOKE_LOCK` only uses `<git-common-dir>/.teamsmith-review.lock` and passes no new value to children.
+No configuration key or config value changes. Full rules: `references/protocol.md` §9b-2.
+
 Environment-only temp-root knobs are deliberately **not** part of the config surface (no schema row, not writable into
 `.pi/team/config.sh`): they live in `references/protocol.md` §9b-2 and `references/troubleshooting.md` §25 —
 TEAM_TMP_KEEP (1 = keep the fixture's temp root and print its path) and TEAM_TMP_SWEEP_AGE (minutes, default 30).

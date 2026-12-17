@@ -75,6 +75,111 @@ gate_lock_default_path() { # 默认锁路径（与 smoke.sh / cmd-review.sh 改�
   printf '%s\n' "${TEAM_SMOKE_LOCK:-${TMPDIR:-/tmp}/teamsmith-smoke.lock}"
 }
 
+# ---------------------------------------------------------------- 项目验收锁 P(A)（scope-review-queue-by-project）
+# P(A) 只按发起方所属 Git 仓库排队：解析已验证发起方仓库（TEAM_MAIN_ROOT）的 Git 公共目录物理路径，
+# 在其下使用固定 `.teamsmith-review.lock`。主检出、linked/detached worktree 与物理目录别名共用；
+# 独立 clone 不共用。不取 `--dir` 的仓库、不取 TEAM_PROJECT、不按 TMPDIR 选项目。
+gate_lock_repo_common_dir() { # <dir> → Git 公共目录的物理路径（解析不出 → 非 0）
+  local d="${1:-}" common
+  [ -n "$d" ] || return 1
+  # 预期故障：目录不是 Git 仓库或 git 无法解析路径 → 返回非 0，由调用方具名报告。
+  common="$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 1
+  [ -n "$common" ] || return 1
+  ( cd -P "$common" 2>/dev/null && pwd -P ) || return 1
+}
+
+gate_lock_project_path() { # <Git 公共目录物理路径> → <common>/.teamsmith-review.lock
+  printf '%s/.teamsmith-review.lock\n' "${1%/}"
+}
+
+# 取项目锁：单文件、单资源；在**本进程**里开 fd 6 并加 flock。
+#   0 = 拿到；1 = 被另一个进程持有；2 = 没有 flock / 建不出来。
+gate_lock_acquire_project() { # <path>
+  local p="$1"
+  command -v flock >/dev/null 2>&1 || return 2
+  # 预期故障：锁文件/目录建不出来或打不开 → 2（让调用方打印可见降级），不吞成「已取得」。
+  mkdir -p "$(dirname "$p")" 2>/dev/null || return 2
+  { : >>"$p"; } 2>/dev/null || return 2
+  { exec 6>>"$p"; } 2>/dev/null || return 2
+  if ! flock -n 6 2>/dev/null; then
+    # 正常处理：没抢到锁，关掉本次打开的 fd 6 再返回 1（余下参数/状态不改动）。
+    { exec 6>&-; } 2>/dev/null || true
+    return 1
+  fi
+  GATE_LOCK_PROJECT_PATH="$p"
+  return 0
+}
+
+gate_lock_release_project() {
+  # 正常处理：关闭可能已经关掉的 fd 6；关闭失败说明锁本就不在本进程，不影响释放结论。
+  { exec 6>&-; } 2>/dev/null || true
+  GATE_LOCK_PROJECT_PATH=""
+  return 0
+}
+
+gate_lock_fd_link_of_pid_fd() { # <pid> <fd> → 描述符指向的路径（读不到 → 非 0）
+  local l
+  # 预期故障：进程已退出或 /proc 不可读（fd 不存在）→ 返回非 0，调用方视为无此证据。
+  l="$(readlink "/proc/${1:-}/fd/${2:-}" 2>/dev/null)" || return 1
+  [ -n "$l" ] || return 1
+  printf '%s\n' "$l"
+}
+
+# <pid> <fd> → 0 = 该描述符的 fdinfo 里有一条 FLOCK 的实际锁记录
+# （只打开文件没有 lock: 行；这是「真握着锁」与「只是把文件打开着」的区别）。
+gate_lock_fdinfo_flock() { # <pid> <fd>
+  local f="/proc/${1:-}/fdinfo/${2:-}" line
+  [ -r "$f" ] || return 1
+  while IFS= read -r line; do
+    case "$line" in lock:*FLOCK*) return 0 ;; esac
+  done < "$f"
+  return 1
+}
+
+# <pid> <fd> <路径> <期望 dev:ino> → 0 = 那个进程确实在这个描述符上握着该文件对象的锁。
+gate_lock_pid_holds_locked_fd() { # <pid> <fd> <path> <want_dev_ino>
+  local pid="${1:-}" fd="${2:-}" p="${3:-}" want="${4:-}" link now
+  [ -n "$pid" ] && [ -n "$fd" ] && [ -n "$p" ] && [ -n "$want" ] || return 1
+  # 预期故障：描述符链接读不到 → 不能证明持有 → 返回 1（fail closed，不当作持锁）。
+  link="$(gate_lock_fd_link_of_pid_fd "$pid" "$fd" 2>/dev/null)" || return 1
+  case "$link" in "$p"|"$p (deleted)") ;; *) return 1 ;; esac
+  now="$(gate_lock_fd_identity "$pid" "$fd")"
+  [ "$now" = "$want" ] || return 1
+  gate_lock_fdinfo_flock "$pid" "$fd"
+}
+
+# <pid> <路径> [<期望 dev:ino>] → 0 = 该进程某个描述符指向该路径、带期望身份且真的加着 FLOCK。
+gate_lock_pid_locks_path() { # <pid> <path> [<want_dev_ino>]
+  local pid="${1:-}" p="${2:-}" want="${3:-}" f link fd now
+  [ -n "$pid" ] && [ -d "/proc/$pid/fd" ] || return 1
+  for f in "/proc/$pid"/fd/*; do
+    [ -L "$f" ] || [ -e "$f" ] || continue
+    # 预期故障：遍历 /proc 时该 fd 恰好关闭（进程并发退出）→ 读不到就跳过这个 fd，继续找。
+    link="$(readlink "$f" 2>/dev/null || true)"
+    case "$link" in "$p"|"$p (deleted)") ;; *) continue ;; esac
+    fd="${f##*/}"
+    now="$(gate_lock_fd_identity "$pid" "$fd")"
+    if [ -n "$want" ] && [ "$now" != "$want" ]; then continue; fi
+    gate_lock_fdinfo_flock "$pid" "$fd" && return 0
+  done
+  return 1
+}
+
+# <路径> <fd> [<pid>] → "<fd|path>\t<dev:ino>"（与 gate_lock_claim_identity 同形，但针对指定 fd）
+gate_lock_claim_identity_fd() { # <path> <fd> [<pid>]
+  local p="$1" fd="$2" pid="${3:-$$}" ids link
+  ids="$(gate_lock_fd_identity "$pid" "$fd")"
+  # 正常处理：读不到链接时退到路径身份（lock_identity=path），并在记录里如实写种类。
+  link="$(gate_lock_fd_link_of_pid_fd "$pid" "$fd" 2>/dev/null || true)"
+  case "$link" in "$p"|"$p (deleted)") ;; *) link="" ;; esac
+  if [ -n "$link" ] && [ -n "$ids" ] && [ "$ids" != "-" ]; then
+    printf 'fd\t%s\n' "$ids"; return 0
+  fi
+  # 正常处理：路径也不在了就如实写 -（记录不许编造身份）。
+  ids="$(gate_lock_path_identity "$p" 2>/dev/null || true)"
+  printf 'path\t%s\n' "${ids:--}"
+}
+
 # ---------------------------------------------------------------- 伴生锁与身份（P287 · D1–D3）
 # 两把锁、一个顺序（合同文本在 openspec/specs/verification：*The gate's lock is identified, and losing
 # it stops the run loudly*）：
@@ -94,6 +199,8 @@ gate_lock_companion_path() { # <发布路径> → 伴生锁路径（同行同目
 
 GATE_LOCK_PUB_FD=8            # 发布路径（兼容声明）的 fd
 GATE_LOCK_FD=9                # 伴生锁（运行互斥）的 fd
+GATE_LOCK_PROJECT_FD=6        # 项目验收锁 P(A) 的 fd（与 M 的 8/9、状态目录的 7 不同）
+GATE_LOCK_STATE_FD=7          # review 本次运行状态目录的 fd
 
 # <路径> → dev:ino（读不到 → 非 0）。GNU stat 优先，BSD/macOS 兜底（仓里既有写法）。
 gate_lock_path_identity() {
@@ -144,6 +251,14 @@ gate_lock_fd_identity() {
 # 为什么不用 `flock --close` 包一层：本进程自己握着 fd，才能从**持有者**的描述符读到真身份；而跑套件
 # 的是本进程的**子进程**，用 `8>&- 9>&-` 把这两个 fd 关掉 —— 子孙（夹具留下的后台进程）不会继承锁
 # fd，运行退出即释放（M23 的「漏锁」教训在这里是构造性关掉的）。
+gate_lock_release_pair() { # 关闭本进程持有的 8/9（释放锁；锁文件永不 unlink）
+  # 正常处理：关闭可能未打开的 8/9；失败只说明该 fd 本就不在本进程，不影响锁释放结论。
+  { exec 8>&-; } 2>/dev/null || true
+  { exec 9>&-; } 2>/dev/null || true
+  GATE_LOCK_COMPANION=""
+  return 0
+}
+
 gate_lock_acquire_pair() {
   local pub="$1" comp
   comp="$(gate_lock_companion_path "$pub")"
@@ -216,7 +331,21 @@ gate_lock_snapshot() {
 #   <comp> <我的 dev:ino> <我自己的 pid> <我的祖先 pid 名单（空格分隔）>
 gate_lock_entry_conflict() {
   local comp="$1" mine="$2" me="${3:-$$}" chain=" ${4:-} " f pid st got who
+  # 返回：0 = 干净；1 = 已知互斥冲突（另一个活登记记着不同身份）；2 = 读取故障（参数缺失/记录不可读）。
+  if [ -z "$comp" ] || [ -z "$mine" ] || [ -z "$me" ]; then
+    printf '入场检查读取故障：缺少锁记录位置或当前锁身份（comp=%s mine=%s me=%s）\n' "${comp:--}" "${mine:--}" "${me:--}"
+    return 2
+  fi
+  if [ -e "$(gate_lock_holder_file "$comp")" ] && [ ! -f "$(gate_lock_holder_file "$comp")" ]; then
+    printf '入场检查读取故障：锁持有者记录不是普通文件 %s\n' "$(gate_lock_holder_file "$comp")"
+    return 2
+  fi
   for f in "$(gate_lock_holder_file "$comp")" "$(gate_lock_runs_dir "$comp")"/*.run; do
+    [ -e "$f" ] || continue
+    if [ ! -r "$f" ]; then
+      printf '入场检查读取故障：读不到锁记录 %s\n' "$f"
+      return 2
+    fi
     [ -f "$f" ] || continue
     gate_lock_record_live "$f" || continue
     pid="$(gate_lock_record_get "$f" pid)"
@@ -271,21 +400,23 @@ gate_lock_marker_epoch() { # <marker> → 记的 epoch（读不到 → 空）
 }
 
 # ---------------------------------------------------------------- 记录：写
-gate_lock_record_write() { # <file> <pid> <kind> <cmd> <agent> <worktree> <started> <expected> <bound> <sections> <no_lock> <ancestor> <heartbeat> [<identity> <dev:ino>]
+gate_lock_record_write() { # <file> <pid> <kind> <cmd> <agent> <worktree> <started> <expected> <bound> <sections> <no_lock> <ancestor> <heartbeat> [<identity> <dev:ino> [<role>]]
   local f="$1" pid="$2" kind="$3" cmd="$4" agent="$5" wt="$6" started="$7" \
         expected="$8" bound="$9" sections="${10}" no_lock="${11}" ancestor="${12}" hb="${13}" \
-        ident="${14:--}" dino="${15:--}"
+        ident="${14:--}" dino="${15:--}" role="${16:-suite}"
   local st tmp; st="$(gate_lock_proc_start "$pid" 2>/dev/null || true)"; [ -n "$st" ] || st="-"
   case "$ident" in ''|fd|path) ;; *) ident="-" ;; esac
   case "$dino" in ''|*[!0-9:]*) dino="-" ;; esac
+  case "$role" in project|suite|perf) ;; *) role="suite" ;; esac
   mkdir -p "$(dirname "$f")" 2>/dev/null || true
   tmp="$f.$$.tmp"
   # 原子写：读的人要么看到旧的一条完整的，要么看到新的一条完整的，不会看到半行
   # P287：末两个字段 = 我持有的那把锁的身份（`lock_identity=fd|path` + `lock_dev_ino=<dev:ino>`）；
   # 不持有锁的运行（嵌套 / no_lock）**如实写 `-`**（合同：记不下来就不许编）。
-  if printf '%s\tpid=%s\tstart=%s\tcmd=%s\tkind=%s\tagent=%s\tworktree=%s\tstarted=%s\texpected=%s\tbound=%s\tsections=%s\tno_lock=%s\tancestor=%s\theartbeat=%s\tlock_identity=%s\tlock_dev_ino=%s\n' \
+  # scope-review-queue-by-project：追加 `role=project|suite|perf` —— 记录与相邻的真实锁共同证明角色。
+  if printf '%s\tpid=%s\tstart=%s\tcmd=%s\tkind=%s\tagent=%s\tworktree=%s\tstarted=%s\texpected=%s\tbound=%s\tsections=%s\tno_lock=%s\tancestor=%s\theartbeat=%s\tlock_identity=%s\tlock_dev_ino=%s\trole=%s\n' \
       "$(date -Is)" "$pid" "$st" "$cmd" "$kind" "$agent" "$wt" "$started" \
-      "$expected" "$bound" "$sections" "$no_lock" "$ancestor" "$hb" "$ident" "$dino" > "$tmp" 2>/dev/null; then
+      "$expected" "$bound" "$sections" "$no_lock" "$ancestor" "$hb" "$ident" "$dino" "$role" > "$tmp" 2>/dev/null; then
     mv -f "$tmp" "$f" 2>/dev/null || rm -f "$tmp" 2>/dev/null || true
   else
     rm -f "$tmp" 2>/dev/null || true
@@ -329,12 +460,21 @@ gate_lock_holder_claimable() { # <lock> <pid> → 0 = 可以写/删 <lock>.holde
 
 # ---------------------------------------------------------------- 记录：读
 gate_lock_record_get() { # <file> <key> → 值（缺 → 空）
-  local f="$1" k="$2" line v
+  local f="$1" k="$2" line field
   line="$(head -1 "$f" 2>/dev/null || true)"
   [ -n "$line" ] || return 0
-  line="$(printf '%s' "$line" | tr '\t' ' ')"
-  for v in $line; do
-    case "$v" in "$k="*) printf '%s\n' "${v#"$k="}"; return 0 ;; esac
+  # 新记录按制表符分字段：cmd=team review T1.1 这类值必须完整保留（不能把空格当字段边界）。
+  # 旧记录是空格分隔的 `<ISO> pid=… cmd=…`：没有制表符时退回逐词读取，保持旧版兼容。
+  case "$line" in
+    *$'\t'*)
+      local IFS=$'\t'
+      for field in $line; do
+        case "$field" in "$k="*) printf '%s\n' "${field#"$k="}"; return 0 ;; esac
+      done
+      return 0 ;;
+  esac
+  for field in $line; do
+    case "$field" in "$k="*) printf '%s\n' "${field#"$k="}"; return 0 ;; esac
   done
   return 0
 }
@@ -367,12 +507,34 @@ gate_lock_record_live() { # <file> → 0 = pid 活着且 starttime 相符（没�
   gate_lock_pid_alive "$pid" "$st"
 }
 
+gate_lock_record_role() { # <file> → project|suite|perf（新字段优先；旧记录按 cmd 识别性能记录）
+  local f="$1" r c
+  r="$(gate_lock_record_get "$f" role)"
+  case "$r" in project|suite|perf) printf '%s\n' "$r"; return 0 ;; esac
+  c="$(gate_lock_record_get "$f" cmd)"
+  case "$c" in perf.sh|'team perf'*|'team perf') printf 'perf\n'; return 0 ;; esac
+  printf 'suite\n'
+}
+
+gate_lock_record_matches_pid() { # <file> <pid> <starttime> → 0 = 记录活着且 pid/starttime 相符
+  local f="$1" pid="${2:-}" start="${3:-}" rs
+  [ -f "$f" ] || return 1
+  [ -n "$pid" ] && [ -n "$start" ] || return 1
+  [ "$(gate_lock_record_get "$f" pid)" = "$pid" ] || return 1
+  rs="$(gate_lock_record_get "$f" start)"
+  case "$rs" in ''|'-') return 1 ;; esac
+  [ "$rs" = "$start" ] || return 1
+  gate_lock_pid_alive "$pid" "$start"
+}
+
 gate_lock_describe_one() { # <file> → 一个内联片段（缺的字段打 `?`，不编）
-  local f="$1" kind pid cmd agent wt started expected bound age="?" now nolock=""
+  local f="$1" kind pid cmd agent wt started expected bound age="?" now nolock="" rolepart="" role
   kind="$(gate_lock_record_get "$f" kind)";   pid="$(gate_lock_record_get "$f" pid)"
   cmd="$(gate_lock_record_get "$f" cmd)";     agent="$(gate_lock_record_get "$f" agent)"
   wt="$(gate_lock_record_get "$f" worktree)"; started="$(gate_lock_record_get "$f" started)"
   expected="$(gate_lock_record_get "$f" expected)"; bound="$(gate_lock_record_get "$f" bound)"
+  role="$(gate_lock_record_get "$f" role)"
+  [ -n "$role" ] && rolepart=" role=$role"
   case "$started" in ''|'-'|*[!0-9]*) ;; *)
     now="$(gate_lock_now)"; age=$(( now - started )); [ "$age" -lt 0 ] && age=0 ;;
   esac
@@ -383,8 +545,8 @@ gate_lock_describe_one() { # <file> → 一个内联片段（缺的字段打 `?`
   # 缺的写 `?`，并**标出来**是旧版本的记录（绝不印「持有者未知」）。
   local ver=""
   [ -z "$kind" ] && ver=" version=legacy"    # 旧写入者的记录没有 kind —— 有多少字段打多少，并标出来
-  printf 'kind=%s pid=%s cmd=%s agent=%s worktree=%s 已跑 %ss expected=%s bound=%s%s%s' \
-    "${kind:-?}" "${pid:-?}" "${cmd:-?}" "${agent:-?}" "${wt:-?}" "$age" "${expected:-?}" "${bound:-?}" "$nolock" "$ver"
+  printf 'kind=%s pid=%s cmd=%s agent=%s worktree=%s 已跑 %ss expected=%s bound=%s%s%s%s' \
+    "${kind:-?}" "${pid:-?}" "${cmd:-?}" "${agent:-?}" "${wt:-?}" "$age" "${expected:-?}" "${bound:-?}" "$nolock" "$ver" "$rolepart"
 }
 
 # <发布路径> → 一行：优先伴生锁边上的记录（本版本）；没有就退回发布路径自己的（旧写入者，标 legacy）
@@ -452,6 +614,74 @@ gate_lock_prove_ancestor() { # <lock> → 最近的「记录里活着且 startti
 }
 
 # <发布路径>：祖辈证明与心跳都按**记录实际所在的那一侧**读（伴生锁优先，退回发布路径）
+# ---------------------------------------------------------------- 角色证明（scope-review-queue-by-project）
+# 沿用「祖先链 + starttime」，但复用前还要核对：
+#   · 角色（记录里的 role；旧记录按 cmd 认性能记录，性能记录不能当套件持有证明）；
+#   · 锁文件身份（记录里的 lock_dev_ino 与祖先描述符指向的 inode 一致）；
+#   · 祖辈**真的持有描述符**：/proc/<pid>/fdinfo/<fd> 里有 FLOCK 的 lock: 行（只打开不算）。
+# 只沿祖先链看已有套件 fd 8/9 和保留给项目锁的 fd 6；不扫其它 fd、Git 目录或别的项目。
+# 输出行：<role>\t<pid>\t<fd>\t<锁路径>\t<dev:ino>
+gate_lock_ancestor_managed_locks() {
+  local p start fd link clean id_fd f got
+  for p in $(gate_lock_ancestry_chain "$$"); do
+    # 预期故障：祖辈在遍历时退出 / /proc 不可读 → 读不到 starttime 就跳过这个 pid（不当作持锁证明）。
+    start="$(gate_lock_proc_start "$p" 2>/dev/null || true)"
+    [ -n "$start" ] || continue
+    for fd in 6 9 8; do
+      link="$(gate_lock_fd_link_of_pid_fd "$p" "$fd" 2>/dev/null || true)"
+      [ -n "$link" ] || continue
+      clean="${link% (deleted)}"
+      gate_lock_fdinfo_flock "$p" "$fd" || continue
+      id_fd="$(gate_lock_fd_identity "$p" "$fd")"
+      [ -n "$id_fd" ] && [ "$id_fd" != "-" ] || continue
+      case "$fd" in
+        6)
+          [ "$(basename "$clean")" = ".teamsmith-review.lock" ] || continue
+          for f in "$(gate_lock_holder_file "$clean")" "$(gate_lock_runs_dir "$clean")"/*.run; do
+            gate_lock_record_matches_pid "$f" "$p" "$start" || continue
+            [ "$(gate_lock_record_role "$f")" = "project" ] || continue
+            [ "$(gate_lock_record_get "$f" lock_dev_ino)" = "$id_fd" ] || continue
+            printf 'project\t%s\t%s\t%s\t%s\n' "$p" "$fd" "$clean" "$id_fd"; break
+          done ;;
+        9)
+          for f in "$(gate_lock_holder_file "$clean")" "$(gate_lock_runs_dir "$clean")"/*.run; do
+            gate_lock_record_matches_pid "$f" "$p" "$start" || continue
+            [ "$(gate_lock_record_role "$f")" = "suite" ] || continue
+            [ "$(gate_lock_record_get "$f" lock_dev_ino)" = "$id_fd" ] || continue
+            printf 'suite\t%s\t%s\t%s\t%s\n' "$p" "$fd" "$clean" "$id_fd"; break
+          done ;;
+        8)
+          # 旧发布侧兼容：只核对本次请求的路径（记录在发布路径边上，路径仍与 fd 同 inode）。
+          # 预期故障：fd 8 的路径副本已经改/删 → 身份核对失败，跳过这个 fd（不借它证明）。
+          [ "$(gate_lock_path_identity "$clean" 2>/dev/null || true)" = "$id_fd" ] || continue
+          for f in "$(gate_lock_holder_file "$clean")" "$(gate_lock_runs_dir "$clean")"/*.run; do
+            gate_lock_record_matches_pid "$f" "$p" "$start" || continue
+            [ "$(gate_lock_record_role "$f")" = "suite" ] || continue
+            got="$(gate_lock_record_get "$f" lock_dev_ino)"
+            if [ -n "$got" ] && [ "$got" != "-" ] && [ "$got" != "$id_fd" ]; then continue; fi
+            printf 'suite\t%s\t%s\t%s\t%s\n' "$p" "$fd" "$clean" "$id_fd"; break
+          done ;;
+      esac
+    done
+  done
+  return 0
+}
+
+gate_lock_prove_ancestor_locked() { # <lock> <project|suite> → 第一行匹配的 <role>\t<pid>\t<fd>\t<path>\t<dev:ino>
+  local lock="$1" role="$2" line r p fd path id comp
+  comp="$(gate_lock_companion_path "$lock")"
+  while IFS=$'\t' read -r r p fd path id; do
+    [ -n "$r" ] || continue
+    [ "$r" = "$role" ] || continue
+    case "$role" in
+      project) [ "$path" = "$lock" ] || continue ;;
+      suite) [ "$path" = "$comp" ] || { [ "$fd" = "8" ] && [ "$path" = "$lock" ]; } || continue ;;
+    esac
+    printf '%s\t%s\t%s\t%s\t%s\n' "$r" "$p" "$fd" "$path" "$id"; return 0
+  done < <(gate_lock_ancestor_managed_locks)
+  return 1
+}
+
 gate_lock_prove_ancestor_pair() {
   local pub="$1" src kind
   IFS=$'\t' read -r src kind < <(gate_lock_record_source "$pub")
@@ -579,4 +809,113 @@ gate_lock_expected() { # <suite-file> <budgets-file> [<默认预算>] → "expec
       printf "%d\t%d\t%d\n", bands + 0.5, bud, n
     }
   ' "$budgets" || printf '0\t0\t%s\n' "$n"
+}
+
+# ---------------------------------------------------------------- 本次运行的拒绝回执（scope-review-queue-by-project · D4）
+# 父 review 在 `team_tmp_root` 下建一个短命私有目录，持有目录专用 fd 7，并在里面预建一个空的
+# 「尚无拒绝」文件 `not-refused`。受管入口（review / smoke）在实际作出「不进场」决定时，沿祖先链
+# 找每个仍运行 review 的 `/proc/<pid>/fd/7` 目录：先删掉它的 `not-refused`（不存在 = 同次另一拒绝
+# 已删，不再创建），再用临时文件 + 原子 rename 发布具名详情。这样即使之后写入遇 ENOSPC 或原子发布
+# 失败，空目录也不再表示「没有拒绝」。只记入口、资源、已知持有者和原因；不新增设置/服务/协议。
+gate_lock_state_dir_name() { # <pid> [<starttime>] → 目录名前缀（身份核对用）
+  local pid="${1:-}" st="${2:-}"
+  # 预期故障：/proc 不可读时写 `?`；后续身份核对会拒绝 `?`（不许拿读不到当核对通过）。
+  [ -n "$st" ] || st="$(gate_lock_proc_start "$pid" 2>/dev/null || true)"
+  [ -n "$st" ] || st="?"
+  printf '.teamsmith-review-state.%s.%s' "$pid" "$st"
+}
+
+# <root> <unique> → 建好目录并预建 not-refused；打印目录路径（失败 → 非 0）
+gate_lock_state_create() {
+  local root="${1:-}" uniq="${2:-$$.${RANDOM}}" name dir
+  [ -n "$root" ] || return 1
+  name="$(gate_lock_state_dir_name "$$")"
+  [ "$name" != ".teamsmith-review-state.$$.?" ] || return 1
+  dir="$root/${name}.${uniq}"
+  # 预期故障：目录/预建 marker 建不了 → 返回非 0，由 review 按 state_failed 判 FAIL 并具名。
+  mkdir -p "$root" 2>/dev/null || return 1
+  mkdir "$dir" 2>/dev/null || return 1
+  # 正常清理：预建 marker 失败时尽力删掉刚建的空目录（删不掉也只影响空目录残留，返回值仍是失败）。
+  { : > "$dir/not-refused"; } 2>/dev/null || { rmdir "$dir" 2>/dev/null || true; return 1; }
+  printf '%s\n' "$dir"
+}
+
+# <祖先 fd 7 的目录路径> <祖先 pid> → 0 = 目录名里的 pid/starttime 与这个真实祖辈相符
+gate_lock_state_dir_identity_ok() { # <dir> <pid>
+  local dir="$1" pid="$2" base rest p start now
+  base="${dir##*/}"
+  case "$base" in .teamsmith-review-state.*) ;; *) return 1 ;; esac
+  rest="${base#.teamsmith-review-state.}"
+  p="${rest%%.*}"; rest="${rest#*.}"; start="${rest%%.*}"
+  [ "$p" = "$pid" ] && [ -n "$start" ] && [ "$start" != "?" ] || return 1
+  # 预期故障：读不到当前 starttime → 身份核对失败（返回 1，不把读不到当相符）。
+  now="$(gate_lock_proc_start "$pid" 2>/dev/null || true)"
+  if [ -n "$now" ] && [ "$now" = "$start" ]; then return 0; fi
+  return 1
+}
+
+# <entry> <resource> <holder> <reason> → 把本次拒绝写进每个仍运行 review 祖先的 fd 7 目录。
+# 返回：0 = 找到至少一层且全部更新成功；1 = 祖先链上没有 review 状态目录（无可归属）；
+#       2 = 找到目录但至少一层删除 not-refused 或发布详情失败（父级仍会把空目录判成未完成）。
+gate_lock_refusal_record() { # <entry> <resource> <holder> <reason>
+  local entry="${1:-review}" resource="${2:-}" holder="${3:-}" reason="${4:-}"
+  local p link dir base ok=0 fail=0 found=0 tmp final now st
+  # 值里不许有空白/制表符/换行：记录按空白切
+  entry="$(printf '%s' "$entry" | tr '[:space:]' '_')"
+  resource="$(printf '%s' "$resource" | tr '[:space:]' '_')"
+  holder="$(printf '%s' "$holder" | tr '[:space:]' '_')"
+  reason="$(printf '%s' "$reason" | tr '[:space:]' '_')"
+  # 预期故障：写不出的自身 starttime 记 `-`（拒绝仍可发布，只是详情上标读不到）；祖先 fd 7 不存在就跳过。
+  now="$$"; st="$(gate_lock_proc_start "$$" 2>/dev/null || printf -- '-')"
+  for p in $(gate_lock_ancestry_chain "$$"); do
+    link="$(readlink "/proc/$p/fd/7" 2>/dev/null || true)"
+    [ -n "$link" ] || continue
+    case "$link" in *' (deleted)') fail=$((fail + 1)); found=1; continue ;; esac
+    dir="$link"; base="${dir##*/}"
+    gate_lock_state_dir_identity_ok "$dir" "$p" || continue
+    found=1
+    [ -d "$dir" ] || { fail=$((fail + 1)); continue; }
+    # 先删预建的「尚无拒绝」：不存在表示同次另一拒绝已删，不再创建；删不动就是发布失败。
+    if ! rm -f -- "$dir/not-refused" 2>/dev/null; then fail=$((fail + 1)); continue; fi
+    tmp="$dir/.refusal.$p.$$.$RANDOM.tmp"
+    final="$dir/refused.$p.$$.$RANDOM.refusal"
+    # 预期故障：ENOSPC / rename 失败 → 走 else 记 fail；这里清掉可能留下的临时文件（删不掉仍记 fail）。
+    if printf 'entry=%s\tresource=%s\tholder=%s\treason=%s\tpid=%s\tstart=%s\n' \
+         "$entry" "$resource" "$holder" "$reason" "$now" "$st" > "$tmp" 2>/dev/null \
+       && mv -f -- "$tmp" "$final" 2>/dev/null; then
+      ok=$((ok + 1))
+    else
+      rm -f -- "$tmp" 2>/dev/null || true
+      fail=$((fail + 1))
+    fi
+  done
+  if [ "$found" = "0" ]; then return 1; fi
+  [ "$fail" = "0" ] && return 0
+  return 2
+}
+
+# <dir> → 本次运行的状态读数（仅父 review 用；调用前已核对目录身份）：
+#   clean                          = 尚无拒绝文件还在、且没有拒绝详情
+#   refused<TAB><n>                = 有 n 条可读详情（随后每行一条详情原文）
+#   refused-nodetail               = 尚无拒绝已被取消，但没有任何可读详情（保存失败）
+#   broken<TAB><why>               = 目录/预建文件读不了（不允许通过）
+gate_lock_state_read() { # <dir>
+  local dir="$1" f n=0 pending=0 line
+  [ -d "$dir" ] || { printf 'broken\t状态目录不在\n'; return 0; }
+  [ -r "$dir" ] && [ -x "$dir" ] || { printf 'broken\t状态目录不可读\n'; return 0; }
+  [ -e "$dir/not-refused" ] && pending=1
+  for f in "$dir"/*.refusal; do
+    [ -f "$f" ] || continue
+    n=$((n + 1))
+  done
+  if [ "$pending" = "1" ] && [ "$n" = "0" ]; then printf 'clean\n'; return 0; fi
+  if [ "$n" = "0" ]; then printf 'refused-nodetail\n'; return 0; fi
+  printf 'refused\t%s\n' "$n"
+  for f in "$dir"/*.refusal; do
+    [ -f "$f" ] || continue
+    # 预期故障：详情文件读不到 → 返回空行（仍保留 refusal 计数，父级会报未能保存详情）。
+    line="$(head -1 "$f" 2>/dev/null || true)"
+    [ -n "$line" ] && printf '%s\n' "$line"
+  done
+  return 0
 }

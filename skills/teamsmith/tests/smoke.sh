@@ -70,6 +70,17 @@ smoke_assignment() { # <repo> <seat> <task> [category] [branch] [model] [sid] [s
     > "$repo/.pi/team/state/$seat.env"
 }
 
+# P545：读一次运行/夹具写下的退出码（缺失、空、非数字都不得冒充失败或成功）。
+p545_rc() { # <file> → 0|1|…；或 missing / empty / invalid:<原值>
+  [ -f "$1" ] || { printf 'missing'; return 0; }
+  local v; v="$(tr -d '[:space:]' < "$1" 2>/dev/null)"
+  case "$v" in
+    '') printf 'empty' ;;
+    *[!0-9]*) printf 'invalid:%s' "$v" ;;
+    *) printf '%s' "$v" ;;
+  esac
+}
+
 # P417：夹具要一个「真的在这棵树里的进程」当 PM —— 产品现在要求 pid 的 cwd 属于本项目才认它是 PM
 # （只 kill -0 会把外层 PM 的进程当自己的）。sleep 起在目标目录里，cwd 就是它；用完 kill 掉。
 # 注意两处：stdio 必须离开调用方的管道（`pid="$(smoke_pm_pid_at …)"` 里，后台进程若继承 stdout，
@@ -545,13 +556,11 @@ SMOKE_LOCK_HELD=0; SMOKE_LOCK_KIND=""; SMOKE_LOCK_NESTED=0; SMOKE_LOCK_NO_LOCK=0
 SMOKE_LOCK_SELF_HOLDER=0; SMOKE_LOCK_ANCESTOR=""; SMOKE_LOCK_RECORD=0; SMOKE_LOCK_NEEDS_QUEUE=0
 SMOKE_LOCK_TOP_CHILD=0; SMOKE_LOCK_CLAIMED=0; SMOKE_LOCK_QUEUED=0; SMOKE_LOCK_LEGACY_HOLDER=0
 SMOKE_LOCK_HOLDER_PID=""; SMOKE_LOCK_IDENTITY=""; SMOKE_LOCK_DEV_INO=""
+SMOKE_LOCK_ONESHOT=0
 SMOKE_LOCK_WAIT="${TEAM_SMOKE_LOCK_WAIT:-1800}"
 case "$SMOKE_LOCK_WAIT" in ''|*[!0-9]*) SMOKE_LOCK_WAIT=1800 ;; esac
-# FAST 的私有锁路径必须在解析 SMOKE_LOCK 之前定下来（否则 no_lock 分支会把 FAST 的临时目录说成机器锁）
-# P287：点开头 —— 它直接落在解析后的临时根上，名字形态要躲开别人的前缀 glob。
-if [ "$FAST" = "1" ] && [ -z "${TEAM_SMOKE_LOCK:-}" ]; then
-  TEAM_SMOKE_LOCK="$(team_tmp_root)/.teamsmith-smoke-fast-$$.lock"; export TEAM_SMOKE_LOCK
-fi
+# scope-review-queue-by-project：新版 smoke（包括 FAST）**不再为子调用合成 TEAM_SMOKE_LOCK** ——
+# 只保留入口收到的值；套件内部路径走已有的 SMOKE_LOCK（见下），子 review 不会因为 SMOKE_LOCK 单独多排队。
 # TEAM_SMOKE_LOCK 优先于继承来的 SMOKE_LOCK：夹具用 TEAM_SMOKE_LOCK 指定私有锁时，不能让外层导出的
 # SMOKE_LOCK（机器锁）把它顶掉 —— 那会让夹具的门禁排队到**真机器锁**上。
 # P309：锁的发布路径**不搬**（P287 的跨版本串行）—— 它的唯一实现在 gate-lock.sh，这里只读。
@@ -606,14 +615,16 @@ smoke_lock_claim_is_ancestor() { # <pid> → 0 = 严格祖辈
 if smoke_lock_claim_is_ancestor "${SMOKE_LOCK_CLAIMER_PID:-}"; then
   if [ -s "$(gate_lock_holder_file "$SMOKE_LOCK_COMPANION")" ] \
      && [ "$(gate_lock_record_get "$(gate_lock_holder_file "$SMOKE_LOCK_COMPANION")" pid)" = "$SMOKE_LOCK_CLAIMER_PID" ] \
-     && gate_lock_record_live "$(gate_lock_holder_file "$SMOKE_LOCK_COMPANION")"; then
+     && gate_lock_record_live "$(gate_lock_holder_file "$SMOKE_LOCK_COMPANION")" \
+     && [ -n "$(gate_lock_record_get "$(gate_lock_holder_file "$SMOKE_LOCK_COMPANION")" lock_dev_ino)" ] \
+     && gate_lock_pid_locks_path "$SMOKE_LOCK_CLAIMER_PID" "$SMOKE_LOCK_COMPANION" "$(gate_lock_record_get "$(gate_lock_holder_file "$SMOKE_LOCK_COMPANION")" lock_dev_ino)"; then
     SMOKE_LOCK_TOP_CHILD=1
     SMOKE_LOCK_HELD=1; SMOKE_LOCK_KIND=top
     SMOKE_LOCK_HOLDER_PID="$SMOKE_LOCK_CLAIMER_PID"
     SMOKE_LOCK_IDENTITY="$(gate_lock_record_get "$(gate_lock_holder_file "$SMOKE_LOCK_COMPANION")" lock_identity)"
     SMOKE_LOCK_DEV_INO="$(gate_lock_record_get "$(gate_lock_holder_file "$SMOKE_LOCK_COMPANION")" lock_dev_ino)"
   elif [ -n "${SMOKE_LOCK_CLAIMER_DEV_INO:-}" ] \
-       && gate_lock_pid_holds_path "$SMOKE_LOCK_CLAIMER_PID" "$SMOKE_LOCK_COMPANION" "$SMOKE_LOCK_CLAIMER_DEV_INO"; then
+       && gate_lock_pid_locks_path "$SMOKE_LOCK_CLAIMER_PID" "$SMOKE_LOCK_COMPANION" "$SMOKE_LOCK_CLAIMER_DEV_INO"; then
     SMOKE_LOCK_TOP_CHILD=1
     SMOKE_LOCK_HELD=1; SMOKE_LOCK_KIND=top
     SMOKE_LOCK_HOLDER_PID="$SMOKE_LOCK_CLAIMER_PID"
@@ -653,12 +664,32 @@ elif [ "$SMOKE_LOCK_SELF_HOLDER" = "1" ]; then
   printf '  \033[2m·\033[0m 全量门禁互斥：持有 %s（旧式持有者标记：marker pid=%s；记录写发布路径那条，不排队）\n' \
     "$SMOKE_LOCK" "$$"
 else
-  # 嵌套证明：只有**证明得了**才不排队（进程树 + starttime；见 gate-lock.sh 的 gate_lock_prove_ancestor）
-  SMOKE_LOCK_ANCESTOR="$(gate_lock_prove_ancestor_pair "$SMOKE_LOCK" 2>/dev/null || true)"
+  # 嵌套证明：只有**证明得了**才不排队（角色 + 锁文件身份 + 祖先链/starttime + 祖辈真正持锁的 fd）
+  # 预期：证明读不到（/proc 不可读、没有记录）就是无合法祖先持有 → 按顶层等待（fail closed）。
+  SMOKE_LOCK_PROOF="$(gate_lock_prove_ancestor_locked "$SMOKE_LOCK" suite)" || SMOKE_LOCK_PROOF=""
+  if [ -n "$SMOKE_LOCK_PROOF" ]; then
+    IFS=$'\t' read -r _pr_role _pr_pid _pr_fd _pr_path _pr_id <<< "$SMOKE_LOCK_PROOF"
+    if [ "$_pr_path" = "$SMOKE_LOCK_COMPANION" ]; then
+      # 预期：身份读不到（文件被移走）就不复用祖先证明，随后照常排队。
+      _pr_cur="$(gate_lock_path_identity "$SMOKE_LOCK_COMPANION")" || _pr_cur=""
+    else
+      _pr_cur="$(gate_lock_path_identity "$SMOKE_LOCK")" || _pr_cur=""
+    fi
+    if [ -n "$_pr_cur" ] && [ "$_pr_cur" = "$_pr_id" ]; then
+      SMOKE_LOCK_ANCESTOR="$_pr_pid"
+      SMOKE_LOCK_ANCESTOR_FD="$_pr_fd"
+    else
+      SMOKE_LOCK_PROOF=""
+    fi
+  fi
   if [ -n "$SMOKE_LOCK_ANCESTOR" ]; then
     SMOKE_LOCK_HELD=1; SMOKE_LOCK_KIND=nested; SMOKE_LOCK_NESTED=1
-    printf '  \033[2m·\033[0m 全量门禁互斥：嵌套运行（祖辈 pid=%s 持有 %s）→ 不排队，登记 %s.runs/%s.run\n' \
-      "$SMOKE_LOCK_ANCESTOR" "$SMOKE_LOCK" "$SMOKE_LOCK_COMPANION" "$$"
+    printf '  \033[2m·\033[0m 全量门禁互斥：嵌套运行（祖辈 pid=%s 持有 %s；实际锁对象 fd=%s）→ 不排队，登记 %s.runs/%s.run\n' \
+      "$SMOKE_LOCK_ANCESTOR" "$SMOKE_LOCK" "${SMOKE_LOCK_ANCESTOR_FD:--}" "$SMOKE_LOCK_COMPANION" "$$"
+  elif [ -n "$(gate_lock_ancestor_managed_locks 2>/dev/null || true)" ]; then   # 预期：/proc 读不到 → 空（按顶层排队）
+    # 子树已持有**另一把**受管锁（项目验收锁 P 或别的已证明的套件锁）：缺少的 M 只做一次不阻塞取锁。
+    SMOKE_LOCK_NEEDS_QUEUE=1; SMOKE_LOCK_ONESHOT=1
+    printf '  \033[2m·\033[0m 全量门禁互斥：子树持有另一把受管锁，缺的 %s 只试一次（不排队）\n' "$SMOKE_LOCK"
   else
     gate_lock_proc_tree_available \
       || printf '注意：没有 /proc → 无法证明祖辈持有锁 → 本套按**顶层**处理（fail closed：宁可多排队，不可少串行）\n'
@@ -705,6 +736,18 @@ if [ "$SMOKE_LOCK_NEEDS_QUEUE" = "1" ]; then
       SMOKE_LOCK_NO_LOCK=1; SMOKE_LOCK_NEEDS_QUEUE=0; SMOKE_LOCK_REASON="锁文件建不了 → 不做排队"
       printf '  \033[2m·\033[0m 全量门禁互斥：no_lock=1（%s）\n' "$SMOKE_LOCK_REASON"
       break
+    fi
+    if [ "$SMOKE_LOCK_ONESHOT" = "1" ]; then
+      # 内层只试一次：忙 → 释放本次已取的部分（acquire_pair 失败时已自行释放），点名哪一层未进入。
+      SMOKE_LOCK_NF_HOLDER="$(gate_lock_describe_pair "$SMOKE_LOCK")"
+      SMOKE_LOCK_NF_RC=0
+      gate_lock_refusal_record "smoke" "suite" "$SMOKE_LOCK_NF_HOLDER" "机器门禁锁正被持有（内层不等待）" || SMOKE_LOCK_NF_RC=$?
+      printf '内层验收未进入：机器门禁锁正被持有（%s）→ 本套没有运行（内层不等待、不重放命令；这不是对代码的判定）\n' \
+        "$SMOKE_LOCK_NF_HOLDER" >&2
+      if [ "$SMOKE_LOCK_NF_RC" = "2" ]; then
+        printf '本次未能把拒绝详情写入祖辈的本次运行状态\n' >&2
+      fi
+      exit 2
     fi
     # 谁挡着：1 = 发布路径（旧的写入者，或另一个本版本运行）；3 = 伴生锁
     if [ "$SMOKE_LOCK_ACQ" = "1" ]; then
@@ -774,10 +817,15 @@ if [ "$SMOKE_LOCK_NEEDS_QUEUE" = "1" ]; then
     # 入场检查（design §6）：活登记里有一个 top 记着**另一个身份** ⇒ 互斥已断 ⇒ 不跑套件
     if [ "$SMOKE_BREAK" != "no-entry-check" ]; then
       SMOKE_ENTRY_CHAIN="$(gate_lock_ancestry_chain "$$" | tr '\n' ' ')"
-      SMOKE_ENTRY_MSG="$(gate_lock_entry_conflict "$SMOKE_LOCK_COMPANION" "$SMOKE_LOCK_DEV_INO" "$$" "$SMOKE_ENTRY_CHAIN")"
-      if [ -n "$SMOKE_ENTRY_MSG" ]; then
-        printf '\033[31m入场检查\033[0m：%s\n' "$SMOKE_ENTRY_MSG"
+      SMOKE_ENTRY_RC=0
+      SMOKE_ENTRY_MSG="$(gate_lock_entry_conflict "$SMOKE_LOCK_COMPANION" "$SMOKE_LOCK_DEV_INO" "$$" "$SMOKE_ENTRY_CHAIN")" || SMOKE_ENTRY_RC=$?
+      if [ "$SMOKE_ENTRY_RC" = "1" ]; then
+        printf '\033[31m入场检查\033[0m：%s\n' "${SMOKE_ENTRY_MSG:-检测到另一个活着的运行登记着另一个身份}"
         printf '入场检查：本套**没有运行**（互斥已经断了；这不是对代码的判定 —— 等那个运行结束后重跑）\n' >&2
+        exit 2
+      elif [ "$SMOKE_ENTRY_RC" != "0" ]; then
+        printf '\033[31m入场检查读取故障\033[0m：%s\n' "${SMOKE_ENTRY_MSG:-无详情}"
+        printf '入场检查：本套**没有运行**（无法读取锁记录确认互斥；这不是对代码的判定）\n' >&2
         exit 2
       fi
     else
@@ -793,7 +841,8 @@ if [ "$SMOKE_LOCK_NEEDS_QUEUE" = "1" ]; then
     export SMOKE_LOCK_CLAIMER_PID="$$"
     # 第二条证据要用的通道：子套件不重置这两个（它自己那两个 SMOKE_LOCK_IDENTITY/DEV_INO 会重置）
     export SMOKE_LOCK_CLAIMER_IDENTITY="${SMOKE_LOCK_IDENTITY:-}" SMOKE_LOCK_CLAIMER_DEV_INO="${SMOKE_LOCK_DEV_INO:-}"
-    export TEAM_SMOKE_LOCK="$SMOKE_LOCK"
+    # scope-review-queue-by-project：**不为子调用合成 TEAM_SMOKE_LOCK**；套件内部路径用已有的 SMOKE_LOCK。
+    export SMOKE_LOCK="$SMOKE_LOCK"
     export SMOKE_LOCK_IDENTITY SMOKE_LOCK_DEV_INO
     SMOKE_LOCK_RC=0
     # 子套件：**同一个入口**再跑一次，args 原样（选段副本/选段标记照旧由环境带回去）；`8>&- 9>&-`
@@ -905,13 +954,8 @@ fi
 #     全量门禁抢机器锁、白等 1800s（甚至与夹具自己的锁自锁）—— 所以这里给子树一个**私有**锁路径
 #     与 wrapped 标记（夹具自己还会再指一层私有锁，见 tests/smoke.sh 的新段落）。
 # 真实门禁路径（不带 TEAM_SMOKE_FAST）不受影响：全量依旧持真锁，没有锁的人依旧排队。
-if [ "$FAST" = "1" ]; then
-  if [ -z "${TEAM_SMOKE_LOCK:-}" ]; then
-    TEAM_SMOKE_LOCK="$(team_tmp_root)/.teamsmith-smoke-fast-$$.lock"
-    export TEAM_SMOKE_LOCK
-  fi
-  export SMOKE_LOCK_WRAPPED=1
-fi
+# scope-review-queue-by-project：新版 FAST **不合成 TEAM_SMOKE_LOCK、不冒充持锁**（FAST 或禁用 suite 取锁的
+# 祖辈不是锁持有者）；若入口仍传入非空 TEAM_SMOKE_LOCK，子 review 仍按该请求排队（仅保留传入值）。
 live_mark() { LIVE_RAN=$((LIVE_RAN + 1)); }
 fast_skip() { # <段落标记> <原因>：FAST 模式跳过真进程段落时唯一的出口（必须打印）
   section_guard_check
@@ -1511,6 +1555,49 @@ smoke_live_session_ensure() { # <段标签>
     return 0
   fi
   bad "$1：夹具会话 $SESSION 建不出来 —— 真 pane 断言的前提不成立（不是产品判定；查 tmux 环境）"
+  return 1
+}
+
+# ── P545（scope-review-queue-by-project）：私有现场入口 ─────────────────────────────────────────
+# 必须等待 / 需要「祖辈真实持锁」的样本从本轮的私有 tmux socket 启动独立现场窗口（tests/flip-p310-lock.sh
+# 的 --scene-* 入口），窗口进程的真实祖先链经现场核对不含外层持锁者与外层 review。没有可用私有 socket 时
+# 明确记缺覆盖（打印 SKIP 并返回 3），不回落到用户会话或同一持锁父链。
+p545_scene_run() { # <name> <timeout> <rcfile> <infofile> <cmd…>
+  local name="$1" tmo="$2" rcf="$3" info="$4"; shift 4
+  if [ "${SMOKE_PRIVATE_TMUX:-0}" != "1" ] || [ -z "${TMUX_TMPDIR:-}" ]; then
+    printf '  \033[33mSKIP（缺覆盖：无私有 tmux socket）\033[0m %s\n' "$name"
+    return 3
+  fi
+  # 正常处理：场景根目录已随 $TMP 存在；建不出来时 flip 入口自己会返回失败，不吞结果。
+  mkdir -p "$TMP/p545-scene" 2>/dev/null || true
+  env TMUX_TMPDIR="$TMUX_TMPDIR" TEAM_P545_SESSION="$SESSION" TEAM_P545_REQUIRE_GIVEN_SOCKET=1 \
+    bash "$SKILL_DIR/tests/flip-p310-lock.sh" --scene-run "$name" "$TMP/p545-scene" "$rcf" "$info" "$tmo" -- "$@"
+}
+p545_scene_start() { # <name> <rcfile> <infofile> <cmd…>
+  local name="$1" rcf="$2" info="$3"; shift 3
+  if [ "${SMOKE_PRIVATE_TMUX:-0}" != "1" ] || [ -z "${TMUX_TMPDIR:-}" ]; then
+    printf '  \033[33mSKIP（缺覆盖：无私有 tmux socket）\033[0m %s\n' "$name"
+    return 3
+  fi
+  # 正常处理：场景根目录已随 $TMP 存在；建不出来时 flip 入口自己会返回失败，不吞结果。
+  mkdir -p "$TMP/p545-scene" 2>/dev/null || true
+  env TMUX_TMPDIR="$TMUX_TMPDIR" TEAM_P545_SESSION="$SESSION" TEAM_P545_REQUIRE_GIVEN_SOCKET=1 \
+    bash "$SKILL_DIR/tests/flip-p310-lock.sh" --scene-start "$name" "$TMP/p545-scene" "$rcf" "$info" -- "$@"
+}
+p545_scene_wait() { # <infofile> <rcfile> [<timeout>]
+  bash "$SKILL_DIR/tests/flip-p310-lock.sh" --scene-wait "$1" "$2" "${3:-120}" >/dev/null
+}
+p545_scene_kill() { # <infofile>
+  # 正常清理：现场可能已自然结束/不存在；kill 失败不改变前面的断言结果。
+  bash "$SKILL_DIR/tests/flip-p310-lock.sh" --scene-kill "$1" >/dev/null 2>&1 || true
+}
+p545_pid_chain_has() { # <pid> <needle> → 0 = 某祖辈或自身 cmdline 含 needle
+  local pid="$1" needle="$2" p args
+  for p in "$pid" $(gate_lock_ancestry_chain "$pid"); do
+    # 预期：进程并发退出时 cmdline 读不到 → 空串（不据此认定链上有外层命令）。
+    args="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null || true)"
+    case "$args" in *"$needle"*) return 0 ;; esac
+  done
   return 1
 }
 
@@ -6616,13 +6703,18 @@ assert_has "$REPO/docs/team/reviews/T1.1.md" "判定: **PASS**" "恢复门禁后
 # starttime 证明祖辈持有锁」。夹具在**私有锁**上跑三条腿（不碰机器锁）：
 #   真祖辈持锁 → 不排队 ／ 判据回退成看标记 → 必须排队撞上限 ／ 祖先没持锁（持锁者是兄弟）→ 照常排队。
 P310L_RC=0
-bash "$SKILL_DIR/tests/flip-p310-lock.sh" >"$TMP/p310-lock-flip.log" 2>&1 || P310L_RC=$?
+env TEAM_P545_REQUIRE_GIVEN_SOCKET="$([ "${SMOKE_PRIVATE_TMUX:-0}" = "1" ] && printf 0 || printf 1)" \
+  bash "$SKILL_DIR/tests/flip-p310-lock.sh" >"$TMP/p310-lock-flip.log" 2>&1 || P310L_RC=$?
+if [ "$P310L_RC" = "3" ]; then
+  cond_skip "10 P310 私有现场（flip-p310-lock 三条腿）" "没有可用私有 tmux socket（缺覆盖；独立验证者可在无受管持锁祖辈的 shell 从同一入口直跑）"
+else
 assert_eq "10 P310：祖辈证明 / 判据回退 / 非祖辈三条腿都按预期" "$P310L_RC" "0"
 [ "$P310L_RC" -eq 0 ] || tail -12 "$TMP/p310-lock-flip.log" | sed 's/^/      /'
 assert_has "$TMP/p310-lock-flip.log" "leg green：rc=0 · queued=0s" "10 P310 leg green：真祖辈持锁 → 不排队（进程树证明）"
 assert_has "$TMP/p310-lock-flip.log" "leg red：rc=1 · 排队" "10 P310 leg red：判据回退成看标记 → 排队撞上限（回归复现）"
 assert_has "$TMP/p310-lock-flip.log" "leg control：rc=1 · 排队" "10 P310 leg control：祖先没持锁 → 照常排队（证明不过宽）"
 assert_has "$TMP/p310-lock-flip.log" "flip-p310-lock：三条腿都对上了" "10 P310 夹具自报三条腿都对上"
+fi
 
 # ---------------------------------------------------------------- 10b. 复验证据完整性（M6.2 / V4.0 F7–F14 · F3）
 section "10b · 复验证据完整性（记录必须描述真的验过什么）"
@@ -19032,13 +19124,17 @@ p34_release() { [ -n "$P34_HOLDER" ] && { kill "$P34_HOLDER" 2>/dev/null; wait "
 # 身份干净 + 私有锁 + 沙盒脏树覆盖（夹具仓的 docs/team 本来就是 init 出来的未提交内容）
 p34_review() { # <out> <timeout> <lock_wait> <gates> [extra env assignments…]
   local out="$1" tlim="$2" cap="$3" gates="$4"; shift 4
-  ( cd "$P34R" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+  local rc=0 bn; bn="$(basename "$out" .log)"
+  p545_scene_run "p34-$bn" 120 "$P34D/scene-$bn.rc" "$P34D/scene-$bn.info" \
+    bash -c 'cd "$2" || exit 2; exec > "$1" 2>&1; shift 2; exec "$@"' _ "$out" "$P34R" \
+      env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
       -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
       -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
       -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED \
       TEAM_SMOKE_LOCK="$P34_LOCK" TEAM_SMOKE_LOCK_WAIT="$cap" TEAM_GATES="$gates" \
       TEAM_REVIEW_TIMEOUT="$tlim" TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 "$@" \
-      $TEAM review T1.1 --dir "$P34R" --branch main ) >"$out" 2>&1
+      $TEAM review T1.1 --dir "$P34R" --branch main || rc=$?
+  return "$rc"
 }
 # P310：**真祖辈**持锁的现场 —— 包装器取两把锁、按产品的同一套字段写自己的记录（kind=top），
 # 再把 review 当**子进程**跑。它是 review 的祖先，所以「祖辈持有锁」这条判据只认 /proc 里的
@@ -19062,14 +19158,18 @@ P34ANCEOF
 chmod +x "$P34_ANC"
 p34_ancestor_review() { # <out> <timeout> <lock_wait> <gates>
   local out="$1" tlim="$2" cap="$3" gates="$4"
-  ( cd "$P34R" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+  local rc=0 bn; bn="$(basename "$out" .log)"
+  p545_scene_run "p34anc-$bn" 120 "$P34D/scene-$bn.rc" "$P34D/scene-$bn.info" \
+    bash -c 'cd "$2" || exit 2; exec > "$1" 2>&1; shift 2; exec "$@"' _ "$out" "$P34R" \
+      env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
       -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
       -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
       -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED \
       TEAM_SMOKE_LOCK="$P34_LOCK" TEAM_SMOKE_LOCK_WAIT="$cap" TEAM_GATES="$gates" \
       TEAM_REVIEW_TIMEOUT="$tlim" TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
       bash "$P34_ANC" "$SKILL_DIR" "$P34_LOCK" "$out.body" \
-        bash "$SKILL_DIR/scripts/team" review T1.1 --dir "$P34R" --branch main ) >"$out" 2>&1
+        bash "$SKILL_DIR/scripts/team" review T1.1 --dir "$P34R" --branch main || rc=$?
+  return "$rc"
 }
 p34_record() { printf '%s' "$P34R/docs/team/reviews/T1.1.md"; }
 p34_verdict() { # 用 CLI 自己的解析器（common.sh 的 team_review_verdict），不是本段自己写正则
@@ -19078,17 +19178,8 @@ p34_verdict() { # 用 CLI 自己的解析器（common.sh 的 team_review_verdict
 }
 p34_field() { sed -n "s/$1/\\1/p" "$(p34_record)" 2>/dev/null | head -1; }
 
-# ① 长排队不消耗运行预算（M49 的形状：**门禁命令自己也会去排队** —— 真实门禁命令里 smoke.sh 就是
-#    这样，它会认 SMOKE_LOCK_WRAPPED 这个「祖先已持有」的标记；夹具门禁照抄这个契约）
-p34_hold 7
-P34_RC=0; p34_review "$P34D/a.log" 5 60 '[ "${SMOKE_LOCK_WRAPPED:-0}" = "1" ] || flock -w 60 "$TEAM_SMOKE_LOCK" true; sleep 3' || P34_RC=$?
-p34_release
-assert_eq "34① 排队 + 运行 > 上限 仍判 PASS（rc）" "$P34_RC" "0"
-# 门禁没有在锁上白等：它自己也知道锁已被祖先持有（否则就是自己和自己排队 → M49 的 TIMEOUT）
-grep -aq 'SMOKE_LOCK_WRAPPED' "$P34D/a.log" && ok "34① review 把 wrapped 标记交给了门禁（子套件不再二次排队）" \
-  || bad "34① 门禁没有收到 wrapped 标记（嵌套时会自锁）"
-assert_has "$(p34_record)" "limit=5s queued=" "34① 记录带机器可读的三个区间"
-assert_eq "34① team_review_verdict 仍解析出 PASS" "$(p34_verdict)" "PASS"
+# ① 旧形状（固定 3 秒 + SMOKE_LOCK_WRAPPED 环境标记）已删除；按任务 1.1 换成真实进入顺序：
+#    见下方 §34①（A1/A2 同仓排队、跨仓 B 并行、机器持有者共用默认路径，实际 timeout→target 顺序）。
 
 # ② 排队超上限：FAIL + 点名持锁者 + 「门禁没有运行」（不是 TIMEOUT）
 p34_hold 20
@@ -19177,6 +19268,861 @@ assert_has "$(p34_record)" 'cmd=p34-holder2' "34⑦ 排队行点名新格式的�
 assert_has "$(p34_record)" 'agent=dev' "34⑦ 记录带席位"
 assert_eq "34⑦ team_review_verdict 仍解析出 PASS" "$(p34_verdict)" "PASS"
 
+
+# ── P545（scope-review-queue-by-project）：同仓排队 / 跨仓独立 / 显式双锁让出 P ────────────────
+# 这些样本必须在私有现场窗口里跑（无外层持锁者/外层 review 的真实祖先链）；没有私有 socket 时记缺覆盖。
+P545D="$P34D/p545"; rm -rf "$P545D"; mkdir -p "$P545D/tmp-shared" "$P545D/tmp-a2" "$P545D/scene"
+git -C "$P34R" worktree add -q --detach "$P545D/a2" main >/dev/null 2>&1 || bad "P545 夹具：A 的 linked worktree 建不出来"
+# linked worktree 只带已提交内容；把同项目的 .pi/team 配置放进 A2，让从 A2 发起的 review 能发现同一项目配置。
+mkdir -p "$P545D/a2/.pi/team"
+cp -a "$P34R/.pi/team/." "$P545D/a2/.pi/team/" 2>/dev/null || bad "P545 夹具：A2 项目配置复制失败"
+# 跨仓对照 B：末级目录名与 A 相同（都是 repo），父目录与 Git 公共目录仍各自独立 → 排除按项目名排队的假通过。
+P545_B="$P545D/b/repo"; mkdir -p "$P545D/b"
+( cd "$P545D/b" && git clone -q "$P34R" "$P545_B" ) >/dev/null 2>&1 || bad "P545 夹具：独立仓 B 克隆失败"
+p545_in_init() { local _d="$1"; shift; ( cd "$_d" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    "$@" ) ; }
+p545_in_init "$P545_B" bash "$SKILL_DIR/scripts/team" init --session "smoke-p545b-$$" --agents "dev verify" --vcs local \
+  --gates "true" --docs docs/team "${P235_MODELS[@]}" >"$P545D/b-init.log" 2>&1 \
+  && ok "P545 夹具：独立仓 B init 退出码 0" || { bad "P545 夹具：独立仓 B init 失败"; tail -3 "$P545D/b-init.log"; }
+mkdir -p "$P545_B/docs/team/reports" "$P545_B/docs/team/reviews"
+printf '# T1.1 · 夹具报告\n\nagent: dev\n' > "$P545_B/docs/team/reports/T1.1-dev.md"
+# B 需作为清空 TEAM_REVIEW_*、换 TMPDIR 后的干净内层仓库：把 init 产物与夹具报告一并提交，清掉未跟踪/忽略项。
+git -C "$P545_B" config user.email smoke@teamsmith && git -C "$P545_B" config user.name smoke \
+  && git -C "$P545_B" add -A -f \
+  && git -C "$P545_B" commit -qm "P545 fixture: commit init docs and report" >/dev/null 2>&1 \
+  && ok "P545 夹具：独立仓 B 已提交 init 产物（内层 checkout 干净）" \
+  || bad "P545 夹具：独立仓 B 提交 init 产物失败"
+
+cat > "$P545D/11.sh" <<'P545_11_EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+A="$1"; A2="$2"; B="$3"; TEAM="$4"; ROOT="$5"; SKILL="$6"
+TD1="$ROOT/tmp-shared"; TD2="$ROOT/tmp-a2"
+mkdir -p "$TD1" "$TD2" "$ROOT/a2shim"
+REAL_TIMEOUT="$(command -v timeout)"
+if [ -z "$REAL_TIMEOUT" ]; then printf 'no-timeout\n' > "$ROOT/a2.order"; exit 9; fi
+cat > "$ROOT/a2shim/timeout" <<EOF
+#!/usr/bin/env bash
+printf 'timeout\\n' >> "$ROOT/a2.order"
+exec "$REAL_TIMEOUT" "\$@"
+EOF
+chmod +x "$ROOT/a2shim/timeout"
+cleanup() { [ -n "${MH:-}" ] && kill "$MH" 2>/dev/null; [ -n "${A1:-}" ] && kill "$A1" 2>/dev/null; wait 2>/dev/null || true; }
+trap cleanup EXIT
+# 机器锁持有者：与 A1、B 用同一个私有默认锁路径（普通 review 不给 TEAM_SMOKE_LOCK）
+: >> "$TD1/teamsmith-smoke.lock"
+flock --close -x "$TD1/teamsmith-smoke.lock" bash -c 'echo ready > "$1"; while [ ! -e "$2" ]; do sleep 0.1; done' \
+  _ "$ROOT/mready" "$ROOT/mrelease" & MH=$!
+for _i in $(seq 1 200); do [ -e "$ROOT/mready" ] && break; sleep 0.05; done
+cat > "$ROOT/a1-gate.sh" <<EOF
+#!/usr/bin/env bash
+printf 'a1\\n' > "$ROOT/a1.entered"
+for i in \$(seq 1 800); do [ -e "$ROOT/release.a1" ] && break; sleep 0.1; done
+exit 0
+EOF
+( cd "$A" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK \
+    TMPDIR="$TD1" TEAM_GATES="bash $ROOT/a1-gate.sh" TEAM_REVIEW_TIMEOUT=60 \
+    TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+    bash "$TEAM" review T1.1 --dir "$A" --branch main ) >"$ROOT/a1.log" 2>&1 & A1=$!
+for _i in $(seq 1 400); do
+  [ -e "$ROOT/a1.entered" ] && [ -s "$A/.git/.teamsmith-review.lock.holder" ] && break; sleep 0.05
+done
+[ -e "$ROOT/a1.entered" ] && printf 'entered\n' > "$ROOT/a1.state" || printf 'not-entered\n' > "$ROOT/a1.state"
+cp "$A/.git/.teamsmith-review.lock.holder" "$ROOT/a1.holder" 2>/dev/null || true
+# A2：同仓另一个 linked worktree、另一任务编号/记录、另一 TMPDIR 与验收目录 → 必须等在 P(A) 上
+mkdir -p "$A2/docs/team/reports" "$A/docs/team/reports"
+printf '# T2.2 · 夹具报告\n\nagent: verify\n' > "$A2/docs/team/reports/T2.2-dev.md"
+printf '# T2.2 · 夹具报告\n\nagent: verify\n' > "$A/docs/team/reports/T2.2-dev.md"
+( cd "$A2" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK \
+    PATH="$ROOT/a2shim:$PATH" TMPDIR="$TD2" \
+    TEAM_GATES="printf 'target\\n' >> $ROOT/a2.order; printf a2 > $ROOT/a2.ran" \
+    TEAM_SMOKE_LOCK_WAIT=20 TEAM_REVIEW_TIMEOUT=30 \
+    TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+    bash "$TEAM" review T2.2 --dir "$A2" --branch main ) >"$ROOT/a2.log" 2>&1 & A2J=$!
+for _i in $(seq 1 400); do grep -aq '项目验收锁正被持有' "$ROOT/a2.log" 2>/dev/null && break; sleep 0.05; done
+if grep -aq '项目验收锁正被持有' "$ROOT/a2.log" 2>/dev/null; then printf 'yes\n' > "$ROOT/a2.queued"; else printf 'no\n' > "$ROOT/a2.queued"; fi
+if [ -e "$ROOT/a2.order" ] || [ -e "$ROOT/a2.ran" ]; then
+  printf 'started-early\n' > "$ROOT/a2.pre"
+else
+  printf 'waiting-only\n' > "$ROOT/a2.pre"
+fi
+# B：同名独立仓 → 两位持有者仍活时执行并完成
+( cd "$B" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK \
+    TMPDIR="$TD1" TEAM_GATES="printf b > $ROOT/b.ran" TEAM_REVIEW_TIMEOUT=30 \
+    TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+    bash "$TEAM" review T1.1 --dir "$B" --branch main ) >"$ROOT/b.log" 2>&1
+printf '%s\n' "$?" > "$ROOT/b.rc"
+if [ -e "$ROOT/a2.ran" ]; then printf 'early\n' > "$ROOT/a2.early"; else printf 'not-early\n' > "$ROOT/a2.early"; fi
+# B 完成时：A1 的门禁已进入、P(A) 持有记录仍是同一活 pid；机器持有者仍活且仍持锁
+a1_hpid="$(awk 'NF { for (i=1; i<=NF; i++) if ($i ~ /^pid=/) { print substr($i,5); exit } }' "$ROOT/a1.holder" 2>/dev/null)"
+a1_alive=no
+case "$a1_hpid" in ''|*[!0-9]*) ;; *) kill -0 "$a1_hpid" 2>/dev/null && a1_alive=yes ;; esac
+m_alive=no; [ -e "$ROOT/mready" ] && kill -0 "$MH" 2>/dev/null && m_alive=yes
+holder_same=no; cmp -s "$A/.git/.teamsmith-review.lock.holder" "$ROOT/a1.holder" && holder_same=yes
+a1_entered=no; [ -e "$ROOT/a1.entered" ] && a1_entered=yes
+printf 'a1_alive=%s m_alive=%s a1_entered=%s holder_same=%s\n' \
+  "$a1_alive" "$m_alive" "$a1_entered" "$holder_same" > "$ROOT/b.holders"
+: > "$ROOT/release.a1"
+wait "$A1"; printf '%s\n' "$?" > "$ROOT/a1.rc"
+wait "$A2J"; printf '%s\n' "$?" > "$ROOT/a2.rc"
+: > "$ROOT/mrelease"; wait "$MH" 2>/dev/null || true
+P545_11_EOF
+P545_11_RC=0
+p545_scene_run "p545-11" 120 "$P545D/scene/11.rc" "$P545D/scene/11.info" \
+  bash "$P545D/11.sh" "$P34R" "$P545D/a2" "$P545_B" "$SKILL_DIR/scripts/team" "$P545D" "$SKILL_DIR" || P545_11_RC=$?
+if [ "$P545_11_RC" = "3" ]; then
+  cond_skip "34①同仓等待/跨仓独立（A1/A2/B/机器持有者）" "没有可用私有 tmux socket（缺覆盖）"
+else
+  assert_eq "34① 现场脚本退出 0（A1/A2/B/机器持有者都按顺序结束）" "$P545_11_RC" "0"
+  assert_eq "34① A1 真的进入并持有 P(A)" "$(cat "$P545D/a1.state" 2>/dev/null)" "entered"
+  assert_has "$P545D/a1.holder" "role=project" "34① A1 的持有记录是项目锁角色"
+  assert_eq "34① A1 退出码 0" "$(p545_rc "$P545D/a1.rc")" "0"
+  assert_eq "34① B 在两位持有者仍活时执行并完成（rc=0）" "$(p545_rc "$P545D/b.rc")" "0"
+  assert_has "$P545D/b.ran" "b" "34① B 的门禁真的执行了（命令标记在）"
+  assert_eq "34① B 完成时 A1 与机器持有者仍活着且仍在持有" \
+    "$(cat "$P545D/b.holders" 2>/dev/null)" "a1_alive=yes m_alive=yes a1_entered=yes holder_same=yes"
+  assert_eq "34① A2 在 A1 放行前没有进入门禁" "$(cat "$P545D/a2.early" 2>/dev/null)" "not-early"
+  assert_eq "34① A2 报告在项目验收锁上等待" "$(cat "$P545D/a2.queued" 2>/dev/null)" "yes"
+  assert_has "$P545D/a2.log" "项目验收锁正被持有" "34① A2 等待行实际出现"
+  assert_has "$P545D/a2.log" "cmd=team review T1.1" "34① A2 的等待行点名真实持有者（A1）"
+  assert_eq "34① 放行前实际 timeout 包装器与目标命令均未启动" \
+    "$(cat "$P545D/a2.pre" 2>/dev/null)" "waiting-only"
+  assert_eq "34① 放行 A1 后 A2 才开始并成功（rc=0）" "$(p545_rc "$P545D/a2.rc")" "0"
+  assert_has "$P545D/a2.ran" "a2" "34① A2 放行后真的执行了原命令"
+  assert_eq "34① timeout 包装器在目标命令之前实际启动（顺序 timeout → target）" \
+    "$(sed -n '1p' "$P545D/a2.order" 2>/dev/null)/$(sed -n '2p' "$P545D/a2.order" 2>/dev/null)/$(sed -n '3p' "$P545D/a2.order" 2>/dev/null)" "timeout/target/"
+  assert_has "$P34R/docs/team/reviews/T2.2.md" "项目验收锁：" "34① A2 的记录带项目验收锁记账"
+  assert_has "$P34R/docs/team/reviews/T2.2.md" "ran=" "34① A2 的记录带 ran="
+  assert_has "$P34R/docs/team/reviews/T2.2.md" '判定: **PASS**' "34① A2 判定 PASS"
+  assert_not "$P34R/docs/team/reviews/T2.2.md" "门禁锁：" "34① 普通 review 没有请求或占用机器锁"
+  assert_has "$P34R/docs/team/reviews/T1.1.md" "项目验收锁：" "34① A1 自己的记录仍在（并行同仓不互相覆盖）"
+fi
+
+# 2.3 显式双锁：等 M 时让出部分取得的 P；普通 A review 在 M 释放前进出；SMOKE_LOCK 单独不请求
+P545_S="$P34D/p545-double"; rm -rf "$P545_S"; mkdir -p "$P545_S/scene"
+cat > "$P545_S/double.sh" <<'P545_D_EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+A="$1"; TEAM="$2"; ROOT="$3"; M="$4"
+cleanup() { [ -n "${MH:-}" ] && kill "$MH" 2>/dev/null; wait 2>/dev/null || true; }
+trap cleanup EXIT
+mkdir -p "$ROOT"
+: >> "$M"
+flock --close -x "$M" bash -c 'echo ready > "$1"; while [ ! -e "$2" ]; do sleep 0.1; done' _ "$ROOT/mready" "$ROOT/mrelease" & MH=$!
+for _i in $(seq 1 200); do [ -e "$ROOT/mready" ] && break; sleep 0.05; done
+printf '%s pid=%s cmd=p545-mholder\n' "$(date -Is)" "$MH" > "$M.holder"
+run_review() { # <out> <gate> <tag> extra env…
+  local out="$1" gate="$2"; shift 2
+  ( cd "$A" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+      -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+      -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+      -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK \
+      TMPDIR="$ROOT/tmp" TEAM_GATES="$gate" TEAM_SMOKE_LOCK_WAIT=20 TEAM_REVIEW_TIMEOUT=30 \
+      TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 "$@" \
+      bash "$TEAM" review T1.1 --dir "$A" --branch main ) >"$out" 2>&1
+}
+mkdir -p "$ROOT/tmp"
+run_review "$ROOT/exp.log" "printf exp > $ROOT/exp.ran" TEAM_SMOKE_LOCK="$M" & EXP=$!
+for _i in $(seq 1 400); do grep -aq '门禁锁正被持有' "$ROOT/exp.log" 2>/dev/null && break; sleep 0.05; done
+# 普通 A review 在 M 仍未释放时应当能拿到 P(A) 并完成
+run_review "$ROOT/ord.log" "printf ord > $ROOT/ord.ran"
+printf '%s\n' "$?" > "$ROOT/ord.rc"
+cp "$A/docs/team/reviews/T1.1.md" "$ROOT/ord.record" 2>/dev/null || true
+printf '%s\n' "$([ -e "$ROOT/exp.ran" ] && printf early || printf not-early)" > "$ROOT/exp.early"
+printf '%s\n' "$([ -e "$ROOT/ord.ran" ] && printf ran || printf no)" > "$ROOT/ord.state"
+# 只有 SMOKE_LOCK、没有 TEAM_SMOKE_LOCK：review 不应请求 M
+( cd "$A" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT \
+    TMPDIR="$ROOT/tmp" SMOKE_LOCK="$M" TEAM_GATES="printf sm > $ROOT/smokeonly.ran" TEAM_REVIEW_TIMEOUT=20 \
+    TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+    bash "$TEAM" review T1.1 --dir "$A" --branch main ) >"$ROOT/smokeonly.log" 2>&1
+printf '%s\n' "$?" > "$ROOT/smokeonly.rc"
+cp "$A/docs/team/reviews/T1.1.md" "$ROOT/smokeonly.record" 2>/dev/null || true
+# 继承的非空 TEAM_SMOKE_LOCK（无锁祖辈 TEAM_SMOKE_NO_LOCK=1 传入）仍是请求：撞上限
+( cd "$A" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK \
+    TMPDIR="$ROOT/tmp" TEAM_SMOKE_NO_LOCK=1 TEAM_SMOKE_LOCK="$M" TEAM_SMOKE_LOCK_WAIT=2 \
+    TEAM_GATES="printf inh > $ROOT/inh.ran" TEAM_REVIEW_TIMEOUT=20 \
+    TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+    bash "$TEAM" review T1.1 --dir "$A" --branch main ) >"$ROOT/inherited.log" 2>&1
+printf '%s\n' "$?" > "$ROOT/inherited.rc"
+cp "$A/docs/team/reviews/T1.1.md" "$ROOT/inherited.record" 2>/dev/null || true
+# 新版 FAST 不给子调用合成 TEAM_SMOKE_LOCK：smoke --select 0b 在 M 被持有时不排队
+mkdir -p "$ROOT/fasttmp"
+( cd "$ROOT" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT -u TEAM_SESSION \
+    -u TEAM_SMOKE_LOCK -u SMOKE_LOCK -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED \
+    TMPDIR="$ROOT/fasttmp" TEAM_SMOKE_FAST=1 \
+    bash "$5/tests/smoke.sh" --select 0b ) >"$ROOT/fast.log" 2>&1
+printf '%s\n' "$?" > "$ROOT/fast.rc"
+# 放行 M 后显式 review 取得两者并完成
+: > "$ROOT/mrelease"; wait "$MH" 2>/dev/null || true; MH=""
+wait "$EXP"; printf '%s\n' "$?" > "$ROOT/exp.rc"
+cp "$A/docs/team/reviews/T1.1.md" "$ROOT/exp.record" 2>/dev/null || true
+rm -f "$M.holder" 2>/dev/null || true
+P545_D_EOF
+P545_D_RC=0
+p545_scene_run "p545-double" 180 "$P545_S/scene/rc" "$P545_S/scene/info" \
+  bash "$P545_S/double.sh" "$P34R" "$SKILL_DIR/scripts/team" "$P545_S" "$P34_LOCK" "$SKILL_DIR" || P545_D_RC=$?
+if [ "$P545_D_RC" = "3" ]; then
+  cond_skip "34 P545②显式双锁让出 P / SMOKE_LOCK 单独不请求" "没有可用私有 tmux socket（缺覆盖）"
+else
+  assert_eq "34 P545② 现场脚本退出 0" "$P545_D_RC" "0"
+  assert_eq "34 P545② 显式双锁等待 M 时，普通 A review 在 M 释放前真正进出（rc=0 且执行）" \
+    "$(p545_rc "$P545_S/ord.rc")/$(cat "$P545_S/ord.state" 2>/dev/null)" "0/ran"
+  assert_eq "34 P545② 显式 review 在 M 释放前没有进入门禁" "$(cat "$P545_S/exp.early" 2>/dev/null)" "not-early"
+  assert_eq "34 P545② 显式 review 放行后取得两者并完成（rc=0）" "$(p545_rc "$P545_S/exp.rc")" "0"
+  assert_has "$P545_S/exp.ran" "exp" "34 P545② 显式 review 放行后门禁真的执行了一次"
+  assert_eq "34 P545② 仅 SMOKE_LOCK 的 review 不请求 M（rc=0）" "$(p545_rc "$P545_S/smokeonly.rc")" "0"
+  assert_has "$P545_S/smokeonly.log" "跑门禁" "34 P545② 仅 SMOKE_LOCK 的 review 直接跑了门禁"
+  assert_has "$P545_S/smokeonly.ran" "sm" "34 P545② 仅 SMOKE_LOCK 的 review 门禁确实执行（实际进入）"
+  assert_match "$P545_S/ord.record" '项目验收锁：.*本次排队 [0-9]+s（上限 [0-9]+s，持有者：' \
+    "34 P545② 普通单锁 review 保留单锁记录约定（项目验收锁 + 本次排队 Ns + 持有者）"
+  assert_not "$P545_S/ord.record" "门禁锁：" "34 P545② 普通 A review 在 M 被持有时也不排队 M"
+  assert_not "$P545_S/smokeonly.record" "门禁锁：" "34 P545② 仅 SMOKE_LOCK 不触发 review 的额外机器锁队列"
+  awk '/项目验收锁：/ {print}' "$P545_S/exp.record" > "$P545_S/exp.p.line"
+  awk '/门禁锁：/ {print}' "$P545_S/exp.record" > "$P545_S/exp.m.line"
+  assert_not "$P545_S/exp.p.line" 'cmd=p545-mholder' "34 P545② 成功双锁：项目锁行不把 M 的阻塞持有者算到自己头上"
+  P545_EXP_P_RC=0
+  grep -aq '项目验收锁正被持有' "$P545_S/exp.log" || P545_EXP_P_RC=$?
+  if [ "$P545_EXP_P_RC" = "0" ]; then
+    assert_has "$P545_S/exp.p.line" '本次等待后取得' "34 P545② 成功双锁：exp.log 记了项目锁等待，项目锁行如实记等待后取得"
+  elif [ "$P545_EXP_P_RC" = "1" ]; then
+    assert_has "$P545_S/exp.p.line" '未阻塞' "34 P545② 成功双锁：exp.log 没记项目锁等待，项目锁行如实记未阻塞"
+  else
+    bad "34 P545② 成功双锁：读取 exp.log 失败（grep rc=$P545_EXP_P_RC），不能当作没等过项目锁"
+  fi
+  assert_has "$P545_S/exp.m.line" 'cmd=p545-mholder' "34 P545② 成功双锁：门禁锁行记实际等待对象对应的持有者"
+  assert_eq "34 P545② 成功双锁：两行都不各写排队秒数（不伪造各自等候时间）" \
+    "$(grep -aE '项目验收锁：|门禁锁：' "$P545_S/exp.record" | grep -acE '本次排队 [0-9]+s')" "0"
+  assert_eq "34 P545② 成功双锁：整体排队只在闸门计时记一次" \
+    "$(grep -acE '^\- 闸门计时：.*queued=[0-9]+s' "$P545_S/exp.record")" "1"
+  assert_match "$P545_S/exp.record" '闸门计时：limit=30s queued=[0-9]+s ran=[0-9]+s' \
+    "34 P545② 成功双锁：整体排队与运行时间都记在闸门计时"
+  awk '/项目验收锁：/ {print}' "$P545_S/inherited.record" > "$P545_S/inherited.p.line"
+  awk '/门禁锁：/ {print}' "$P545_S/inherited.record" > "$P545_S/inherited.m.line"
+  assert_eq "34 P545② 超限双锁：未阻塞的项目锁不冒充被 M 持有" \
+    "$(wc -l < "$P545_S/inherited.p.line" | tr -d ' ')" "0"
+  assert_has "$P545_S/inherited.m.line" "排队等满上限" "34 P545② 继承非空 TEAM_SMOKE_LOCK 实际排队 M（记录 queuecap）"
+  assert_has "$P545_S/inherited.m.line" "cmd=p545-mholder" "34 P545② 超限双锁：门禁锁超限行记实际持有者"
+  assert_eq "34 P545② 无锁祖辈传入的非空 TEAM_SMOKE_LOCK 仍是请求（撞上限 rc=1）" "$(p545_rc "$P545_S/inherited.rc")" "1"
+  assert_has "$P545_S/inherited.log" "门禁锁正被持有" "34 P545② 继承的 TEAM_SMOKE_LOCK 仍请求 M 并排队"
+  assert_has "$P545_S/inherited.log" '（FAIL，未运行）' "34 P545② 未执行时 CLI 明确标未运行（不是空的 FAIL，s）"
+  assert_not "$P545_S/inherited.log" '（FAIL，s）' "34 P545② 未执行时 CLI 不显示空秒数"
+  assert_eq "34 P545② 继承的 TEAM_SMOKE_LOCK 请求下门禁未进入" \
+    "$([ -e "$P545_S/inh.ran" ] && printf entered || printf absent)" "absent"
+  assert_eq "34 P545② 新版 FAST 不合成 TEAM_SMOKE_LOCK：M 被持有时 --select 0b 不排队（rc=0）" \
+    "$(p545_rc "$P545_S/fast.rc")" "0"
+  assert_not "$P545_S/fast.log" "另一套全量 smoke 正在跑" "34 P545② FAST 没有因为 M 被持有而排队"
+  assert_has "$P545_S/fast.log" "no_lock=1（FAST 模式" "34 P545② 新版 FAST 检查实际进入的是无锁模式"
+  assert_has "$P545_S/fast.log" "0b · skill 可被 pi 解析器加载" "34 P545② 新版 FAST 实际只进入了选段"
+fi
+
+
+# 2.1 嵌套无互等：真实外层 review 持 P(A)、真实非 FAST 受限套件持 M；双方确认已持有后才互相请求，
+#     两个请求都在原持有者退出前具名返回并留证，之后才放行；外层 review 结果与目标未进入同时核对。
+P545_N="$P34D/p545-nested"; rm -rf "$P545_N"; mkdir -p "$P545_N/tmpM" "$P545_N/tmpR" "$P545_N/tmpMP" "$P545_N/outer-shim" "$P545_N/inner-shim" "$P545_N/scene"
+P545_NM="$P545_N/tmpM/teamsmith-smoke.lock"
+P545_REALJS="$(command -v node 2>/dev/null || command -v bun 2>/dev/null || true)"
+cat > "$P545_N/gate_p.sh" <<'P545_GP_EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+ROOT="$1"; SKILL="$2"; REALJS="$3"
+printf 'begin\n' > "$ROOT/review.enter"
+: > "$ROOT/review.ready"
+for i in $(seq 1 1200); do [ -e "$ROOT/review.go" ] && break; sleep 0.05; done
+( cd "$ROOT/tmpM" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK -u SMOKE_LOCK_SELFTEST_CHILD -u TEAM_SMOKE_FIXTURE \
+    PATH="$ROOT/inner-shim:$PATH" P545_ROOT="$ROOT" P545_REAL_JS="$REALJS" TMPDIR="$ROOT/tmpM" \
+    TEAM_SMOKE_LOCK_WAIT=20 \
+    bash "$SKILL/tests/smoke.sh" --select 0b ) > "$ROOT/p_to_m.log" 2>&1
+printf '%s\n' "$?" > "$ROOT/p_to_m.rc"
+: > "$ROOT/p_to_m.done"
+for i in $(seq 1 1200); do [ -e "$ROOT/review.release" ] && break; sleep 0.05; done
+exit 0
+P545_GP_EOF
+cat > "$P545_N/outer-shim/node" <<'P545_ON_EOF'
+#!/usr/bin/env bash
+ROOT="${P545_ROOT:?}"; REAL="${P545_REAL_JS:?}"
+case "${1:-}" in
+  */tests/skill-load.mjs) ;;
+  *) exec "$REAL" "$@" ;;
+esac
+if [ ! -e "$ROOT/suite.hooked" ]; then
+  : > "$ROOT/suite.hooked"
+  printf 'skill-load-enter\n' > "$ROOT/suite.body.enter"
+  : > "$ROOT/suite.ready"
+  for i in $(seq 1 1200); do [ -e "$ROOT/suite.go" ] && break; sleep 0.05; done
+  ( cd "$P545_A" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+      -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+      -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+      -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT \
+      -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK -u SMOKE_LOCK_SELFTEST_CHILD \
+      -u SMOKE_LOCK_CLAIMER_PID -u SMOKE_LOCK_CLAIMER_IDENTITY -u SMOKE_LOCK_CLAIMER_DEV_INO \
+      -u P545_SHIM_MODE -u P545_ROOT -u P545_A -u P545_TEAM -u P545_SKILL -u P545_REAL_JS \
+      TMPDIR="$ROOT/tmpMP" TEAM_GATES="printf 'mp\n' > $ROOT/m_to_p.enter" TEAM_REVIEW_TIMEOUT=20 \
+      TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+      bash "$P545_TEAM" review T1.1 --dir "$P545_A" --branch main ) > "$ROOT/m_to_p.log" 2>&1
+  printf '%s\n' "$?" > "$ROOT/m_to_p.rc"
+  : > "$ROOT/m_to_p.done"
+  for i in $(seq 1 1200); do [ -e "$ROOT/suite.release" ] && break; sleep 0.05; done
+fi
+exec "$REAL" "$@"
+P545_ON_EOF
+cat > "$P545_N/inner-shim/node" <<'P545_IN_EOF'
+#!/usr/bin/env bash
+ROOT="${P545_ROOT:?}"
+case "${1:-}" in
+  */tests/skill-load.mjs) printf 'skill-load-entered\n' > "$ROOT/inner_suite.body" ;;
+esac
+if [ -n "${P545_REAL_JS:-}" ]; then exec "$P545_REAL_JS" "$@"; fi
+exit 1
+P545_IN_EOF
+chmod +x "$P545_N/gate_p.sh" "$P545_N/outer-shim/node" "$P545_N/inner-shim/node"
+cp "$P545_N/outer-shim/node" "$P545_N/outer-shim/bun"
+cp "$P545_N/inner-shim/node" "$P545_N/inner-shim/bun"
+chmod +x "$P545_N/outer-shim/bun" "$P545_N/inner-shim/bun"
+cat > "$P545_N/drive.sh" <<'P545_ND_EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+A="$1"; TEAM="$2"; ROOT="$3"; SKILL="$4"; REALJS="$5"
+P_LOCK="$A/.git/.teamsmith-review.lock.holder"
+M_LOCK="$ROOT/tmpM/.teamsmith-smoke.lock.machine.holder"
+cleanup() { [ -n "${RV:-}" ] && kill "$RV" 2>/dev/null; [ -n "${SU:-}" ] && kill "$SU" 2>/dev/null; wait 2>/dev/null || true; }
+trap cleanup EXIT
+( cd "$A" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK \
+    TMPDIR="$ROOT/tmpR" TEAM_GATES="bash $ROOT/gate_p.sh $ROOT $SKILL $REALJS" TEAM_REVIEW_TIMEOUT=60 \
+    TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+    bash "$TEAM" review T1.1 --dir "$A" --branch main ) > "$ROOT/review.outer.log" 2>&1 & RV=$!
+( cd "$ROOT" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK -u SMOKE_LOCK_SELFTEST_CHILD -u TEAM_SMOKE_FIXTURE \
+    PATH="$ROOT/outer-shim:$PATH" P545_ROOT="$ROOT" P545_A="$A" P545_TEAM="$TEAM" P545_SKILL="$SKILL" \
+    P545_REAL_JS="$REALJS" P545_SHIM_MODE=outer-suite TMPDIR="$ROOT/tmpM" \
+    bash "$SKILL/tests/smoke.sh" --select 0b ) > "$ROOT/suite.outer.log" 2>&1 & SU=$!
+R_READY=no; S_READY=no
+for i in $(seq 1 600); do
+  [ -e "$ROOT/review.ready" ] && [ -s "$P_LOCK" ] && R_READY=yes
+  [ -e "$ROOT/suite.ready" ] && [ -s "$M_LOCK" ] && S_READY=yes
+  [ "$R_READY" = yes ] && [ "$S_READY" = yes ] && break
+  sleep 0.05
+done
+cp "$P_LOCK" "$ROOT/review.holder" 2>/dev/null || true
+cp "$M_LOCK" "$ROOT/suite.holder" 2>/dev/null || true
+field_of() { awk -v k="$2" '{for(i=1;i<=NF;i++) if($i ~ ("^" k "=")) {print substr($i, length(k)+2); exit}}' "$1" 2>/dev/null; }
+p_role="$(field_of "$ROOT/review.holder" role)"; p_pid="$(field_of "$ROOT/review.holder" pid)"
+s_role="$(field_of "$ROOT/suite.holder" role)"; s_pid="$(field_of "$ROOT/suite.holder" pid)"
+p_alive=no; case "$p_pid" in ''|*[!0-9]*) ;; *) kill -0 "$p_pid" 2>/dev/null && p_alive=yes ;; esac
+s_alive=no; case "$s_pid" in ''|*[!0-9]*) ;; *) kill -0 "$s_pid" 2>/dev/null && s_alive=yes ;; esac
+if [ "$R_READY" = yes ] && [ "$S_READY" = yes ] && [ "$p_role" = project ] && [ "$s_role" = suite ] \
+   && [ "$p_alive" = yes ] && [ "$s_alive" = yes ]; then
+  printf 'held=yes p_role=%s s_role=%s p_alive=%s s_alive=%s\n' "$p_role" "$s_role" "$p_alive" "$s_alive" > "$ROOT/holders.info"
+else
+  printf 'held=no p_role=%s s_role=%s p_alive=%s s_alive=%s\n' "$p_role" "$s_role" "$p_alive" "$s_alive" > "$ROOT/holders.info"
+fi
+# 只有双方都已持有，才触发两边相互请求（不靠等待耗尽推进；未持有则不发 go，直接失败退出供断言点名）
+if grep -q '^held=yes' "$ROOT/holders.info"; then
+  : > "$ROOT/review.go"; : > "$ROOT/suite.go"
+else
+  printf 'holders-not-ready\n' > "$ROOT/driver.error"
+  exit 2
+fi
+P_DONE=no; M_DONE=no
+for i in $(seq 1 600); do
+  [ -e "$ROOT/p_to_m.done" ] && P_DONE=yes
+  [ -e "$ROOT/m_to_p.done" ] && M_DONE=yes
+  [ "$P_DONE" = yes ] && [ "$M_DONE" = yes ] && break
+  sleep 0.05
+done
+p_alive2=no; case "$p_pid" in ''|*[!0-9]*) ;; *) kill -0 "$p_pid" 2>/dev/null && p_alive2=yes ;; esac
+s_alive2=no; case "$s_pid" in ''|*[!0-9]*) ;; *) kill -0 "$s_pid" 2>/dev/null && s_alive2=yes ;; esac
+same_p=no; cmp -s "$P_LOCK" "$ROOT/review.holder" && same_p=yes
+same_s=no; cmp -s "$M_LOCK" "$ROOT/suite.holder" && same_s=yes
+if [ "$P_DONE" = yes ] && [ "$M_DONE" = yes ] && [ "$p_alive2" = yes ] && [ "$s_alive2" = yes ]; then
+  printf 'returned=yes p_alive=%s s_alive=%s same_p=%s same_s=%s\n' "$p_alive2" "$s_alive2" "$same_p" "$same_s" > "$ROOT/returned.info"
+else
+  printf 'returned=no p_alive=%s s_alive=%s same_p=%s same_s=%s\n' "$p_alive2" "$s_alive2" "$same_p" "$same_s" > "$ROOT/returned.info"
+fi
+# 两个请求都返回并留证后才放行
+: > "$ROOT/review.release"; : > "$ROOT/suite.release"
+wait "$RV"; printf '%s\n' "$?" > "$ROOT/review.rc"; RV=""
+wait "$SU"; printf '%s\n' "$?" > "$ROOT/suite.rc"; SU=""
+cp "$A/docs/team/reviews/T1.1.md" "$ROOT/rec-outer.md" 2>/dev/null || true
+# 所需对象都空闲时，同一条入口确实执行一次
+mkdir -p "$ROOT/tmpFree"
+( cd "$A" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK \
+    TMPDIR="$ROOT/tmpFree" TEAM_SMOKE_LOCK="$ROOT/tmpM/teamsmith-smoke.lock" \
+    TEAM_GATES="printf free > $ROOT/free.enter" TEAM_REVIEW_TIMEOUT=20 \
+    TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+    bash "$TEAM" review T1.1 --dir "$A" --branch main ) > "$ROOT/free.log" 2>&1
+printf '%s\n' "$?" > "$ROOT/free.rc"
+P545_ND_EOF
+chmod +x "$P545_N/drive.sh"
+P545_N_RC=0
+p545_scene_run "p545-nested" 180 "$P545_N/scene/rc" "$P545_N/scene/info" \
+  bash "$P545_N/drive.sh" "$P34R" "$SKILL_DIR/scripts/team" "$P545_N" "$SKILL_DIR" "$P545_REALJS" || P545_N_RC=$?
+if [ "$P545_N_RC" = "3" ]; then
+  cond_skip "34 P545③嵌套反向请求无互等" "没有可用私有 tmux socket（缺覆盖）"
+else
+  assert_eq "34 P545③ 现场脚本退出 0" "$P545_N_RC" "0"
+  assert_eq "34 P545③ 双方确认已持有后才相互请求（project/suite 两角色都在活）" \
+    "$(cat "$P545_N/holders.info" 2>/dev/null)" "held=yes p_role=project s_role=suite p_alive=yes s_alive=yes"
+  assert_has "$P545_N/review.holder" "role=project" "34 P545③ 外层 review 的持有记录是项目锁角色"
+  assert_has "$P545_N/suite.holder" "role=suite" "34 P545③ 外层套件的持有记录是套件角色"
+  assert_eq "34 P545③ 双方都返回并留证后原持有者仍活着才放行" \
+    "$(cat "$P545_N/returned.info" 2>/dev/null)" "returned=yes p_alive=yes s_alive=yes same_p=yes same_s=yes"
+  assert_has "$P545_N/review.enter" "begin" "34 P545③ 外层 review 门禁真的开始"
+  assert_eq "34 P545③ P→M 内层 suite 退出码 2（锁忙一次拒绝）" "$(p545_rc "$P545_N/p_to_m.rc")" "2"
+  assert_has "$P545_N/p_to_m.log" "内层验收未进入" "34 P545③ P→M 内层 suite 具名说明未进入"
+  assert_has "$P545_N/p_to_m.log" "机器门禁锁正被持有" "34 P545③ P→M 内层 suite 点名缺的 M 被持有"
+  assert_not "$P545_N/p_to_m.log" "0b · skill 可被 pi 解析器加载" "34 P545③ P→M 内层 suite 的段体没有进入"
+  assert_eq "34 P545③ P→M 内层 suite 段体标记不存在" \
+    "$([ -e "$P545_N/inner_suite.body" ] && printf present || printf absent)" "absent"
+  assert_eq "34 P545③ M→P 内层 review 退出码 1（锁忙一次拒绝）" "$(p545_rc "$P545_N/m_to_p.rc")" "1"
+  assert_has "$P545_N/m_to_p.log" "内层验收未进入" "34 P545③ M→P 内层 review 具名说明未进入"
+  assert_has "$P545_N/m_to_p.log" "资源=project" "34 P545③ M→P 内层 review 点名缺的 P(A)"
+  assert_has "$P545_N/m_to_p.log" '（FAIL，未运行）' "34 P545③ M→P 内层 review 未执行时 CLI 明确标未运行"
+  assert_not "$P545_N/m_to_p.log" '（FAIL，s）' "34 P545③ M→P 内层 review 不再显示空秒数"
+  assert_eq "34 P545③ M→P 内层 review 目标命令未进入（marker 不存在）" \
+    "$([ -e "$P545_N/m_to_p.enter" ] && printf present || printf absent)" "absent"
+  assert_eq "34 P545③ 外层 review 结果 CLI 非零（rc=1）" "$(p545_rc "$P545_N/review.rc")" "1"
+  assert_has "$P545_N/rec-outer.md" '判定: **FAIL**' "34 P545③ 外层 review 判定 FAIL（拒绝记入）"
+  assert_has "$P545_N/rec-outer.md" 'gate incomplete' "34 P545③ 外层 review 抬头有未完成标记"
+  assert_has "$P545_N/rec-outer.md" '验收未完成：内层步骤未运行' "34 P545③ 外层记录具名内层未运行"
+  assert_has "$P545_N/rec-outer.md" 'entry=smoke resource=suite' "34 P545③ 外层记录保留内层 suite 的拒绝详情"
+  assert_has "$P545_N/rec-outer.md" 'cmd=smoke.sh' "34 P545③ 外层拒绝详情点名真实套件持有者"
+  assert_has "$P545_N/rec-outer.md" '退出码：0' "34 P545③ 外层记录保留真实门禁 shell 退出码 0"
+  assert_match "$P545_N/rec-outer.md" 'ran=[0-9]+s' "34 P545③ 外层记录保留真实 ran 记账"
+  assert_not "$P545_N/rec-outer.md" '已读 diff' "34 P545③ 外层 review 不提供可合并清单"
+  assert_eq "34 P545③ 外层非 FAST 套件真实跑完 0b 并退出 0" \
+    "$(p545_rc "$P545_N/suite.rc")" "0"
+  assert_has "$P545_N/suite.outer.log" "0b · skill 可被 pi 解析器加载" "34 P545③ 外层套件实际进入 0b 段"
+  assert_has "$P545_N/suite.outer.log" "skill-load teamsmith：✓ pi 解析器加载成功" "34 P545③ 外层套件 0b 真正解析成功（非跳过）"
+  assert_has "$P545_N/suite.outer.log" "skill-load teamsmith-init：✓ pi 解析器加载成功" "34 P545③ 外层套件 0b 其余技能也真正解析成功"
+  assert_has "$P545_N/suite.outer.log" "skill-load handover：✓ pi 解析器加载成功" "34 P545③ 外层套件 0b handover 真正解析成功"
+  assert_has "$P545_N/suite.body.enter" "skill-load-enter" "34 P545③ 反向请求发生在真正 skill-load.mjs 调用入口"
+  assert_not "$P545_N/p_to_m.log" "skill-load teamsmith：✓ pi 解析器加载成功" "34 P545③ P→M 内层拒绝时没有跑 skill-load"
+  assert_has "$P545_N/suite.outer.log" "== 选段结果 ==" "34 P545③ 外层套件收口结果行在"
+  assert_eq "34 P545③ 未持有双方时不发 go" \
+    "$([ -e "$P545_N/driver.error" ] && printf present || printf absent)" "absent"
+  assert_eq "34 P545③ 所需对象空闲后同一入口确实执行一次（rc=0）" "$(p545_rc "$P545_N/free.rc")" "0"
+  assert_eq "34 P545③ 释放后目标命令进入一次" "$(cat "$P545_N/free.enter" 2>/dev/null)" "free"
+  assert_has "$P34R/docs/team/reviews/T1.1.md" '判定: **PASS**' "34 P545③ 空闲后同一任务判定 PASS"
+fi
+
+# 2.2 拒绝回执：外壳吞非零也必须 FAIL/CLI 非零/无可合并清单；详情发布失败仍 FAIL；无拒绝对照通过
+P545_SW="$P34D/p545-swallow"; rm -rf "$P545_SW"; mkdir -p "$P545_SW/scene" "$P545_SW/shim"
+cat > "$P545_SW/shim/mv" <<'SHIM_EOF'
+#!/bin/sh
+# 夹具定点故障：只让具名拒绝详情的原子发布失败（模拟 ENOSPC），其它 mv 正常。
+for a in "$@"; do case "$a" in *.refusal*) exit 1 ;; esac; done
+exec /bin/mv "$@"
+SHIM_EOF
+chmod +x "$P545_SW/shim/mv"
+P545_SW_RC=0
+cat > "$P545_SW/drive.sh" <<'P545_SWD_EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+SKILL="$1"; A="$2"; B="$3"; ROOT="$4"
+cleanup() { [ -n "${HP:-}" ] && kill "$HP" 2>/dev/null; wait 2>/dev/null || true; }
+trap cleanup EXIT
+PB="$B/.git/.teamsmith-review.lock"
+cat > "$ROOT/holdB.sh" <<'HB_EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+SKILL="$1"; PB="$2"; ROOT="$3"
+. "$SKILL/scripts/lib/gate-lock.sh"
+gate_lock_acquire_project "$PB" || exit 9
+IFS=$'\t' read -r ident ino < <(gate_lock_claim_identity_fd "$PB" 6)
+gate_lock_write_holder "$PB" "$$" top "holder-B" dev "$ROOT" "$(date +%s)" 60 240 3 0 - - "$ident" "$ino" project
+: > "$ROOT/b.ready"
+for _i in $(seq 1 1200); do [ -e "$ROOT/b.release" ] && break; sleep 0.05; done
+gate_lock_remove_holder "$PB"
+exit 0
+HB_EOF
+chmod +x "$ROOT/holdB.sh"
+bash "$ROOT/holdB.sh" "$SKILL" "$PB" "$ROOT" >/dev/null 2>&1 & HP=$!
+for _i in $(seq 1 400); do [ -e "$ROOT/b.ready" ] && break; sleep 0.05; done
+mkdir -p "$ROOT/tmp"
+# 中间壳：像当前入口一样清掉所有 TEAM_REVIEW_*、锁环境并切到另一个 TMPDIR，再跑真实 review 入口；
+# 它自己吞掉非零（记下 rc 后 exit 0），外层门禁壳也再吞一次，拒绝仍须由祖先 fd 7 回执追溯。
+cat > "$ROOT/inner.sh" <<'INNER_EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+ROOT="$1"; REPO="$2"; SKILL="$3"; SHIM="$4"; TAG="$5"
+for v in $(env | sed -n 's/^\(TEAM_REVIEW_[A-Za-z0-9_]*\)=.*$/\1/p'); do unset "$v"; done
+unset TEAM_SMOKE_LOCK SMOKE_LOCK SMOKE_LOCK_WRAPPED SMOKE_LOCK_QUEUED SMOKE_LOCK_MARKER \
+      TEAM_SMOKE_FAST TEAM_SMOKE_NO_LOCK TEAM_SMOKE_LOCK_WAIT TEAM_SMOKE_BREAK
+INNER_TMP="$ROOT/tmp-inner-${REPO##*/}"
+mkdir -p "$INNER_TMP"
+{
+  printf 'env_review_left=%s\n' "$(env | awk '/^TEAM_REVIEW_/ { n++ } END { print n + 0 }')"
+  printf 'lock_env_left=%s\n' "$(env | awk '/^(TEAM_SMOKE_LOCK|SMOKE_LOCK)=/ { n++ } END { print n + 0 }')"
+  printf 'inner_tmpdir=%s\n' "$INNER_TMP"
+  printf 'tmpdir_changed=%s\n' "$([ "$INNER_TMP" != "$ROOT/tmp" ] && printf yes || printf no)"
+} > "$ROOT/inner-env.log"
+path="$PATH"
+[ "$SHIM" = "-" ] || path="$SHIM:$path"
+( cd "$REPO" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK \
+    PATH="$path" TMPDIR="$INNER_TMP" TEAM_GATES="printf inner > $ROOT/nested-$TAG.enter" TEAM_REVIEW_TIMEOUT=10 \
+    bash "$SKILL/scripts/team" review T1.1 --dir "$REPO" --branch main ) >"$ROOT/nested-$TAG.log" 2>&1
+rc=$?
+printf '%s\n' "$rc" > "$ROOT/nested-$TAG.rc"
+exit 0
+INNER_EOF
+chmod +x "$ROOT/inner.sh"
+cat > "$ROOT/gate-swallow.sh" <<'G1_EOF'
+#!/usr/bin/env bash
+ROOT="$1"; B="$2"; SKILL="$3"
+printf begin > "$ROOT/outer.enter"
+bash "$ROOT/inner.sh" "$ROOT" "$B" "$SKILL" - no || true
+printf end > "$ROOT/outer.gateend"
+exit 0
+G1_EOF
+cat > "$ROOT/gate-nodetail.sh" <<'G2_EOF'
+#!/usr/bin/env bash
+ROOT="$1"; B="$2"; SKILL="$3"
+printf begin > "$ROOT/outer2.enter"
+bash "$ROOT/inner.sh" "$ROOT" "$B" "$SKILL" "$ROOT/shim" yes || true
+printf end > "$ROOT/outer2.gateend"
+exit 0
+G2_EOF
+cat > "$ROOT/gate-timeout.sh" <<'G3_EOF'
+#!/usr/bin/env bash
+ROOT="$1"; B="$2"; SKILL="$3"
+bash "$ROOT/inner.sh" "$ROOT" "$B" "$SKILL" - timeout || true
+sleep 5
+exit 0
+G3_EOF
+chmod +x "$ROOT/gate-swallow.sh" "$ROOT/gate-nodetail.sh" "$ROOT/gate-timeout.sh"
+run_outer() { # <log> <gates> <out-tag> [<timeout>]
+  local out="$1" gates="$2" tag="$3" tlim="${4:-30}"
+  # 每轮外层前把 B 还原到已提交的干净树：上一轮内层 review 写入的 B 记录会让下一轮停在 checkout 前置，
+  # 走不到锁拒绝（outer2/outer4 曾因此未真正触发内层拒绝而假 PASS/无拒绝详情）。
+  git -C "$B" reset -q --hard HEAD && git -C "$B" clean -q -fdx
+  ( cd "$A" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+      -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+      -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+      -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK \
+      TMPDIR="$ROOT/tmp" TEAM_GATES="$gates" TEAM_SMOKE_LOCK_WAIT=10 TEAM_REVIEW_TIMEOUT="$tlim" \
+      TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+      bash "$SKILL/scripts/team" review T1.1 --dir "$A" --branch main ) >"$out" 2>&1
+  printf '%s\n' "$?" > "$ROOT/$tag.rc"
+}
+run_outer "$ROOT/outer1.log" "bash $ROOT/gate-swallow.sh $ROOT $B $SKILL" outer1
+cp "$A/docs/team/reviews/T1.1.md" "$ROOT/rec-refused.md" 2>/dev/null || true
+run_outer "$ROOT/outer2.log" "bash $ROOT/gate-nodetail.sh $ROOT $B $SKILL" outer2
+cp "$A/docs/team/reviews/T1.1.md" "$ROOT/rec-nodetail.md" 2>/dev/null || true
+run_outer "$ROOT/outer3.log" "true" outer3
+cp "$A/docs/team/reviews/T1.1.md" "$ROOT/rec-clean.md" 2>/dev/null || true
+run_outer "$ROOT/outer4.log" "bash $ROOT/gate-timeout.sh $ROOT $B $SKILL" outer4 2
+cp "$A/docs/team/reviews/T1.1.md" "$ROOT/rec-timeout.md" 2>/dev/null || true
+: > "$ROOT/b.release"; wait "$HP" 2>/dev/null || true; HP=""
+P545_SWD_EOF
+chmod +x "$P545_SW/drive.sh"
+p545_scene_run "p545-swallow" 180 "$P545_SW/scene/rc" "$P545_SW/scene/info" \
+  bash "$P545_SW/drive.sh" "$SKILL_DIR" "$P34R" "$P545_B" "$P545_SW" || P545_SW_RC=$?
+if [ "$P545_SW_RC" = "3" ]; then
+  cond_skip "34 P545④拒绝回执（吞非零/详情发布失败/无拒绝对照）" "没有可用私有 tmux socket（缺覆盖）"
+else
+  assert_eq "34 P545④ 现场脚本退出 0" "$P545_SW_RC" "0"
+  assert_has "$P545_SW/outer.enter" "begin" "34 P545④ 外层 review 命令已写下开始（门禁确实启动）"
+  assert_has "$P545_SW/outer.gateend" "end" "34 P545④ 内层拒绝后外层门禁壳仍走到结尾并吞掉非零"
+  assert_has "$P545_SW/inner-env.log" "env_review_left=0" "34 P545④ 中间壳已清空 TEAM_REVIEW_*"
+  assert_has "$P545_SW/inner-env.log" "lock_env_left=0" "34 P545④ 中间壳已清空锁环境"
+  assert_has "$P545_SW/inner-env.log" "tmpdir_changed=yes" "34 P545④ 中间壳已切换 TMPDIR"
+  assert_eq "34 P545④ 中间壳吞非零后外层 review CLI 仍非零（rc=1）" "$(p545_rc "$P545_SW/outer1.rc")" "1"
+  assert_has "$P545_SW/nested-no.log" "内层验收未进入" "34 P545④ 真实内层 review 确实走到拒绝（不是停在 checkout 前提）"
+  assert_has "$P545_SW/nested-no.log" "资源=project" "34 P545④ 拒绝详情点明是项目锁资源"
+  assert_has "$P545_SW/nested-no.log" "cmd=holder-B" "34 P545④ 内层拒绝点名真实项目锁持有者"
+  assert_eq "34 P545④ 内层 review 自身退出码 1（目标未执行）" "$(p545_rc "$P545_SW/nested-no.rc")" "1"
+  assert_eq "34 P545④ 内层 review 目标门禁命令未进入" \
+    "$([ -e "$P545_SW/nested-no.enter" ] && printf present || printf absent)" "absent"
+  assert_has "$P545_SW/rec-refused.md" '判定: **FAIL**' "34 P545④ 拒绝记入外层记录：判定 FAIL"
+  assert_has "$P545_SW/rec-refused.md" 'gate incomplete' "34 P545④ 抬头有机器可读的未完成标记"
+  assert_has "$P545_SW/rec-refused.md" '验收未完成：内层步骤未运行（已知拒绝' "34 P545④ 具名说明哪一步没运行"
+  assert_match "$P545_SW/rec-refused.md" 'entry=review[[:space:]]+resource=project[[:space:]]+holder=[^[:space:]]*cmd=holder-B' "34 P545④ 拒绝详情同一条记录点名入口、资源与真实持有者"
+  assert_not "$P545_SW/rec-refused.md" 'holder=cmd=holder-B' "34 P545④ 不假设持有者描述以 cmd 开头"
+  assert_has "$P545_SW/rec-refused.md" '退出码：0' "34 P545④ 记录保留真实 shell 退出码 0"
+  assert_match "$P545_SW/rec-refused.md" 'ran=[0-9]+s' "34 P545④ 记录保留真实 ran 记账"
+  assert_not "$P545_SW/rec-refused.md" '已读 diff' "34 P545④ 不提供可合并清单"
+  assert_eq "34 P545④ 详情发布失败外层 CLI 仍非零（rc=1）" "$(p545_rc "$P545_SW/outer2.rc")" "1"
+  assert_eq "34 P545④ 详情发布失败记入外层记录为 FAIL" \
+    "$(grep -c '判定: \*\*FAIL\*\*' "$P545_SW/rec-nodetail.md" 2>/dev/null || true)" "1"
+  assert_has "$P545_SW/rec-nodetail.md" '验收未完成，未能保存内层拒绝详情' "34 P545④ 写明细名详情无法保存"
+  assert_not "$P545_SW/rec-nodetail.md" '已读 diff' "34 P545④ 详情失败也不提供可合并清单"
+  assert_eq "34 P545④ 详情发布失败的内层 review 目标未进入" \
+    "$([ -e "$P545_SW/nested-yes.enter" ] && printf present || printf absent)" "absent"
+  assert_has "$P545_SW/nested-yes.log" "内层验收未进入" "34 P545④ 发布失败前拒绝已真实发生"
+  assert_eq "34 P545④ 同任务同退出码的无拒绝对照通过（rc=0）" "$(p545_rc "$P545_SW/outer3.rc")" "0"
+  assert_eq "34 P545④ 无拒绝对照记录判定 PASS" \
+    "$(grep -c '判定: \*\*PASS\*\*' "$P545_SW/rec-clean.md" 2>/dev/null || true)" "1"
+  assert_not "$P545_SW/rec-clean.md" '内层拒绝' "34 P545④ 无拒绝对照没有旧拒绝残留"
+  assert_eq "34 P545④ 真硬超时且内层已拒绝外层 CLI 仍非零（rc=1）" "$(p545_rc "$P545_SW/outer4.rc")" "1"
+  assert_eq "34 P545④ 真硬超时判定保持 TIMEOUT" \
+    "$(grep -c '判定: \*\*TIMEOUT\*\*' "$P545_SW/rec-timeout.md" 2>/dev/null || true)" "1"
+  assert_has "$P545_SW/rec-timeout.md" '另记内层拒绝' "34 P545④ 超时记录另记已知内层拒绝"
+  assert_has "$P545_SW/rec-timeout.md" '验收未完成：内层步骤未运行' "34 P545④ 超时记录仍保留具名拒绝详情"
+  assert_not "$P545_SW/rec-timeout.md" '已读 diff' "34 P545④ 超时记录也不提供可合并清单"
+  assert_eq "34 P545④ 超时路径的内层 review 目标未进入" \
+    "$([ -e "$P545_SW/nested-timeout.enter" ] && printf present || printf absent)" "absent"
+  assert_has "$P545_SW/nested-timeout.log" "内层验收未进入" "34 P545④ 超时前内层拒绝已真实发生"
+fi
+
+
+# 2.3 性能角色：真实持有私有 8/9 且记录旁边是性能角色 → 不能借成套件锁，也不触发验收不等待
+P545_PF="$P34D/p545-perf.sh"
+P545_PF_LOCK="$P34D/p545-perf.lock"
+P545_PF_OUT="$P34D/p545-perf.out"
+rm -f "$P545_PF_LOCK" "$P545_PF_OUT"
+cat > "$P545_PF" <<'PF_EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+SKILL="$1"; LOCK="$2"; OUT="$3"
+. "$SKILL/scripts/lib/gate-lock.sh"
+gate_lock_acquire_pair "$LOCK" || exit 9
+comp="$(gate_lock_companion_path "$LOCK")"
+IFS=$'\t' read -r ident ino < <(gate_lock_claim_identity "$comp")
+gate_lock_write_holder "$comp" "$$" top "perf.sh" "perf" "$PWD" "$(date +%s)" - - - 0 - - "$ident" "$ino" perf
+out="$(bash -c '. "$1"; gate_lock_ancestor_managed_locks' _ "$SKILL/scripts/lib/gate-lock.sh")"
+if [ -n "$out" ]; then printf 'leaked:%s\n' "$out" > "$OUT"; else printf 'not-proved\n' > "$OUT"; fi
+if bash -c '. "$1"; gate_lock_prove_ancestor_locked "$2" suite' _ "$SKILL/scripts/lib/gate-lock.sh" "$LOCK" >/dev/null 2>&1; then
+  printf 'proved-suite\n' >> "$OUT"
+else
+  printf 'not-suite\n' >> "$OUT"
+fi
+gate_lock_remove_holder "$comp"
+PF_EOF
+chmod +x "$P545_PF"
+P545_PF_RC=0
+p545_scene_run "p545-perf" 120 "$P34D/p545-perf.scene.rc" "$P34D/p545-perf.scene.info" \
+  bash "$P545_PF" "$SKILL_DIR" "$P545_PF_LOCK" "$P545_PF_OUT" || P545_PF_RC=$?
+if [ "$P545_PF_RC" = "3" ]; then
+  cond_skip "34 P545⑤性能角色锁独立性" "没有可用私有 tmux socket（缺覆盖）"
+else
+  assert_eq "34 P545⑤ 性能角色持锁夹具（独立现场）退出 0" "$P545_PF_RC" "0"
+  assert_has "$P545_PF_OUT" "not-proved" "34 P545⑤ 性能角色记录不能让子树借成套件锁或触发验收不等待"
+  assert_has "$P545_PF_OUT" "not-suite" "34 P545⑤ 性能角色记录不能被证明成套件持有者"
+  assert_eq "34 P545⑤ 结果只写结果文件、不写进持锁文件" \
+    "$(grep -c 'not-proved\|not-suite' "$P545_PF_LOCK" 2>/dev/null || true)" "0"
+fi
+
+# 2.3 兼容与两次真实受限套件（P545）：
+#   ① 同一私有默认机器锁上两次真实 `--select 0b` 套件排队、不重叠（holder pid 依次两条）；
+#   ② 固定 v0.5.0 提交的真实 review/smoke 与新版 review/smoke 对同一个「只拿发布侧」的旧写入者
+#      比较入场顺序（实际入口行为，不用旧记录代替）。
+P545_C="$P34D/p545-compat"; rm -rf "$P545_C"; mkdir -p "$P545_C/scene"
+P545_C_RC=0
+cat > "$P545_C/compat.sh" <<'P545_COMPAT_EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+SKILL="$1"; A="$2"; B="$3"; ROOT="$4"; OLD_SHA="$5"
+REPO_ROOT="$(cd "$SKILL/../.." && pwd)"
+cleanup() {
+  [ -n "${PH:-}" ] && kill "$PH" 2>/dev/null
+  [ -n "${PUBH:-}" ] && kill "$PUBH" 2>/dev/null
+  wait 2>/dev/null || true
+}
+trap cleanup EXIT
+env_clean() { # 清身份/锁环境，按参数再给 env
+  env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+      -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+      -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+      -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT \
+      -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK \
+      -u TEAM_REVIEW_ALLOW_DIRTY -u TEAM_REVIEW_ALLOW_IGNORED -u TEAM_REVIEW_TIMEOUT \
+      -u TEAM_REVIEW_TIMEOUT_GRACE -u TEAM_REVIEW_ANY_DIR -u TEAM_REVIEW_ALLOW_UNRESOLVED_BRANCH \
+      "$@"
+}
+# ── ① 同一私有默认机器锁上的两次真实受限套件 ─────────────────────────────────────────────
+PAIR="$ROOT/pair"; mkdir -p "$PAIR/tmp" "$ROOT/pair-shim"
+PAIR_PUB="$PAIR/tmp/teamsmith-smoke.lock"
+PAIR_CMP="$(. "$SKILL/scripts/lib/gate-lock.sh"; gate_lock_companion_path "$PAIR_PUB")"
+: >> "$PAIR_PUB"; : >> "$PAIR_CMP"
+: > "$PAIR/order.tsv"
+PAIR_REALJS="$(command -v node 2>/dev/null || command -v bun 2>/dev/null || true)"
+cat > "$ROOT/pair-shim/node" <<EOF
+#!/usr/bin/env bash
+ROOT="$ROOT"; REAL="$PAIR_REALJS"; tag="\${P545_PAIR_TAG:-?}"
+case "\${1:-}" in
+  */tests/skill-load.mjs)
+    printf 'enter\t%s\n' "\$tag" >> "\$ROOT/pair/order.tsv"
+    "\$REAL" "\$@"; rc=\$?
+    printf 'exit\t%s\n' "\$tag" >> "\$ROOT/pair/order.tsv"
+    exit \$rc ;;
+  *) exec "\$REAL" "\$@" ;;
+esac
+EOF
+chmod +x "$ROOT/pair-shim/node"
+cp "$ROOT/pair-shim/node" "$ROOT/pair-shim/bun"
+chmod +x "$ROOT/pair-shim/bun"
+flock --close -x "$PAIR_CMP" bash -c 'echo ready > "$1"; while [ ! -e "$2" ]; do sleep 0.05; done' \
+  _ "$PAIR/cmp.ready" "$PAIR/cmp.release" & PH=$!
+for _i in $(seq 1 400); do [ -e "$PAIR/cmp.ready" ] && break; sleep 0.05; done
+( cd "$PAIR" && env_clean PATH="$ROOT/pair-shim:$PATH" P545_PAIR_TAG=s1 \
+    TMPDIR="$PAIR/tmp" TEAM_SMOKE_LOCK_WAIT=30 \
+    bash "$SKILL/tests/smoke.sh" --select 0b ) >"$PAIR/s1.log" 2>&1 & S1=$!
+( cd "$PAIR" && env_clean PATH="$ROOT/pair-shim:$PATH" P545_PAIR_TAG=s2 \
+    TMPDIR="$PAIR/tmp" TEAM_SMOKE_LOCK_WAIT=30 \
+    bash "$SKILL/tests/smoke.sh" --select 0b ) >"$PAIR/s2.log" 2>&1 & S2=$!
+for _i in $(seq 1 1200); do
+  if grep -aq '另一套全量 smoke 正在跑' "$PAIR/s1.log" 2>/dev/null \
+     && grep -aq '另一套全量 smoke 正在跑' "$PAIR/s2.log" 2>/dev/null; then break; fi
+  sleep 0.05
+done
+: > "$PAIR/cmp.release"; wait "$PH" 2>/dev/null || true; PH=""
+wait "$S1"; printf '%s\n' "$?" > "$PAIR/s1.rc"
+wait "$S2"; printf '%s\n' "$?" > "$PAIR/s2.rc"
+awk -F'\t' '
+BEGIN { ok=1; cur=""; state="out"; seen=""; ntags=0 }
+$1!="enter" && $1!="exit" { ok=0; next }
+{
+  tag=$2
+  if (tag != cur) {
+    if (state != "out") ok=0
+    if (cur != "" && index(seen, " " tag " ") > 0) ok=0
+    if (index(seen, " " tag " ") == 0) { seen=seen " " tag " "; ntags++ }
+    cur=tag
+  }
+  if ($1=="enter") { if (state!="out") ok=0; state="in"; en[tag]++ }
+  else { if (state!="in") ok=0; state="out"; ex[tag]++ }
+}
+END {
+  if (state != "out") ok=0
+  for (t in en) { if (en[t] < 1 || en[t] != ex[t]) ok=0 }
+  for (t in ex) if (!(t in en)) ok=0
+  if (ntags != 2) ok=0
+  print (ok ? "ok" : "bad")
+}' "$PAIR/order.tsv" > "$PAIR/order.check" 2>/dev/null || printf 'bad\n' > "$PAIR/order.check"
+awk -F'\t' '{ print $1 " " $2 }' "$PAIR/order.tsv" 2>/dev/null | sort -u > "$PAIR/order.uniq" || printf 'bad\n' > "$PAIR/order.uniq"
+
+# ── ② 固定 v0.5.0 原件 + 只拿发布侧的旧写入者，同文件比较新旧入口 ─────────────────────────
+OLDROOT="$ROOT/oldtree"; mkdir -p "$OLDROOT"
+git -C "$REPO_ROOT" archive "$OLD_SHA" skills/teamsmith | tar -x -C "$OLDROOT"
+OLDSKILL="$OLDROOT/skills/teamsmith"
+[ -f "$OLDSKILL/scripts/team" ] || { printf 'old-skill-missing\n' > "$ROOT/old.state"; exit 2; }
+OLDREPO="$ROOT/oldrepo"; mkdir -p "$OLDREPO"
+( cd "$OLDREPO" && git init -q -b main && git config user.email smoke@teamsmith && git config user.name smoke \
+  && echo "# old" > README.md && git add -A && git commit -qm init ) >/dev/null 2>&1
+( cd "$OLDREPO" && env_clean bash "$OLDSKILL/scripts/team" init --session "p545-old-$$" --agents "dev verify" \
+    --vcs local --gates "true" --docs docs/team \
+    --task-models 'routine=deepseek/deepseek-flash analysis=xai/grok-4.6 verify=kimi-coding/k3-256k' \
+    --pm-model 'deepseek/deepseek-flash' ) >"$ROOT/old-init.log" 2>&1 \
+  && printf 'old-init-ok\n' > "$ROOT/old.state" || { printf 'old-init-fail\n' > "$ROOT/old.state"; exit 0; }
+mkdir -p "$OLDREPO/docs/team/reports" "$OLDREPO/docs/team/reviews"
+printf '# T1.1 · 夹具报告\n\nagent: dev\n' > "$OLDREPO/docs/team/reports/T1.1-dev.md"
+OLDTMP="$ROOT/oldtmp"; mkdir -p "$OLDTMP"
+PUB="$OLDTMP/teamsmith-smoke.lock"; PUB_CMP="$OLDTMP/.teamsmith-smoke.lock.machine"
+: >> "$PUB"
+flock --close -x "$PUB" bash -c 'echo ready > "$1"; while [ ! -e "$2" ]; do sleep 0.05; done' \
+  _ "$ROOT/pub.ready" "$ROOT/pub.release" & PUBH=$!
+for _i in $(seq 1 400); do [ -e "$ROOT/pub.ready" ] && break; sleep 0.05; done
+printf '%s pid=%s cmd=old-pub-holder\n' "$(date -Is)" "$PUBH" > "$PUB.holder"
+# old v0.5.0 review：同一 TMPDIR/默认发布路径被只拿发布侧的旧写入者挡住 → 排队撞上限
+( cd "$OLDREPO" && env_clean TMPDIR="$OLDTMP" TEAM_SMOKE_LOCK_WAIT=2 TEAM_GATES=true \
+    TEAM_REVIEW_TIMEOUT=20 TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+    bash "$OLDSKILL/scripts/team" review T1.1 --dir "$OLDREPO" --branch main ) >"$ROOT/old-review.log" 2>&1
+printf '%s\n' "$?" > "$ROOT/old-review.rc"
+# new review：同一 TMPDIR/默认发布路径，同一旧写入者仍活着；不传 TEAM_SMOKE_LOCK → 以 P(B) 直接执行
+# (§34 P545④ 的内层拒绝记录留在 B 的树里；还原已提交内容，保持新 review 的 checkout 干净前提。)
+git -C "$B" reset -q --hard HEAD && git -C "$B" clean -q -fdx
+( cd "$B" && env_clean TMPDIR="$OLDTMP" TEAM_GATES="printf new > $ROOT/new.ran" \
+    TEAM_REVIEW_TIMEOUT=20 bash "$SKILL/scripts/team" review T1.1 --dir "$B" --branch main ) >"$ROOT/new-review.log" 2>&1
+printf '%s\n' "$?" > "$ROOT/new-review.rc"
+[ -e "$ROOT/new.ran" ] && printf 'ran\n' > "$ROOT/new.state" || printf 'absent\n' > "$ROOT/new.state"
+[ -e "$PUB_CMP" ] && printf 'present\n' > "$ROOT/companion.state" || printf 'absent\n' > "$ROOT/companion.state"
+kill -0 "$PUBH" 2>/dev/null && printf 'alive\n' > "$ROOT/pub-holder.state" || printf 'dead\n' > "$ROOT/pub-holder.state"
+# old v0.5.0 smoke 与 new smoke：显式给同一个发布侧锁路径，两者都必须排队并点名旧写入者
+( cd "$ROOT" && env_clean TMPDIR="$OLDTMP" TEAM_SMOKE_LOCK="$PUB" TEAM_SMOKE_LOCK_WAIT=1 \
+    TEAM_SMOKE_FIXTURE=1 SMOKE_LOCK_SELFTEST_CHILD=0 \
+    bash "$OLDSKILL/tests/smoke.sh" --select 0b ) >"$ROOT/old-smoke.log" 2>&1
+printf '%s\n' "$?" > "$ROOT/old-smoke.rc"
+( cd "$ROOT" && env_clean TMPDIR="$OLDTMP" TEAM_SMOKE_LOCK="$PUB" TEAM_SMOKE_LOCK_WAIT=1 \
+    TEAM_SMOKE_FIXTURE=1 SMOKE_LOCK_SELFTEST_CHILD=0 \
+    bash "$SKILL/tests/smoke.sh" --select 0b ) >"$ROOT/new-smoke.log" 2>&1
+printf '%s\n' "$?" > "$ROOT/new-smoke.rc"
+: > "$ROOT/pub.release"; wait "$PUBH" 2>/dev/null || true; PUBH=""
+P545_COMPAT_EOF
+chmod +x "$P545_C/compat.sh"
+p545_scene_run "p545-compat" 240 "$P545_C/scene/rc" "$P545_C/scene/info" \
+  bash "$P545_C/compat.sh" "$SKILL_DIR" "$P34R" "$P545_B" "$P545_C" "1aa63294752f93c1c65d4f5b228ea5ee2a8ab903" || P545_C_RC=$?
+if [ "$P545_C_RC" = "3" ]; then
+  cond_skip "34 P545⑥两次真实受限套件/固定 v0.5.0 新旧入口顺序" "没有可用私有 tmux socket（缺覆盖）"
+else
+  assert_eq "34 P545⑥ 现场脚本退出 0" "$P545_C_RC" "0"
+  assert_eq "34 P545⑥ 两次真实受限套件都在等待并成功完成（rc 0/0）" \
+    "$(p545_rc "$P545_C/pair/s1.rc")/$(p545_rc "$P545_C/pair/s2.rc")" "0/0"
+  assert_has "$P545_C/pair/s1.log" "另一套全量 smoke 正在跑" "34 P545⑥ 第一套在私有机器锁上排队"
+  assert_has "$P545_C/pair/s2.log" "另一套全量 smoke 正在跑" "34 P545⑥ 第二套在私有机器锁上排队"
+  assert_has "$P545_C/pair/s1.log" "0b · skill 可被 pi 解析器加载" "34 P545⑥ 第一套实际进入 0b 段"
+  assert_has "$P545_C/pair/s2.log" "0b · skill 可被 pi 解析器加载" "34 P545⑥ 第二套实际进入 0b 段"
+  assert_has "$P545_C/pair/s1.log" "skill-load teamsmith：✓ pi 解析器加载成功" "34 P545⑥ 第一套 0b 真正解析成功（非跳过）"
+  assert_has "$P545_C/pair/s2.log" "skill-load teamsmith：✓ pi 解析器加载成功" "34 P545⑥ 第二套 0b 真正解析成功（非跳过）"
+  assert_has "$P545_C/pair/s1.log" "skill-load handover：✓ pi 解析器加载成功" "34 P545⑥ 第一套 0b 其余技能也真正解析成功"
+  assert_has "$P545_C/pair/s2.log" "skill-load handover：✓ pi 解析器加载成功" "34 P545⑥ 第二套 0b 其余技能也真正解析成功"
+  assert_has "$P545_C/pair/s1.log" "== 选段结果 ==" "34 P545⑥ 第一套真的跑完选段"
+  assert_has "$P545_C/pair/s2.log" "== 选段结果 ==" "34 P545⑥ 第二套真的跑完选段"
+  assert_eq "34 P545⑥ 同一私有现场实际进入/退出顺序不重叠（真实 0b 执行）" \
+    "$(cat "$P545_C/pair/order.check" 2>/dev/null)" "ok"
+  assert_has "$P545_C/pair/order.uniq" "enter s1" "34 P545⑥ 第一套实际进入 0b 段体（enter）"
+  assert_has "$P545_C/pair/order.uniq" "exit s1" "34 P545⑥ 第一套实际退出 0b 段体（exit）"
+  assert_has "$P545_C/pair/order.uniq" "enter s2" "34 P545⑥ 第二套实际进入 0b 段体（enter）"
+  assert_has "$P545_C/pair/order.uniq" "exit s2" "34 P545⑥ 第二套实际退出 0b 段体（exit）"
+  assert_eq "34 P545⑥ 固定 v0.5.0 原件提取并 init 成功" "$(cat "$P545_C/old.state" 2>/dev/null)" "old-init-ok"
+  assert_eq "34 P545⑥ 旧 review 在同一发布侧旧写入者前排队撞上限（rc=1）" "$(p545_rc "$P545_C/old-review.rc")" "1"
+  assert_has "$P545_C/old-review.log" "门禁锁正被持有" "34 P545⑥ 旧 review 实际进入排队"
+  assert_has "$P545_C/old-review.log" "cmd=old-pub-holder" "34 P545⑥ 旧 review 排队点名只拿发布侧的旧写入者"
+  assert_eq "34 P545⑥ 新 review 在同一文件前直接完成（rc=0）" "$(p545_rc "$P545_C/new-review.rc")" "0"
+  assert_eq "34 P545⑥ 新 review 门禁实际执行一次" "$(cat "$P545_C/new.state" 2>/dev/null)" "ran"
+  assert_has "$P545_B/docs/team/reviews/T1.1.md" "项目验收锁：" "34 P545⑥ 新 review 记录带项目验收锁记账"
+  assert_has "$P545_B/docs/team/reviews/T1.1.md" '判定: **PASS**' "34 P545⑥ 新 review 判定 PASS"
+  assert_not "$P545_B/docs/team/reviews/T1.1.md" "门禁锁" "34 P545⑥ 新 review 未被发布侧旧写入者挡住（记录无机器锁行）"
+  assert_eq "34 P545⑥ 新 review 没有请求/创建伴生锁" "$(cat "$P545_C/companion.state" 2>/dev/null)" "absent"
+  assert_eq "34 P545⑥ 新 review 完成时旧发布侧写入者仍活着" "$(cat "$P545_C/pub-holder.state" 2>/dev/null)" "alive"
+  assert_eq "34 P545⑥ 旧 smoke 对同一发布侧锁排队撞上限（rc=2）" "$(p545_rc "$P545_C/old-smoke.rc")" "2"
+  assert_has "$P545_C/old-smoke.log" "排队超限" "34 P545⑥ 旧 smoke 实际排队到上限"
+  assert_has "$P545_C/old-smoke.log" "cmd=old-pub-holder" "34 P545⑥ 旧 smoke 点名只拿发布侧的旧写入者"
+  assert_eq "34 P545⑥ 新 smoke 对同一发布侧锁仍排队撞上限（rc=2，兼容）" "$(p545_rc "$P545_C/new-smoke.rc")" "2"
+  assert_has "$P545_C/new-smoke.log" "排队超限" "34 P545⑥ 新 smoke 实际排队到上限"
+  assert_has "$P545_C/new-smoke.log" "cmd=old-pub-holder" "34 P545⑥ 新 smoke 点名旧写入者（文件兼容）"
+fi
+
 section "34b · 门禁锁排队守卫：超上限要大声失败并点名持有者（P66）"
 # 事故（2026-09-22 PM 归档前门禁实测）：排队路径原来是 `exec flock --close -w … bash smoke.sh` ——
 # `flock -w` 超时只返回 1，而 `exec` 之后那行永远执行不到 → **静默 exit 1、一句点名的话都没有**，
@@ -19233,14 +20179,18 @@ p66_wait_queued() { # <日志> <上界秒>
 }
 p66_run() { # <out> <wait> <child-rc>：真入口 + 私有锁 / 私有 TMPDIR（marker 也不落 /tmp）
   local out="$1" w="$2" crc="$3"
-  ( cd "$TMP" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+  local rc=0 bn; bn="$(basename "$out" .log)"
+  p545_scene_run "p66-$bn" 120 "$P66D/scene-$bn.rc" "$P66D/scene-$bn.info" \
+    bash -c 'cd "$2" || exit 2; exec > "$1" 2>&1; shift 2; exec "$@"' _ "$out" "$TMP" \
+      env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
       -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
       -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
       -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT \
       -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK_SELFTEST_CHILD \
       TEAM_SMOKE_LOCK="$P66_LOCK" TEAM_SMOKE_LOCK_WAIT="$w" TMPDIR="$P66D" \
       TEAM_SMOKE_FIXTURE=1 SMOKE_LOCK_SELFTEST_CHILD="$crc" \
-      bash "$SKILL_DIR/tests/smoke.sh" ) >"$out" 2>&1
+      bash "$SKILL_DIR/tests/smoke.sh" || rc=$?
+  return "$rc"
 }
 
 # ① 红侧：锁被持有 + WAIT=1 → 点名持锁者 + exit 2 + 子套件没跑
@@ -19359,13 +20309,17 @@ p281_register_nested() { # 嵌套登记：started 写在 30 s 之前（⑦ 的�
     "$P281_NESTED_STARTED" 300 1200 2 0 "$P281_FPID" -
 }
 p281_waiter() { # <日志> <上限秒>：真入口，私有锁 / 私有 TMPDIR
-  ( cd "$TMP" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+  local out="$1" cap="$2" rc=0 bn; bn="$(basename "$out" .log)"
+  p545_scene_run "p281-$bn" 120 "$P281D/scene-$bn.rc" "$P281D/scene-$bn.info" \
+    bash -c 'cd "$2" || exit 2; exec > "$1" 2>&1; shift 2; exec "$@"' _ "$out" "$TMP" \
+      env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
       -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
       -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
       -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT \
       -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK_SELFTEST_CHILD -u SMOKE_LOCK_MARKER -u SMOKE_LOCK \
-      TEAM_SMOKE_LOCK="$P281_LOCK" TEAM_SMOKE_LOCK_WAIT="$2" TMPDIR="$P281D" \
-      bash "$SKILL_DIR/tests/smoke.sh" --select 0b ) >"$1" 2>&1
+      TEAM_SMOKE_LOCK="$P281_LOCK" TEAM_SMOKE_LOCK_WAIT="$cap" TMPDIR="$P281D" \
+      bash "$SKILL_DIR/tests/smoke.sh" --select 0b || rc=$?
+  return "$rc"
 }
 p281_missing() { # <一行> → 缺的字段（空格分隔；空 = 齐了）
   local line="$1" out="" f
@@ -19634,14 +20588,20 @@ P281O2="$TMP/p281-orphan2"; rm -rf "$P281O2"; mkdir -p "$P281O2"
     bash "$SKILL_DIR/tests/smoke.sh" --select 0c ) >"$P281O2/out.log" 2>&1 &
 P281_O2_JOB=$!
 P281_O2_REC=""
+# 选段副本由外层持锁进程（SMOKE_LOCK_HOLDER_PID）起子套件时，本进程 $$ 不是真实持有人；
+# 子运行证明到的祖辈是真正握锁的 holder pid，不是当前副本的 pid。
+P281_O2_ANC="$$"
+if [ "${SMOKE_LOCK_TOP_CHILD:-0}" = "1" ] && [ -n "${SMOKE_LOCK_HOLDER_PID:-}" ]; then
+  P281_O2_ANC="$SMOKE_LOCK_HOLDER_PID"
+fi
 for _i in $(seq 1 3000); do
-  P281_O2_REC="$(grep -l "ancestor=$$" "$SMOKE_LOCK_COMPANION.runs"/*.run 2>/dev/null | head -1 || true)"
+  P281_O2_REC="$(grep -l "ancestor=$P281_O2_ANC" "$SMOKE_LOCK_COMPANION.runs"/*.run 2>/dev/null | head -1 || true)"
   [ -n "$P281_O2_REC" ] && break
   sleep 0.1
 done
 unset _i
 if [ -n "$P281_O2_REC" ]; then
-  ok "34b⑪(b) 真实嵌套运行已登记（${P281_O2_REC##*/}，ancestor=$$）—— §35 开段时的收口检查应当点名它"
+  ok "34b⑪(b) 真实嵌套运行已登记（${P281_O2_REC##*/}，ancestor=$P281_O2_ANC）—— §35 开段时的收口检查应当点名它"
   assert_has "$P281_O2_REC" "kind=nested" "34b⑪(b) 那条登记自述 kind=nested"
 else
   bad "34b⑪(b) 真实嵌套运行没等到登记（上限 300s；后面的收口证据不成立）"
@@ -19814,15 +20774,19 @@ p338_release() { # 只 wait 自己那几个 pid（裸 wait 会等到别人留的
   rm -rf "$P338_CMP.runs" 2>/dev/null
   return 0
 }
-p338_waiter() { # <日志> <上限秒> <子进程退出码>：真入口（与 p66_run 同形，换成 ⑭ 的私有锁）
-  ( cd "$TMP" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+p338_waiter() { # <日志> <上限秒> <子进程退出码>：真入口（私有现场窗口隔离，与 p66_run/p281_waiter 同形）
+  local out="$1" cap="$2" crc="$3" rc=0 bn; bn="$(basename "$out" .log)"
+  p545_scene_run "p338-$bn" 120 "$P338D/scene-$bn.rc" "$P338D/scene-$bn.info" \
+    bash -c 'cd "$2" || exit 2; exec > "$1" 2>&1; shift 2; exec "$@"' _ "$out" "$TMP" \
+      env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
       -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
       -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
       -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT \
-      -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK_SELFTEST_CHILD \
-      TEAM_SMOKE_LOCK="$P338_LOCK" TEAM_SMOKE_LOCK_WAIT="$2" TMPDIR="$P338D" \
-      TEAM_SMOKE_FIXTURE=1 SMOKE_LOCK_SELFTEST_CHILD="$3" \
-      bash "$SKILL_DIR/tests/smoke.sh" ) >"$1" 2>&1
+      -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK_SELFTEST_CHILD -u SMOKE_LOCK_MARKER -u SMOKE_LOCK \
+      TEAM_SMOKE_LOCK="$P338_LOCK" TEAM_SMOKE_LOCK_WAIT="$cap" TMPDIR="$P338D" \
+      TEAM_SMOKE_FIXTURE=1 SMOKE_LOCK_SELFTEST_CHILD="$crc" \
+      bash "$SKILL_DIR/tests/smoke.sh" || rc=$?
+  return "$rc"
 }
 
 # ① 心跳在动（而且只有子运行那条登记公布它）：W=2、持有者 6 s 后释放 —— 比 W 晚、比硬顶 8 s 早
@@ -20194,14 +21158,19 @@ p287d_run() { # <tmpdir> <日志> <选段> [<break 阶段>] [<wait>]
   local -a be=() we=()
   [ -n "$brk" ] && be=(TEAM_SMOKE_BREAK="$brk")
   [ -n "$w" ] && we=(TEAM_SMOKE_LOCK_WAIT="$w")
-  ( cd "$td" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+  local rc=0 bn; bn="$(basename "$out" .log)"
+  mkdir -p "$td" 2>/dev/null || true
+  p545_scene_run "p287d-$bn" 180 "$td/scene-$bn.rc" "$td/scene-$bn.info" \
+    bash -c 'cd "$2" || exit 2; exec > "$1" 2>&1; shift 2; exec "$@"' _ "$out" "$td" \
+      env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
       -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
       -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
       -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT -u TEAM_SMOKE_BREAK \
       -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK_MARKER -u SMOKE_LOCK \
       TMPDIR="$td" TEAM_SMOKE_FIXTURE=1 \
       ${be[@]+"${be[@]}"} ${we[@]+"${we[@]}"} \
-      bash "$SKILL_DIR/tests/smoke.sh" --select "$sel" ) >"$out" 2>&1
+      bash "$SKILL_DIR/tests/smoke.sh" --select "$sel" || rc=$?
+  return "$rc"
 }
 p287d_companion() { printf '%s/.teamsmith-smoke.lock.machine\n' "$1"; }
 # 等一条点名行出现（有界轮询；上限 5s —— 守卫节奏 0.2s + 安全点，判据是有界而不是即时）
@@ -20435,7 +21404,7 @@ if [ -s "$P287D/pair-holder.txt" ]; then
   assert_match "$P287D/pair-holder.txt" 'lock_identity=fd' "34d⑥ 记录如实写 lock_identity=fd（自己握的描述符）"
   assert_match "$P287D/pair-holder.txt" 'lock_dev_ino=[0-9]+:[0-9]+' "34d⑥ 记录带 lock_dev_ino（dev:ino）"
   assert_has "$P287D/pair-holder.txt" "kind=top" "34d⑥ 取锁的那个进程写的是 kind=top 的持有者记录"
-  P287P_WANT="$(sed -n 's/.*lock_dev_ino=//p' "$P287D/pair-holder.txt" | head -1)"
+  P287P_WANT="$(gate_lock_record_get "$P287D/pair-holder.txt" lock_dev_ino)"
   if [ "$P287P_WANT" = "$(stat -c '%d:%i' "$P287P_CMP" 2>/dev/null || true)" ]; then
     ok "34d⑥ 记录里的身份就是伴生锁路径现在的身份（$P287P_WANT）"
   else
@@ -20449,7 +21418,7 @@ assert_eq "34d⑥ 收尾删掉了自己的持有者记录（锁文件不动）" 
 # ⑥b/⑥c 「环境变量单独不作数」：让一个**真的握着伴生锁 fd** 的进程当父进程，只给它环境变量、不给它记录。
 #   ⑥b 身份对 → 子套件照跑（不排队）；⑥c 身份错 → 排队到上限（fail closed，绝不凭自称放行）。
 p287d_fd_proof() { # <标签> <self|dev:ino> <日志> <wait> <退出码文件>
-  local tag="$1" want="$2" log="$3" w="$4" rcf="$5" td inner rc=0
+  local tag="$1" want="$2" log="$3" w="$4" rcf="$5" td inner rc=0 bn
   td="$(p287d_td "$tag")"; rm -rf "$td"; mkdir -p "$td"
   # 取锁进程：**真的**取两把锁、**刻意不写记录** —— 只把 pid/身份/dev:ino 交给子套件（环境变量单证）。
   # `self` 用它自己读到的真身份；给别的值就是「自称的身份」（伪造）。
@@ -20466,9 +21435,14 @@ env SMOKE_LOCK_CLAIMER_PID="\$\$" SMOKE_LOCK_CLAIMER_IDENTITY="\$id" SMOKE_LOCK_
     bash "$SKILL_DIR/tests/smoke.sh" --select 0b 8>&- 9>&-
 exit \$?
 EOF
-  ( cd "$td" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_PROJECT -u TEAM_SESSION \
+  # 原同一份 hold.sh 与子运行整体放进已有独立现场：容器里本套 smoke 自己的机器锁记录是可见祖辈，
+  # 会让子运行按内层立即拒绝，走不到这里要证明的顶层排队；hold.sh 不写记录，本身不触发内层规则。
+  bn="p287d-$tag"
+  p545_scene_run "$bn" 120 "$td/scene.rc" "$td/scene.info" \
+    bash -c 'cd "$2" || exit 2; exec > "$1" 2>&1; shift 2; exec "$@"' _ "$log" "$td" \
+      env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_PROJECT -u TEAM_SESSION \
       -u TEAM_SMOKE_FAST -u TEAM_SMOKE_LOCK -u TEAM_SMOKE_LOCK_WAIT -u TEAM_SMOKE_BREAK -u SMOKE_LOCK \
-      TMPDIR="$td" bash "$inner" ) >"$log" 2>&1 || rc=$?
+      TMPDIR="$td" bash "$inner" || rc=$?
   printf '%s\n' "$rc" >"$rcf"
 }
 p287d_fd_proof pf-ok self "$P287D/fd-ok.log" 5 "$P287D/fd-ok.rc"
@@ -20478,6 +21452,8 @@ assert_not "$P287D/fd-ok.log" "排队超限" "34d⑥ 身份对：不排队"
 p287d_fd_proof pf-bad 9999:9999 "$P287D/fd-bad.log" 3 "$P287D/fd-bad.rc"
 assert_eq "34d⑥ 身份错：子套件排队到上限（exit 2，绝不凭自称放行）" "$(cat "$P287D/fd-bad.rc")" "2"
 assert_has "$P287D/fd-bad.log" "排队超限" "34d⑥ 身份错：一条点名持有者的超限行（门禁没有运行）"
+assert_has "$P287D/fd-bad.log" "没有运行" "34d⑥ 身份错：本套没有运行（不是对代码的判定）"
+assert_not "$P287D/fd-bad.log" "== #" "34d⑥ 身份错：套件一次都没跑"
 rm -rf "$(p287d_td pair)" "$(p287d_td pf-ok)" "$(p287d_td pf-bad)" "$(p287d_td pub)" 2>/dev/null || true
 
 # ── ⑦ 调用者侧：`team review` 的门禁跑着的时候锁没了 → 判定不许 PASS（合同：A review whose gate
@@ -20528,7 +21504,104 @@ assert_match "$P287R_REC" 'limit=[0-9]+s' "34d⑦ 排队记账键 limit= 仍在"
 assert_eq "34d⑦ team_review_verdict 解析出 FAIL（判定 token 集合没变）" \
   "$(p287r TEAM_DOCS_ABS="$P287R/repo/docs/team" bash -c "source '$SKILL_DIR/scripts/lib/common.sh' >/dev/null 2>&1; team_review_verdict T7" 2>/dev/null)" "FAIL"
 assert_has "$P287D/rev.log" '门禁运行期间互斥被破坏' "34d⑦ 运行日志里也点名了（不是只写进记录）"
+
+# ── 2.4（P545）：同仓项目验收锁被删换 → 另一工作树试取不进入、点名旧活持有者与两个身份、不覆盖 .holder；
+#            原 review 即使退出 0 也因失锁不能通过（复用 p287d 的私有现场与真实入口）──────────────
+P545_R="$P287D/p545-replace"; rm -rf "$P545_R"; mkdir -p "$P545_R/scene"
+git -C "$P287R/repo" worktree add -q --detach "$P545_R/a2" main >/dev/null 2>&1 || true
+if [ ! -d "$P545_R/a2" ]; then
+  git -C "$P287R/repo" worktree add -q --detach "$P545_R/a2" main >/dev/null 2>&1 || bad "34d P545 夹具：linked worktree 建不出来"
+fi
+# linked worktree 只带已提交内容；同项目配置与 T7 报告只存在于主检出，复制进 A2 供从 A2 发起的 review 使用。
+mkdir -p "$P545_R/a2/.pi/team" "$P545_R/a2/docs/team/reports"
+cp -a "$P287R/repo/.pi/team/." "$P545_R/a2/.pi/team/" 2>/dev/null || bad "34d P545 夹具：A2 项目配置复制失败"
+cp -a "$P287R/repo/docs/team/reports/." "$P545_R/a2/docs/team/reports/" 2>/dev/null || true
+P545_RP="$P287R/repo/.git/.teamsmith-review.lock"
+cat > "$P545_R/drive.sh" <<'P545_24_EOF'
+#!/usr/bin/env bash
+set -uo pipefail
+A="$1"; A2="$2"; TEAM="$3"; ROOT="$4"; P="$5"
+cleanup() { [ -n "${A1:-}" ] && kill "$A1" 2>/dev/null; wait 2>/dev/null || true; }
+trap cleanup EXIT
+cat > "$ROOT/gate.sh" <<'G_EOF'
+#!/usr/bin/env bash
+ROOT="$1"
+printf entered > "$ROOT/a1.entered"
+for i in $(seq 1 800); do [ -e "$ROOT/release" ] && break; sleep 0.1; done
+: > "$ROOT/a1.gateend"
+exit 0
+G_EOF
+( cd "$A" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK \
+    TMPDIR="$ROOT/tmp" TEAM_GATES="bash $ROOT/gate.sh $ROOT" TEAM_REVIEW_TIMEOUT=60 \
+    TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+    bash "$TEAM" review T7 --dir "$A" --branch main ) >"$ROOT/a1.log" 2>&1 & A1=$!
+for _i in $(seq 1 600); do [ -e "$ROOT/a1.entered" ] && [ -s "$P.holder" ] && break; sleep 0.05; done
+cp "$P.holder" "$ROOT/holder.before" 2>/dev/null || true
+# A1 仍活着时换掉项目验收锁（unlink + 新建）
+rm -f "$P"; : > "$P"
+( cd "$A2" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
+    -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_STATE_DIR -u TEAM_DOCS_DIR -u TEAM_CONFIG_FILE \
+    -u TEAM_GATES -u TEAM_VCS -u TEAM_WORKTREES_DIR -u TEAM_SKILL_DIR -u TEAM_ALLOW_FOREIGN_IDENTITY \
+    -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u SMOKE_LOCK -u TEAM_SMOKE_LOCK \
+    -u TEAM_SMOKE_FAST -u TEAM_SMOKE_NO_LOCK \
+    TMPDIR="$ROOT/tmp" TEAM_GATES="printf a2 > $ROOT/a2.ran" TEAM_SMOKE_LOCK_WAIT=10 \
+    TEAM_REVIEW_TIMEOUT=30 TEAM_REVIEW_ALLOW_DIRTY=1 TEAM_REVIEW_ALLOW_IGNORED=1 \
+    bash "$TEAM" review T7 --dir "$A2" --branch main ) >"$ROOT/a2.log" 2>&1
+printf '%s\n' "$?" > "$ROOT/a2.rc"
+[ -e "$ROOT/a2.ran" ] && printf ran > "$ROOT/a2.state" || printf absent > "$ROOT/a2.state"
+cmp -s "$P.holder" "$ROOT/holder.before" && printf same > "$ROOT/holder.state" || printf changed > "$ROOT/holder.state"
+cp "$A/docs/team/reviews/T7.md" "$ROOT/rec-a2-conflict.md" 2>/dev/null || true
+: > "$ROOT/release"
+wait "$A1"; printf '%s\n' "$?" > "$ROOT/a1.rc"
+cp "$A/docs/team/reviews/T7.md" "$ROOT/rec-after.md" 2>/dev/null || true
+P545_24_EOF
+chmod +x "$P545_R/drive.sh"
+mkdir -p "$P545_R/tmp"
+P545_R_RC=0
+p545_scene_run "p545-replace" 120 "$P545_R/scene/rc" "$P545_R/scene/info" \
+  bash "$P545_R/drive.sh" "$P287R/repo" "$P545_R/a2" "$SKILL_DIR/scripts/team" "$P545_R" "$P545_RP" || P545_R_RC=$?
+if [ "$P545_R_RC" = "3" ]; then
+  cond_skip "34d P545⑤项目锁被删换（第二工作树不进入 / 原 review 不通过）" "没有可用私有 tmux socket（缺覆盖）"
+else
+  assert_eq "34d P545⑤ 现场脚本退出 0" "$P545_R_RC" "0"
+  assert_eq "34d P545⑤ 第二工作树实试取退出码 1（入场检查拒绝）" "$(p545_rc "$P545_R/a2.rc")" "1"
+  assert_eq "34d P545⑤ 第二工作树门禁未进入（命令标记不存在）" "$(cat "$P545_R/a2.state" 2>/dev/null)" "absent"
+  assert_has "$P545_R/a2.log" "入场检查" "34d P545⑤ 第二工作树报告入场检查"
+  assert_has "$P545_R/a2.log" "另一个活着的运行登记着**另一个身份**" "34d P545⑤ 点名旧活持有者"
+  assert_match "$P545_R/a2.log" "它的 dev:ino=[0-9]+:[0-9]+，路径上现在是 [0-9]+:[0-9]+" "34d P545⑤ 印出两个身份"
+  assert_eq "34d P545⑤ 第二工作树没有覆盖 .holder" "$(cat "$P545_R/holder.state" 2>/dev/null)" "same"
+  assert_eq "34d P545⑤ 第二工作树写入正式拒绝记录（冲突路径未因 set -e 提前退出）" \
+    "$([ -f "$P545_R/rec-a2-conflict.md" ] && printf present || printf absent)" "present"
+  assert_has "$P545_R/rec-a2-conflict.md" '判定: **FAIL**' "34d P545⑤ 第二工作树记录判定 FAIL"
+  assert_has "$P545_R/rec-a2-conflict.md" 'gate mutex broken' "34d P545⑤ 第二工作树记录抬头 gate mutex broken"
+  assert_has "$P545_R/rec-a2-conflict.md" '门禁没有运行' "34d P545⑤ 第二工作树记录明确门禁没有运行"
+  assert_has "$P545_R/rec-a2-conflict.md" '项目验收锁入场检查' "34d P545⑤ 第二工作树记录点名项目验收锁入场检查"
+  assert_has "$P545_R/rec-a2-conflict.md" '另一个活着的运行登记着**另一个身份**' "34d P545⑤ 第二工作树记录保留冲突点名"
+  assert_not "$P545_R/rec-a2-conflict.md" '已读 diff' "34d P545⑤ 第二工作树记录不提供可合并清单"
+  assert_eq "34d P545⑤ 原 review 在自己的私有目录写下进入与结束标记" \
+    "$([ -e "$P545_R/a1.entered" ] && printf present || printf absent)/$([ -e "$P545_R/a1.gateend" ] && printf present || printf absent)" "present/present"
+  assert_eq "34d P545⑤ 原 review 的门禁命令正常走完（exit 0）" \
+    "$([ -e "$P545_R/a1.gateend" ] && printf present || printf absent)" "present"
+  assert_eq "34d P545⑤ 原 review 门禁退出 0 仍 CLI 非 0（rc=1，失锁不能通过）" \
+    "$(p545_rc "$P545_R/a1.rc")" "1"
+  assert_has "$P545_R/rec-after.md" '判定: **FAIL**' "34d P545⑤ 原 review 判定 FAIL（不是 PASS）"
+  assert_has "$P545_R/rec-after.md" 'gate mutex broken' "34d P545⑤ 抬头 gate mutex broken"
+  assert_has "$P545_R/rec-after.md" '互斥在运行期间被破坏' "34d P545⑤ 记录说明运行期间互斥被破坏"
+  assert_match "$P545_R/rec-after.md" 'ran=[0-9]+s' "34d P545⑤ 原 review 仍保留真实 ran 记账"
+fi
+P545_R_READ_RC=0; P545_R_READ_OUT="$P545_R/read-failure.log"
+bash -c 'set -euo pipefail; . "$1/scripts/lib/gate-lock.sh"; gate_lock_entry_conflict "" "" "$$" ""' _ "$SKILL_DIR" \
+  > "$P545_R_READ_OUT" 2>&1 || P545_R_READ_RC=$?
+assert_eq "34d P545⑤ 入场检查读取故障返回码 2（与互斥冲突 1 区分）" "$P545_R_READ_RC" "2"
+assert_has "$P545_R_READ_OUT" "读取故障" "34d P545⑤ 入场检查读取故障有具名输出"
+
 rm -rf "$P287R" 2>/dev/null || true
+
+
 
 rm -rf "$(p287d_td g)" "$(p287d_td gs)" "$(p287d_td s1)" "$(p287d_td s2)" "$(p287d_td s3)" "$(p287d_td s4)" \
       "$(p287d_td e1)" "$(p287d_td e2)" "$(p287d_td clean)" "$(p287d_td wait)" 2>/dev/null || true
@@ -20970,14 +22043,19 @@ assert_not "$TMP/p98-fullfb.log" "== 结果 ==" "36④ FULL 兜底没有 == 结�
 # 两个方向都钉：绿侧（锁空闲）真的跑过滤副本；红侧（锁被持有 + WAIT=1）排队超限点名 holder + exit 2。
 # 私有锁 / 私有 TMPDIR，不碰机器锁。
 P98_LS="$TMP/p98-locksel"; rm -rf "$P98_LS"; mkdir -p "$P98_LS/tmp"
-p98_locksel() { # <日志> <wait 秒>
-  ( cd "$P98_LS" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT -u TEAM_SESSION \
+p98_locksel() { # <日志> <wait 秒>：P545 · 在私有现场窗口里跑（顶层等待，不靠外层 M 之外的父亲链）
+  local out="$1" w="$2" rc=0 bn; bn="$(basename "$out" .log)"
+  mkdir -p "$P98_LS/tmp" 2>/dev/null || true
+  p545_scene_run "p98-$bn" 120 "$P98_LS/scene-$bn.rc" "$P98_LS/scene-$bn.info" \
+    bash -c 'cd "$2" || exit 2; exec > "$1" 2>&1; shift 2; exec "$@"' _ "$out" "$P98_LS" \
+      env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT -u TEAM_SESSION \
       -u TEAM_AGENT_MODEL -u TEAM_SKILL_DIR -u TEAM_DOCS_DIR -u TEAM_AGENT \
       -u SMOKE_TMP_RUN_ID -u SMOKE_TMP_LEDGER -u TEAM_SMOKE_KEEP -u TEAM_TMP_KEEP \
       -u SMOKE_LOCK_WRAPPED -u SMOKE_LOCK_QUEUED -u TEAM_SMOKE_NO_LOCK -u TEAM_SMOKE_FAST \
       -u SMOKE_SEL_CHILD -u SMOKE_SEL_SKILL_DIR -u SMOKE_SEL_DECISION -u SMOKE_SEL_COPY \
-      TEAM_SMOKE_LOCK="$P98_LS/lock" TEAM_SMOKE_LOCK_WAIT="$2" TMPDIR="$P98_LS/tmp" \
-      bash "$SKILL_DIR/tests/smoke.sh" --select 0b ) >"$1" 2>&1
+      TEAM_SMOKE_LOCK="$P98_LS/lock" TEAM_SMOKE_LOCK_WAIT="$w" TMPDIR="$P98_LS/tmp" \
+      bash "$SKILL_DIR/tests/smoke.sh" --select 0b || rc=$?
+  return "$rc"
 }
 : >>"$P98_LS/lock"
 P98_LS_RC=0; p98_locksel "$TMP/p98-locksel-green.log" 10 || P98_LS_RC=$?

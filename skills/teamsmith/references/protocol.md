@@ -782,6 +782,66 @@ its own table budget), so it trips at the suite's own safe point, names the sect
 leaves its scene; a fixture that leaves a registered nested run alive after its spawning section closed gets one
 visible line naming it, and only the pids the fixture itself registered are signalled.
 
+**Two resources, two identities (`scope-review-queue-by-project`).** An ordinary `team review` takes a
+**repository acceptance lock** `P(A)` first — after the checkout preconditions and only when a gate will run,
+at `<physical git-common-dir of the initiator's TEAM_MAIN_ROOT>/.teamsmith-review.lock` (fd 6, records
+`<p>.holder` / `<p>.runs/` in the same shape). Worktrees, detach checkouts and physical aliases of one repository
+share it; an independent clone, another project name, another `TMPDIR` or the `--dir` checkout do not. The
+Teamsmith suite lock `M` (published path + companion, fds 8/9) is requested by a suite when it actually enters,
+and by `review` only when a **nonempty `TEAM_SMOKE_LOCK`** was received at entry (also inherited, including from
+an older tool or a `TEAM_SMOKE_NO_LOCK=1` grandparent) — it is never synthesized for child calls, and `SMOKE_LOCK`
+alone does not request it from review. The repository lock is never passed to the gate as a suite lock.
+`--no-gates`, unconfigured gates and inspection-only reviews take no acceptance lock. A review that explicitly
+requests both resources polls `P` then `M`; a busy resource releases the partial claims of that round before
+sleeping, and the single top-level wait clock is not reset when the blocking resource changes.
+
+**Proved reuse is by role, identity and a really locked descriptor.** Before waiting, an entry walks its live
+ancestor chain (starttime-checked) and inspects only the reserved descriptors — 6 (project), 9 (companion) and 8
+(published path, for old published-side writers) — requiring that the descriptor's `/proc/<pid>/fdinfo` carries a
+`FLOCK` lock record, that the file identity matches the adjacent record's `lock_dev_ino`, and that the record's
+`role=project|suite` matches the resource. A record without `role` (or a performance record) never proves a suite
+or project hold; an open file, a bare `.machine` name, an unregistered fd, an environment marker, a stale pid or a
+same-name/different-inode file proves nothing, and clearing `SMOKE_LOCK_WRAPPED` cannot turn a proved hold into a
+top-level entry. A subtree that already holds **the same resource** reuses it and only registers its own run
+record (never rewrites or removes the ancestor's holder record, never inherits the lock fd). A subtree holding
+**another** managed acceptance lock (including `P(A) → P(B)`) tries the missing resource once, non-blocking: a busy
+resource is released (its own partial claim only) and named as an inner step that did not start — the gate or
+section body is not entered, the review records `FAIL` with no run duration and no code judgement, and the suite
+exits 2 with `内层验收未进入`. Both directions therefore return while the original holders are still alive; after
+release the same entry can obtain the missing resource and execute once. If the project lock and an explicit
+suite configuration resolve to the same file/inode, entry reports a role conflict and does not fight itself.
+Performance runs keep their own lock; their records are not a suite hold.
+
+**Compatibility with published-side writers (no config change).** The fixed legacy original is
+`v0.5.0^{commit}` = `1aa63294752f93c1c65d4f5b228ea5ee2a8ab903`. Older writers (`smoke.sh`, `team review`) lock only
+the published file `${TMPDIR:-/tmp}/teamsmith-smoke.lock` and write their holder record beside it as
+`teamsmith-smoke.lock.holder`; they know nothing about the companion file. New entries keep the same published file
+as a compatibility declaration (fd 8) and put the effective run mutex on its companion
+`.teamsmith-smoke.lock.machine` (fd 9, the file that path-prefix cleanup cannot reach), and new `smoke` still
+requests the pair, so an old published-only writer still blocks a new suite and an explicit nonempty
+`TEAM_SMOKE_LOCK` still makes a new `review` request the pair. A plain new `team review` (no `TEAM_SMOKE_LOCK`)
+requests only its repository lock `P(A)`, so it runs independently of an old published-file writer and does not
+create the companion; a new entry receiving the old writer's value passes the same published path through, and
+neither old nor new passes or synthesizes a value the caller did not give. The compatibility tests compare the
+fixed `v0.5.0` files and the new entry on the same published file with a live published-only holder, so old/new
+entry order is observed from real command entries rather than inferred from old `.holder` records. No new setting
+is introduced for this.
+
+**A confirmed refusal cannot become a pass.** A review that will launch a gate creates a short-lived private
+directory under its temp root, keeps it open as fd 7 (not inherited by the gate or children), pre-creates an empty
+`not-refused` marker, and reads it after the timeout-wrapped command finishes but before building the verdict.
+A supported inner entry that decides not to start — having found the chain and `/proc/<pid>/fd/7` of a still
+running review ancestor (directory name checked against that pid and starttime) — first removes `not-refused`
+(absence means an earlier refusal in this run already removed it; it is not recreated), then atomically publishes
+a named detail (`entry/resource/holder/reason`, temp file + rename). Thus even a later write failure leaves a
+removed marker, not a clean directory. A genuine hard timeout stays `TIMEOUT` and notes the refusal separately;
+otherwise a removed marker is `FAIL` (CLI nonzero, no merge-ready checklist) even when the gate shell returned 0,
+and the record keeps the real `ran Ns` and command exit code. With details it names which step did not run; with
+no readable details it says `验收未完成，未能保存内层拒绝详情`. A clean run for the same task and exit code
+still passes; old logs, identical text or earlier runs are not events. Non-supported detached processes,
+unobservable ancestry, old entries or filesystem failures that prevent even the marker update itself are outside
+this guarantee.
+
 **The residual window is the explicit opt-out.** `TEAM_SMOKE_NO_LOCK=1`, a host without `flock` or the fast mode
 (which runs no real-process section) leave the suite unserialised, so two seats' nested runs can overlap there.
 The suite prints `no_lock=1` with the reason **and registers that run** in `<companion>.runs/<pid>.run` with
