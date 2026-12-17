@@ -1,8 +1,12 @@
 # V236 · 定时提醒与关键回复漏存
 
+**12:25 UTC 独立实测复现：提醒先排队，Pi 在本次工作结束前就开始答复提醒，前一条有标记的答复未保存；先结束再收到提醒，前一条只保存一次，编号 1。** 两组会话都呈现“答复、定时提醒、下一条答复”连续三条，仅凭现场相邻记录仍不能断言当时的先后。原始事件与实际写入见末节。
+
+### 初次静态审查
+
 **P556 提出的漏存路径成立，但不能认定现场就是这条路径；建议保留真实提醒投递，只改变测试中提醒到期与答复结束的先后。** PM 核实了带标记答复 A 已正常结束、绑定后停在 `pending`，相邻条目确为 `team-reminder`；没有两者之间的 Pi 最终结束事件记录。下述结论来自源码，不是运行结果。
 
-agent: verify · status: 静态复核完成 · 2026-12-17 · branch: `task/V236-key-reply-interruption-review` · PR/MR: -
+agent: verify · status: 独立复核及两组对照完成 · 2026-12-17 · branch: `task/V236-key-reply-interruption-review` · PR/MR: -
 
 ## 哪个事实能区分两条路径
 
@@ -94,3 +98,19 @@ bash "$D/plan/run.sh" bee775cdcc5381504964b6ffc5a9b294c75da15af6c1ded5de5497ede5
 ```sh
 bash "$D/plan/run.sh" 730de98ac03cdec6aca2346065ba7d29688def2d01bf10b407f963119353e793
 ```
+
+## 12:25 UTC 补验 · 已复现，不能用相邻条目反推现场顺序
+
+**确证的是同一活动内被下一条助手消息取代，未进入写入；不是写入命令报错。** 按上节原命令只启动一次，`team_bg_wait V236-pair-new` 返回 `exit=0 after 11.1s`；初次环境失败仍单列，不合并为本次结果。新目录 `out/run.log` 只有 `lo` 已启用和 `remind-tool-real: pi=/opt/bin/pi`。22 项清单匹配后才进入隔离；`launch.txt` 均为 Pi 1.10.0 对应入口、原 `team-inbox-watch.ts` 与 `team-reply.ts` 等 PM 扩展、`--offline`、回环受控提供方及末位记录器。两组各 3 次本机 `controlled` 请求，无外部模型；`done` 均为 0，启动错误输出均空，`inbox-watch.log` 以 stopped 结束，回复扩展退出原因为 `session shutdown`。
+
+逐组读 `out/evidence/<组>/order.jsonl`，下列数字是原始事件序号。两组均为 11 启动答复已结束，12 普通用户启动，16–18 A 开始、正常 stop、按实际条目编号绑定，无工具。分别核过 `out/work/<组>/` 下私有会话的条目与父子关系、`.pi/team/state/reply-capture/` 的唯一来源和 `requests.jsonl` 第 3 条，A 去标记后均为同样 3 字节，B 的请求中仍为该正文及完整提醒。
+
+| 组 | 事件先后 | 实际写入 |
+|---|---|---|
+| `after` | 18 队列空，19 `agent_end`，20 `agent_settled(false)`，21 本批提醒另起活动，23 提醒进入，25 助手 B 开始，29 再次正常结束 | A 有 `settledLeaf` 指向 18 的条目、一次尝试、`saved` 和编号 1。`key-replies/index.v1` 4096 字节，仅编号 1，所指正文 3 字节，与 A 及索引 SHA-256 一致。B 未保存 |
+| `busy` | 18 队列中已有本批完整提醒，19 提醒进入，21 助手 B 开始，22–23 B 正常结束，24–25 才 `agent_end → agent_settled(false)`。A、B 间无最终结束或新活动开始 | A 的 18 号事件所绑定条目仍 `pending`，无 `settledLeaf`、尝试或编号，未生成 `key-replies` 存储。B 未保存 |
+
+- 两组的 `events.jsonl`、`inbox-watch.log`、`reminders/state.json` 分别与对应提醒事件的会话、批次、随机值、有序成员一致，各一次提交、一次进入、一次 `remind-observed`，均 `spent` 且 `rightSpentBy=wake`。`after` 的 G1 只自动退出一次；`busy/bound.json` 为 G1，`before-release.json` 为 G2，原批仍绑定 G1、尚未观察；最终为 `generation-ambiguous`，G2 保持开启。两组待命状态不同，判断依据是 18 至 B 开始的事件及对应条目，不是待命结果或时间差。
+- 原件 SHA-256 前 16 位，按 `after`、`busy` 排列：`order.jsonl` 为 `a4fdade57ccc24df`、`97da559b1db9f650`；回复来源文件为 `f078861e21f7ac7b`、`062fbd10cffc2ff7`。正常组索引 `eaf2df2557e9d30b`，正文 `d3b98e5e16ad40a1`。两次目录原件均留原处，固定检出仍干净。
+
+**Final assessment：对照验证通过，漏存机制复现；现场唯一归因仍证据不足。** 两组都符合现行 `key-replies:259,265–268` 和 `agent-self-reminder:100–116,124–128`；若要让两条答复都独立保留，需先决定提醒何时另起活动，不能将一次未取得资格解释为需要补发。未改产品、现用团队或真实待命。
