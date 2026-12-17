@@ -40,7 +40,7 @@
 | `docs/team/reports/P547-dev2.md` | PM（已接受） | d6154e3b 勘误并入 P540 只读规划稿 |
 | `docs/team/reports/V227-dev3.md`；仅工具写 `docs/team/reviews/P545.md` 和 `docs/team/reviews/P545-verify.log` | agent:dev3（仅 V227） | cd377c91 补验已结束；等待合并版 3.1，未授权新运行 |
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
-| `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | 按 D295 仅准指定临时根内一次无模型记录演练和本人报告；禁启真实项目及会话、禁写中央记录 |
+| `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | D295：仅准 12-17 01:21 的一次私有 PM 行为观察，写本次临时根及本人报告，禁写中央记录或在用项目 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
 | `skills/teamsmith/tests/checkout-shape-probe.sh` 仅 ⑨ 现有三侧样本、`docs/team/reports/P536-dev-bob.md` | agent:dev-bob（仅 P536） | 0.5.0 测试同目录归属前提，不改 lint 或产品 |
