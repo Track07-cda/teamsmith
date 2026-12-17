@@ -20,3 +20,5 @@ branch: task/V227-project-review-queue-verify
 本步只在本人 V227 分支写 docs/team/reports/V227-dev3.md，记录静态审查、identity 结果和原件位置、明确 BLOCKED: 待 PM 审查隔离后启动，未做行为测试。不得泄漏本机用户名、其他项目、凭据。git diff --check，带 V227 和 Agent: dev3 本地提交。不得改候选、产品、其他工作树，不合并、不推送。不要自行启动后续检查。
 
 第七轮追加 09:53 UTC：ae75f761 记录的 identity 已核准。按 PM 通知及 reviews/V227.md 09:51、09:53 两段，仅准同一入口同一参数将 identity 改为 review，固定 cd377c91，原生工具只写 P545.md 及 P545-verify.log。必要私有目录、禁用共享锁与失败即停条件不变；不重复此前通过的四段、strict 和自检。
+
+2026-12-17 合入后第 3.1 步准备：最新指令优先。P545 已按 D297 合入 dev，合并 SHA、树见主检出 reviews/V227.md 02:25 段。原验证者按本人报告 389 行起合入后方案准备。对照最终候选 cd377c91 和任务九个路径，核 PM 独立检出 /var/tmp/p545-merged.yjFwXv。宿主 /var/tmp/p545-merged-private.rIHCmi 下 source 为只含真实合入提交的独立浅克隆，无远端；evidence 为空。distrobox 私有根 /var/tmp/v227-merged.fPHd0H 仅你使用。仅一次 identity：确认独立环境、私有默认锁路径、输入、准备及执行方案，记录实际命令与校验值后停交，禁跑 review、smoke、其他测试或尝试取锁。不得再沿用显式传锁的旧入口或在容器外执行被验命令。禁网、无需安装、禁改真实项目和候选。先前通过的指定检查不重跑，仅写本人报告和本轮指定私有位置。
