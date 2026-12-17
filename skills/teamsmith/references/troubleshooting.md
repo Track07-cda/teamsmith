@@ -469,23 +469,35 @@ means the previous dispatch never got going — the same refusal repeats until i
 
 ## 6. Merging and deciding "is it merged?"
 
+- Before any merge, follow the daily skill's **Development merge authority**: a qualifying local development merge is
+  covered by the implementation approval; remote push, PR/MR operations, closure and branch deletion each need their
+  own authorization, and a project requiring forge-first delivery cannot be bypassed. Missing verification means have
+  the same candidate independently verified; missing authorization stops before the operation. After the merge the
+  original verifier checks the actual merged revision, the PM accepts, and required delivery conditions are met
+  before `done`; the checks in this section only report what happened and prove neither a pass nor an authorization.
 - After `git merge --squash` the task branch is **not** an ancestor of the protected branch, so `git branch --merged`
   cannot tell you anything. Trust the `BOARD.md` status plus the `reviews/<ID>.md` record, not ancestry. `roster` and
   `digest` go one step further for the **usual** squash case: when the branch tip's tree equals the tree of one of the
   last `TEAM_SQUASH_LOOKBACK` commits on the protected branch, they report "already merged (squash, same content)"
   and stop suggesting a push. It is a heuristic — an older squash, or one that also changed something else, shows up
   as `ahead N` again (the safe direction: the signal comes back, it is never suppressed silently).
-- Conflicts: `git merge --squash` leaves the conflict state behind; inspect it with
-  `git status --porcelain | grep '^U'`, then either `git add -A && git commit` or `git merge --abort` to start over.
+- Conflict handling: a conflict in product files stops integration — do not narrow this to conflicts that need a
+  further product or design decision. The PM does not pick a side, regenerate files, reinstall dependencies, commit a
+  partial resolution or patch product code; an authorized worker reconciles on the task branch and the new candidate
+  needs independent verification (record a blocker if no eligible worker has scope).
 - Before merging, the main worktree must be clean and on the protected branch — deliberately so: it stops an agent's
   dirty state from slipping into the merge commit.
 
 ## 7. forge (github / gitlab)
 
 - `gh` 401/403: the PAT file path/permissions/scope. Merging needs `pull-requests: write`, which many PATs do not
-  have → fall back to a local squash + a comment + closing the PR (see `workflows.md` F).
+  have. The 403 fallback (see `workflows.md` F) is a substitute route, not an authorization: use it only where the
+  project permits it and separate authority covers each required step (local squash/commit, push, one comment,
+  closing the PR); deleting the branch needs its own basis.
 - GitLab 403: the token needs the `api` scope and at least the Developer role; if the MR target branch is protected,
-  the Developer role may be unable to merge.
+  the Developer role may be unable to merge. Follow the same authorization boundary before any fallback.
+- In every case the original verifier still checks the actual merged revision, the PM accepts, and required delivery
+  conditions must be met before `done`.
 - When using a real tool, inject on demand (`GH_TOKEN="$(< .gh-pat)" gh …`); do not `export GH_TOKEN` permanently and
   do not `cat` a token onto the screen or into a log.
 
@@ -1256,10 +1268,11 @@ review P82 --post-merge：分支 task/P82-sender-apply（tip a4fb5a3f）vs main�
 ✗ 两边都动过、版本对不上（main 那一版不来自这条分支，分支这一版 main 也没有过）—— 自己看一眼，别直接取：
       docs/team/threads/dev-bob.md
       skills/teamsmith/tests/smoke.sh
-  修法：重新合并这条分支（squash 或新 PR）+ 重跑门禁，再 board set P82 done
+  说明：这里只报告核对结果，不证明该版本通过；重新合并前须按 daily 开发合并规则核清目标与授权，新版本由非作者独立验收。
+  修法：重新合并这条分支（squash 或新 PR）+ 重跑门禁；合并后仍由原验证者复核实际合并版本，PM 接受且交付条件满足后才 board set P82 done
 ```
 
-**Why this is expected**: when the PM resolved a conflict during the squash merge, those files legitimately
+**Why this is expected**: when a conflict was resolved during the squash merge, those files legitimately
 differ from the branch. `docs/team/threads/dev-bob.md` had entries merged in time order and `smoke.sh` had the
 branch's section renumbered.
 
@@ -1275,25 +1288,33 @@ review P82 --post-merge：分支 task/P82-sender-apply（tip a4fb5a3f）vs main 
   解冲突形状（4 个路径）：合并提交那一版与分支这一版互不来自对方 —— 这不是「代码没合并」：
       docs/team/threads/dev-bob.md
       …
-  做什么：按内容核对（`git diff 0af22bcc0c..task/P82-sender-apply -- <路径>` / grep 关键符号）确认分支的改动确实进了合并提交；
-          记录若确实晚到，按内容取（整份 `git checkout task/P82-sender-apply -- <路径>` 会覆盖 main 上解冲突那一版）
+  做什么：先核对这些路径的变化与授权，按内容核对（`git diff 0af22bcc0c..task/P82-sender-apply -- <路径>` / grep 关键符号）确认分支的改动确实进了合并提交；
+          两边都有新内容的路径不要照抄整份取回命令：只补实际差异，交获权人员处理。只有逐项核实并获准、整份替换安全、无重叠修改且不是纯删除的晚到记录才可按差异取；形成的新提交仍由原验证者复核实际合并版本，PM 接受
 ```
 and exits 0. What the command says now:
 
 | Output | Exit | Meaning / what to do |
 |---|---|---|
-| late records list + a `git checkout … && git commit` recipe | 0 | the branch committed paths under `<docs>/` that the squash commit never saw → run the printed command as-is: it now also commits, and the commit is limited to the paths it names (unrelated staged work stays put), so the very next run already goes quiet. Before P96/F1 the recipe stopped at `checkout`/`git rm`, and running it left the record in the index only — the same take-it advice then came back on every run (P96's F1) |
-| `代码有未合并的改动 —— 不能只取记录，必须重新合并并重跑门禁` | ≠ 0 | the branch carries *code* the squash commit does not → re-merge (squash or a new PR) and re-run the gates (D49) |
-| `解冲突形状` + a list of paths | 0 | both sides changed the path and neither version comes from the other's history — the normal shape when the PM resolved a conflict during the squash. It is **not** "the code was not merged", but neither side is a superset of the other: verify by content (`git diff <squash>..<branch> -- <path>`, `grep` the symbol) before taking anything. A whole-file `git checkout <branch> -- <path>` overwrites the merged version — in the P82 case the protected branch's `docs/team/threads/<agent>.md` carries PM entries the branch never had |
+| late records list + a `git checkout … && git commit` recipe | 0 | the branch committed paths under `<docs>/` that the squash commit never saw → first confirm each record is individually checked and you are authorized to commit it, the whole-file replacement is safe, no path has changes on both sides and none is a pure deletion; with overlapping changes or a pure deletion do not copy the printed command — hand the actual differences to an authorized person. When those conditions hold, the command commits only the paths it names (unrelated staged work stays put). Taking late records changes the merged revision: check the actual commit, then the original verifier must check the actual merged revision and the PM accept before the task is finished; the recipe's 0 exit and a recheck returning 0 do not prove success. Before P96/F1 the recipe stopped at `checkout`/`git rm`, and running it left the record in the index only — the same take-it advice then came back on every run (P96's F1) |
+| `代码有未合并的改动 —— 不能只取记录，必须重新合并并重跑门禁` | ≠ 0 | the branch carries *code* the squash commit does not → check the daily merge authority and have the new candidate independently verified first, then re-merge (squash or a new PR) and re-run the gates (D49); after the merge the original verifier checks the actual merged revision and the PM accepts before `done` |
+| `解冲突形状` + a list of paths | 0 | both sides changed the path and neither version comes from the other's history — the normal shape when a conflict was resolved during the squash. It is **not** "the code was not merged", but neither side is a superset of the other: first check authority and what changed, then verify by content (`git diff <squash>..<branch> -- <path>`, `grep` the symbol) before taking anything. A whole-file `git checkout <branch> -- <path>` overwrites the merged version — in the P82 case the protected branch's `docs/team/threads/<agent>.md` carries PM entries the branch never had; if both sides changed the same path, do not copy a whole-file recipe, hand the actual differences to an authorized person. Taking any record forms a new merged revision: the original verifier still checks the actual merged revision and the PM accepts before `done`; the exit code and a recheck returning 0 are not proof of success |
 | `未找到这个任务的合并提交` | old behaviour | the branch was never squash-merged (no commit matches either convention) → the tool falls back to comparing against the protected branch's tip, says so on the spot, and a never-merged branch then reports its code as not merged — the honest answer |
 
 **What to do**: read the verdict first. `解冲突形状` is a content question (`grep` the symbol, read
-`git diff <squash>..<branch> -- <path>`), not a re-merge instruction; take a record only when the branch's
-version is genuinely newer, and never blanket-`checkout` a path whose merged version carries content the branch
-lacks. When the tool does report `代码有未合并的改动`, re-merge the branch and re-run the gates (D49). The
-`--pre-merge` counterpart (P76/D45) covers the other half of the same trap: records that were never committed
-at all. The take-the-records recipe is printed as one `&&` chain that ends in a commit — run it verbatim; if you
-retype it, keep the commit, or the record stays in the index and the check keeps asking for it (P96/F1).
+`git diff <squash>..<branch> -- <path>`), not a re-merge instruction; before taking any record, check that the
+branch's version is genuinely newer, the record is individually verified, you are authorized to commit it, the
+whole-file replacement is safe, no path has changes on both sides and it is not a pure deletion — if not, stop or
+hand the actual differences to an authorized executor, and never blanket-`checkout` a path whose merged version
+carries content the branch lacks. When the tool does report `代码有未合并的改动`, first check the daily merge
+authority and have the new candidate independently verified by a non-author (a failed or unrun review stops); then
+re-merge the branch and re-run the gates (D49). After any merge the original verifier checks the actual merged
+revision, the PM accepts, and required delivery conditions are met before `done`. Taking late records after a merge
+also creates a new merged revision, so the same merged-revision check and acceptance still apply; the command's
+output itself proves neither a pass nor an authorization, and checking the actual commit is required before relying
+on it. The `--pre-merge` counterpart (P76/D45) covers the other half of the same trap: records that were never
+committed at all. Only when the conditions above all hold may the printed recipe be used; check the actual commit
+afterward, and if you retype it keep the commit, or the record stays in the index and the check keeps asking for it
+(P96/F1).
 
 **When a task landed on the protected branch in several commits** (a propose commit, a partial merge and a
 final one, say), the check first narrows by the `Agent:` trailer and then takes the **newest** candidate as the

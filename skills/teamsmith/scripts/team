@@ -176,10 +176,11 @@ case "$CMD" in
   # 这样别的项目即使会话里还是旧版 skill，也会在使用点得到指引，不需要人额外通知。
   merge|pr)
     team_err "$CMD 已移除（v1.11.0）：skill 不再包装 git/forge —— 合并与开 PR 请你直接用真实工具"
-    team_dim "  合并：git -C $TEAM_MAIN_ROOT merge --squash <分支> && git -C $TEAM_MAIN_ROOT commit -m \"<ID>: <标题>\""
-    team_dim "  有 PR：先 gh pr merge --squash --delete-branch <PR>，再 git -C $TEAM_MAIN_ROOT fetch origin $TEAM_PROTECTED_BRANCH && git -C $TEAM_MAIN_ROOT merge --ff-only FETCH_HEAD"
-    team_dim "  收尾：代码确认进 $TEAM_PROTECTED_BRANCH 之后再 $TEAM_CLI board set <ID> done"
-    team_dim "  步骤全文：$TEAM_SKILL_DIR/SKILL.md「git 与 forge」一节"
+    team_dim "  先按 daily 指引核对授权与路线：$TEAM_SKILL_DIR/SKILL.md「Development merge authority」与 references/workflows.md §F"
+    team_dim "  只有项目允许先在本地合入、该目标是明确只作开发集成的目标且条件满足时：git -C $TEAM_MAIN_ROOT merge --squash <分支> && git -C $TEAM_MAIN_ROOT commit -m \"<ID>: <标题>\""
+    team_dim "  要求先合 PR/MR 时按另行授权的平台路线处理，再同步本地，不能先动本地目标；推送、开或合 PR/MR、删分支各需另有依据"
+    team_dim "  收尾：原验证者复核实际合并版本、PM 接受且交付条件满足之后，再 $TEAM_CLI board set <ID> done"
+    team_dim "  步骤全文：$TEAM_SKILL_DIR/references/workflows.md §F"
     if [ -n "$(team_skill_stale_line 2>/dev/null || true)" ]; then
       team_dim "  $(team_skill_stale_line)：在 Pi 里输入 /reload 刷新 skill 描述"
     fi

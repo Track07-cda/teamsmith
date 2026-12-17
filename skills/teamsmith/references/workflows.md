@@ -248,36 +248,58 @@ release checklist says (`docs/team/PUBLISH.md`).
 
 ## F. Merging and wrapping up
 
+**Prerequisite for every route below**: follow the daily skill's **Development merge authority** and choose the
+project's route first; the local-first and platform-first routes below are mutually exclusive. A qualifying merge
+into a local target explicitly designated for development integration only is covered by the implementation approval
+when the exact candidate passed independent non-implementer verification, the PM read the actual diff and original
+evidence, there is no unresolved major risk or stricter restriction, and the project's route permits it. Missing
+verification means have that same candidate independently verified — requesting authorization does not replace
+evidence; missing route or authorization stops before acting, and any scope, risk, proposal-only or pause boundary
+goes to the user. Pushing, opening or merging a PR/MR, commenting/closing and deleting a branch each need their own
+authorization or basis — the development merge does not include any of them. A project requiring forge-first delivery
+keeps that route; a 403 never authorizes an alternative. After any merge the original verifier checks the actual
+merged revision, the PM accepts, and required delivery conditions are met before `board set <ID> done`.
+
 **Local mode (`TEAM_VCS=local`, no remote — no push)**:
+
+Use this route only when the project allows landing locally first and the daily rule qualifies the merge. If
+verification is missing or failed, have the same candidate independently verified; if authority is missing, stop and
+obtain it; never use this route when the project requires forge-first delivery.
 
 ```bash
 git -C <root> status                    # the main worktree must be clean and on the protected branch
-git -C <root> merge --squash <branch>    # conflict handling: see protocol.md §8e
+# Only after this exact candidate's independent review passed and the PM checked the actual evidence and authority:
+git -C <root> merge --squash <branch>    # a product-file conflict stops integration: see protocol.md §8e
 git -C <root> commit -m "T1.1: <title>"
 git -C <root> worktree add --detach /tmp/review-T1.1-merged <merged-SHA>   # PM prepares the merged checkout
 # The same verifier resumes and runs: team review T1.1 --dir /tmp/review-T1.1-merged --branch <merged-SHA>
-bash <skill>/scripts/team board set T1.1 done   # only after the PM accepts that passing merged-revision evidence
+bash <skill>/scripts/team board set T1.1 done   # only after the PM accepts passing merged-revision evidence and required delivery conditions
 bash <skill>/scripts/team close T1.1            # close the window, clear the task
 ```
 
 > A local deliverable is the committed report plus the settled task branch; there is no remote to push to. A
 > `TEAM_VCS=remote` project that merges without a PR still pushes the protected branch
 > (`git -C <root> push origin <protected-branch>`) — that push is a shared-state change and needs the user's
-> authorization like any other.
+> authorization like any other; the development-merge authority does not cover it.
 
 > After a squash merge the branch still holds its own commits, so it stays "ahead of main" (and, with a forge,
 > may even look "unpushed"). `roster`/`digest` recognise the usual case (same content) and say "already merged
 > (squash)" — see section D for the heuristic and its limits. `board set <ID> done` + `close <ID>` is what actually
 > finishes the task.
 
-**With a PR/MR (forge-first: merge the PR, then fast-forward locally)**:
+**With a PR/MR (forge-first: merge the PR, then fast-forward locally)**: use this route when the project requires
+forge-first delivery or separately authorizes the platform route; pushing the branch, opening and merging the PR/MR,
+commenting/closing and deleting a branch each need their own authority. Never land locally first when the project
+requires forge-first. A failed or unrun verification stops before the platform merge line below.
 
 ```bash
-gh pr merge --squash --delete-branch <PR>                  # GitLab: glab mr merge <iid> --squash
+# Only after this same candidate has independent PASS and the PM checked the evidence/diff and holds the required platform merge authority:
+gh pr merge --squash <PR>                  # GitLab: glab mr merge <iid> --squash; delete a branch only with its own basis
+# 仅当项目允许这条替代路线且已另获授权做所需本地 squash、push、评论与关单时：
 # 若 forge 合并 403（缺 Contents: write）：本地 squash + push + 评论 + 关 PR
 git -C <root> fetch origin <protected-branch> && git -C <root> merge --ff-only FETCH_HEAD
 # PM prepares a detached checkout of the merged SHA; the same verifier resumes with --branch <merged-SHA>.
-bash <skill>/scripts/team board set <ID> done   # only after the PM accepts passing merged-revision evidence
+bash <skill>/scripts/team board set <ID> done   # only after the PM accepts passing merged-revision evidence and required delivery conditions
 ```
 
 > The order matters: **pushing locally first makes the PR unmergeable right away** (equivalent content, different
@@ -286,11 +308,14 @@ bash <skill>/scripts/team board set <ID> done   # only after the PM accepts pass
 > For a forge without a CLI (Gitea/self-hosted): use `tea` or the web UI, same order.
 >
 > **Fallback when the forge itself returns 403 on the merge** (the permission a squash-merge needs is
-> **Contents: write**; a token can be allowed to open/read PRs and still be refused here): land it locally with the
-> local-mode sequence — `git -C <root> merge --squash <branch>` + `git -C <root> commit`, then
-> `git -C <root> push origin <protected-branch>` — leave one comment on the PR/MR saying it landed locally, and
+> **Contents: write**; a token can be allowed to open/read PRs and still be refused here): this is a substitute route,
+> not an authorization — use it only where the project permits it and separate authority covers each step required
+> (local squash and commit, push, one comment, closing the PR/MR); deleting the branch needs its own basis. Then
+> land it locally with the local-mode sequence — `git -C <root> merge --squash <branch>` + `git -C <root> commit`,
+> then `git -C <root> push origin <protected-branch>` — leave one comment on the PR/MR saying it landed locally, and
 > **close the PR/MR instead of merging it** (the content is already in; merging afterwards would create a second,
-> empty change). The `board set <ID> done` step below is unchanged.
+> empty change). The `board set <ID> done` condition is unchanged: only after the original verifier's
+> merged-revision evidence is accepted by the PM and required delivery conditions are met.
 
 When the whole change (not just this task) is ready to close, the PM dispatches a separate archive brief to a
 non-implementer worker. The brief declares the literal header `phase: archive` (`opsx-archive` is the command name,
@@ -352,16 +377,29 @@ Tune the estimate with `TEAM_AGENT_MEM_MB` (default 6144); `team ps` tells you d
   have the original owner fix it.
 - Facts do not match the report: paste the failure evidence into the thread, send it back; if it keeps happening,
   switch model families for the independent verification.
+- A conflict in product files stops integration — do not narrow this to conflicts that need a further product or
+  design decision: the PM does not pick a side, regenerate files, reinstall dependencies, commit a partial resolution
+  or patch product code. An authorized worker reconciles on the task branch and the new candidate needs independent
+  verification; if no eligible worker has scope, the PM records a blocker.
 
 ## H2. Branches and merging (task mode)
 
+The same prerequisite as §F applies: apply the daily skill's **Development merge authority** to the actual target and
+route, and get separate authority for any push, PR/MR step, closure or branch deletion. The example below assumes a
+forge-first project and separately authorized remote operations; never touch the local target first when the project
+requires the forge route. A failed or unrun review stops before the platform merge line; only a PASS on this exact
+candidate, reviewed by the PM with the actual evidence and authority, proceeds.
+
 ```bash
 git -C .worktrees/dev branch --show-current      # task/T1.2-api-health
-git -C <root> worktree add --detach /tmp/review-T1.2 task/T1.2-api   # the PM prepares an independent checkout
-bash <skill>/scripts/team review T1.2 --dir /tmp/review-T1.2 --strong # gates with a hard timeout + structural strong-verification checks
-gh pr merge --squash --delete-branch 17 && git -C <root> fetch origin main && git -C <root> merge --ff-only FETCH_HEAD
-# PM prepares the merged-SHA checkout; the same verifier resumes with --branch <merged-SHA>.
-bash <skill>/scripts/team board set T1.2 done        # only after the PM accepts passing merged-revision evidence
+git -C <root> worktree add --detach /tmp/review-T1.2 task/T1.2-api-health   # the PM prepares an independent checkout
+# Verifier runs from its own worktree: bash <skill>/scripts/team review T1.2 --dir /tmp/review-T1.2 --strong
+# Only after that record shows PASS on this exact candidate AND the PM checked the evidence/diff and holds separate
+# platform merge authority; a failed or unrun review stops here:
+gh pr merge --squash 17 && git -C <root> fetch origin <protected-branch> && git -C <root> merge --ff-only FETCH_HEAD
+# PM prepares the merged-SHA checkout; the same original verifier resumes with --branch <merged-SHA> and records PASS.
+# The PM accepts that merged-revision evidence and required delivery conditions are met; only then:
+bash <skill>/scripts/team board set T1.2 done
 ```
 
 `review` **fails closed** on evidence that does not describe what it stamps: an unresolvable `--branch` (the old code

@@ -49,10 +49,11 @@ Alternatives to npm: `pi install …` at a released tag, `./install.sh` from a c
    lane ships with the skill (`team-bg`), and the only package worth recommending is a teamsmith requirement such
    as magic-context, which `doctor` already checks. A long task can always fall back to a background tmux window
    plus `team notify` (`references/troubleshooting.md` §17 of the daily skill).
-5. **The project's own documents** — the PM writes these, the tool does not: `docs/team/ROADMAP.md` (the goal,
-   milestones with **executable** exit criteria, and explicit non-goals), `docs/team/OWNERSHIP.md` (which directory
-   belongs to which agent; everything unlisted belongs to the PM), and the project-specific red lines in
-   `AGENTS.md` (the protocol section itself is injected automatically).
+5. **The project's own documents** — the PM writes these, the tool does not: `docs/team/ROADMAP.md` (goal,
+   executable exit criteria, non-goals), `docs/team/OWNERSHIP.md` (directory owners; unlisted belongs to the PM) and
+   the project-specific red lines in `AGENTS.md` (protocol section is injected automatically). Record known branch
+   purpose (development-only vs also releases), restrictions and separately authorized sync scope as project rules;
+   no branch name is a purpose default — the daily skill's development-merge rule decides when approval covers a merge.
 6. **Then run it.** Show the plan first — it writes nothing:
 
    ```bash

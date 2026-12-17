@@ -96,26 +96,76 @@ when they conflict, the creed wins and the process gets fixed.
    is a draft. An old tip, no new notice or a merged line does not prove unfinished work. Recognize a committed
    final report through the existing acceptance route, keep a live job without one on wait/harvest, do not poll
    agent screens, and do not rerun the assigned non-implementer verifier's acceptance tests yourself.
-4. **Delegate verification (never skip)**: prepare a clean, independent checkout; a non-implementer verifier runs
-   `team review <ID> --dir <checkout>` and the tool writes the named central record/log. **A report is a claim; the
-   verifier's execution is the evidence; your evidence/diff review is acceptance, not a gate run.** Re-read the diff
-   against the brief, and read each finding for what it changed.
-5. **Land the records, merge, then verify the merge**: `team review <ID> --pre-merge` first — it lists every
-   `docs/team/**` file the task's worktree has **not committed**, and a squash carries only committed content (an
-   untracked report dies with the reused worktree). Commit them yourself with the `Agent: <agent>` trailer, then run
-   git yourself: squash-merge (with a PR: merge it, then `fetch && merge --ff-only`). Resume the same verifier on a
-   clean checkout pinned to the merged SHA; accept its passing gates and OpenSpec assessment before `team board set
-   <ID> done` → `team close <ID>`. `team review <ID> --post-merge` remains an inspection of late delivery, never the
-   merged-revision verification run.
+4. **Settle records, then delegate verification (never skip)**: before preparing the checkout, run
+   `team review <ID> --pre-merge` and settle the task's uncommitted project records. It lists every `docs/team/**`
+   path the task's worktree has **not committed** (a squash carries only committed content, so an untracked report
+   would die with the reused worktree), but it checks project records only: it cannot prove there is no other staged
+   content, nor that this revision was verified. Read the complete staged diff and the contents of the records to be
+   added; commit only records you are authorized to commit and have checked one by one — the printed `add -A --` and
+   `commit --only … --` both name the same explicit record paths, keep the `Agent: <agent>` trailer, and are
+   followed by a recheck; never limit only the add and then make a bare commit. If the list mixes unauthorized
+   content, partially staged content disagrees with the actual files, or product work is pending, do not copy the
+   command, do not reset or commit on anyone's behalf: hand it to an authorized executor. Then prepare a clean,
+   independent checkout on that fixed candidate; a non-implementer verifier runs `team review <ID> --dir <checkout>`
+   and the tool writes the named central record/log. **A report is a claim; the verifier's execution is the evidence;
+   your evidence/diff review is acceptance, not a gate run.** Re-read the diff against the brief, and read each
+   finding for what it changed.
+5. **Merge, then verify the merge**: recheck that the records are committed and the candidate is unchanged. If
+   verification covered A and late record commits move it to B (even a report only), stop and do not merge directly:
+   inspect the actual A→B file and content diff, have a non-author verify B on the pinned B for the affected scope and
+   state which unchanged evidence is reused, and let the PM check B's diff, basis and applicable authority before
+   deciding; rechecking records does not replace that. Choose the project's route before touching the target: a
+   **local-first** merge is covered by the implementation approval only when the **Development merge authority**
+   below qualifies it — run `git -C <root> merge --squash <branch>` and commit locally, never appending a push by
+   default; a **platform-first** project never lands locally first — only after the same candidate has independent
+   passing evidence, the PM checked the actual evidence/diff and the required platform merge/PR authority exists,
+   merge via the authorized platform route and then `fetch && merge --ff-only`. Push, PR/MR steps, branch deletion
+   and other extra actions each need separate authority; missing verification means verify the same candidate first,
+   not request authorization in its place, and a failed or unrun verification stops before merging. Resume the same
+   verifier on a clean checkout pinned to the merged SHA, and accept its passing gates, OpenSpec assessment and
+   required delivery conditions before `team board set <ID> done` → `team close <ID>`. A product-file conflict stops
+   integration (not only one that needs a further product decision): the PM does not pick a side, regenerate files,
+   reinstall dependencies, commit a partial resolution or patch product code — an authorized worker reconciles on the
+   task branch and the new candidate needs independent verification (record a blocker if no eligible worker has
+   scope). `team review <ID> --post-merge` remains an inspection of late delivery, never the merged-revision
+   verification run.
 6. **Wrap up / report**: update `BOARD.md`, record decisions in `DECISIONS.md` with rationale and impact, and report to
    the user as "delivered + where the evidence is + next step".
 
+**Development merge authority.** User approval to implement includes PM authority to merge that approved work cleanly
+into a local target explicitly designated by the user or existing project rules for development integration only:
+proceed without another request and without a project setting. Before merging, read the user's current instructions
+and the project's branch purpose, restrictions and delivery route; then compare the actual checkout target, the task
+brief, the commit to merge, the diff and the original verification record. When the exact candidate passed independent
+non-implementer verification and the PM's review of the actual diff and original evidence, with no unresolved major
+risk, pause or stricter restriction, the merge is part of the authorized work. If the user asked for a proposal only,
+a change exceeds the approval, a major risk remains unresolved, or the user pauses work or requires individual
+consent, that boundary holds even for an independently verified development candidate; a proposal never authorizes
+implementation. Known purpose may come from the user's explicit statement or an existing project convention, without
+a fixed format or separate declaration. A branch's name, protected status, VCS mode, having a remote or the PM's
+identity does not decide purpose (even `main` or `integration` qualifies when explicitly designated for development
+integration only); if instead a branch also serves releases, only its name or protection is known, or instructions
+and the actual target disagree, the default does not apply — resolve the ambiguity and check separate authority
+before acting, without switching targets or changing settings by inference. Project restrictions, including a
+mandatory forge-first route, cannot be bypassed by landing locally first. Keep the local merge separate from remote
+actions: a route allowing the local merge first applies even when a remote exists; a separately granted
+synchronization runs only within its given scope and time and never extends to another destination, a release
+branch or branch deletion. Neither this default nor PM ownership, credentials or `--yes` authorize remote writes,
+PR/MR operations, release-branch changes, tags, publication or production work. A forge rejection (403) does not
+authorize another route, a comment or closure; any alternative route and the pushes, comments or closures it needs
+each require their own basis. The board-and-status pushed condition is not authorization and does not justify
+inventing a push in local mode; when required delivery remains unmet, do not report completion. During a Teamsmith
+tool-source upgrade, even when the target name matches the development branch, preview each command and obtain
+approval as before.
+
 Follow **PM — proceed within authorization** under **Roles and reading order** in `AGENTS.md`. Get the user's decision
 on new product trade-offs or changes in scope; dispatch a research task when needed and record the decision in
-`DECISIONS.md`. Obtain any missing authorization before changing shared state, including merges and pushes. Where a
-`team` command requires `--yes`, it expresses authorization already given; it does not grant authorization or apply
-to direct git/forge writes. Exact sequences: [references/workflows.md](references/workflows.md) §§B–F; patrol: protocol
-§8, workflows §§D/§I; the gate and its queue: protocol §9b-2.
+`DECISIONS.md`. Obtain any missing authorization before changing shared state: a qualifying local development merge
+is covered by the implementation approval above, while pushes, PR/MR operations and other shared or remote changes
+need their own authorization. Where a `team` command requires `--yes`, it expresses authorization already given; it
+does not grant authorization or apply to direct git/forge writes. Exact sequences:
+[references/workflows.md](references/workflows.md) §§B–F; patrol: protocol §8, workflows §§D/§I; the gate and its
+queue: protocol §9b-2.
 
 ## Specs (OpenSpec)
 
@@ -149,8 +199,9 @@ is current, `team changelog` for history. Upgrade and reload steps:
 
 The skill **does not run** and **does not print recipes for** git/forge operations — that would wrap tools that already
 exist. The PM uses `git` and whatever forge tooling fits (`gh`, `glab`, `tea`, `curl`, the web UI) and decides the
-route: it prepares the worktree and the independent review checkout, merges, and advances the protected branch only on
-the user's authorization. Tokens stay in the project's token files (`TEAM_TOKEN_FILE` / `TEAM_GITLAB_TOKEN_FILE`) and
+route: it prepares the worktree and the independent review checkout, merges under the **Development merge authority**
+above, and advances a protected target or any remote only with the authorization that operation requires. Tokens stay
+in the project's token files (`TEAM_TOKEN_FILE` / `TEAM_GITLAB_TOKEN_FILE`) and
 are injected only when the PM calls a real tool (`GH_TOKEN="$(< .gh-pat)" gh …`): never echoed, never logged, never
 committed. Exact preparation, merge and wrap-up steps: [references/workflows.md](references/workflows.md) §F; landed
 state: protocol §8e; the boundary: protocol §8h.
@@ -205,8 +256,9 @@ about them). They stay writable so the seam can be maintained and diagnosed; to 
 - Agents must not push the protected branch, force-push, merge PR/MRs, or rebase/delete other people's branches.
 - Tokens live in the project's token files and are injected by the PM when calling real tools: **never echoed, never
   written, never committed**.
-- Operations that change shared state need the user's authorization (`--yes`); git/forge writes do not go through the
-  skill — the PM executes them, and they need authorization too.
+- Operations that change shared state need the user's authorization (`--yes`), except a qualifying local development
+  merge already covered by the implementation approval (see **Development merge authority**); git/forge writes do not
+  go through the skill — the PM executes them, and they need authorization too.
 - One long-lived worktree per agent: **do not move it** (sessions are keyed by cwd). Default `TEAM_BRANCH_MODE=task`:
   one branch per task (`task/<ID>-<slug>`), the unit of verification, merge and rollback.
 - **The pulse is a metronome, not a daemon**: it wakes you only when work is pending and never manages tmux layout,

@@ -21,9 +21,14 @@
 4. **PM**: `team digest` for pending work → prepare an independent checkout and dispatch a non-implementer verifier.
    **Verifier**: `team review <ID> --dir <checkout>` runs the gates and writes the named central record/log; the PM reads
    the evidence and diff without running the gates.
-5. **Pass** → the PM runs git itself: squash-merge (with a PR, merge it first, then `fetch && merge --ff-only`) → the
-   same verifier resumes on the merged SHA → the PM accepts passing evidence → `team board set <ID> done` →
-   `team close <ID>`. **Fail** → send the concrete failure evidence back.
+5. **Pass** → apply the daily skill's **Development merge authority**: a qualifying local merge into a target
+   explicitly designated for development integration only is covered by the implementation approval; push, PR/MR
+   steps, branch deletion and other extra actions need their own authority, and a project requiring forge-first
+   keeps that route. The PM runs git itself (with a PR, merge it first only under that authorization, then
+   `fetch && merge --ff-only`) → the same verifier resumes on the merged SHA → the PM accepts passing evidence and required
+   delivery conditions → `team board set <ID> done` → `team close <ID>`. **Fail** → send the concrete failure evidence
+   back; on a product conflict stop and leave the correction on the task branch to an authorized worker, with fresh
+   independent verification.
 
 ## Hard rules
 

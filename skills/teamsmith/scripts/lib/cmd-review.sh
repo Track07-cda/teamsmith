@@ -364,11 +364,17 @@ team_cmd_review_premerge() { # <ID>：合并前的未入账记录检查（只读
     rels+=("$path")
     printf '    %s: %s  [%s %s]\n' "$a" "$path" "$code" "$(team_review_unlanded_label "$code")"
   done <<< "$records"
-  printf '  修法（PM 手工提交；skill 不替 agent 提交，提交带 `Agent:` trailer）：\n'
+  printf '  注意：--pre-merge 只查 %s/ 下的未入账记录，不能证明没有其它已暂存内容，也不能证明该版本已经过独立验收。\n' "$TEAM_DOCS_DIR"
+  printf '  先看完整暂存差异（git -C %s diff --cached）与拟提交的记录内容；只提交获准且逐一核实的记录。\n' "$wt"
+  printf '  若列表里夹杂未获准内容、部分暂存与文件实际不符，或有产品工作待处理：不要照抄下面的命令，也不要重置或代交，交有权执行者处理。\n'
+  printf '  只有上述情形都不成立时，才按以下只列同一批明确记录路径的 add 与 commit 提交（skill 不替 agent 提交，保留 `Agent:` trailer）：\n'
   printf '    git -C %s add -A --' "$wt"
   printf ' %q' "${rels[@]}"
   printf '\n'
-  printf '    git -C %s commit -m "docs(team): %s 未入账记录" -m "Agent: %s"\n' "$wt" "$id" "$a"
+  printf '    git -C %s commit --only -m "docs(team): %s 未入账记录" -m "Agent: %s" --' "$wt" "$id" "$a"
+  printf ' %q' "${rels[@]}"
+  printf '\n'
+  printf '  若验收后补交改变了候选（即使只补报告）：停止直接合并，按实际 A→B 差异由非作者在 B 上补验并说明沿用的证据，PM 核对后再决定。\n'
   printf '  → 提交后重跑：%s review %s --pre-merge\n' "$TEAM_CLI" "$id"
   return 1
 }
@@ -697,9 +703,9 @@ team_cmd_review_postmerge() { # <ID>：合并后的「分支又动了」核对�
       [ -n "$p" ] || continue
       printf '      %s%s\n' "$p" "$([ -n "${gone[$p]:-}" ] && printf '  [删除]' || true)"
     done
-    printf '  做什么：按内容核对（`git diff %s..%s -- <路径>` / grep 关键符号）确认分支的改动确实进了合并提交；\n' \
+    printf '  做什么：先核对这些路径的变化与授权，按内容核对（`git diff %s..%s -- <路径>` / grep 关键符号）确认分支的改动确实进了合并提交；\n' \
       "$(printf '%.10s' "$basis")" "$branch"
-    printf '          记录若确实晚到，按内容取（整份 `git checkout %s -- <路径>` 会覆盖 main 上解冲突那一版）\n' "$branch"
+    printf '          两边都有新内容的路径不要照抄整份取回命令：只补实际差异，交获权人员处理。只有逐项核实并获准、整份替换安全、无重叠修改且不是纯删除的晚到记录才可按差异取；形成的新提交仍由原验证者复核实际合并版本，PM 接受\n'
   fi
   if [ "$nlate" = "0" ]; then
     return 0
@@ -709,15 +715,15 @@ team_cmd_review_postmerge() { # <ID>：合并后的「分支又动了」核对�
     for p in "${late_unclear[@]}"; do printf '      %s\n' "$p"; done
   fi
   if [ "${#late_code[@]}" -gt 0 ]; then
-    team_err "review $id --post-merge：✗ 代码有未合并的改动 —— 不能只取记录，必须重新合并并重跑门禁："
+    team_err "review $id --post-merge：✗ 先按 daily 规则核清目标与合并授权，并让新版本先经非作者独立验收（检查本身不证明通过）；代码有未合并的改动 —— 不能只取记录，必须重新合并并重跑门禁："
     for p in "${late_code[@]}"; do printf '      %s\n' "$p"; done
   fi
   if [ "${#late_other[@]}" -gt 0 ]; then
-    team_err "review $id --post-merge：✗ $TEAM_DOCS_DIR/ 与 skills/ 之外也有合并后新增（既不是记录也不是技能代码）—— 按代码对待：重新合并并重跑门禁："
+    team_err "review $id --post-merge：✗ 先核目标与授权，并让新版本先经非作者独立验收（检查本身不证明通过）；$TEAM_DOCS_DIR/ 与 skills/ 之外也有合并后新增（既不是记录也不是技能代码）—— 按代码对待：重新合并并重跑门禁："
     for p in "${late_other[@]}"; do printf '      %s\n' "$p"; done
   fi
   if [ "${#collide[@]}" -gt 0 ]; then
-    printf '  另：这些路径在 %s 的 tip 上两边都动过、版本对不上（tip 那一版不来自这条分支，分支这一版 tip 也没有过）—— 按内容解，别机械覆盖：\n' "$TEAM_PROTECTED_BRANCH"
+    printf '  另：这些路径在 %s 的 tip 上两边都动过、版本对不上（tip 那一版不来自这条分支，分支这一版 tip 也没有过）—— 不要机械覆盖，也不要照抄下方整份取回命令；交获权人员按实际差异处理：\n' "$TEAM_PROTECTED_BRANCH"
     for p in "${collide[@]}"; do printf '      %s\n' "$p"; done
   fi
   if [ "${#late_code[@]}" -gt 0 ] || [ "${#late_other[@]}" -gt 0 ] || [ "${#late_unclear[@]}" -gt 0 ]; then
@@ -725,20 +731,21 @@ team_cmd_review_postmerge() { # <ID>：合并后的「分支又动了」核对�
       printf '  记录也有更新（%d 个路径；重新合并会把它们一起带走）：\n' "${#late_records[@]}"
       for p in "${late_records[@]}"; do printf '      %s%s\n' "$p" "$([ -n "${gone[$p]:-}" ] && printf '  [删除]' || true)"; done
     fi
-    printf '  修法：重新合并这条分支（squash 或新 PR）+ 重跑门禁，再 board set %s done\n' "$id"
+    printf '  说明：这里只报告核对结果，不证明该版本通过；重新合并前须按 daily 开发合并规则核清目标与授权，新版本由非作者独立验收。\n'
+    printf '  修法：重新合并这条分支（squash 或新 PR）+ 重跑门禁；合并后仍由原验证者复核实际合并版本，PM 接受且交付条件满足后才 board set %s done\n' "$id"
     return 1
   fi
 
-  # 只有记录：取它即可（不涉及代码，不需要重跑门禁）
-  printf '  记录有更新（合并后分支上又提交了 %s/ 下的记录）—— 取它：\n' "$TEAM_DOCS_DIR"
+  # 只有记录：先逐项核实、确认授权与整份替换条件；取回形成新提交仍由原验证者复核实际合并版本。
+  printf '  记录有更新（合并后分支上又提交了 %s/ 下的记录）。先逐项核实并确认授权、整份替换安全、无两边重叠修改且不是纯删除；否则不要照抄下方命令，交获权人员按实际差异处理：\n' "$TEAM_DOCS_DIR"
   local -a keep=() drop=() take=()
   for p in "${late_records[@]}"; do
     if [ -n "${gone[$p]:-}" ]; then drop+=("$p"); take+=("drop:$p"); else keep+=("$p"); take+=("keep:$p"); fi
     printf '      %s%s\n' "$p" "$([ -n "${gone[$p]:-}" ] && printf '  [删除]' || true)"
   done
-  printf '  修法（可粘贴；记录不涉及代码、不需要重跑门禁 —— 这条命令自带提交，原样执行后重跑一次就已经是 0）：\n'
+  printf '  示例（仅在上述条件都满足时可用。记录无需重跑整套门禁；形成的新提交仍由原验证者复核实际合并版本，PM 接受且交付条件满足后才恢复收尾。命令是否成功以实际提交与核对为准，重查返回 0 不证明已取回或通过）：\n'
   team_review_postmerge_take_cmd "$root" "$branch" "$id" "${take[@]}"
-  printf '  → 取完再看一次（应当立刻收敛）：%s review %s --post-merge\n' "$TEAM_CLI" "$id"
+  printf '  → 取回后先核对实际提交内容，再运行：%s review %s --post-merge；重查返回 0 不证明已取回或通过\n' "$TEAM_CLI" "$id"
   return 0
 }
 
@@ -1798,8 +1805,8 @@ $(printf '%s\n' "$ignored_list" | head -5)
     fi
     printf '## PM 接受清单（由 PM 审阅填写；不代表 PM 执行了上述门禁）\n\n'
     case "$verdict" in
-      PASS) printf -- '- [ ] 已读 diff，与任务书交付物一致\n- [ ] 未发现「报告与实际不符」\n- [ ] 可以合并：squash 到 `%s` 并 push 之后，再 `%s board set %s done`\n' "$TEAM_PROTECTED_BRANCH" "$TEAM_CLI" "$id" ;;
-      FAIL) printf -- '- [ ] 门禁失败：退回 agent（`%s say <agent> "..."`）或 PM 自行修复\n' "$TEAM_CLI"
+      PASS) printf -- '- [ ] 已读 diff，与任务书交付物一致\n- [ ] 未发现「报告与实际不符」\n- [ ] 已核对候选身份（实际验收的版本）、原始独立证据与适用评估（如 OpenSpec assessment），以及当前交付要求；缺证据、缺评估或换了版本先补验\n- [ ] 已按 daily 的开发合并规则核清合并对象、范围与授权：条件符合才合入开发集成目标；推送、PR/MR、删除分支等远端或额外操作另核授权\n- [ ] 合并后仍由原验证者在实际合并版本上复核，PM 接受且要求交付满足后才 `%s board set %s done`\n' "$TEAM_CLI" "$id" ;;
+      FAIL) printf -- '- [ ] 先分清失败类型：未运行（按下文具名原因补足条件后独立复验）／未完成（先完成或修复验收条件）／产品问题（交回获权执行者按证据修正，再由非作者独立验收；PM 不自修产品）；可把证据放到线程：`%s thread <agent> "<failure evidence>"`\n' "$TEAM_CLI"
             if [ "$gates_marker" = "queuecap" ]; then
               printf -- '- [ ] **这不是对代码的判定**：门禁因为拿不到门禁锁（上限 %ss、持锁者 %s）**根本没有跑** → 等持锁者结束，或抬 `TEAM_SMOKE_LOCK_WAIT` 后重跑\n' "$lock_cap" "${queue_holder:-未知}"
             fi

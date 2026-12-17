@@ -45,6 +45,12 @@ newline. The inserted body uses the begin line's own terminator; nothing is norm
 added. **What does not survive**: everything *inside* the pair is managed text and is replaced, including any project
 customization there. Project rules belong outside the markers — the managed block is not a customization surface.
 
+Existing projects may keep their already explicit conventions; a known branch purpose (for example a target explicitly
+designated for development integration only, or one that also serves releases), its restrictions and any separately
+authorized synchronization scope belong in project rules outside the markers. The daily skill's development-merge rule
+decides whether the implementation approval already covers a merge; refreshing text grants no new permission and
+changes no running session or remote state.
+
 **Before a refresh.** The PM inventories the rules currently inside the block and preserves them outside under the
 project's own authorization, previews the exact command in a private copy with the project's actual inputs, and diffs
 the result. init classifies nothing and moves no text for you.
@@ -128,8 +134,8 @@ command.
 
 | What you typed (or a script still does) | What you see | What to run instead | Read |
 |---|---|---|---|
-| `team merge <ID>` (and `team merge --pr N`) | a "removed in v1.11.0" refusal (printed in Chinese), exit 2; on a pre-1.10 checkout it printed a recipe, and before that it actually merged | the PM runs git: squash-merge the task branch into the protected branch, commit from the main worktree, push; only then `team board set <ID> done` | `SKILL.md` → "git and forge", `references/workflows.md` |
-| `team pr <ID>` | same removal message | push the branch with `git` and open the PR/MR with the forge's own tool (`gh`, `glab`, `tea`, `curl`, or the web UI); tokens stay in the project's token files | `SKILL.md` → "git and forge" |
+| `team merge <ID>` (and `team merge --pr N`) | a "removed in v1.11.0" refusal (printed in Chinese), exit 2; on a pre-1.10 checkout it printed a recipe, and before that it actually merged | first apply the daily skill's **Development merge authority** and `references/workflows.md` §F: only when the project allows landing locally first, the target is explicitly designated for development integration only and the conditions hold, run `git -C <root> merge --squash <branch>` and commit from the main worktree; if the project requires forge-first, use only the separately authorized platform route and then sync locally, never touching the local target first. Push, opening or merging a PR/MR and deleting branches each need their own basis; the original verifier checks the merged version, the PM accepts, and required delivery conditions are met before `team board set <ID> done` | `SKILL.md` → "Development merge authority", `references/workflows.md` §F |
+| `team pr <ID>` | same removal message | first apply the daily skill's **Development merge authority** and `references/workflows.md` §F: only with separate authorization to push the branch, push it with `git`; only with separate authorization to open the PR/MR, open it with the forge's own tool (`gh`, `glab`, `tea`, `curl`, or the web UI); authorization for one does not imply the other, and if either is missing stop before that step. The default local development merge does not include a push, a PR/MR or branch deletion. The original verifier checks the merged version, the PM accepts, and required delivery conditions are met before `done`; tokens stay in the project's token files | `SKILL.md` → "Development merge authority", `references/workflows.md` §F |
 | `team gh …` / `team gl …` | a "pass-through removed in v1.11.0" refusal for `gh`/`gl`, exit 2 | call the real `gh`/`glab`/`curl` and inject the token yourself (`GH_TOKEN="$(< .gh-pat)" gh …`); the skill never reads or echoes tokens | `SKILL.md` → "git and forge", `references/troubleshooting.md` |
 | `team review <ID>` **without** `--dir` (changed in v1.11.0) | refused: a review needs a PM-prepared independent checkout | `git -C <root> worktree add --detach /tmp/review-<ID> <task branch>`, then `team review <ID> --dir /tmp/review-<ID> [--strong]` | `SKILL.md` → Verify row, `references/workflows.md` |
 | `team add-agent <a>` / `team bootstrap` silently creating worktrees | they now **print** the `git worktree add` command | keep git in your hands: run the printed command, or pass `--create` / `--create-worktrees` to delegate creation | `../../teamsmith-init/references/bootstrap.md` |

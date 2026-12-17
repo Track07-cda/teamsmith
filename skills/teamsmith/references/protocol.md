@@ -47,10 +47,16 @@ are the implementation of that chain; the PM independently reads and compares th
   nobody fights an agent over the workspace. The only worker-side exception is that `team review`, invoked by the
   assigned verifier from its own worktree, writes the brief-named `docs/team/reviews/<ID>.md` and `<ID>-verify.log`
   plus its existing runtime bookkeeping. This grants no manual main edits or other paths.
-- **A merged branch is deleted at once.** Landing is `merge --squash` + commit + push, then `close`, then
-  `git branch -D <branch>`: the commit on `main` is the deliverable and the branch is only the vehicle. Nothing of
-  value lives only on a branch, and keeping them turns the branch list into an archeology site (134 branches removed
-  in one pass on 2026-10-18, none of them an ancestor of `main` because squash merges leave no ancestry).
+- **Landing and branch cleanup.** Landing is `merge --squash` + commit into the project's permitted target — a
+  qualifying local development merge is covered by the implementation approval (SKILL.md, **Development merge
+  authority**); a project requiring forge-first delivery follows that route, and push/PR/MR steps only run with their
+  own authorization. Closing is not automatic: the same original verifier must check the actual merged revision and
+  record passing evidence, the PM accepts that evidence and required delivery conditions are met before
+  `board set <ID> done` / `close` (the tool checks only named evidence, not the merged SHA — §8e). Delete the branch
+  only once deletion is separately authorized (it is not implied by the merge authority): the commit in the target is
+  the deliverable and the branch is only the vehicle. Nothing of value lives only on a branch, and keeping them turns
+  the branch list into an archeology site (134 branches removed in one pass on 2026-10-18, none of them an ancestor
+  of `main` because squash merges leave no ancestry).
 
 ## 4. The wake-up loop: an asynchronous agent must be able to wake the PM by itself
 
@@ -367,8 +373,9 @@ and the temp/worktree byte and inode floors that dispatch also judges are in §9
 - Agents may not: push the protected branch, force-push, merge, rebase/delete someone else's branch, change repository
   settings.
 - Agents may not read credential/account files (such as `~/.pi/agent/auth.json`).
-- Any operation that changes shared/remote state needs `--yes` (explicit user authorization). The skill never decides
-  for the user.
+- Any operation that changes shared/remote state needs explicit user authorization; `--yes` expresses authorization
+  already given (a qualifying local development merge is covered by the implementation approval as the daily skill
+  explains). The skill never decides for the user.
 
 ## 8. Periodic patrol: no "watch everything", only waking people up
 
@@ -507,22 +514,33 @@ CEP has been there: on a failed conflict path the BOARD had already been marked 
 `main` (the PR was still open) — a status contradicting the facts is more dangerous than the failure itself. The
 current order and the closing move:
 
-**Before the merge, land the worktree's records.** `git merge --squash` carries the branch's *committed* content
+**Before the merge, settle the worktree's records.** `git merge --squash` carries the branch's *committed* content
 only, but a worker often leaves its report, evidence package or `<docs>/` edit **uncommitted** in its worktree
 (`??`/` M`) — the merge succeeds, the record stays behind, and reusing the worktree destroys it (2026-09-22:
-P36/P40/P42/P65/P67). The digest already warns about unlanded records (M31/P47), but the merge flow never runs the
-digest, so the check lives on the merge step itself:
+P36/P40/P42/P65/P67). The check covers project records only: it cannot prove there is no other staged content or
+that the revision was verified. Read the complete staged diff and the contents of the records first; commit only
+authorized, individually checked records. If the list mixes unauthorized content, partially staged content disagrees
+with the actual files, or product work is pending, do not copy the command, do not reset or commit on someone's
+behalf — hand it to an authorized executor. Only when those preconditions hold may an authorized executor use the
+printed `git -C <worktree> add -A -- …` and `git commit --only … -- …` recipe, both naming the same explicit record
+paths and carrying the `Agent: <agent>` trailer, and recheck after the commit. The check **never commits for you** —
+who committed a record must stay true. Ignored files (`state/`, build output) and dirty paths outside `<docs>/` are
+not part of the check; if no worktree can be located it refuses (rc 2) rather than reporting clean — "not checked"
+must not look like "nothing wrong".
+
+The digest already warns about unlanded records (M31/P47), but the merge flow never runs the digest, so the check
+lives on the merge step itself. It resolves the task branch (state → refs), finds the worktree checked out on it, and
+prints every `<docs>/**` path there that is not committed — each line as `<agent>: <path>` with the recipe above. It
+exits **non-zero while any exist** (usable as the merge gate) and prints nothing when clean:
 
 ```bash
 team review <ID> --pre-merge
 ```
 
-It resolves the task branch (state → refs), finds the worktree checked out on it, and prints every `<docs>/**`
-path there that is not committed — each line as `<agent>: <path>` with a copy-paste `git -C <worktree> add -A -- …`
-+ `git commit` recipe carrying the `Agent: <agent>` trailer. It exits **non-zero while any exist** (usable as the
-merge gate), prints nothing when clean, and **never commits for you** — who committed a record must stay true.
-Ignored files (`state/`, build output) and dirty paths outside `<docs>/` are not part of the check; if no worktree
-can be located it refuses (rc 2) rather than reporting clean — "not checked" must not look like "nothing wrong".
+If verification covered A and late record commits move it to B (even a report only), stop and do not merge directly:
+inspect the actual A→B file and content diff, have a non-author verify B on the pinned B for the affected scope and
+state which unchanged evidence is reused, and let the PM check B's diff, basis and applicable authority; rechecking
+records does not replace that.
 
 **After the merge, check whether the branch moved again.** A squash merge freezes the branch as it was *at that
 moment*: commits the author lands afterwards are not in the protected branch (2026-09-22: P82 added two record-only
@@ -537,20 +555,40 @@ It compares `main..task/<branch>` **per path** and reports only what the branch 
 branch never changed since the fork, a path whose `main` version came later from elsewhere, and a path whose branch
 version `main` already had at some point all belong to other work, not to this task. Without that filter a stale
 branch would list every later task's files — and even advise "taking" records that would delete them. `<docs>/**`
-paths → *records updated: take them* plus a copy-paste `git -C <root> checkout <branch> -- <paths>` (a record the
-branch deleted comes as `git rm -f`), exit 0. Paths under `skills/**` (or anything else outside `<docs>/**`) → exit
+paths → *records updated: take them* — only after checking each record is individually verified, you are authorized
+to commit it, the whole-file replacement is safe, no path has changes on both sides, and it is not a pure deletion —
+plus a copy-paste `git -C <root> checkout <branch> -- <paths>` (a record the branch deleted comes as `git rm -f`),
+exit 0. If both sides changed the same path or the change is a pure deletion, do not copy the recipe: hand the
+actual differences to an authorized person. Taking late records forms a new merged revision that still needs the
+original verifier's merged-revision check and PM acceptance; checking the actual commit is required, and a recheck
+returning 0 does not prove success. Paths under `skills/**` (or anything else outside `<docs>/**`) → exit
 non-zero with "code has unmerged changes — do not just take the records, re-merge and re-run the gates". Versions
 that fit neither side (conflict resolution, a never-merged branch, a late change colliding with someone else's) are
 named too rather than dropped. No branch → rc 2: "not checked" never looks like "nothing wrong".
 
+The inspection does not prove the merged revision passed and does not authorize another merge. A late code change is a
+new candidate requiring applicable authority and independent verification. Missing evidence means verify the same
+candidate first; missing route or authorization means stop before that operation — one does not replace the other.
+
 1. verify the branch exists (a mistyped `--branch` is not misreported as a "conflict");
-2. `merge --squash` → `commit` → **`push` (when `--push`/`--pr`)** all succeed;
-3. only then `board set <ID> done`.
+2. settle the candidate and the project's route before touching the target. The same candidate needs independent
+   non-implementer verification and the PM's reading of the actual diff and original evidence. Choose the project's
+   **mutually exclusive** route: **local-first** (only where the project allows landing locally first and the daily
+   skill's **Development merge authority** qualifies it) runs the authorized `merge --squash` → `commit` locally;
+   **platform-first** (a project requiring forge-first delivery) never touches the local target first — only after
+   the same candidate has independent passing evidence and the PM has checked the actual diff/evidence plus the
+   required platform merge authority, merge the PR/MR on the platform and then `fetch` + `merge --ff-only`. Push,
+   PR/MR operations, closure and branch deletion each need their own authorization; any missing authorization stops
+   before that step, a failed or unrun review stops before any merge, and a required forge-first route cannot be
+   bypassed by landing locally. The authorized merge (and any separately authorized push) succeeds;
+3. the same original verifier resumes on the merged SHA and records passing evidence, the PM accepts it, required
+   delivery conditions are met, and only then `board set <ID> done`.
 
-If any step fails (conflict / failed commit / failed push): **the BOARD keeps its pre-merge state** (usually
-`review`), and `done` is not set — code that never reached the protected branch is not finished.
+If any step fails (conflict / failed commit / failed authorized push, or missing verification/authorization): **the
+BOARD keeps its pre-merge state** (usually `review`), and `done` is not set — code that never reached the protected
+branch, or unmet required delivery, is not finished.
 
-### The tool checks step 3 instead of trusting it
+### The done gate checks only named evidence, not the merged revision
 
 Since v1.20.0 `team board set <ID> done` (and `team close <ID>`, whose default status is `done`) **refuses** unless
 it can point at something checkable at that moment:
@@ -558,8 +596,14 @@ it can point at something checkable at that moment:
 - `<docs>/reviews/<ID>.md` exists and its verdict is not `FAIL`/`TIMEOUT` (`PASS`; `UNKNOWN`/`SKIPPED` are accepted
   as an explicit manual review and named as such in the output), **or**
 - the task branch tip is already contained in the protected branch (`git merge-base --is-ancestor`, i.e. a real
-  merge / fast-forward). A **squash** merge does not satisfy this — the branch commits are not ancestors — so in the
-  usual squash workflow the review record is what unlocks `done`.
+  merge / fast-forward that preserves ancestry). A **squash** merge does not satisfy this — the branch commits are
+  not ancestors — so in the usual squash workflow the review record is what unlocks `done`; the tool checks only
+  that named evidence or ancestry exists, never that the candidate passed independent verification, that the record
+  describes the actual merged revision, or that authorization exists.
+
+For a squash merge, compare the actual landed content against the verified candidate and rely on the original
+verifier's evidence on the merged revision; the ancestry check applies only where the landing preserves commit
+history (real merge or fast-forward).
 
 Every accepted transition appends what it checked to `<docs>/reviews/<ID>-done.md` (append-only; the forced case is
 marked `FORCED`), so "what did it verify at that moment" survives the terminal:
@@ -581,30 +625,28 @@ override is allowed, a silent one is not. Nothing is written when the gate refus
 
 ### What the tool cannot check (the PM's own checklist)
 
-The "pushed" half is the PM's:
+The delivery and authority side is the PM's:
 
-- `git -C <root> merge-base --is-ancestor <branch> <protected>` exits 0, and `git -C <root> status -sb` shows the
-  protected branch is not ahead of its upstream;
+- the target and route match the daily skill's **Development merge authority** (or another explicit authorization);
+  for a merge that preserves commit ancestry (real merge or fast-forward),
+  `git -C <root> merge-base --is-ancestor <branch> <protected>` exits 0 — for a squash merge that check does not
+  apply, so compare the actual landed content with the verified candidate and use the original verifier's
+  merged-revision record; when a pushed target is actually required, `git -C <root> status -sb` shows the protected
+  branch is not ahead of its upstream — in local mode do not invent a push, and if a required delivery is not
+  authorized keep the task unfinished rather than reporting done;
 - `team review <ID> --dir <independent checkout>` recorded `PASS` on the revision you are about to merge
-  (`--strong` for a milestone);
+  (`--strong` for a milestone), and after the merge the same verifier recorded passing evidence on the actual merged
+  revision which the PM accepted;
 - only then `team board set <ID> done` and `team close <ID>`.
 
-Conflict handling (the PM runs all of this itself):
-
-```bash
-git -C <root> merge --abort                                  # want to give up and start over
-git -C <root> status --porcelain | grep '^U'                 # list the conflicted files (UU/AA/…)
-# lockfile-style conflicts (pnpm-lock.yaml and friends): take the branch side, then reinstall
-git -C <root> checkout --theirs -- pnpm-lock.yaml && (cd <root> && pnpm install --lockfile-only)
-git -C <root> add -A && git -C <root> commit -m "<ID>: <title>"
-```
+Conflict handling: a conflict in product files stops integration. The PM does not pick a side, regenerate files,
+reinstall dependencies, commit a partial resolution or patch product code; this applies to the conflict itself, not
+only when a further product decision seems needed. An authorized worker reconciles on the task branch and the new
+candidate needs independent verification; if no eligible worker has scope, record a blocker.
 
 **Conflict markers do not ride along**: `smoke.sh` §0d greps every tracked file for a line starting with
-`<<<<<<<` / `=======` / `>>>>>>>` and fails with `file:line`, so a `git add -A && git commit` on top of an
-unresolved `merge --squash` is caught by the next gate instead of reaching `main` (it did once).
-
-A trap: an add/add conflict is often git's rename detection pairing two different paths (e.g. `reviews/<ID>.md` and
-`reports/<ID>-<agent>.md`). Retry with `git -c merge.renames=false merge --squash <branch>` and it goes away.
+`<<<<<<<` / `=======` / `>>>>>>>` and fails with `file:line`, so an unresolved merge committed with conflict markers
+is caught by the next gate instead of reaching `main` (it did once).
 
 ## 8f. Template rendering and dispatch traps (measured on an external project)
 
@@ -656,8 +698,11 @@ A trap: an add/add conflict is often git's rename detection pairing two differen
      prepared>`; the tool writes the named central `reviews/<ID>.md` and companion log (git is prepared by the PM).
 - The conventions (written in SKILL.md and the project's PROTOCOL, for the PM to follow): one long-lived worktree per
   agent; task branches cut off the protected branch; verification on a detached independent checkout; merging =
-  squashing into the protected branch (with a PR, merge the PR first and then `fetch + merge --ff-only`);
-  **the BOARD is only marked done after the code has really reached the protected branch**.
+  squashing into the local target when the daily skill's **Development merge authority** qualifies it (otherwise get
+  the required authorization; with a PR/MR follow the project's route and separately authorized remote steps, merge
+  the PR first and then `fetch + merge --ff-only`); **the BOARD is only marked done after the code has really reached
+  the protected branch, the original verifier has checked the actual merged revision, the PM has accepted, and
+  required delivery conditions are met**.
 - Forge-agnostic: GitHub/GitLab are not assumed; a token is read from the project's configured token file and injected
   only for the duration of a command, never echoed.
 

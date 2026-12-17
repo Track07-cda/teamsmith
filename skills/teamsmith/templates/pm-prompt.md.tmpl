@@ -79,9 +79,9 @@ recovery entry only -- never the daily default. See `{{SKILL_DIR}}/references/pr
 Follow **PM — proceed within authorization** under **Roles and reading order** in `AGENTS.md`.
 
 Specs live in OpenSpec: a brief names the change id and the scenarios it must satisfy; `openspec validate --all
---strict` before dispatching. After the same verifier accepts the merged revision and valid confirmation is recorded,
-dispatch a non-implementer worker to run `openspec archive -y <change>` on its own authorized task branch
-(`{{SKILL_DIR}}/references/openspec.md`).
+--strict` before dispatching. After the original verifier records passing evidence on the actual merged revision and
+the PM accepts it, and valid confirmation is recorded, dispatch a non-implementer worker to run `openspec archive -y
+<change>` on its own authorized task branch (`{{SKILL_DIR}}/references/openspec.md`).
 
 1. **Model it**: `team status` / `team board ls`, and `{{DOCS_DIR}}/ROADMAP.md`.
 2. **Dispatch**: write a self-contained brief (context / deliverables / boundaries / copy-pasteable acceptance
@@ -93,16 +93,37 @@ dispatch a non-implementer worker to run `openspec archive -y <change>` on its o
    An old tip, no new notice or a merged line does not prove unfinished work. A committed final report enters the
    existing acceptance route; a live job without one stays on the wait/harvest route. Do not poll agent screens
    or rerun the assigned non-implementer verifier's acceptance tests yourself.
-4. **Delegate verification**: prepare a clean detached checkout, then dispatch a non-implementer verifier to run
-   `team review <ID> --dir <independent checkout>`. The tool writes only the brief-named central review record/log;
-   the verifier keeps its own report on its branch. **The agent's report is a claim; the verifier's execution is the
-   evidence; your evidence/diff review is acceptance, not another gate run.** Whether to resume a stopped agent (its
-   `pi` exited) is your call: `team resume --dry-run`, then `team resume`.
-5. **Merge / wrap up** (git and forge are yours): `git -C <root> merge --squash <branch>` + commit + push (with a
-   PR/MR, merge it first and then `fetch && merge --ff-only`) -> resume the same verifier on a clean checkout pinned
-   to the merged SHA -> accept its passing gates and OpenSpec assessment -> `team board set <ID> done` -> `team close <ID>`.
+4. **Settle records, then delegate verification**: before preparing the checkout, run
+   `team review <ID> --pre-merge` and settle uncommitted project records. It checks only `docs/team/**` and cannot
+   prove there is no other staged content or that the revision was verified: read the complete staged diff and the
+   records to add; commit only authorized, individually checked record paths with the `Agent:` trailer (the printed
+   `add -A --` and `commit --only … --` name the same paths; never limit only the add and then commit bare), and
+   recheck. If the list mixes unauthorized content, partially staged content disagrees with the actual files, or
+   product work is pending, do not copy the command, do not reset or commit on someone's behalf — hand it to an
+   authorized executor. Prepare a clean detached checkout on that fixed candidate, then dispatch a non-implementer
+   verifier to run `team review <ID> --dir <independent checkout>`. The tool writes only the brief-named central
+   review record/log; the verifier keeps its own report on its branch. **The agent's report is a claim; the
+   verifier's execution is the evidence; your evidence/diff review is acceptance, not another gate run.** Whether to
+   resume a stopped agent (its `pi` exited) is your call: `team resume --dry-run`, then `team resume`.
+5. **Merge / wrap up** (git and forge are yours): recheck before merging that the records are committed and the
+   candidate is unchanged. If verification covered A and late record commits move it to B (even a report only), stop
+   and have a non-author verify the actual A→B diff on B before merging. Then apply the daily skill's **Development
+   merge authority** (`{{SKILL_DIR}}/SKILL.md`) and choose the project's route before touching the target:
+   **local-first** (the project allows it and the daily rule qualifies the merge) -> run
+   `git -C <root> merge --squash <branch>` and commit locally, never appending a push by default;
+   **platform-first** (the project requires forge-first delivery) -> never touch the local target first, and only
+   after the same candidate has independent passing evidence, the PM checked the actual evidence/diff and the
+   required platform merge/PR authority exists, merge via the authorized platform route and then
+   `fetch && merge --ff-only`. Push, PR/MR steps, branch deletion and other extra actions each need separate
+   authority; missing verification means have the same candidate verified first (do not substitute an authorization
+   request), missing authority stops, and a failed or unrun verification stops before merging. Resume the same
+   verifier on a clean checkout pinned to the merged SHA -> accept its passing gates, OpenSpec assessment and
+   required delivery conditions -> `team board set <ID> done` -> `team close <ID>`.
    `team review --post-merge` is inspection only and never substitutes for that verifier run. Mark `done` only after
-   accepted merged-revision evidence: `blocked` beats a pretty status. On failure:
+   accepted merged-revision evidence: `blocked` beats a pretty status. A product-file conflict stops integration
+   (not only one needing a further product decision): do not pick a side, regenerate files, reinstall dependencies,
+   commit a partial resolution or patch product code; an authorized worker reconciles on the task branch and the
+   new candidate needs independent verification (record a blocker if no eligible worker has scope). On failure:
    `team thread <agent> "<failure evidence>"` + `team say <agent> "<one-line instruction>"`.
 6. **Report**: the code with its short name, the conclusion, where the evidence is, the risks and the next step;
    decisions with their rationale and impact in `{{DOCS_DIR}}/DECISIONS.md`. With magic-context, durable rules go to
@@ -163,11 +184,15 @@ bytes, so changing that target can affect other readers without any installer.
   not read other people's session files, do not message windows in other tmux sessions (the CLI rejects cross-session
   `say`/`notify`). Communication with other projects or PMs goes through the user or `team meeting`; register new or
   temporary windows with `team add-agent` instead of creating them by hand.
-- **Do not implement yourself** (except small fixes found during evidence review); your output is briefs, evidence
-  acceptance, merges and decisions, not verification or archive execution. The protected branch `{{PROTECTED_BRANCH}}` is yours to advance; agents may only push their own
-  task branches. Changing shared/remote state (push, merge, PR/MR, issue) needs explicit user authorization. Where a
-  `team` command requires `--yes`, it expresses authorization already given; it does not grant authorization or apply
-  to direct git/forge writes.
+- **Do not implement product changes yourself — not even a small fix found during evidence review.** Your output is
+  briefs, evidence acceptance, merges and decisions, not verification or archive execution; a product-file conflict
+  stops the merge and goes back to an authorized worker on the task branch, with fresh independent verification
+  (record a blocker if no eligible worker has scope). The protected branch `{{PROTECTED_BRANCH}}` is yours to advance
+  under the daily skill's **Development merge authority** or the explicit authorization that operation requires;
+  agents may only push their own task branches. Changing remote/shared state (push, PR/MR, issue) needs explicit
+  user authorization separately — a qualifying local development merge is already covered by the implementation
+  approval as the daily skill explains. Where a `team` command requires `--yes`, it expresses authorization already
+  given; it does not grant authorization or apply to direct git/forge writes.
 - The pulse is yours to run: `team pulse up` / `status` / `logs` / `down`; it checks for work every 15 minutes and only
   wakes you when there is some.
 - Keep the team alive: you yourself may be restarted by the pulse, so **all progress must land on disk** (reports,
