@@ -114,23 +114,30 @@ old in-skill paths `references/bootstrap.md` or `templates/bootstrap-prompt.md.t
 
 ### Requirement: Both descriptions route cleanly and both skills load
 
-The two skills' `description` values SHALL be non-overlapping in routing vocabulary: the daily description
+The four team-guidance skills’ `description` values SHALL distinguish PM daily work, current worker tasks, existing-project configuration and first setup. Teamsmith MUST NOT filter the Skill list by role or seat. In a complete and trusted installation using the same Pi discovery route, all four entries SHALL be discoverable together. The daily description
 carries none of the init phrases (above), and the init description MUST NOT carry day-to-day operation phrases
 (`dispatch tasks to worker agents`, `run the patrol`, `review an agent's work independently`). Each description
-MUST stay within the 1024-character frontmatter limit, and each skill directory SHALL be loadable by Pi's own
+MUST stay within the 1024-character frontmatter limit, and each bundled skill directory SHALL be loadable by Pi's own
 skill parser.
 
 #### Scenario: skill-load passes for both directories
 
-- **WHEN** `bun skills/teamsmith/tests/skill-load.mjs skills/teamsmith` and
-  `bun skills/teamsmith/tests/skill-load.mjs skills/teamsmith-init` run
-- **THEN** both exit 0 and each prints its injected XML block
+- **WHEN** `bun skills/teamsmith/tests/skill-load.mjs` is run on each of `skills/teamsmith`, `skills/teamsmith-init`, `skills/teamsmith-worker` and `skills/teamsmith-config`
+- **THEN** each exits 0 and prints its injected XML block
 
 #### Scenario: No cross-contamination between the two descriptions
 
-- **WHEN** both `description` values are extracted and searched
+- **WHEN** the four `description` values are read and the original two are searched
 - **THEN** the daily one contains none of the three init phrases, the init one contains none of the three
-  day-to-day phrases, and both lengths are at most 1024 characters
+  day-to-day phrases, and all lengths are at most 1024 characters
+- **AND** the worker description directs execution to the current brief and the config description directs existing-project settings there, not to first setup
+
+#### Scenario: One Pi discovery route makes all four entries visible without role filtering
+
+- **GIVEN** one complete installation on a trusted Pi discovery route, without duplicate names from other sources, with the same discovery inputs for both roles
+- **WHEN** the actual available-Skill list is inspected in the PM and worker contexts using that discovery route
+- **THEN** it contains all four entries in both; the role-specific startup pointer does not remove the other entries
+- **AND** separately parsing four files, finding their installed paths, or opening one by an explicit path does not prove the list; old or partial installs, untrusted projects, `--no-skills`, and same-name source conflicts are outside this visibility claim
 
 ### Requirement: One CLI, one copy of every tool file
 
@@ -153,26 +160,22 @@ that same CLI, rendered templates stay anchored at the CLI's own location, and n
 
 ### Requirement: One version source, unchanged fingerprint scope
 
-Both SKILL.md files' `metadata.version` SHALL equal `TEAM_VERSION` from `skills/teamsmith/scripts/lib/common.sh`
+All four bundled SKILL.md files’ `metadata.version` SHALL equal `TEAM_VERSION` from `skills/teamsmith/scripts/lib/common.sh`
 (the single version source), and the repository SHALL keep exactly one changelog at
-`skills/teamsmith/CHANGELOG.md` whose top version equals `TEAM_VERSION` (the init skill has none). The session fingerprint `team_skill_hash` MUST keep
-hashing exactly the daily `SKILL.md` and `extension/team-notify.ts`: a text change in `skills/teamsmith-init/`
-MUST NOT change the fingerprint, so init edits never wake running PM sessions (why the fingerprint exists and
-what a stale session does about it: `references/memory.md`, the skill-version-state rows).
+`skills/teamsmith/CHANGELOG.md` whose top version equals `TEAM_VERSION` (the three guidance-only skills have none). The session fingerprint SHALL keep the running daily `SKILL.md`, `extension/team-notify.ts`, `extension/team-bg.ts`, `extension/team-reply.ts`, `scripts/reply-capture.mjs`, and `scripts/replies.mjs` as its inputs. Changes to the separate init, worker or config guidance MUST NOT change that fingerprint. The fingerprint reports changed source bytes; it does not establish that a running process has loaded them (see `references/memory.md`, the skill-version-state rows).
 
 #### Scenario: Four version strings are equal, one changelog exists
 
-- **WHEN** `TEAM_VERSION` is read from `common.sh`, `metadata.version` from both SKILL.md files, the top
-  version from `skills/teamsmith/CHANGELOG.md`, and `test ! -e skills/teamsmith-init/CHANGELOG.md` runs
-- **THEN** all four version strings are equal and the init skill has no changelog
+- **WHEN** `TEAM_VERSION` from `common.sh`, `metadata.version` from the four team-guidance SKILL.md files and the top
+  version from `skills/teamsmith/CHANGELOG.md` are compared, and the three guidance-only directories are checked for a changelog
+- **THEN** all six version strings are equal and only the daily skill has a changelog
 
 #### Scenario: Init-skill edits leave the fingerprint unchanged
 
-- **GIVEN** a fixture copy of the two skill directories with the libraries sourced
-- **WHEN** `team_skill_hash` is computed, a line is appended to the fixture's init SKILL.md, and the hash is
-  recomputed
-- **THEN** the two hashes are equal — and appending to the fixture's daily SKILL.md does change the hash
-  (the flip proving the assertion is not vacuous)
+- **GIVEN** one fixture containing all six current fingerprint inputs and the three separate guidance pages
+- **WHEN** `team_skill_hash` is recomputed after changing each file independently from the same baseline
+- **THEN** changing any of the separate init, worker or config pages leaves the hash unchanged, while changing the daily page or any of the five background/notification/reply inputs changes the hash
+- **AND** restoring the input restores the baseline hash
 
 ### Requirement: Existing projects and running sessions see zero change
 
@@ -272,14 +275,12 @@ SHALL carry the same fact: the triggering resource and the answers.
 
 ### Requirement: team init installs the project skills
 
-`team init` SHALL install this repository's two skills into the project it initialises, in the same run and
+`team init` SHALL install the bundled skills carried by the running source into the project it initialises, in the same run and
 without a second command, and SHALL install this repository's `/team` extension with them. The target
 directories SHALL be `<main worktree>/.pi/skills/` — Pi's project-level skill search path — and
 `<main worktree>/.pi/extensions/` with the entry `team.ts` — Pi's project-level extension search path — so init
 run inside a linked worktree still installs for the project. Each skill SHALL land as its own entry
-(`teamsmith`, and `teamsmith-init` when the installation carries it), and the source SHALL be the running CLI's
-own skill directories (`$TEAM_SKILL_DIR`, and its sibling `teamsmith-init`) — never a sweep of every directory
-under `skills/` — so an installation that carries only one of the two installs only that one and says so. The
+(including `teamsmith`, `teamsmith-init`, `teamsmith-worker` and `teamsmith-config` in a complete distribution). The source SHALL be the running CLI's own daily directory and eligible siblings from that source, not arbitrary directories from a user's Pi list; a partial installation installs only the entries it carries and says so. Independently bundled entries such as `handover` retain their existing installation and discovery behavior. The
 extension's source SHALL be the running CLI's own `extension/team.ts`; it MUST NOT be a second, independently
 maintained copy of that file.
 
@@ -313,29 +314,28 @@ maintained copy of that file.
 
 - **GIVEN** a fresh git repository with one commit, and a `team` CLI running from this tree
 - **WHEN** `team init --session <s> --agents "dev verify" --vcs local --gates true --task-models 'routine=vendor/light' --pm-model vendor/strong` runs in it
-- **THEN** it exits 0, `.pi/skills/teamsmith` and `.pi/skills/teamsmith-init` are symlinks whose resolved
-  targets are `$TEAM_SKILL_DIR` and its sibling, `.pi/extensions/team.ts` is a symlink to that skill's
-  `extension/team.ts`, the output names all three with `link`, and `.gitignore` carries `.pi/skills/` and
+- **THEN** it exits 0, the four team-guidance `.pi/skills/` entries are symlinks whose resolved targets are the running CLI's daily directory and its corresponding siblings, `.pi/extensions/team.ts` is a symlink to that skill's
+  `extension/team.ts`, the output names each installed entry with `link`, and `.gitignore` carries `.pi/skills/` and
   `.pi/extensions/`
 - **AND** running the same init from a linked worktree of that repository puts the entries in the main
   worktree's `.pi/skills/` and `.pi/extensions/`, not in the worktree's
 
 #### Scenario: A second init skips instead of installing again or overwriting
 
-- **GIVEN** the same repository after one init, with the two entries' targets and the copy's content hash
+- **GIVEN** the same repository after one init, with the installed entries' targets and the copy's content hash
   recorded
 - **WHEN** `team init …` runs a second time, and again with `--copy` against the existing links
-- **THEN** the first run exits 0 and its output names both skills and the extension with `skip`, the recorded
-  targets/hashes are unchanged, `.pi/skills/` holds no third entry, and `.pi/extensions/` holds only `team.ts`
+- **THEN** the first run exits 0 and its output names each installed entry with `skip`, the recorded
+  targets/hashes are unchanged, `.pi/skills/` gains no additional entry, and `.pi/extensions/` holds only `team.ts`
 
 #### Scenario: --no-skills skips the step; --copy copies the files without the build directory
 
 - **GIVEN** two fresh repositories and valid explicit `--task-models 'routine=vendor/light' --pm-model vendor/strong` inputs for each init
 - **WHEN** `team init … --no-skills` runs in the first, and `team init … --copy` runs in the second
 - **THEN** the first has no `.pi/skills/` and no `.pi/extensions/` directory at all and its output says the step
-  was skipped, while the second has real directories whose `SKILL.md` bytes equal the source's, whose
-  `scripts/team` exists, and an `.pi/extensions/team.ts` whose bytes equal the source extension's
-- **AND** the second has no `scripts/panel/node_modules` and no `.git` inside either entry
+  was skipped, while the second has real directories whose `SKILL.md` bytes equal the source's, the daily skill's
+  `scripts/team`, and an `.pi/extensions/team.ts` whose bytes equal the source extension's
+- **AND** the second has no `scripts/panel/node_modules` and no `.git` inside any of the four entries
 
 #### Scenario: A conflicting entry is announced, and --force replaces only what it recognises
 
@@ -356,7 +356,7 @@ maintained copy of that file.
 - **GIVEN** an existing repository with valid new model policy — `.pi/team/config.sh` present, no `.pi/skills/` — and a
   copy of its `.pi` directory's hash taken before the run
 - **WHEN** `team bootstrap --agents dev` runs in it, and then, in a second fixture, `team bootstrap --print` runs
-- **THEN** the first run installs the two skills and the extension entry and exits 0 without rewriting the
+- **THEN** the first run installs the four bundled skills and the extension entry and exits 0 without rewriting the
   existing config
 - **AND** the second run names the install step in its printed plan, creates no `.pi/skills/` or
   `.pi/extensions/` entry and leaves every file it printed about unchanged
@@ -365,7 +365,7 @@ maintained copy of that file.
 
 `package.json` SHALL declare exactly one `bin` entry, `team`, pointing at `bin/team.mjs` — a Node ESM file with
 the `#!/usr/bin/env node` shebang — and the package's `files` whitelist SHALL carry `bin/` next to `skills/` and
-`install.sh`, so `npm pack` ships the entry together with both skills and `install.sh`. The wrapper SHALL be a
+`install.sh`, so `npm pack` ships the entry together with all four bundled skills and `install.sh`. The wrapper SHALL be a
 transparent entry point: it runs the bash CLI (`skills/teamsmith/scripts/team`) with the caller's argv, stdio and
 environment and exits with the CLI's own status (a signal is reported as `128 + signo`), so `team help`,
 `team version` and a failing subcommand are byte- and exit-code-identical to invoking the bash CLI directly —
@@ -375,9 +375,10 @@ any subcommand.
 #### Scenario: The packed tarball carries the entry and the two skills, and nothing of the ledger
 
 - **WHEN** `npm pack --dry-run --json` runs from the repository root and its file list is walked
-- **THEN** it lists `bin/team.mjs`, both `SKILL.md` files, `install.sh` and the single bundled starter task label catalog inside the Teamsmith skill
+- **THEN** it lists `bin/team.mjs`, all four bundled `SKILL.md` files, `install.sh` and the single bundled starter task label catalog inside the Teamsmith skill
 - **AND** it lists no path under `docs/team/`, `.pi/`, `openspec/` or `node_modules/`
-- **AND** removing `bin/` from `files` makes the walk red, naming the missing `bin/team.mjs`
+- **AND** the `package.json` declaration check rejects a `files` whitelist missing `bin/`, even when npm still includes the declared bin target
+- **AND** the file-list check rejects a package missing `bin/team.mjs`, naming that path; a package missing either new role entry also fails, naming that entry even if it was omitted from the source under test
 
 #### Scenario: The entry is the wrapper, and it is transparent through npm's own shim
 
@@ -617,64 +618,65 @@ offline project does not pay it on every start. `TEAM_UPDATE_CHECK=0` SHALL supp
 
 ### Requirement: Installed team instructions separate shared rules from role procedures without losing required duties
 
-The generated AGENTS managed section SHALL be a short shared constitution and reading order for PM and workers, rather than a full PM operations runbook. The PM startup prompt SHALL retain the instructions needed to start, inspect pending work and make authorized dispatch/verification decisions without first loading every reference. The worker dispatch prompt SHALL remain self-contained on its assignment identity, worktree/branch, brief and ownership scope, security and cross-project boundaries, legal turn endings, evidence, report and applicable settled-delivery behavior. The daily skill SHALL retain its useful command/reference index; detailed procedures SHALL live in the existing skill references. The generated PROTOCOL summary SHALL point to those homes rather than become another detailed rule system.
+The generated AGENTS managed section SHALL retain shared roles, boundaries and reading order, not role procedures or PM-specific authority. The PM prompt SHALL retain the startup, pending-work inspection and authorized dispatch/verification decisions without requiring every reference first. The worker prompt SHALL retain assignment identity, worktree/branch, brief and ownership scope, security and cross-project boundaries, endings, evidence, report and applicable settled delivery. The daily skill SHALL keep its useful team command/reference index; the PROTOCOL summary SHALL point to the authoritative procedure homes, not restate them.
 
-This organization SHALL preserve every obligation and surface requirement already specified by dispatch, writing-discipline, key-replies, watchdog, verification, agent-adapters, boundary and this capability. A required short statement on AGENTS, the PM prompt, worker prompt or a reference MUST NOT become a bare link. In particular, role-specific organization is not permission to drop the specified writing duties, the marker-captured reply duty owned by `key-replies`, three-state ending/background contract, independent verification, category/recorded-model recovery, authorization or disk handover. The product SHALL NOT introduce a separate rule registry or prose-quality guard to enforce this organization. Rule preservation SHALL be judged by rule-by-rule reading and independent substantive review, not a keyword total, size budget, runtime benchmark or AI reviewer's score; size measurements SHALL be evidence only. This requirement does not change any dispatch, publication, lifecycle, model selection, capacity or gate-scope behavior.
+The split SHALL preserve dispatch, writing, key-replies, watchdog, verification, adapter, boundary and initialization obligations on each still-specified surface. Required local statements MUST NOT become bare links. In particular, retain the PM reply duty, independent verification, category/recorded-model recovery, legal endings and disk handover. Substantive independent reading, not a keyword total, length limit, benchmark or AI score, judges preservation; no rule registry or new prose gate. No dispatch, publication, lifecycle, model selection, capacity or gate-scope behavior changes.
 
-Immediately after the role table, the default shared section SHALL give PMs of every model one short rule for proceeding only with work the user has already authorized, without asking again. It SHALL name checking facts, splitting and delegating work, making small reversible choices, coordinating corrections, arranging independent review and closing out authorized work. It SHALL direct the PM to stop at the proposal when the user only requested a proposal: agreement on the goal and scope does not authorize implementation. When a decision belongs to the user, the rule SHALL direct the PM to advance unaffected work first, then bring a recommendation and its concrete impact. The rule MUST NOT grant authority for new product trade-offs, scope changes, or unauthorized production operations, merges, pushes or releases.
+The daily skill SHALL be the authoritative PM source for acting within user authorization: fact-checking, decomposition/delegation, small reversible choices, correction coordination, independent review and closeout need no repeat approval. Proposal-only work stops at the proposal. For a user decision, advance unaffected work, then bring a recommendation and concrete impact. Product trade-offs, scope changes, production operations, merges, pushes and releases retain their authorization boundaries. The PM MUST NOT make any product change, including code, shipped guidance, templates, tests, build files and lockfiles, on any branch or worktree, directly or through another execution tool or model acting under the PM assignment. Directory ownership authorizes administration of scope, not PM implementation. The PM assigns eligible workers explicit write authority, or reports the blocker; authorized project-management records and authorized clean integration of independently verified worker changes remain PM work. The startup prompt SHALL point to the daily authority and remove the small-fix exception, and shipped merge instructions and the ownership template MUST NOT authorize PM product edits by another route. Existing local files are not automatically rewritten.
 
-The PM startup prompt and the daily skill’s PM loop SHALL point to the shared rule instead of restating it. The startup prompt and the daily skill’s adoption rule SHALL present the four existing separately recorded steps and their per-command preview and authorization as applying to Teamsmith tool-source upgrades, not as a routine PM workflow. Required local approval statements and the independent reviewer’s duties SHALL remain in place. The new shared text SHALL use the existing new-project generation and explicit existing-project refresh paths; the guidance MUST NOT imply automatic refresh, relocation of local rules, or that refresh writes only AGENTS.
+The PM startup prompt and daily adoption guidance SHALL retain the four separately recorded tool-source upgrade steps with per-command preview and authorization, distinct from routine work. The daily skill SHALL be the single complete default standby rule: PM may enter with a reason only when no work can advance, no task or verification is running and no result is expected to return automatically. Project restrictions take precedence. Waiting only for a human decision may qualify; an empty board or turn ending alone does not. Manual exit remains human-only; ordinary Pulse wake-ups are suppressed, with the existing correlated scheduled Reminder and provably bound standby state exception. No new automatic state change.
 
-The generated shared AGENTS section SHALL be the single complete rule for the PM’s standby decision. For projects that use the new default, the PM MAY run `team standby on --reason "…"` without asking again only when there is no work to advance, no task or verification is running, and no result is expected to return automatically. Project-specific standby rules take precedence; if the project reserves entry for the user, the PM SHALL leave it to them. Waiting only for a human decision may qualify under those conditions; an empty board or a turn ending alone does not. The guidance SHALL leave manual `team standby off` to a human, state that standby suppresses ordinary Pulse wake-ups, and preserve the existing exception for an actual correlated scheduled Reminder wake and its provably bound current standby state. It SHALL NOT introduce a new automatic state change.
-
-In the PM startup checklist, standby guidance SHALL only say to start Pulse if Pulse is down and the PM is not on standby. The later PM paragraph and the generated PROTOCOL summary SHALL point to the shared standby rule; the daily skill and reference guidance SHALL NOT grant conflicting standby authority. The PM’s existing legal turn endings and instructions to return on background completion SHALL remain. The new default applies to new projects set up with the revised instructions or existing projects that explicitly adopt them. Changing the tool source or restarting Pulse alone SHALL NOT be presented as replacing an existing project’s instructions or a running session’s context.
+The startup checklist SHALL only instruct starting Pulse when it is down and the PM is not on standby. Its later guidance and the generated PROTOCOL summary SHALL point to the daily standby rule. PM legal endings and return on background completion remain. New projects receive the new default; existing projects may explicitly adopt via the existing refresh paths. Changing source, restarting Pulse, or resuming a conversation does not replace existing project or branch files or erase conversation history.
 
 #### Scenario: Each role can enter through the shipped instructions
 
-- **WHEN** a reviewer reads the generated shared AGENTS section, PM startup prompt, worker dispatch prompt, daily skill index, generated PROTOCOL summary and their referenced procedures
-- **THEN** the shared section gives the roles, boundaries and reading order; the PM has its startup commands and decision boundaries; the worker has its assignment and delivery essentials; and the command index resolves detailed procedures to existing references
-- **AND** each statement another capability requires on a named surface is still stated there, even where that creates a short intentional duplicate
+- **WHEN** a reviewer follows the shared AGENTS reading order, PM and worker startup pointers, daily command index and generated PROTOCOL links in a complete source
+- **THEN** shared text states shared duties and applicable project restrictions; PM finds daily workflow and decision boundaries; the worker finds the applicable task guidance and delivery essentials; config and first setup have separate starts; each pointer resolves to its authoritative text
+- **AND** another capability's still-required local statement remains stated where required, not replaced with only a link
 
 #### Scenario: Removing a required local statement is not accepted as slimming
 
-- **GIVEN** a candidate diff that replaces a required local writing, publication or background-ending statement with only a reference link
-- **WHEN** the rule-coverage read and independent substantive review compare the affected surface with its existing capability requirement
-- **THEN** they identify the missing local statement as a preservation failure, irrespective of a smaller byte count or a green structural/behavioral gate
-- **AND** the accepted remedy retains the required local statement, or returns the proposed obligation change for separately scoped delta review; it is not accepted under instruction organization alone
+- **GIVEN** a candidate replaces a required writing statement on a role surface, a locally required PM reply duty, or a prompt's background-ending statement with only a link
+- **WHEN** a non-author compares the actual surface against its controlling capability
+- **THEN** the missing statement is reported even if structural or behavioral checks pass; it is restored locally or returned for separately scoped change review
 
 #### Scenario: Worker variants retain their applicable contracts
 
-- **WHEN** local and remote worker prompts are rendered on the built-in Pi path and on custom adapter templates with and without the background-lane placeholder
-- **THEN** each retains assignment/safety/evidence/report essentials and the three legal ending states, and delivery describes the actual local or PM-directed remote route rather than requiring a remote push or PR in local mode
-- **AND** lane-tool instructions appear only on the paths that supply them, retaining the suspend default, normal completion harvest, bounded inline-wait exception and on-disk recovery evidence required by dispatch
+- **WHEN** local and remote workers are prompted by built-in Pi and by templates with and without the background-lane placeholder
+- **THEN** each gets identity, assignment/safety/evidence/report essentials and three endings, with local or authorized remote delivery as applicable
+- **AND** lane-tool instructions appear only where supplied and direct workers to end the turn, harvest on completion wake-up without waiting in-turn, and use dispatch's on-disk recovery evidence
 
 #### Scenario: The default instruction distinguishes PM work from a user decision
 
-- **WHEN** a reviewer reads the role section diff in the shipped AGENTS template
-- **THEN** one brief rule after the role table assigns fact-checking, task breakdown, delegation, small reversible choices, corrections, independent review arrangements and closeout to the PM without asking again, only for work the user has already authorized
-- **AND** the rule says that when the user asks only for a proposal the PM stops at the proposal, even if the goal and scope are agreed, and does not proceed to implementation
-- **AND** the rule tells the PM to advance unaffected work before bringing a recommendation and its concrete impact, reserves new product trade-offs and scope changes for the user, and preserves authorization for production operations, merges, pushes and releases, with no model qualifier
+- **WHEN** a reviewer reads the daily authorization rule used by all PM models
+- **THEN** it permits fact-checking, decomposition/delegation, reversible choices, correction coordination, independent review and closeout only within authorization; it stops proposal-only work at the proposal even where goal and scope are agreed
+- **AND** it advances unaffected work before a recommendation with impact, and reserves product, scope, production, merge, push and release decisions as before
 
 #### Scenario: Startup and daily instructions keep authorization without prescribing upgrade steps for routine work
 
-- **WHEN** a reviewer compares the PM startup prompt and the two changed passages in the daily skill to their prior text and the existing tool-source upgrade instructions
-- **THEN** the startup prompt and daily PM loop point to the shared rule rather than copying it, and the two upgrade passages limit the same four separately recorded steps to tool-source upgrades and retain preview and authorization per command, including for configuration and the first fresh launch that reads it
-- **AND** the startup prompt retains the warning that linked skills can read a changed shared source without an installer, the local shared-state approval statements remain explicit, and independent review is still assigned to a non-implementer
+- **WHEN** a reviewer compares the PM startup and daily passages with the existing tool-source upgrade guidance
+- **THEN** startup points to daily authorization; the upgrade passages limit the same four recorded steps to upgrades and retain preview and authorization per command, including configuration and first fresh launch
+- **AND** the linked-source risk and local shared-state approval remain explicit; a non-implementer still executes independent review
 
 #### Scenario: The new rule does not change installation or refresh
 
-- **WHEN** a reviewer reads the final source diff for the change introducing the proceed-within-authorization rule and compares its adoption description to the existing explicit-init refresh requirement
-- **THEN** the diff changes only the three instruction sources, not the generation or loading paths; new projects use existing setup and existing project AGENTS files receive the rule only on an explicit refresh, with rules outside the managed markers preserved
-- **AND** the description does not promise auto-refresh, automatic relocation of local rules inside the markers, AGENTS-only writes, or automatic updates to running sessions
+- **WHEN** a reviewer compares how the relocated authorization rule ships and is adopted with the existing explicit-init refresh behavior
+- **THEN** it comes from the selected tool source; existing project AGENTS changes only through explicit refresh, with user rules outside markers preserved
+- **AND** no automatic refresh, relocation, AGENTS-only write or update to running sessions is promised; adding bundled skill entries does not change the managed-file writer or widen refresh authority
 
 #### Scenario: Standby entry has one default rule and does not bypass project policy
 
-- **WHEN** a non-author reads the final AGENTS template, PM startup prompt, daily skill, PROTOCOL template, affected reference and README passages, and the ordinary Pulse message sent to a running PM
-- **THEN** the shared text clearly permits PM entry with a reason and no further approval under the adopted default when there is no work to advance and no task, verification or automatic result outstanding, but defers to the user where project rules reserve the decision
-- **AND** the text permits a wait only on a human decision under the same conditions, does not treat an empty board or a finished turn as sufficient, and distinguishes waiting for background completion from entering standby
-- **AND** the other passages do not grant competing authority; the startup checklist says to start Pulse only if it is down and the PM is not on standby, and the human exit, ordinary Pulse suppression and existing actual Reminder exception are unchanged
-- **AND** the running-PM ordinary notice retains its `[pulse]` marker and `team digest` source guidance, names new actions in plain English under `watchdog`, and gives no standby command or wake-up promise
-- **AND** the standby guidance itself changes only the named instruction sources and removes the old standby suffix; it changes no generation, loading, counts, delivery, queueing, recovery, or standby/Reminder handling. Ordinary notice selection and retry are governed by `watchdog`, not by standby guidance. The adoption description does not promise unattended project, state or session changes
+- **WHEN** a non-author reads AGENTS, startup, daily, PROTOCOL, references, README and the ordinary running-PM Pulse message
+- **THEN** only daily grants entry with a reason under the adopted idle conditions and defers to stricter project policy; human-only waits can qualify, but an empty board or a finished turn alone cannot, and awaiting background completion is distinct
+- **AND** startup checks only that Pulse is down and PM is not on standby; human exit, ordinary suppression and the correlated Reminder exception are unchanged
+- **AND** ordinary notices retain `[pulse]` and `team digest` guidance and name actions under `watchdog`, without standby commands or wake promises; the split changes no wake selection, counting, retry, delivery, queueing or recovery and promises no unattended project, state or session updates
+
+#### Scenario: A review correction and a product conflict are not PM implementation
+
+- **GIVEN** a review finds a one-line product defect in a PM-administered path, or the proposed integration conflicts in a product file
+- **WHEN** the adopted PM guidance is followed
+- **THEN** PM records and delegates it with explicit write scope, or reports the blocker; candidate provenance and the observed PM work show no product edit by PM on any branch or worktree, including edits left uncommitted, performed via a tool, or later handed to a worker
+- **AND** a worker resolves product conflicts on the task branch against the agreed base, then submits a new candidate for independent review and authorized integration; PM ledger work remains allowed, and obsolete generated prose is not treated as permission or automatically rewritten
 
 ### Requirement: Explicit init refreshes a well-formed managed AGENTS block and describes its other effects honestly
 
@@ -838,3 +840,30 @@ The daily Teamsmith skill SHALL explain once that user approval to implement inc
 - **AND** following the removed `team merge` or `team pr` command or its migration advice leads to the same decision: both commands still refuse with exit 2, no implied permission to push, open or merge a PR/MR or delete branches, and no completion before required delivery and PM acceptance of the original verifier's merged-revision evidence
 - **AND** the reviewer checks the actual instruction source, target and local restrictions; new instructions do not automatically replace old copies, project or branch files or active session context, and conflicting restrictions are not silently relaxed
 - **AND** explicit refresh and tool-source upgrade permissions remain separate, including each required preview and approval; a development merge is not an exception to those requirements
+
+### Requirement: An established project has a settings entry separate from first setup
+
+`teamsmith-config` SHALL guide existing projects through read, preview, authorized write and readback. `teamsmith-init` SHALL lead first setup and hand off to daily work, not serve as the settings manual. Updated entry surfaces SHALL use short pointers, without implying an unchanged old copy acquired them.
+
+#### Scenario: Change a category model in an existing project
+
+- **GIVEN** a working project with an existing task-model mapping and a recorded assignment, and a known current guidance source
+- **WHEN** a reader follows that source's updated daily pointer or opens its config page directly, checks which CLI will actually write the project's settings, and receives authorization to change one mapping
+- **THEN** the page leads through `team config list`, `team config set-task-model <category> <model> --dry-run`, the existing write and readback/audit, not through init, bootstrap, or direct file editing
+- **AND** the dry run leaves configuration and audit unchanged; the write changes the named mapping, new assignments read it, and ordinary same-task recovery uses the recorded model and SID
+
+### Requirement: The role entry points do not require automatic adoption by an existing project
+
+A normal new launch from a complete source SHALL name its applicable role page by resolved path, independently of project-local copies or Pi discovery. Guidance SHALL distinguish actual tool source, installed entries, project/branch text and session history. Missing pages leave self-contained instructions, with no search for same-name replacements or automatic installation.
+
+#### Scenario: An old project uses a new launch source without refreshing
+
+- **GIVEN** an older project-local copy or pinned link, old AGENTS and an unfinished branch
+- **WHEN** a PM or worker is normally started using the complete newer CLI, without init or install
+- **THEN** the startup briefing points to the matching new source page, while the old project copies, local rules and branch remain unchanged
+- **AND** a launch still using the old CLI, a live reused process, or a special Reminder resume without startup briefing is not presented as a new briefing; an unchanged old copy has no new cross-links and a shared link can read new target bytes without gaining missing sibling entries
+
+#### Scenario: Explicit adoption keeps local rules and does not replace in-flight work
+
+- **WHEN** an existing project follows the documented authorized ordinary-refresh path
+- **THEN** the advice preserves custom text outside the managed boundaries, names any conflict and other init effects, and leaves assignment identity, branches and live processes alone; a missing role page points to a complete source rather than silently changing installation

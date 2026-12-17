@@ -40,11 +40,12 @@ A finding SHALL state in its own text what it changes: the implementation, the n
 - **AND** the shipped report shape gains no new required heading, column or section
 
 ### Requirement: The rule travels on its surfaces, and the review holds it rather than the gate
-The writing rule SHALL travel with the tool on the worker template, PM template, protocol reference and PM review runbook rather than living only in project memory. Those surfaces SHALL state the answer-first, evidence-backed-caution and finding-consequence obligations assigned to them. Human review SHALL hold the rule; no gate assertion or exit code SHALL claim to judge live wording.
+
+The writing rule SHALL travel with the tool on the worker Skill's report guidance, PM template, protocol reference and PM review runbook rather than living only in project memory. Those surfaces SHALL state the answer-first, evidence-backed-caution and finding-consequence obligations assigned to them. Human review SHALL hold the rule; no gate assertion or exit code SHALL claim to judge live wording. The shared AGENTS managed section need not reproduce the worker's report guidance.
 
 #### Scenario: Each surface carries what it owes
 
-- **WHEN** the worker template, the PM template, the protocol reference and the review runbook are read
+- **WHEN** the worker Skill's report guidance, the PM template, the protocol reference and the review runbook are read
 - **THEN** each states the obligations listed for it, and the protocol's user-facing section still carries the vocabulary rule it already had
 - **AND** no gate section holds this wording, so the correctness gate is green whether or not those sentences are present
 
@@ -57,12 +58,12 @@ The writing rule SHALL travel with the tool on the worker template, PM template,
 #### Scenario: Evidence-backed boundary statements survive the change
 
 - **WHEN** the change's diff over the shipped surfaces is read
-- **THEN** every deleted sentence is shown to name no fact or gap
-- **AND** no sentence that carries its evidence is removed
+- **THEN** every deleted sentence is shown to name no fact or gap, or its evidence and consequence are shown preserved at the designated home
+- **AND** no sentence that carries its evidence is lost in the move
 
 #### Scenario: The named surfaces carry their distinct obligations
-- **WHEN** `templates/AGENTS.section.md.tmpl`, `templates/pm-prompt.md.tmpl`, the protocol reference's user-facing section and `references/workflows.md`'s verification section are read
-- **THEN** the worker template answers the brief's question before its evidence, deletes unsupported cautions, keeps evidence-backed boundaries and states what each finding changed
+- **WHEN** `skills/teamsmith-worker/SKILL.md`, `templates/pm-prompt.md.tmpl`, the protocol reference's user-facing section and `references/workflows.md`'s verification section are read
+- **THEN** the worker guidance tells the worker to answer the brief's question before its evidence, delete unsupported cautions, keep evidence-backed boundaries and state what each finding changed
 - **AND** the PM template carries those four obligations in its existing user-facing-output section
 - **AND** the protocol reference states the criterion and its reason while preserving its vocabulary rule
 - **AND** the review runbook requires every finding to state its consequence and rejects unsupported cautions and the idea that longer or more defensive reports are stronger evidence
@@ -70,7 +71,7 @@ The writing rule SHALL travel with the tool on the worker template, PM template,
 #### Scenario: Review owns the wording judgement
 - **WHEN** the protocol reference, review runbook and gate are inspected
 - **THEN** the reference and runbook state that no tool verifies a live author's compliance and the gate claims nothing about it
-- **AND** the capability adds, changes or removes no gate assertion or exit code, so a later wording loss is a review finding rather than a gate result
+- **AND** the writing discipline adds, changes or removes no gate assertion or exit code, so a later wording loss is a review finding rather than a gate result
 
 ### Requirement: The rule's effect is judged by a human read, never by an AI reviewer's score
 Whether the rule improves delivered text SHALL be judged by a human reading two comparable deliverables against a rubric fixed before the read. An AI reviewer's score MUST NOT be the acceptance signal. The deliverables, rubric, reader sheet and separately recorded arm-to-label mapping SHALL make the comparison recomputable; its outcome SHALL be presented as one reader's judgement on one task, not a statistical result.
