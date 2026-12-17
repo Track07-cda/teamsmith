@@ -10,6 +10,23 @@ branch: `task/V239-safe-late-records-review` · PR/MR: -
 
 仅 `docs/team/reports/V239-verify.md`。下文变更稿行号相对 `openspec/changes/safe-late-record-guidance/`，脚本及参考页相对 `skills/teamsmith/`。核过 D295、D297、D303、P559 调查及接受记录、V231 报告与接受记录。D303 只准起草；本判断不授实施、合并、推送或代交权限。
 
+## 13:01 UTC 补验 · D226 项目规格检查
+
+**通过。本提案通过且无警告；全项目 21/21 通过，20 份现行规格中 17 份共 225 条既有警告。** 按 D226 运行非严格检查一次，不代表全项目严格检查通过。未重跑单项校验、审阅或产品测试。
+
+同一独立检出 `8b096e55`，运行前后 `git --no-optional-locks status --porcelain=v1 --branch --ignored` 均仅 `## HEAD (no branch)`。后台 `V239-all` 退出 0，耗时 12.8 秒。原输出保留在本地 `state/bg/V239-all.log`，Git 内容散列 `77de1736bd1d09ca009b6a9e415b132c7e6e16c5`。取回提示只显示末段，逐行统计以磁盘原件为准；第 194–195、246–247 行摘录：
+
+```text
+$ OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate --all --no-interactive
+✓ change/safe-late-record-guidance
+✓ spec/seat-visibility
+…
+✓ spec/writing-discipline
+Totals: 21 passed, 0 failed (21 items)
+```
+
+224 条为需求正文超过 500 字符，另 1 条为 `seat-visibility` 的 Purpose 仍是占位文字（第 196 行）。全部位于现行规格下；`git diff --exit-code 48f481ab 8b096e55 -- openspec/specs/` 无输出、退出 0，两版目录对象均为 `c89a9240ca4dcca1076971ef5ed3ed6a965826db`，不是本提案引入。
+
 ## 12:58 UTC 续办 · C1、C2 复查
 
 仅复查 `658ebbe6..8b096e55` 及受影响场景。独立检出、任务分支指向及共同基线均匹配，前后没有工作区变更。`d7067106` 只改变更稿 `specs/verification/spec.md` 七行，`8b096e55` 只更新提案人报告。设计、任务、现行规格、产品及测试均无差异，沿用首轮其余判断。
