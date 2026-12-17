@@ -150,7 +150,7 @@ The rule is subtractive on purpose: the failure mode is not "too few guards", it
 
 唯一远端为 `public`。本地与 GitHub 的同名分支职责一致，本条取代原 dev 镜像约定。Teamsmith 的 `TEAM_PROTECTED_BRANCH=dev` 是本仓日常集成目标；通用模板中的日常集成示例以本项目配置为准。此条是项目规则，保留在 Teamsmith 受管标记之外。
 
-- **开发用 `dev`**。日常项目记录在本地 dev 提交；新任务从 dev 建任务分支。执行人员只交付任务分支，不得向 dev 或 main 推送。任务由非实施者独立验收通过、PM 核对证据后，按授权合入 dev，由原验证者复核合并版本。未通过或超范围不自动合并。
+- **开发用 `dev`**。日常项目记录在本地 dev 提交；新任务从 dev 建任务分支。执行人员只交付任务分支，不得向 dev 或 main 推送。用户已授权实施且未超出批准范围的任务，经非实施者独立验收通过、PM 核对实际改动和证据后，**默认授权 PM 合入 dev，无需逐次请示**。原验证者复核合并版本。用户暂停或另有限制时以用户要求为准；超范围、未通过、存在未解决的重大风险，均不适用默认授权。
 - **每次 dev 前进立即同步**：`git push public dev:dev`，核对本地 dev 与 public/dev 相同。GitHub dev 公开可见，含未发布的中间状态。不再从 main 覆盖 dev。
 - **发布用 `main`**。本地 main 跟踪 public/main，不接日常提交。只在获得正式发布授权、发布检查全部通过后，将已验证的发布提交纳入 main，单独推送 main 和本次标签。同步 dev 不等于授权发布。禁止强推。
 
