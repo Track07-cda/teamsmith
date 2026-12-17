@@ -55,8 +55,8 @@
 | `docs/team/reports/V236-verify.md` | PM（V236 已接受） | 5c660295 两组实测，仅调查，非修复验收 |
 | `docs/team/reports/{P557-dev-bob,V237-verify}.md` | PM（P557、V237 已接受） | d1c4f6b2 合入版核对完成，文档临时写权结束 |
 | `docs/team/reports/{V238-dev2,V239-verify}.md` | PM（已接受） | ad6ba959、f30cda13；临时授权结束 |
-| `docs/team/reports/P562-dev2.md` | agent:dev2（仅 P562） | 材料已固定，不改产品或启动测试 |
-| `docs/team/reports/V240-verify.md` | agent:verify（仅 V240） | 仅独立审查及通过后一次离线两组实验，输出限此次私有 out |
+| `docs/team/reports/{P562-dev2,V240-verify}.md` | PM（已接受） | 62e40d4e、a3c29f3c；仅实验，不实施 |
+| `docs/team/reports/V241-dev-bob.md` | agent:dev-bob（仅 V241） | 仅独立源码审查和本人报告，不运行测试 |
 | `skills/teamsmith/{scripts/lib/cmd-review.sh,references/protocol.md,references/troubleshooting.md,tests/smoke.sh}`、`openspec/changes/safe-late-record-guidance/tasks.md`、`docs/team/reports/P563-dev3.md` | agent:dev3（仅 P563） | 仅批准方案 1.1–1.3，测试仅 48、50，不执行 |
 | `docs/team/reports/{P558-dev2,P559-dev}.md` | PM（调查已接受） | e813e41b、798e0614，无实施 |
 | `openspec/changes/safe-late-record-guidance/**`、`docs/team/reports/{P560-dev,P561-dev3}.md` | PM（已接受） | P560、P561 结束；仅 tasks.md 的指定项交 P563 |
