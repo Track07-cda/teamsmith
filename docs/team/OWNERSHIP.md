@@ -36,7 +36,7 @@
 | P545 排队实现、对应测试和说明、本人报告 | PM（已接受） | 74447d25；实现临时授权结束 |
 | P546 任务书列明的四份指引、分发与启动、对应说明、测试、变更 tasks.md、本人报告 | agent:dev（临时 P546） | 仅按 05:32 任务末段修 cmd-agents.sh 与 smoke.sh 新增的两处静默处理及本人报告，不改其它区域或运行测试 |
 | `docs/team/reports/P543-dev.md` | PM（P543 已接受） | 调查 11274f9d，只读 |
-| `openspec/changes/separate-maintenance-tests/**`、`docs/team/reports/P544-dev.md`、`docs/team/reports/V226-verify.md` | PM（P544、V226 已接受） | 规划稿 a4716322，只读待裁定 |
+| `openspec/changes/separate-maintenance-tests/**`、`docs/team/reports/P544-dev.md`、`docs/team/reports/V226-verify.md` | PM（P544、V226 已接受） | 规划稿 a4716322，D300 两项已确认；待 P546 合入后派实施，当前只读 |
 | `docs/team/reports/P547-dev2.md` | PM（已接受） | d6154e3b 勘误并入 P540 只读规划稿 |
 | `docs/team/reports/P548-dev2.md` | PM（已接受） | 开发分支默认合并授权只读调查 81c7962d |
 | `openspec/changes/authorize-development-merges/**`、`docs/team/reports/P549-dev2.md` | PM（P549 已接受） | 已审提案，除下列 P550 例外仅只读 |
