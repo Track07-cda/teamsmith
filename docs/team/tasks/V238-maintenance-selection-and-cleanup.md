@@ -18,3 +18,5 @@ branch: task/V238-maintenance-selection-and-cleanup
 仅允许准备 mktemp -d -p /var/tmp v238.XXXXXX 下个人最小启动材料，列路径、摘要、隔离与停止条件，运行另行书面安排。禁止启动容器、任何测试或校验、选择器、产品、终端或清理，不改仓内测试和产品。只提交本人分支 docs/team/reports/V238-dev2.md，不带私有路径或会话；git diff --check 和 git diff --cached --check，带 V238 与 Agent: dev2；不推送合并。合入版等另行安排。
 
 12:52 UTC · PM 已备宿主两份独立源码。现仅允许原验证人核启动材料 SHA-256 07b874338259264d8b80f7eb47c8777ecdde3fdd6cd641bb2fdbea1a1d2edf2c 后 team_bg_run 一次 identity，参数用 PM 私信的本次宿主目录；不进入 paths、dispatch。仅通过 distrobox-host-exec podman 使用原固定镜像、只读源码、私有可写证据、断网隔离；启动后结束本轮，完成唤醒后收取。异常留证即停，不重试、不改材料、不清理、不退回宿主运行。只提交本人报告，原件位置单独交 PM。
+
+12:54 UTC · PM 已核 identity 原件；本人先收取并核实上一轮无异常，再仅在相同绑定原私有目录下 team_bg_run 一次 paths，命令除了 identity 改 paths 外不变。首个异常即停，不重做，不跑 dispatch，不执行任何选中段。比对全部键与原因，区分 6d 直接命中和依赖理由变化；报告保留原件摘要、未运行范围。其余限制同上。
