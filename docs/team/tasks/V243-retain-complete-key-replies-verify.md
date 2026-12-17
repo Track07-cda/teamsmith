@@ -26,3 +26,5 @@ branch: task/V243-retain-complete-key-replies-verify
 17:24 UTC · bfc23365 一次选组未通过，原执行许可结束。保留现场，只准备补查原 config-mutations 两臂：新建私有磁盘目录（mktemp -d -p /var/tmp），复用同版只读源、依赖和隔离，专为隔离内 /tmp 绑定本次独享空磁盘目录，不使用或挂载宿主同名目录，不改候选及配置命令。列与原方案差异、清单与摘要，核两临时根互异和挂载、可写性、check 和 run 分离；run 仅拟用原 bash skills/teamsmith/tests/reply-capture-real.sh --select=config-mutations 配私有 P396_EVIDENCE 和 P396_PI。不得改坏版只看退出 1；须核到目标断言且正常版执行通过。仅限静态阅读、准备材料、摘要、语法检查及报告提交，不启动隔离、产品、终端、模型或任何测试。其他场景不重跑，不准备 2.2 或三组观察。
 
 17:27 UTC · PM 已核 46ecb5ea。只准原验证者按报告在新目录用 H=8e0e98cc669da4482de3d799a4cd9856dc13d6be6cf412a519667ad39b22ddaf 执行一次 /usr/bin/bash "$D/run.sh" check "$H"。先核清单及脚本未变，team_bg_run 后结束回合，完成通知后收取。核两处私有磁盘目录、只读源、仅回环、依赖和原件，留摘要与退出，追加本人报告。异常即停，不重试、不执行 run 或其他测试、不清理。
+
+17:28 UTC · bfe43674 的四份环境记录已核。原验证者核同一新清单、脚本、检查记录与候选未变，run-out 不存在后，仅一次按 46ecb5ea 的 /usr/bin/bash "$D/run.sh" run "$H" 执行 config-mutations。team_bg_run 后结束回合，收到完成通知后收取。沿用新隔离与受控回环，核两臂原始结果、目标断言、正常版配置替换和保存、诊断及退出；缺证或失败立即停，保留原件并追加本人报告。不重试或执行其他组、外部模型、真实配置、2.2 或组合观察，不清理。
