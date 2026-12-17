@@ -26,20 +26,21 @@ The npm distribution SHALL carry the runtime of the existing CLI, Pi resources a
 
 `package.json` SHALL declare exactly one `bin` entry, `team`, pointing at `bin/team.mjs` — a Node ESM file with
 the `#!/usr/bin/env node` shebang — and the package's `files` whitelist SHALL carry `bin/` next to `skills/` and
-`install.sh`, so `npm pack` ships the entry together with both skills and `install.sh`. The wrapper SHALL be a
+`install.sh`, so `npm pack` ships the entry together with all four bundled skills and `install.sh`. The wrapper SHALL be a
 transparent entry point: it runs the bash CLI (`skills/teamsmith/scripts/team`) with the caller's argv, stdio and
 environment and exits with the CLI's own status (a signal is reported as `128 + signo`), so `team help`,
 `team version` and a failing subcommand are byte- and exit-code-identical to invoking the bash CLI directly —
 including through the shim npm generates in a global prefix. The wrapper MUST NOT implement, wrap or reinterpret
 any subcommand.
 
-#### Scenario: The packed tarball carries the entry and the two skills, and nothing of the ledger
+#### Scenario: The packed tarball carries the entry and the team guidance skills, and nothing of the ledger
 
 - **WHEN** the file list is read from the actual `npm pack` tarball used for the private prefix installation
-- **THEN** it lists `bin/team.mjs`, both `SKILL.md` files, `install.sh` and the single bundled starter task label catalog inside the Teamsmith skill
+- **THEN** it lists `bin/team.mjs`, all four bundled `SKILL.md` files, `install.sh` and the single bundled starter task label catalog inside the Teamsmith skill
 - **AND** it lists no path under `docs/team/`, `.pi/`, `openspec/` or `node_modules/`
 - **AND** the `package.json` declaration check rejects a `files` whitelist missing `bin/`, even when npm still includes the declared bin target
 - **AND** the file-list check rejects an actual tarball or private inventory that lacks `bin/team.mjs`, naming that path
+- **AND** the same check rejects a package missing either `skills/teamsmith-worker/SKILL.md` or `skills/teamsmith-config/SKILL.md`, naming the missing path even if it was omitted from the source under test
 
 #### Scenario: The entry is the wrapper, and it is transparent through npm's own shim
 

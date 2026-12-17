@@ -372,7 +372,7 @@ environment and exits with the CLI's own status (a signal is reported as `128 + 
 including through the shim npm generates in a global prefix. The wrapper MUST NOT implement, wrap or reinterpret
 any subcommand.
 
-#### Scenario: The packed tarball carries the entry and the two skills, and nothing of the ledger
+#### Scenario: The packed tarball carries the entry and the team guidance skills, and nothing of the ledger
 
 - **WHEN** `npm pack --dry-run --json` runs from the repository root and its file list is walked
 - **THEN** it lists `bin/team.mjs`, all four bundled `SKILL.md` files, `install.sh` and the single bundled starter task label catalog inside the Teamsmith skill
