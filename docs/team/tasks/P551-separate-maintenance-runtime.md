@@ -1,0 +1,18 @@
+---
+id: P551
+title: 解除普通验收与临时目录清理对维护测试的依赖
+agent: dev2
+deps: P544,V226,P545,P546,V229
+category: code
+phase: apply
+change: separate-maintenance-tests
+specs: verification,init-skill
+deltas: -
+branch: task/P551-separate-maintenance-runtime
+---
+
+仅实施已审 separate-maintenance-tests/tasks.md 1.1–1.2。先读 AGENTS、本人线程、OWNERSHIP、D293/D294/D300/D301、P543、P544、V226 报告和 reviews/separate-maintenance-tests-proposal.md 的 ACCEPTED，按 openspec-apply-change 阅读本变更和涉及的现行规格。先做 openspec status --change separate-maintenance-tests --json 和 openspec instructions apply --change separate-maintenance-tests --json。用户已明确两项均 A；设计中的待定状态以 D300 为准。先在本人报告记实际合入版本、剩余读取点和调用路径（设计第 4 节），以 dev 上 P545 74447d25、P546 841a3729、P550 1ed65a60 为准，不读撤销草稿。核准后直接小步实施。普通项目与维护源码严格按本变更设计和条文，复用既有入口，不另建一套清理工具。遇需改变锁行为、未定的产品取舍或范围外写入，明确 BLOCKED 附位置交回。
+
+只改 skills/teamsmith/ 下 scripts/lib/{common,cmd-review,cmd-status,cmd-watch,cmd-agents,cmd-project}.sh 中 1.1–1.2 涉及的运行、目录和提示调用点，以及 tests/tmp-hygiene.sh、设计所列源码维护助手 tests/tmp-hygiene-checks.sh、tests/{smoke.sh,section-paths.tsv,lib/tmp-root.sh} 中原 §40 及其直接调用。仅更新已有检查与调用，不增加检查组。先解除运行依赖，再拆维护部分。严禁改 gate-lock.sh 或锁行为、项目命令、清理权限以外的运行逻辑。1.3 文档和帮助、2.1 包清单、3 独立验证另派。A28 同期处理另一变更，禁止改 specs、变更工件（含 tasks.md）、其它文档或安装包。不要把未验证的事项勾成完成。
+
+本轮验收命令替代默认全套，仅静态走读、改动 shell 的 bash -n、git diff --check 和 Git 范围核查。所有行为验收均另交非实施人集中在私有环境，正常样包只装一次。禁止运行测试或脚本样例、review、清理、tmux 操作、删除目录、容器、打包、安装、模型或获取共享锁；不操作任何现用项目或真实数据。在本人工作树小步提交 P551 与 Agent: dev2；仅交 docs/team/reports/P551-dev2.md，列真实改动、原始静态结果、未验证范围、后续接入点，禁本机用户名/其他项目/凭据。不得推送、合并或改中央记录。

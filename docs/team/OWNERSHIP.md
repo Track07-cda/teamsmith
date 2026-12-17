@@ -34,9 +34,9 @@
 | `docs/team/reports/V224-verify.md` | PM（V224 已接受） | 复核 8c900f01，只读 |
 | `docs/team/reports/V225-dev-bob.md` | PM（V225 已接受） | 复审 558ef02d，只读 |
 | P545 排队实现、对应测试和说明、本人报告 | PM（已接受） | 74447d25；实现临时授权结束 |
-| P546 任务书列明的四份指引、分发与启动、对应说明、测试、变更 tasks.md、本人报告 | agent:dev（临时 P546） | 已合入 841a3729，开发临时写权结束，待原验证者复核 |
+| P546 四份指引、分发与启动及本人报告 | PM（已接受） | 已合入 841a3729，原验证者复核完成 |
 | `docs/team/reports/P543-dev.md` | PM（P543 已接受） | 调查 11274f9d，只读 |
-| `openspec/changes/separate-maintenance-tests/**`、`docs/team/reports/P544-dev.md`、`docs/team/reports/V226-verify.md` | PM（P544、V226 已接受） | 规划稿 a4716322，D300 两项已确认；待 P546 合入后派实施，当前只读 |
+| `openspec/changes/separate-maintenance-tests/**`、`docs/team/reports/P544-dev.md`、`docs/team/reports/V226-verify.md` | PM（P544、V226 已接受） | 规划稿 a4716322，D300 两项已确认；除下列实施任务明授外只读 |
 | `docs/team/reports/P547-dev2.md` | PM（已接受） | d6154e3b 勘误并入 P540 只读规划稿 |
 | `docs/team/reports/P548-dev2.md` | PM（已接受） | 开发分支默认合并授权只读调查 81c7962d |
 | `openspec/changes/authorize-development-merges/**`、`docs/team/reports/P549-dev2.md` | PM（P549 已接受） | 已审提案，除下列 P550 例外仅只读 |
@@ -46,7 +46,9 @@
 | `docs/team/reports/V231-dev-bob.md` | PM（已接受） | 1a47f0fd；临时写权结束 |
 | `docs/team/reports/A27-dev-bob.md`、`openspec/changes/archive/2026-12-17-authorize-development-merges/` | PM（已接受） | 05725123 已定稿，A27 临时写权结束 |
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
-| `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | 841a3729 仅 V229 05:42 UTC 合入版复核，限本人报告及新私有临时根，不改中央记录或旧原件 |
+| `docs/team/reports/V229-verify.md` 及 P546 原件 | PM（已接受） | 3131b59b，临时授权收回 |
+| `openspec/changes/split-guidance-by-role/**`、对应 archive、`openspec/specs/{dispatch,init-skill,writing-discipline}/spec.md`、`docs/team/reports/A28-dev-bob.md` | agent:dev-bob（仅 A28） | 仅 D301 定稿，覆盖 P540 只读，保留 A27，不改其它提案或产品 |
+| P551 任务书列明的运行路径、维护脚本和本人报告 | agent:dev2（仅 P551） | 仅 separate-maintenance-tests 1.1–1.2，覆盖早期已交付任务的同路径约定。不改规格或其它目录，不运行清理与测试 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
 | `skills/teamsmith/tests/checkout-shape-probe.sh` 仅 ⑨ 现有三侧样本、`docs/team/reports/P536-dev-bob.md` | agent:dev-bob（仅 P536） | 0.5.0 测试同目录归属前提，不改 lint 或产品 |
