@@ -127,3 +127,36 @@ skills/teamsmith/tests/install-shape.sh | 45 ++++++++++++++++++++++------
 ```
 
 未决 CRITICAL 0 · WARNING 0 · SUGGESTION 0。未执行产品、脚本、工具校验、ledger-ban、打包安装、样例、容器、清理或行为反例；未勾选任务、未复验合入版。后续仍须先核 V222 原件与全部隔离条件，获书面派单后用一次 `pack flip` 留存同一正常安装和日志，不另跑 §39；源码 §40 实际启用一次后只补缺项。
+
+## 09:39 UTC 授权 · 身份与隔离检查一次 · BLOCKED
+
+**BLOCKED: 未证明容器内旧临时目录可用于本次验收。** `V235-identity` 在检查容器内 `/tmp` 时退出 1，已停，未重试。请 PM 核原件，另批一次区分原因的身份检查。前一节静态结论保留，不把这次环境检查失败判为产品故障。
+
+- 本地驱动目录 `/var/tmp/v235.Ss2tHX`；宿主原件 E=`/var/tmp/p555-private.rAdvQk/evidence`，本环境以 `/run/host` 为前缀。`E/identity.receipt` 为完整命令，`identity.image` 为镜像与固定版本，`identity.log` 为容器输出。`run.sh` 的 `bash -n`、`inside.py` 的 Python `ast.parse` 退出 0。随后 `team_bg_run` → 唤醒 → `team_bg_wait V235-identity`，13.8s。原启动命令与输出尾部：
+
+```text
+bash /var/tmp/v235.Ss2tHX/run.sh identity 8b697a9f797ef9108e380d44e67dc8c1fa8b0fb9f70b47bd35ba3153d02be610
+mount /work ro,relatime
+mount /e rw,relatime
+disk /e btrfs free_bytes 24934731776 available_inodes 0
+identity mismatch: /tmp inherited residue
+end=2026-12-17T09:43:25Z rc=1
+```
+
+- **已核。** 外层 `run.sh` 在本机独立检出和宿主单独准备的 source 各核 19 个文件摘要，均 OK，含忽略项的状态为空，均为 `e3941c183e5b08387194dc1d92a411785f4055fd`、树 `f8f9de21642709a372998524662acd8d08606b6d`。输入原件 297 行、SHA256 `4a074402a7ba8705d6442cc5ec0259634154774562eab1fbc22ced3c8f9af2b7`。`distrobox-host-exec podman image inspect` 读本机 `fb55302168c01d2e50308c69a69d55285b90b2e6fa2594ac6cc1a3290c7153ce`，用此 ID 禁拉取、断网启动一次。容器 PID 1、UID 1000、无终端、仅 lo，记录了独立命名空间编号；挂载清单除系统项仅有只读 `/work` 和可写 `/e`，没有独立挂载到 `/tmp` 或 `/var/tmp` 的宿主目录。`/e` 的 inode 读数为 0，不据此认定已用尽。
+- **首错局限。** `inside.py:35–41` 已通过 `/tmp` 的原路径、可写可进入、非内存文件系统检查。第 39 行把“与 `/` 设备号一致”和“没有 `teamsmith-`、`.teamsmith-`、`review-`、`tmux-` 开头的条目”合为一个判断，打印前未记设备号、文件系统类型与命中条目。失败可能只因设备号不同，也可能是容器原有的同名前缀项，现有证据无法二选一。不能声称看到了真实残留或宿主目录，更不清除任何对象。
+- **未核。** 后续 `/var/tmp`、占用取证、工具位置、容器内源与输入复核、空 HOME、Git、离线 npm 缓存与前缀、父子锁及套接字目录均没执行到。`E/` 仅有 `input`、三个绑定文件和 `binding`、`identity.{once,receipt,image,log}`，无 `identity.ok` 或 `i/p/s`，因此后续阶段不能启动。没有运行产品、样本、打包、安装、清理、自检、规格校验、`team review`、锁或 `ledger-ban`。
+
+原件 SHA256：
+
+```text
+ba197669abb108b2c7bd6df6e3f5f93b7a26870f3ea144879a37f9bd6506e11c  run.sh
+2abf6f330ce81716a13d723ca8e331406dfe875d91f5fce62f12af954acd0146  inside.py
+7bea3c44b3b6d42b1133b0c82cd8cf2e8d4d6d0db1936912a0656dd174ea198f  source.sha256
+8b697a9f797ef9108e380d44e67dc8c1fa8b0fb9f70b47bd35ba3153d02be610  binding
+3eaa0e3536f1491e04c402c14ab00405c209191b8b3071ac27c5f385bffb1680  identity.log
+1301526bc3a42895bf69c50b36fd91aef35b63a82afbd785dfaaac7fa5e0ada8  identity.receipt
+7960de215ccabae9a3875644ce3e2d51fe1381ab5cca9d164435ba0f448570f4  identity.image
+```
+
+**后续待审，未执行。** 保留旧原件和一次性标记，在新授权目录先分开记录 `/`、`/tmp`、`/var/tmp` 的挂载来源、设备、文件系统及同名前缀项的名称与类型，再判定，不能仅删掉现有检查。拟 `bash <新目录>/run.sh identity <新绑定摘要>`。只有隔离证据经 PM 核准后，才分别考虑相同驱动的 `pack` 和 `section40`：前者一次 `bash skills/teamsmith/tests/install-shape.sh pack flip`，后者一次 `TEAM_META=1 bash skills/teamsmith/scripts/team smoke --select 40 </dev/null`，完整环境和前置条件沿用首轮安排；不得直接重用本轮失败入口。
