@@ -22,3 +22,5 @@ branch: task/V227-project-review-queue-verify
 第七轮追加 09:53 UTC：ae75f761 记录的 identity 已核准。按 PM 通知及 reviews/V227.md 09:51、09:53 两段，仅准同一入口同一参数将 identity 改为 review，固定 cd377c91，原生工具只写 P545.md 及 P545-verify.log。必要私有目录、禁用共享锁与失败即停条件不变；不重复此前通过的四段、strict 和自检。
 
 2026-12-17 合入后第 3.1 步准备：最新指令优先。P545 已按 D297 合入 dev，合并 SHA、树见主检出 reviews/V227.md 02:25 段。原验证者按本人报告 389 行起合入后方案准备。对照最终候选 cd377c91 和任务九个路径，核 PM 独立检出 /var/tmp/p545-merged.yjFwXv。宿主 /var/tmp/p545-merged-private.rIHCmi 下 source 为只含真实合入提交的独立浅克隆，无远端；evidence 为空。distrobox 私有根 /var/tmp/v227-merged.fPHd0H 仅你使用。仅一次 identity：确认独立环境、私有默认锁路径、输入、准备及执行方案，记录实际命令与校验值后停交，禁跑 review、smoke、其他测试或尝试取锁。不得再沿用显式传锁的旧入口或在容器外执行被验命令。禁网、无需安装、禁改真实项目和候选。先前通过的指定检查不重跑，仅写本人报告和本轮指定私有位置。
+
+2026-12-17 02:33 UTC：69eb00bc8b70 的 identity 已核。按主检出 reviews/V227.md 02:33 段，准本次同一冻结输入、脚本及运行位置仅一次 review，从原工作树 team_bg_run 本人报告末节的准确命令。禁旧入口、宿主 review、其他检查或重试，不写真实项目中央记录。独立判读原始记录，披露未验证项与影响；仅追加本人报告，小步本地提交。

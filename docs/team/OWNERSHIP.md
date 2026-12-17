@@ -40,7 +40,7 @@
 | `docs/team/reports/P547-dev2.md` | PM（已接受） | d6154e3b 勘误并入 P540 只读规划稿 |
 | `docs/team/reports/P548-dev2.md` | PM（已接受） | 开发分支默认合并授权只读调查 81c7962d |
 | `openspec/changes/authorize-development-merges/**`、`docs/team/reports/P549-dev2.md` | agent:dev2（仅 P549） | 仅提案，提交后交回审阅，不写角色拆分工件或产品 |
-| `docs/team/reports/V227-dev3.md`；仅工具写 `docs/team/reviews/P545.md` 和 `docs/team/reviews/P545-verify.log` | agent:dev3（仅 V227） | 74447d25 合并版 3.1：原验证者只准在指定私有目录准备并确认隔离；禁写中央记录、禁运行测试 |
+| `docs/team/reports/V227-dev3.md`；仅工具写 `docs/team/reviews/P545.md` 和 `docs/team/reviews/P545-verify.log` | agent:dev3（仅 V227） | 74447d25 合并版 3.1：原验证者仅限 69eb00bc 所列私有容器内一次实际接入及本人报告，不写现用项目中央记录 |
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
 | `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | D295：64313cf8 单次观察已结束，收回运行与临时写权，保留证据，不重试 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
