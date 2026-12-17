@@ -68,3 +68,16 @@ bash "$D/plan/run.sh" bee775cdcc5381504964b6ffc5a9b294c75da15af6c1ded5de5497ede5
 ```
 
 `sha256sum` 只生成了 `inputs.sha256` 和上列该清单摘要，未运行校验；入口脚本摘要 `1ac8e57755137425a17dd9e0505321294787cee4e9ec1e1d1285e86e53e98873`。入口将核固定提交、技能目录无差异、清单及其中 21 项输入；独占创建 `out`，不能覆盖前次。拟留原件：`out/{run.log,network.txt,driver.mjs}`；`out/evidence/{after,busy}/` 的 `order.jsonl`、`events.jsonl`、`requests.jsonl`、`launch.txt`、各命令输出及忙组的 `bound.json`、`before-release.json`；`out/work/{after,busy}/` 的私有会话、`done` 及 `.pi/team/state/` 下的 `inbox-watch.log`、`reminders/state.json`、`reply-capture/` 和 `key-replies/`。原件均不进仓。
+
+## 12:21 UTC 一次实测 · 启动前停止
+
+**BLOCKED: 验证环境缺少 `awk` 的中间链接，两组均未启动；没有产品运行结论。** 唯一一次 `team_bg_run` 原样执行上节命令，`team_bg_wait V236-pair` 返回 `exit=1 after 12.3s`。已通过入口的版本与清单检查，进入隔离环境，`out/run.log` 仅两行：
+
+```text
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000\    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+/plan/inside.sh: line 5: awk: command not found
+```
+
+`ip` 仅列已启用的回环网卡，随后用于核对网卡名的命令失败。只读 `ls -l`、`readlink -f` 确认 `/usr/bin/awk → /etc/alternatives/awk → /usr/bin/mawk`；`plan/run.sh:15–17` 挂入 `/usr` 但未提供中间链接。`out/` 只生成 `run.log`（211 字节，SHA-256 `fa98f8d82f56421e6208a6023ab767cd30d710a1443dab0ea77bea60571f8489`）和 `network.txt`（163 字节，`f5cd82f826835002d3832cf95ea8e3281342b62d9c6ef2f78a83a40f7d766969`），未走到 `inside.sh:8–16` 创建项目目录及启动驱动。Pi、终端、两个扩展均未启动，零请求；未操作任何待命，未取得提醒、答复、资格或写入次数证据。不能把未运行判为零次保存。
+
+按授权停止，未降级、未重试、未清理。建议 PM 另行安排仅在隔离环境补该链接，保留原失败和新旧清单差异后再决定是否执行；本次未改脚本。
