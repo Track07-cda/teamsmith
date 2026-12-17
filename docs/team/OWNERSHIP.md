@@ -58,7 +58,7 @@
 | `docs/team/reports/{P565-dev3,V243-verify}.md` | PM（已接受） | 32675f9e 合入版与 3bad54d5 复核通过，P565、V243 临时写权结束 |
 | `docs/team/reports/{P562-dev2,V240-verify}.md` | PM（已接受） | 62e40d4e、a3c29f3c；仅为实验依据 |
 | `docs/team/reports/{P564-dev2,V242-verify}.md` | PM（已接受） | 26286887、6620303c；方案定稿 |
-| `openspec/changes/{,archive/2026-12-17-}retain-complete-key-replies/**`、`openspec/specs/{key-replies,verification}/spec.md`、`docs/team/reports/A31-verify.md` | agent:verify（仅 A31） | 仅 D307 的 2.2 勾选、三条原文同步及移动、本人报告 |
+| `openspec/changes/archive/2026-12-17-retain-complete-key-replies/**`、`docs/team/reports/A31-verify.md` | PM（A31 已接受） | ecfb2df0 已定稿，key-replies、verification 临时写权结束 |
 | `docs/team/reports/{P563-dev3,V241-dev-bob}.md` | PM（已接受） | f55fa817 合入版及 30de8058 复核通过，P563、V241 临时写权结束 |
 | `docs/team/reports/{P558-dev2,P559-dev}.md` | PM（调查已接受） | e813e41b、798e0614，无实施 |
 | `docs/team/reports/{P560-dev,P561-dev3}.md` | PM（已接受） | P560、P561 结束 |
