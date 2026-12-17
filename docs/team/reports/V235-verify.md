@@ -573,3 +573,29 @@ d0d536b4cda5f12e9f37cf1346ec5aaca28af2797900061b22ba95f466964b0a  revision.diff
 2. 两个全新 Git 项目 `/n/r/{ordinary,legacy}` 用原实装 `bin/team init --no-skills` 写不同 `--gates`，不让项目副本替换正在验的入口。在 ordinary 的主工作树执行 doctor；为新项目准备 `openspec/specs`，保留 OpenSpec、Pi、JS 实际检查。私有空 HOME 没有用户插件，**仅此命令**按 `tests/install-shape.sh:216–218` 现有做法以 `TEAM_REQUIRE_MAGIC_CONTEXT=0` 将无关的插件缺失报为警告。不放假 Pi、不改项目配置；不是默认依赖全通过证明。期望退出 0，由原输出判断是否明确要求同版源码而非重装。随后 `smoke/test/perf` 各一次英文 `help <命令>`、中文 `<命令> --help` 应 0；各一次实际命令应 1 并给出版本来源。预先确认包内没有两套脚本，断网，不运行源码套件或测量。
 3. 复用 §10 `smoke.sh:6505–6518,6559–6566,6704–6706` 的不同作者/验证者、独立检出、命令与判定原件，不用显式套件锁样例。各项目在 `.worktrees/dev` 提交候选，`.worktrees/verify` 从 main 分离，分别在后者真实 cwd 调用同一含空格的 `bin/team review T1.1 --dir /n/r/<项目>-checkout` **仅一次**，目标是从候选分离的第三处干净工作树。父进程不传锁参数，不设 `TEAM_SMOKE_LOCK` 或 `SMOKE_LOCK`；由 Git 公共目录得到各自 `/n/r/<项目>/.git/.teamsmith-review.lock` 及旁侧登记，运行状态在 `/n/r/t`，`cmd-review.sh:1126–1133,1437–1466` 子命令切至该 checkout、关闭 fd 6–9，不再调 review 或任何套件。默认套件锁即使被误用也在私有 TMPDIR，事后查记录与现场。
 4. 正常配置 `bash project-check.sh` 真实检查候选 `feature.txt`，向 `/n/r/check.receipt` 追加 cwd、完整 SHA、实际退出，必须恰一行且退出 0。遗留配置直接 `bash '<实装 skills/teamsmith/tests/smoke.sh 绝对路径>'`，预期外层 1、记录 FAIL、原始日志点名该文件 `No such file or directory`，不用包装脚本替换原命令。两次分别留 `config.{before,after}`、实际 `command.{before,after}` 对照输入和主树、`docs/team/reviews/T1.1.md` 与 `T1.1-verify.log`、各 `*.out`、cwd/argv/rc，人工查执行者、SHA、命令、排队与实际结果。首个隔离、准备、退出、预期错误或回执不符即停；原件不符不予通过，不重试。未包含 3.2、3.4 或宿主清理。
+
+## 10:41 UTC 续项 · 3.1 余项通过
+
+**普通包实际执行项目原命令一次并通过；旧配置直接调用缺失文件，原错误与 FAIL 完整保留。** 两个项目的配置和命令均未改写。结合 `11871f1e` 的实包、同次安装与 `caa0315c` 所列项目产物、说明、未变范围，3.1 本次所需证据齐全。没有重装、重打、重试、共享验收、下载、清理或执行 3.2、3.4。
+
+一次按上节命令 `team_bg_run`，唤醒后 `team_bg_wait V235-normal`，13.7 秒。原件 `N=/run/host/var/tmp/p555-fixed.GUhixj/evidence/normal`，对应 `/n`。`normal.image`、`normal.receipt`、`normal.log:1–28,118–120`：无 TTY、只有 lo，固定镜像 fb553021…、9efc6eee / ebb1ebd8、绑定 7a3b075d…，旧三阶段结果及 c574b626… 核对通过；`/work` 与原 R 下含空格前缀只读，分别 32:445877246、32:445899655，原位实装索引 031c5469…；`/n`、`/tmp`、`/var/tmp` 分别 32:445911732–734，五项实际来源全部相同于预期，两个临时目录初始为空。HOME、TMPDIR、TMUX_TMPDIR 分别 `/n/r/h`、`/n/r/t`、`/n/r/u`，未传锁覆盖。结束后只见各自的 `.git/.teamsmith-review.lock`（ordinary inode 445912472、legacy 445912706）；两份记录均只列项目锁，排队 0s，运行 0s，硬超时 1800s。私有 TMPDIR、两临时根和 npm 缓存无残留，套接字目录下仅空 `tmux-1000`。父子路径依据同上节，未另行跟踪进程。
+
+- `normal.log:121–126`、`{package-link,source-link,source-copy}.out`：三次均 0，均有五项，无 CLI 自检失败。逐条核链接目标分别是原安装或 `/work/skills`；`diff -qr --no-dereference` 比较宿主只读源 `skills` 和 `N/r/source-copy` 无差异。包内 CLI、源码 CLI 与 smoke、复制后的两个脚本模式均为 0700。普通包无 smoke 仍能装完，两份可执行的只读链接来源都未因 chmod 中断。
+- `doctor.out:1–22` 和末行：实装 0.5.0、主树 `/n/r/ordinary`、Pi 1.8.0、OpenSpec 1.16.0；退出 0，0 失败、8 警告。仅该命令将空 HOME 的记忆插件缺失降为警告，未据此证明默认依赖齐全。perf 行明确同版源码 `perf --container` 和 `perf --host`，没有把正常缺套件误报为安装损坏。
+- `normal.log:131–148` 与 `{smoke,test,perf}-{en,zh,run}.out`：六份帮助均 0，英文 `help <命令>` 和中文 `<命令> --help` 说明普通包不带套件，smoke/test 指向同版源码 smoke，perf 区分指定镜像与非参考宿主。实际执行三次均 1，点名缺失脚本，打印 `git clone --branch v0.5.0` 与源码运行命令，未报告通过或测量。两个 init 日志中的 `skip` 是预定 `--no-skills` 不重复安装，不是跳过上述检查。
+- `normal.log:149–158`、`{ordinary,legacy}-review.out` 和 `r/{ordinary,legacy}/docs/team/reviews/T1.1{.md,-verify.log}`：不同私有项目，调用者 cwd 各是本项目 `.worktrees/verify`，两份记录均为执行者 `verify`、分支 `task/T1.1-check`、独立检出干净、实际 ran，作者报告为 dev。正常执行 `bash project-check.sh`，记录 `ee06371d3`、PASS，外层 0；`r/check.receipt` 恰一行，独立日志 `project check rc=0`。旧路径在 `/n/r/legacy-checkout` 对应 `87805a351da8b961e73bd7400f6e2681759aabbc`，记录执行 `bash '<下列完整路径>'`、FAIL，外层 1，原始日志只有下列一行错误。两次 `config.before/after` 和 `command.before/after` 各自逐字节一致，正常摘要分别 ed19e9f0…、bbf1ae51…，旧项目 c7484377…、e4fc7ea4…。
+
+```text
+cwd=/n/r/ordinary-checkout sha=ee06371d3386da9fa2cf43d224f52d168d87c76f rc=0
+bash: /e/p/t/teamsmith-install-shape-work-0c9a453f.tJEvLD/normal prefix with spaces/lib/node_modules/teamsmith/skills/teamsmith/tests/smoke.sh: No such file or directory
+normal=ok
+end=2026-12-17T10:41:32Z rc=0
+19bb4547894ce256ef74d2293c90952e85dc0f3e96efb5a43aa2057e9704092f  normal.ok
+f0d88db6cd99a342d9cc089ea6ce55a919d4e95b01bb57d52d5d973261303c07  normal.log
+a7e40975e36a52e97320ab3db31bd6aef5979bf2051ecd5bfec5bc71d945be08  r/check.receipt
+d1ab5ade3288b05f55190c474b77c055fbf5c5237f7e87d08afa935e1143eb03  r/ordinary/docs/team/reviews/T1.1.md
+d2c3ed98bc8ccad4362f2c936dd30ac66cca4f858e1164b772d245cd1eb9cc51  r/legacy/docs/team/reviews/T1.1.md
+9a4a1307fe3d3d9f63a28fe06cdd1aa13ddb40f1ba1ce746720ff42082472310  .pi/team/state/bg/V235-normal.log
+```
+
+`cd` 至 N 后 `sha256sum -c --quiet normal.ok && sha256sum -c --quiet binding` 返回 0，36 份结果与输入、4 份驱动相符。保留所有原件和原前缀。
