@@ -44,7 +44,7 @@
 | `docs/team/reports/V227-dev3.md` | PM（已接受） | f5da1a75；复验权限结束 |
 | `docs/team/reports/V230-dev-bob.md`、`docs/team/reports/A26-dev3.md` | PM（已接受） | V230、A26 的临时写入权均结束 |
 | `docs/team/reports/V231-dev-bob.md` | PM（已接受） | 1a47f0fd；临时写权结束 |
-| `openspec/changes/authorize-development-merges/`、对应 archive、`openspec/specs/{init-skill,verification}/spec.md` 和 `docs/team/reports/A27-dev-bob.md` | agent:dev-bob（仅 A27） | 仅 D299 两项新增正文、本人报告和原生移档，覆盖上列 P549 只读例外，交回即止 |
+| `docs/team/reports/A27-dev-bob.md`、`openspec/changes/archive/2026-12-17-authorize-development-merges/` | PM（已接受） | 05725123 已定稿，A27 临时写权结束 |
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
 | `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | D295：64313cf8 单次观察已结束，收回运行与临时写权，保留证据，不重试 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
