@@ -160,3 +160,23 @@ ba197669abb108b2c7bd6df6e3f5f93b7a26870f3ea144879a37f9bd6506e11c  run.sh
 ```
 
 **后续待审，未执行。** 保留旧原件和一次性标记，在新授权目录先分开记录 `/`、`/tmp`、`/var/tmp` 的挂载来源、设备、文件系统及同名前缀项的名称与类型，再判定，不能仅删掉现有检查。拟 `bash <新目录>/run.sh identity <新绑定摘要>`。只有隔离证据经 PM 核准后，才分别考虑相同驱动的 `pack` 和 `section40`：前者一次 `bash skills/teamsmith/tests/install-shape.sh pack flip`，后者一次 `TEAM_META=1 bash skills/teamsmith/scripts/team smoke --select 40 </dev/null`，完整环境和前置条件沿用首轮安排；不得直接重用本轮失败入口。
+
+## 09:45 UTC 续项 · 仅交修订差异，未启动
+
+**BLOCKED: 新启动文件已备，等 PM 审查后另派身份检查。** 本轮未执行新旧驱动、启动容器、清理文件或运行任何产品与测试命令。首次退出 1 的证据保留。`ci/Containerfile:65–74` 写 `/tmp/tmux-build.log`，删除的是压缩包与源码目录；普通日志也满足旧 `startswith('tmux-')`。而 `tmp-hygiene.sh:703–709,726–739` 找的是 `tmux-<uid>` 目录内的套接字。首次日志既不能确认该文件存在，也不能证明设备号不同、宿主泄露或存在待清理对象；新方案覆盖两个旧视图，不据此反推旧现场。
+
+本机 `B=/var/tmp/v235-isolated.qmA2VU`，`B/revision.diff` 是相对上节原件的两份 `diff -u`，共 173 行。仅在 B 准备了下列五个文件；`source.sha256` 与旧版比较无输出。宿主新根 `P=/var/tmp/p555-private.rAdvQk/isolated.00Zb7z`；只读 `stat -f -c '%n %T'` 和 `ls -a` 见 `evidence`、`legacy`、`default` 均在 btrfs 上，后两者为空，前者仅 `input`。未在 P 建阶段目录。
+
+```text
+8c17e94ef293afc0ad04223e062c4a24066288c9c595bb8a4214cef3a5fa1099  run.sh
+a40355fe95c8beecad4cdcb19b56ba16115ae523e12e78b9eb6d4e8b03135fd5  inside.py
+7bea3c44b3b6d42b1133b0c82cd8cf2e8d4d6d0db1936912a0656dd174ea198f  source.sha256
+81f4fba4a98b8a93445c17a28ba745492498b8c021665d1625cefaea5cc2c71b  binding
+876810a1599d3e23ac4e8c8609334d52bc15efb80a27207f9e420185bf37ef92  revision.diff
+```
+
+- `run.sh` 各阶段 M=`identity`、`pack`、`section40` 分别独占 `B/M.once` 和 P 下 `evidence/M`、`legacy/M`、`default/M`。必须新建且为空，前序成功记录在容器外校验。仅挂上节 source → `/work:ro` 与上述三个子目录 → `/e:rw`、`/tmp:rw`、`/var/tmp:rw`；只给本次 `/e` 放启动文件、输入副本和本阶段记录，不带入前序现场。保留固定镜像、禁拉取、断网、私有进程、清环境及每次入口的全部身份检查，未改两个实测命令、锁位置或执行顺序。
+- `inside.py` 将四处宿主目录的设备号与 inode 一一对照容器视图，要求不同来源、各自单独挂载且没有嵌套、权限和属主一致。记录来源、类型、选项、预期与实际编号，分别核三个可写位置在指定磁盘、可进入、可写；两处临时目录逐项列名后要求完全为空，证据目录核精确内容。原来与 `/` 比设备号的要求不适用于显式挂载，改为与相应宿主私有目录比较，未放宽为空的要求。任一项不符即停，不删除、不重试。
+- **工具与只读源。** 本机以 `type -P` 加 `-f`、`-x` 查外层所用 15 个命令，都在 `/usr/bin`，末三项 `date tail grep`。容器内另核 `shutil.which`、常规文件及执行位，含 `install-shape.sh:1579–1582` 精简 PATH 所需的 `cat rmdir` 等，允许 npm 等正常链接；`lsof` 仍非必需，进程占用信息检查保留。未把本机路径检查当成镜像内通过。宿主 source 中 `scripts/team`、`tests/smoke.sh` 及四个信号入口均为 700，候选 `git ls-files -s` 均为 100755，挂载后还要核可执行。`install.sh:70–71` 不再对已可执行来源 chmod；`install-shape.sh:622,638,945–946,1804,1895,2150` 在私有目录产包、安装和变异，真实树前后只查状态。加 `GIT_OPTIONAL_LOCKS=0` 避免状态查询尝试刷新只读索引。`cmd-docs.sh:182–189` 直接调源码 smoke；`smoke.sh:376,1016,1355–1359,2077–2083,23056–23057,23107–23109,23282–23284` 的选段、记录、临时仓库、变异副本和附加工作树在私有目录，不用 `--snapshot`。这是源码核对，未证明挂载后的兼容性。
+
+待审唯一入口（未执行）：`bash /var/tmp/v235-isolated.qmA2VU/run.sh identity 81f4fba4a98b8a93445c17a28ba745492498b8c021665d1625cefaea5cc2c71b`。待核新 `P/evidence/identity/identity.{receipt,image,log,ok}`，不自动进入打包或 §40。
