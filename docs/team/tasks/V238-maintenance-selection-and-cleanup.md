@@ -16,3 +16,5 @@ branch: task/V238-maintenance-selection-and-cleanup
 本轮只静态复核并准备最小私有验证，不运行。计划只比较两个版本 section-select.sh --paths skills/teamsmith/scripts/lib/common.sh 的结果和原因，候选 --check；若原已选 6d，先报反证。清理报错原版复用 PM 已核两份历史日志，见 reviews/P558.md，不重跑历史。确认哪一组既有 task-model-routing.sh --select dispatch 或 dispatch,resume 可一次覆盖 8 次调用和相关检查，保留真实执行、stderr 和窗口变化依据，不能从退出 0 推断清理成功。不执行整套、flip 或真实模型。优先复用既有隔离方式；必须保证父子私有项目、临时目录、测试终端、进程和锁、无外网，不触及真实终端或团队。当前脚本会清除 TEAM_*，不要依赖只设环境变量。
 
 仅允许准备 mktemp -d -p /var/tmp v238.XXXXXX 下个人最小启动材料，列路径、摘要、隔离与停止条件，运行另行书面安排。禁止启动容器、任何测试或校验、选择器、产品、终端或清理，不改仓内测试和产品。只提交本人分支 docs/team/reports/V238-dev2.md，不带私有路径或会话；git diff --check 和 git diff --cached --check，带 V238 与 Agent: dev2；不推送合并。合入版等另行安排。
+
+12:52 UTC · PM 已备宿主两份独立源码。现仅允许原验证人核启动材料 SHA-256 07b874338259264d8b80f7eb47c8777ecdde3fdd6cd641bb2fdbea1a1d2edf2c 后 team_bg_run 一次 identity，参数用 PM 私信的本次宿主目录；不进入 paths、dispatch。仅通过 distrobox-host-exec podman 使用原固定镜像、只读源码、私有可写证据、断网隔离；启动后结束本轮，完成唤醒后收取。异常留证即停，不重试、不改材料、不清理、不退回宿主运行。只提交本人报告，原件位置单独交 PM。
