@@ -1,5 +1,7 @@
 # V235 · 普通安装包与维护工具分离
 
+**11:45 UTC · 候选 `120e5b49` 独立验收通过，交 PM 审核。** 按本仓 D226，原生 P555 实际执行 PASS，21/21 项通过。1.1–3.4 依据 11:35 表中分批证据，不是重跑全套。225 条既有警告仍在，11:41 strict FAIL 原件与结论保留。实际合入版仍须本人复核。以下时间段各自记录当时判断，最新证据见末节。
+
 **11:43 UTC · 本仓现行验收依据是 D226 的全库普通校验，结果待取。** 下述 strict 失败保留，不据此要求返工或声称通过；末节仅准备独立的新阶段，未执行。
 
 **11:41 UTC · BLOCKED: 候选 `120e5b49` 原生 P555 验收 FAIL，不建议合入。** 此次 change 通过，严格校验 21 项只通过 4 项。17 份现行规格因 225 条警告失败，包含 init-skill 和 verification；这些文件不在 26 项改动内。1.1–3.4 的分批行为证据仍有效，但不能代替全库严格校验。见末节原件。
@@ -1057,3 +1059,33 @@ bash /var/tmp/v235-project.fbmvCs/run.sh project 8e0e8b5787912492fcf99c3b9ea37cf
 438206b66a5edb3f210cf75a0634224fb0df6a5fd9a1bc20754346ad8f86c01c  source.sha256
 400b4d887616e305f0762cea97febe6d0c977a9bfb6d8fee512cf454de046d66  revision.diff
 ```
+
+## 11:45 UTC · 现行项目标准下的候选独立结论
+
+**PASS，限 `120e5b49032932e56b976b103cb8dbd53c9d046a`。** 普通安装保留项目验收和安全清理，不再随包安装维护套件；旧命令不改写，缺文件仍真实失败。未发现尚待修复的本次变更问题。交 PM 核实际候选、独立证据和开发合入条件，非已合入、已收尾或发布。
+
+| 评估 | 结论 |
+|---|---|
+| 完整性 | 1.1–3.4 八项分别见 `1a046ab1` 11:35 表。正常包、同次实装、旧项目、实际打印的清理命令、缺项与坏包、源码维护操作均有对应证据；清单勾选仍留 PM，不代办。 |
+| 正确性 | 以 `dea85509` 的 120 项及实装比对、`65a9ab49` 的前后快照、`3c79eb78` 的五项实测和表中注明的未变前提复用；原失败与已修部分分列。此次原生验收只承担实际身份、私有锁和规格，不把作者报告或 21/21 当作产品实测。 |
+| 一致性 | 以完整检出相对 e4b614c2 的 26 文件和 c0109afa… 差异为准，非浅仓空差异。两版 openspec 同 e22484e8…，D226 依据见 `c821cf26`。严格模式未通过，未用本次结果覆盖它。 |
+
+**实际执行。** 原工作树仅一次按上节命令 `team_bg_run`，唤醒后 `team_bg_wait V235-project`，10.7 秒。原件 `E=/run/host/var/tmp/p555-label.OgdGbK/evidence/project`，`cd "$E" && sha256sum -c project.ok && sha256sum -c binding` 共 11+5 项 OK。独立检出和宿主源各 19 项摘要相符。
+
+- `project.image`、`project.receipt`、`project.log:1–15,117–133`：镜像 fb553021…，PID 私有、仅 lo、无继承锁与代理，/work 只读 32:445984955，另三处 32:446044864–866 与新阶段逐项相同，临时目录初始空。A、调用工作树、/work 均从同 H、同树开始，/work 前后均为 H、树 `2c20ef0fc3ff687b8b5354bee564eb41b3d74dae`，干净且无忽略项。
+- `m/meta/project.observed`：/work、/usr/local/bin/openspec、OPENSPEC_TELEMETRY=0、DO_NOT_TRACK=1、CI=true。实际调用者 verify、/e/a/.worktrees/verify，持有项目锁的祖先 PID 61、启动刻度 29302629，fd 6 与 /e/a/.git/.teamsmith-review.lock 同 inode 446054712，FLOCK WRITE。未请求共享锁。`a/docs/team/reviews/P555.md:1–17` 记录完整 H、P555-dev3 报告、ran/PASS、排队与用时按整秒均记 0，非跳过；`m/meta/candidate.rc` 为 0，末条规格命令通过 && 实际执行且返回成功。
+- `P555-verify.log:1–247` 逐项比对 11:41 清单，20 份现行规格及 1 个 change 全部通过，含 :73 init-skill、:200 separate-maintenance-tests、:201 verification。按原顺序取两份日志的全部 WARNING 行，225 行逐字相同（长度 224、Purpose 1），未出现其他诊断。旧 `../review/a/docs/team/reviews/P555{.md,-verify.log}` 仍为 b7c5b955…、1c6e3281…，4/21、FAIL。
+
+```text
+bash /work/skills/teamsmith/scripts/team review P555 --dir /work --branch 120e5b49032932e56b976b103cb8dbd53c9d046a
+python3 -I -B /e/observe.py && openspec validate --all
+Totals: 21 passed, 0 failed (21 items)
+review rc= 0
+project=ok
+end=2026-12-17T11:45:26Z rc=0
+2fee2159249a86592f75eae25fcfb7a19c6bf70a534a0ea5c945275a9df5c1d9  project.ok
+e31f9bb330dc5f93f4a1723d599729e86f51c7a0c651f24c2004210cab018f99  a/docs/team/reviews/P555.md
+397840292275cdb402b0cd492ec23ca6dd2bc0fdbea79f70d2229abaa25eadb7  a/docs/team/reviews/P555-verify.log
+```
+
+**合入版最小复核（未执行）：** 本人核实际 dev 合入前后完整差异、26 项内容与模式和候选之外的改动，核验收工具、规格、包选择及全部打包来源与留存实包哈希、清单、实装索引的对应关系。等价才沿用行为证据，在新独立检出上用实际合入版 CLI 作原生 P555 复核、绑定合入 SHA，核上述等价项和必要运行路径，不重复未变的打包安装与测试。若出现影响复用的差异则停报并单列补验。未执行额外测试、安装、清理、合并、推送或发布。
