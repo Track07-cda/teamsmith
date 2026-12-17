@@ -213,3 +213,51 @@ end=2026-12-17T09:51:57Z rc=0
 - 后续范围只按驱动和源码核对，不作为本次运行记录：`pack` 用 `/e/p/t`；§40 父进程指定 `/e/s/locks/suite.lock` 且不排队，子进程会清掉 `TEAM_SMOKE_NO_LOCK`，在 `/e/s/t/<run>/{p223-keep/{keep-base,nokeep-base},p314-nosrc-base}` 各用自己的 `probe.lock` 和 `.probe.lock.machine`（`smoke.sh:569,649–652,23220–23232,23290–23291`，`gate-lock.sh:194–197`）。每阶段重新核实新目录和挂载，不复用 `identity` 现场。
 
 待审下一步仅 `bash /var/tmp/v235-isolated.qmA2VU/run.sh pack 81f4fba4a98b8a93445c17a28ba745492498b8c021665d1625cefaea5cc2c71b`；一次 `pack flip` 复用同一正常包和安装，不自动启动 §40。
+
+## 09:53 UTC 续项 · 实包与反例通过，保留同一安装
+
+**本轮获准的 3.1 部分与 3.3 通过：正常候选只打包一次、私有安装一次，两个故障包也各打包、安装一次。** 旧 297 项清单与新 120 项清单按相同包内路径比较，保留 118 项，减去 179 项全在 `skills/teamsmith/tests/` 下，新增 worker、config 两份 `SKILL.md`。正常包实际安装后 120 个文件逐一同名同内容；`tests/` 只保留 `tmp-hygiene.sh`。本轮未执行使用该安装的其余专项或 §40。
+
+执行前核对 `identity.ok` 为 `3afef775…`、两份绑定与输入一致、两处 `e3941c18` 同树且干净，`pack` 四个一次性位置均不存在。原工作树 `team_bg_run` → 唤醒 → `team_bg_wait V235-pack`（58.4 秒）。外层作业日志因容量只保留后段；以下使用**完整**容器原件 `E=/var/tmp/p555-private.rAdvQk/isolated.00Zb7z/evidence/pack`（本机从 `/run/host` 读取），`pack.log` 30,953 字节，从 PID 1 到退出共 246 行。`pack.image`、`pack.receipt`、`pack.log:1–119` 记录同一镜像及候选，`/work` 只读来源 `32:445791916`，三个新可写目录 `/e`、`/tmp`、`/var/tmp` 分别 `32:445817168`、`32:445817169`、`32:445817170`，全部匹配；两个临时目录起初均空，断网、全部身份检查通过后才启动下列命令。`cd` 至 E 后 `sha256sum -c pack.ok && sha256sum -c binding` 九项 OK。
+
+```text
+bash /var/tmp/v235-isolated.qmA2VU/run.sh pack 81f4fba4a98b8a93445c17a28ba745492498b8c021665d1625cefaea5cc2c71b
+start ['bash', 'skills/teamsmith/tests/install-shape.sh', 'pack', 'flip']
+== 结果 ==  ✓ 113  ✗ 0  SKIP 0
+保留夹具目录：/e/p/t/teamsmith-install-shape-work-0c9a453f.LSM4MB
+exit 0 ['bash', 'skills/teamsmith/tests/install-shape.sh', 'pack', 'flip']
+pack=ok
+end=2026-12-17T09:54:36Z rc=0
+ed877ea7f911ed9ae01033d4879c84d53da56b2bde6e14c3f3d0f55f6dbc1e6a  pack.ok
+820759ec176a3cec8cc5d25ecbaa9e534cfea16f268bc80ab3746c01101835ab  pack.log
+afa639fe23647a2dbf994f85e68aad11afb3df17461d99ea0c512ab50a0820df  pack.receipt
+fe72120e4cb1074e283ce3e259ca6d7dfe6184894dc064855658b2f14c821336  pack.image
+```
+
+### 调用次数、体积和落盘位置
+
+`T=E/p/t/teamsmith-install-shape-work-0c9a453f.LSM4MB`。下表包目录与安装目录均相对 T，包文件名均为 `teamsmith-0.5.0.tgz`。用 `find p -name '*-debug-*.log'` 查得恰好六份 npm 11.19.1 日志。读取各自 `verbose argv`、`cwd`、`exit`：三次 `pack` 分别取 `/work`、`T/f-pack-bin-global`、`T/f-pack-symlink`，没有 dry-run；三次 `install --global --prefix … --no-audit --no-fund …` 分别取本行的包，均为 0。正常两份在 `T/npm-cache/_logs`，其余四份在 `E/p/cache/npm/_logs`；文件名为 `2026-12-17T<下表时间>Z-debug-0.log`，时间用下划线分隔。三个包目录各有 `npm-pack.stderr` 和 `npm-i.log`，后者分别为 `added 1 package in 267ms`、`264ms`、`297ms`。
+
+| 包目录 → 安装目录 | pack / install UTC | 文件数 | tgz 字节 | 解包文件字节之和 | 含头和填充的 tar 字节 |
+|---|---|---:|---:|---:|---:|
+| `normal package` → `normal prefix with spaces` | 09_53_43_547 / 09_53_44_184 | 120 | 1,496,491 | 4,449,781 | 4,542,976 |
+| `f-pack-bin-global-prefix-pack` → `f-pack-bin-global-prefix` | 09_54_05_034 / 09_54_05_422 | 118 | 1,491,113 | 4,436,853 | 4,528,128 |
+| `f-pack-symlink-prefix-pack` → `f-pack-symlink-prefix` | 09_54_08_545 / 09_54_09_014 | 114 | 1,490,805 | 4,433,946 | 4,521,984 |
+
+只读 `python3 -I -B` 以 `tarfile` 逐成员读取三包，去掉 `package/` 后与各自 `lib/node_modules/teamsmith` 普通文件相对路径和字节比较，三组差异均为空；`gzip.decompress` 长度另列，未用 npm 的 MB 约数。三包 `sha1sum` 与各自 `npm-pack.stderr` 的 shasum 均相同；正常包目录 `sha256sum -c package.sha256` 返回 `teamsmith-0.5.0.tgz: OK`。正常包按路径排序重建的清单与 `package-files.txt`、`installed-files.txt` 逐字节相同（各 4,940 字节）。以下顺序与表相同：
+
+```text
+d5ff07b1fc26836b1fe484b8095909c76958f110599ccad2f01094a20a82f19a  normal package/teamsmith-0.5.0.tgz
+fe4a667173592039292b310fc531c7282467b4c5969b4a1a3685d99226e04793  f-pack-bin-global-prefix-pack/teamsmith-0.5.0.tgz
+fbb17744eaf45b83d8198f374158d43ceec9b7dc38493a00aada68685ab3de84  f-pack-symlink-prefix-pack/teamsmith-0.5.0.tgz
+c0d293e46c5b08a07bfe1c516e981f3d592c9ca319850421dcb119218da6106c  normal package/package-files.txt = installed-files.txt
+```
+
+### 保留项与故障归因
+
+- 正常 `bin/` 仅 `team → ../lib/node_modules/teamsmith/bin/team.mjs`。`install.sh`、`bin/team.mjs`、`scripts/team`、四个信号入口均可执行；五份 Skill、六个扩展文件含 `extension/team.ts`、`scripts/starter-task-labels.tsv` 及清理脚本均在；无 `docs/team/`、`.pi/`、`openspec/`、`node_modules`。`tmp-hygiene.sh` 由 `common.sh:4521` 用 bash 调用，本次未执行。五处 `T/installed-prefix-check.*` 各自的 version、help 直接与安装输出逐字节相同，版本均 `teamsmith 0.5.0`。最后一组 `T/prefix-signal-calls.log` 为五次拒绝、两次允许，`prefix-signal-witness.log` 两行。
+- `pack.log:129–181` 和 `T/starter/{copy-init,link-bootstrap,missing-asset}.log`：两个私有项目分别写入 `work/ledger` 和 `work/linked-ledger`，普通查询读到八项；`copied/.pi/extensions/team.ts` 是文件，`linked` 对应链接指向本次正常安装。资产临时移走时报 `cannot read starter labels`，恢复后安装文件与 `starter/expected.tsv` 的 SHA256 同为 `d8955bb1…`。仅证明原 starter 流程，未据此声称扩展实际加载或其余安装路径通过。
+- `pack.log:194–203` 与 T 下 `f-pack-{bin,teamsmith-worker,teamsmith-config,hygiene}.files`：四份各 119 项，分别仅缺 `bin/team.mjs`、worker 或 config 的 `SKILL.md`、`skills/teamsmith/tests/tmp-hygiene.sh`，逐项点名；两个角色连同私有源一起去掉也报错，恢复后原清单通过。V222 原件 `E/input/package-files.txt` 297 行、摘要仍为 `4a074402…`；比较时去掉旧路径的 `package/` 前缀，第 203 行除两份缺失 Skill 外，还逐一列出全部 179 个多余维护路径。
+- `pack.log:204–209`：第一坏包 `package.json` 多注册 `pkill killall pgrep pidof`，其安装 `bin/` 真实多出四个链接；第二坏包仍只注册 team，包与安装中实际缺少这四个 `scripts/shim/` 文件。两份私有副本相对正常包均不带顶层 LICENSE、README.md（`install-shape.sh:945–946` 的复制范围），除前述变化外无其他内容差异。两次检查分别明确报全局冲突、包内缺失，不是因版本、帮助或文档失败。
+
+**下一步仅复用 T 下原样包与 `normal prefix with spaces`。** 原 `pack` 现场和带容器绝对路径的链接均保留，后续挂载须维持原容器路径或核实实际指向。未重试、未增加安装、未执行 §39、§40、独立清理、普通 review、其它专项或共享锁；其余 3.1、3.2、3.4 等待 PM 分派。
