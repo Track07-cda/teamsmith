@@ -814,3 +814,55 @@ ab701bc411bfd409b6aa62fe63f555136a5c01be29687b8037e1090f2209a2cb  identity.ok
 
 - `/run/host/var/tmp/p555-label.OgdGbK/evidence/identity` 内 `sha256sum -c identity.ok && sha256sum -c binding` 九项 OK。`identity.image` 对 `identity.log:1–23`：同镜像 fb553021…，仅 lo；设备 32，`/work` 只读 445984955，`/e`、`/tmp`、`/var/tmp` 各 445991227、445991228、445991229，均与来源相符，两临时目录起始空。独立单提交，无远端及外部对象；两检出及容器内 19 项全符，原 297 行副本 4a074402…，58 项工具可执行，`i/{locks,t,u}` 仍空。未重试、打包、安装、建样本、取锁或清理。
 - **建议后续合并取证，不重复专场。** 包含脚本已变，旧安装不能证明新文字。另审一次正常包和同次安装，对 `985cb803` 逐项核 120 个文件及权限，预期唯该脚本 `86fe8e40…` → `39986e23f80ead188c45719507ad27dc2267e6da2fc11d2bdf68451d02ea720b`。符合才复用原 3.1 其它项目、3.3、3.2 默认/旧目录、上节三种拒绝及未改的专项证据。后续获准的两项自定义回收，沿用同款配置与保护样本，在各自删除前用对应打印原行查清单：config 必须「3 个根（无占用 2 · 占用 1）」而预览只回收 T5.5、登记 W1.1 仍保留；override 必须「1 个根（无占用 1 · 占用 0）」且只计划 teamsmith-override。分读两路输出、容量和快照，核清单新标签及预览唯一目标后才按批准范围分别实收，逐次核只消失该目录及内容。此为建议，本轮未准备或执行。
+
+## 11:17 UTC 续项 · 120e5b49 正常打包、安装及原命令内 starter
+
+**60 通过、0 失败、0 跳过。打包和安装各一次；120 项路径、模式及实装内容逐项相符。** 对 c6b68875 只有 `skills/teamsmith/tests/tmp-hygiene.sh` 变更，旧文件仅将 `可回收 %s` 替换为 `无占用 %s` 就与新包、新安装、新源逐字节相等。保留实装，尚未运行清单、预览或回收，3.2 未完成。
+
+```text
+bash /var/tmp/v235-label-pack.AfogZH/run.sh pack 70189785956f98ab53334cef475c89e1693bb9fdd29e5b0919146d54e1aef1cb
+== 结果 ==  ✓ 60  ✗ 0  SKIP 0
+保留夹具目录：/e/p/t/teamsmith-install-shape-work-0c9a453f.yHtIcC
+exit 0 ['bash', 'skills/teamsmith/tests/install-shape.sh', 'pack']
+pack=ok
+end=2026-12-17T11:18:13Z rc=0
+```
+
+- 一次 `team_bg_run` / `team_bg_wait V235-label-pack`，14.6 秒。驱动目录 `revision.diff` 对 `v235-repack.ufI0YU` 仅路径、提交树、identity.ok、脚本摘要及绑定，`cmp inside.py` 无差异（312fe84f…）。开跑前验 `identity.ok` ab701bc4… 及绑定，原件 `E=/run/host/var/tmp/p555-label.OgdGbK/evidence/pack`，`T=E/p/t/teamsmith-install-shape-work-0c9a453f.yHtIcC`，容器内上列保留路径记 R。`pack.receipt`、`pack.image` 与 `pack.log:1–17,116–126` 同镜像 fb553021…、120e5b49 / 2c20ef0f、断网仅 lo、只读源 32:445984955；`/e`、`/tmp`、`/var/tmp` 新目录 32:445993480–482 均匹配，临时目录初始空。E 下 `sha256sum -c pack.ok && sha256sum -c binding` 九项 OK，日志 187 行 9976 字节。
+- `find p -name '*-debug-*.log'` 只有 `T/npm-cache/_logs/2026-12-17T11_18_{03_564,04_137}Z-debug-0.log` 两份。npm 11.19.1 先在 `R/normal package` 真实 `pack /work`，再于 `/work` 执行 `install --global --prefix "R/normal prefix with spaces" --no-audit --no-fund "R/normal package/teamsmith-0.5.0.tgz"`，均退出 0。`npm-pack.stderr` 120 项、SHA1 `1e1e17083e0e9d968598b8e83f8ee620315518bd` 与实包相符，`npm-i.log` 为 `added 1 package in 268ms`，bin 只有 `team → ../lib/node_modules/teamsmith/bin/team.mjs`。
+- `prefix-signal-calls.log` 五次拒绝，两次放行，`prefix-signal-witness.log` 仅 pgrep 的 `--help`、`-P 12`。starter 25 份日志将随机目录名统一后与 c6b68875 逐字相同，缺标签文件、目录冲突、两个并发写入反例均点名原因且不覆盖。`starter/copied` 内清理脚本摘要 39986e23…，`starter/linked` 指向 R 下同次安装。
+- 两包 `normal package` 内 `sha256sum -c package.sha256` 均 OK。只读 `python3 -I -B` 用 tarfile 按 10:31 方法复建两份索引，成员均为不重复普通文件；两版各自 `package-files.txt`、`installed-files.txt` 和实际目录遍历均一致，无额外链接，均 109 项 0600、11 项 0700。新包 1,497,123 字节（+1），文件合计 4,451,558 字节，含 tar 头及填充 4,545,024 字节，后两数不变；唯一变更脚本仍 64,826 字节、0600。未重试、重装、跑其它专项或发布。
+
+```text
+751c1b8d289783e2e2e1e73a9191e27f29a4d8dc1be69e8794def2c58365eece  revision.diff
+baab277b2be0ed1cd4165e56f17396b3417bd42b80640bb63c47542be479d5a4  pack.ok
+3acf5454b64f3a4ac58a7a218d27b7c488512880e3003091b4bcc12758948053  pack.log
+27b8f7c161cebf11f406e41ec93279b148bcbb26cacae33b81659aa0c2f154b7  .pi/team/state/bg/V235-label-pack.log
+1be66d4f882c7d3579c5e6c3e4fd4a59cc7a3baba771dd7c517a0b1e85180769  teamsmith-0.5.0.tgz
+c0d293e46c5b08a07bfe1c516e981f3d592c9ca319850421dcb119218da6106c  package-files.txt = installed-files.txt
+39986e23f80ead188c45719507ad27dc2267e6da2fc11d2bdf68451d02ea720b  tmp-hygiene.sh
+83ee6f6946f33e46616064cfeeaf26a29492cda0d1b4ba9c4dc6d71b17c5919d  120e5b49 新包索引 = 新安装索引
+```
+
+## 11:19 UTC 续项 · 仅两次自定义目录回收方案，待审未执行
+
+**将新合计检查放在每次预览之前；两次各仅准一个隔离目录和其中一个普通文件消失。** 本轮只在 `/var/tmp/v235-label-sweep.RgZX6T` 准备驱动、差异及绑定，未启动容器、建样本、运行产品或执行删除。
+
+```text
+bash /var/tmp/v235-label-sweep.RgZX6T/run.sh sweep 5d1c908ae38e7f531e6bfc1b0ebde359c872d124aad38def88456be55f520ef1
+f54f3bb3b5746de1895ef2efe4d51bf5d2c8b15ba88eac46a20c0a14397fc489  run.sh
+449de388cca260b1f9e9af823d374011bf5559f2bd8083333800b425c99f1810  inside.py
+de5a76ca82ec9e8483dd0edd21ea7db8a2851641b53eb363d32935cfb13ac9e2  usage.py
+438206b66a5edb3f210cf75a0634224fb0df6a5fd9a1bc20754346ad8f86c01c  source.sha256
+75080c887fa46f19e277ae8d62dbcfde48ab73a7c82880aaaa5318e23ef0cf41  revision.diff
+```
+
+- 对 `/var/tmp/v235-config-preview.6enRgK` 的差异：阶段改 `sweep`，换版本、路径与摘要，沿用五处隔离。旧、新驱动 `sha256sum -c binding` 分别四项 OK；新源同上节，已核本轮 `identity.ok` ab701bc4…、`pack.ok` baab277b…、各自绑定、19 项清单相同及 tgz 1be66d4f…。`/var/tmp/p555-label.OgdGbK` 的 source → `/work`、上节 T 的 `normal prefix with spaces` → R 原位均只读，索引须 83ee6f69…；`{evidence,legacy,default}/sweep` → `/n`、`/tmp`、`/var/tmp` 专属空目录，准备时尚未创建。保持原镜像、断网、私有 Git/HOME/进程及 tmux，无 lsof。旧现场不挂载。
+- `usage.py` 仅一个 `/n/r/custom` 项目，从 `.worktrees/verify` 选主树配置（清理器中 IFS 仍为换行与制表），`work/records` 只在主树有已提交的三条评审记录。外仓仅 Git。按 11:11 同两张容量表由 `dispatch --print` 取得本次原文，不真实派单。各须 1、唯一容量阻塞、120.0 MB 与 40000、指定来源，逐字核三行后执行原行，不给清理器模拟表。删去 doctor、整机、坏配置、多线程、默认和旧目录测试。每步分存 `r/meta/<步骤>.{stdout,stderr,rc}`，下列六次均须 0、stderr 空且无失败信息。顺序 config 清单→预览→实收，再 override 同序；每次先核目录和唯一内部文件均非链接。
+
+|来源与清单末行|预览、实际动作共同要求|实收唯一允许消失的两条路径（相对 `/n/r`）|
+|---|---|---|
+|config：3 个根（无占用 2 · 占用 1）|仅 T5.5，记录命中主树 `work/records/reviews/T5.5.md` 已提交；W1.1 登记保留，M8.2 外仓、未标记目录及真实 fd 占用均保留|`shared scratch/review-T5.5` 及其 `.git` 文件|
+|tmpdir：1 个根（无占用 1 · 占用 0）|明确 TMPDIR 覆盖项目设置，清单报 999999 已退出，唯一候选的台账须匹配路径、run、项目|`override/teamsmith-override` 及其 `.teamsmith-tmp` 文件|
+
+- `usage.py:104–153` 先核两仓 HEAD、注册列表、配置与记录无改，初始及每条原行后留快照。两清单均须真实容量与 inode 可用/总量，config 存活 PID 和 fd 吻合；预览须无删除、唯一 `[reclaim]` 且计划总数 1。清单、预览后快照全等才走下一条，实收后须点名已回收并完成 1 项，快照仅减去表中精确两项，其余文件、两台账、私有锁及注册、两 socket、终端及窗格、异名占用进程启动值和持有文件均不变。第一处额外错误、缺证、差异即停，留原件不重试。无独立专项、重装或其它清理。
