@@ -33,14 +33,16 @@
 | `openspec/changes/split-guidance-by-role/**`、`docs/team/reports/P540-dev3.md` | PM（P540 已接受） | 固定方案 22c4218e，只读，不实施 |
 | `docs/team/reports/V224-verify.md` | PM（V224 已接受） | 复核 8c900f01，只读 |
 | `docs/team/reports/V225-dev-bob.md` | PM（V225 已接受） | 复审 558ef02d，只读 |
-| P545 任务书列明的排队实现、对应测试和排队说明、变更 tasks.md、本人报告 | agent:dev-bob（临时 P545） | 仅 §10、34 系列、36⑤ 及其锁入口；覆盖上列方案只读的 tasks.md 例外，交付后移交 |
+| P545 排队实现、对应测试和说明、本人报告 | PM（已接受） | 74447d25；实现临时授权结束 |
 | P546 任务书列明的四份指引、分发与启动、对应说明、测试、变更 tasks.md、本人报告 | agent:dev（临时 P546） | 不动 P545 排队段，覆盖上列方案只读的 tasks.md 例外，交付后移交 |
 | `docs/team/reports/P543-dev.md` | PM（P543 已接受） | 调查 11274f9d，只读 |
 | `openspec/changes/separate-maintenance-tests/**`、`docs/team/reports/P544-dev.md`、`docs/team/reports/V226-verify.md` | PM（P544、V226 已接受） | 规划稿 a4716322，只读待裁定 |
 | `docs/team/reports/P547-dev2.md` | PM（已接受） | d6154e3b 勘误并入 P540 只读规划稿 |
 | `docs/team/reports/P548-dev2.md` | PM（已接受） | 开发分支默认合并授权只读调查 81c7962d |
 | `openspec/changes/authorize-development-merges/**`、`docs/team/reports/P549-dev2.md` | agent:dev2（仅 P549） | 仅提案，提交后交回审阅，不写角色拆分工件或产品 |
-| `docs/team/reports/V227-dev3.md`；仅工具写 `docs/team/reviews/P545.md` 和 `docs/team/reviews/P545-verify.log` | agent:dev3（仅 V227） | 74447d25 合并版 3.1：原验证者仅限 69eb00bc 所列私有容器内一次实际接入及本人报告，不写现用项目中央记录 |
+| `docs/team/reports/V227-dev3.md` | PM（已接受） | f5da1a75；复验权限结束 |
+| `docs/team/reports/V230-dev-bob.md` | agent:dev-bob（仅 V230） | P549 提案独立审阅，只交报告 |
+| `openspec/changes/scope-review-queue-by-project/`、对应 archive 目录、`openspec/specs/verification/spec.md` 和 `docs/team/reports/A26-dev3.md` | agent:dev3（仅 A26） | 只覆盖上列 P538 的已审四条、3.1 证据及原生移档；交回即止 |
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
 | `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | D295：64313cf8 单次观察已结束，收回运行与临时写权，保留证据，不重试 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
