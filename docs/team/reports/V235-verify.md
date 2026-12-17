@@ -631,3 +631,47 @@ ade38e3abf365832d8c8e48cbbe172ec5a971d2902468bde1de9268e8d9f4087  usage.py
 同一个 Python 子进程名含空格、右括号和换行，真实打开 `teamsmith-busy/held`，登记实际 PID 和启动时刻。自定义项目仅给清理器配置换行/制表符 IFS，留配置原件、`/proc` 实际状态/线程数/启动值、fd 目标，清单须判存活、命中 PID(fd)，预览和实收均须保留。最后让该进程主线程用 `pthread_exit` 退出，另一线程继续持有文件；必须直接核到同启动值、主线程 Z、线程数大于 1、工作线程非 Z 且 fd 仍在，才额外调用一次实装 `--sweep --dry-run`。前后同证，须明确占用证明不完整、拒绝该目录、无回收项、退出 3。不能形成现场不计通过，不代替 3.4 独立专项。
 
 `usage.log` 记 cwd、实际命令、退出码和进程取值；`r/meta/` 留原始输出、表和逐步快照。每次正式回收前必须已有本次原预览 0、准确目录/项目/记录、唯一计划与不变快照，实际返回 0 后只扣表中目标再比对。任何非预期退出、对象变化或缺证立即停、保留原件，不重试；最终仍逐份看原输出，不仅凭外层返回码。
+
+## 10:52 UTC 续项 · 3.2 原件复核未通过
+
+**BLOCKED: 自定义项目每次清理都先报 `invalid variable name`，两次清单还误报 `df 失败`。** 首个意外在 `r/meta/machine:1`，早于第一次预览。我的临时驱动 `usage.py:9–16,122–139` 检查了返回码、必要提示和前后状态，没有拦下额外报错；作业已经跑完，收取后逐份读原件时才发现，**没有做到在首条意外输出处停止**。四次实收均在这条报错之后，实际只删除批准的四个私有目标，不能据此外推整项通过。发现后即通知 PM，未重试、未扩大、未新增任何执行。下列结果只陈述已发生的事实。
+
+### 原因和最小建议
+
+- `r/custom/.pi/team/config.sh:134–135` 只给 `tmp-hygiene.sh` 设 `IFS=$'\n\t'`。`r/meta/{machine,config.status,config.preview,config.sweep,override.status,override.preview,override.sweep,threads.preview}` 共 8 份都是首行报错。无此设置的 `plain.*`、`old.*` 没有同类错误。第一处原文（略同一安装路径）：
+
+```text
+scripts/lib/common.sh: line 964: TEAM_PULSE_INTERVAL NUDGE_GAP MAX_RESTARTS PENDING_BOARD REBUILD_TMUX WINDOW: invalid variable name
+tmp-hygiene: --tmux-sockets 只属同版本维护源码；普通安装不执行目录或 tmux 清理。
+  从同版本源码运行：bash skills/teamsmith/tests/tmp-hygiene-checks.sh --sweep --tmux-sockets
+```
+
+- `common.sh:979,1015–1016` 在本 Shell 加载配置，`:1102` 调 `team_pulse_legacy_vars` 时，`:951,962–964` 的空格列表没有分成六个名字，整串用于间接取值才报错。配置自身返回正常；`tmp-hygiene.sh:44,117–120` 没有因此退出，后续仍运行。`config.status:6`、`override.status:6` 分别称 `/n/r/shared scratch` 和 **没有空格** 的 `/n/r/override` 读不到余量；`tmp-hygiene.sh:862–868` 的 awk 输出两列间是空格，两个 `read` 仍用同一非默认 IFS，第二列会为空，无须 `df` 真失败即可触发。`plain.status:5` 同一设备显示可用 22.3 GB、总 930.2 GB。此处未单独执行 `df`，不将两条警告当作机器实际余量不足。
+- 建议 P551 只在加载项目配置的边界隔离 IFS：配置内仍能按自己的方式拆分，返回后立即恢复调用方原值，保留配置退出码及其余配置作用；**不能只在 `team_load_config` 返回时恢复**，因为 `:1102` 在返回前。不要通过静音、改用默认配置样本或绕开真实调用来处理。下次临时驱动对独立清理器分存 stdout/stderr，正常命令 stderr 非空即停，预期拒绝只接受原规定错误，清单须有可用/总量；先看报错和前后状态，再允许下一步。若修订触及包内文件，须重新核冻结范围与实装，原安装不可当作修订版。未改产品、驱动或原件。
+
+### 这次实际作用范围
+
+上节精确命令仅一次 `team_bg_run` → 唤醒后 `team_bg_wait V235-usage`，17.4 秒，外层 0。`E=/run/host/var/tmp/p555-fixed.GUhixj/evidence/usage`，下列路径相对 E。`usage.image`、`usage.receipt`、`usage.log:1–16,118–145` 核镜像 fb553021…、9efc6eee / ebb1ebd8、4c30d4fe…、实装索引 031c5469…、仅 lo、原源及安装只读 32:445877246、32:445899655，三个独占写入来源 32:445925960–962 完全匹配；两个临时目录初始空，无 lsof。两次 init、board 各 0；仅三次 `dispatch --print`，模拟可用 120.0 MB、40000 inode，均以唯一容量原因退出 1。三次 doctor 同目录同来源，0 失败、8 警告，退出 0，仍仅 doctor 降级记忆插件要求。
+
+收取后只读比对：Python `ast.literal_eval` 取 `usage.log:149–181` 实际 `bash -c` 的第三个参数，逐字比较 `r/meta/{config,override,plain}.refusal:5–7`、`plain.status:14–15`，11 行分别唯一相同，含旧目录行缩进。三份清单及四对预览/实收均返回 0。逐对读取 `r/meta/*.json`，14 次对比均无新增或存量变化，只有下表实收各少两项；每次预览与前一步相同。所有下列绝对路径只在容器内。
+
+|来源|实收后快照条目数|唯一少的目录及其文件|
+|---|---:|---|
+|config，从 `/n/r/custom/.worktrees/verify`|60 → 58|`/n/r/shared scratch/review-T5.5` 和 `.git`；预览与执行均引用主树 `/n/r/custom/work/records/reviews/T5.5.md` 已提交，blob `a1bfd494…`，关联树和默认位置均无该记录|
+|tmpdir 覆盖同项目配置|58 → 56|`/n/r/override/teamsmith-override` 和 `.teamsmith-tmp`，拒绝、doctor、清单和预览均点名覆盖|
+|default，从 `/n/r/plain`|56 → 54|`/var/tmp/teamsmith-plain-632f93dc/teamsmith-default` 和 `.teamsmith-tmp`；旧目录未动|
+|清单指定旧目录，仍是 `/n/r/plain`|54 → 52|`/tmp/teamsmith-old` 和 `.teamsmith-tmp`|
+
+两处外仓 M8.2、两处未标记目录、登记 W1.1、占用目录、四份台账、锁及 `.holder`、`.runs/1.run` 全程未变；两项目 HEAD、注册列表、配置和记录与原件一致。`initial.json`、`machine.json`、`config.preview.json` 同 `80817123…`，普通包整机选项返回 3、给出同版源码入口；其后同样本 T5.5 确实可回收。每次可查询同一 server 3569、启动值 28984327、pane 3570，监听和陈旧 socket inode 分别 445926620、445926621。没有运行源码整机选项。
+
+`usage.log:145,151–181` 名称含空格、右括号及换行的 PID 3571 状态 S、1 线程、启动值 28984327、fd 3 指向 `teamsmith-busy/held`，清单报存活并点名 `3571(fd)`，预览与实收均按占用保留。`:182–185` 同一 PID 和启动值，主线程 Z、2 线程，`/proc/3571/task/9064` 仍为 S 且 fd 3 指向原文件；最后只预览，返回 3，明确占用证明不完整、拒绝该目录，未列回收目标。`old.sweep.json`、`threads.json`、`threads.preview.json` 同 `4400b9a4…`。这是预览证据，不替代 3.4 独立专项。未运行其他测试、实派、宿主清理、打包或安装。
+
+```text
+usage=ok
+end=2026-12-17T10:52:27Z rc=0
+fe88ab3f2bc760102d5d6ab3ed8e8fd08ed6748b6f8388491ff5aa216b9bd0eb  usage.ok
+f201ad995309e7c18830a39b6c02df4a5f20176e2c9f52e3ffb548c36ea46074  usage.log
+4e193cb6a621356f7aef8a3767e8856d9406dd08eb085e07bc429e3f1f08cf53  .pi/team/state/bg/V235-usage.log
+```
+
+E 下 `sha256sum -c --quiet usage.ok && sha256sum -c --quiet binding` 返回 0，49 份输入/结果与 4 份驱动相符。后台日志只剩尾部，依据为 E 下 188 行 `usage.log` 与 `r/meta` 原件，不能将驱动末行当作验收结论。
