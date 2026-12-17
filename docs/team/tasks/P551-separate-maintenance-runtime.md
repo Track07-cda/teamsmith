@@ -16,3 +16,5 @@ branch: task/P551-separate-maintenance-runtime
 只改 skills/teamsmith/ 下 scripts/lib/{common,cmd-review,cmd-status,cmd-watch,cmd-agents,cmd-project}.sh 中 1.1–1.2 涉及的运行、目录和提示调用点，以及 tests/tmp-hygiene.sh、设计所列源码维护助手 tests/tmp-hygiene-checks.sh、tests/{smoke.sh,section-paths.tsv,lib/tmp-root.sh} 中原 §40 及其直接调用。仅更新已有检查与调用，不增加检查组。先解除运行依赖，再拆维护部分。严禁改 gate-lock.sh 或锁行为、项目命令、清理权限以外的运行逻辑。1.3 文档和帮助、2.1 包清单、3 独立验证另派。A28 同期处理另一变更，禁止改 specs、变更工件（含 tasks.md）、其它文档或安装包。不要把未验证的事项勾成完成。
 
 本轮验收命令替代默认全套，仅静态走读、改动 shell 的 bash -n、git diff --check 和 Git 范围核查。所有行为验收均另交非实施人集中在私有环境，正常样包只装一次。禁止运行测试或脚本样例、review、清理、tmux 操作、删除目录、容器、打包、安装、模型或获取共享锁；不操作任何现用项目或真实数据。在本人工作树小步提交 P551 与 Agent: dev2；仅交 docs/team/reports/P551-dev2.md，列真实改动、原始静态结果、未验证范围、后续接入点，禁本机用户名/其他项目/凭据。不得推送、合并或改中央记录。
+
+06:03 UTC · 已核 00df0283。原分支继续 1.2，不重做 e96e8cdb。补授权 skills/teamsmith/tests/loop-inventory.tsv 仅原 66–69 行 tmp-hygiene.sh 的四条登记，随自检移至 tmp-hygiene-checks.sh 对应文件和行号。保留四条原顺序、原循环上限、逐字锚点和双向检查，不增删项、不改检查器。报告保留发现和解决依据；原其余限制不变，仍只静态，不执行清理、测试或样本。
