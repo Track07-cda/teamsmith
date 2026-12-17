@@ -34,7 +34,7 @@
 | `docs/team/reports/V224-verify.md` | PM（V224 已接受） | 复核 8c900f01，只读 |
 | `docs/team/reports/V225-dev-bob.md` | PM（V225 已接受） | 复审 558ef02d，只读 |
 | P545 排队实现、对应测试和说明、本人报告 | PM（已接受） | 74447d25；实现临时授权结束 |
-| P546 任务书列明的四份指引、分发与启动、对应说明、测试、变更 tasks.md、本人报告 | agent:dev（临时 P546） | 仅原任务分支 PROTOCOL.md.tmpl 第 5 步和本人报告，保留 P545 排队与 P550 授权，不改验收逻辑或正式规格 |
+| P546 任务书列明的四份指引、分发与启动、对应说明、测试、变更 tasks.md、本人报告 | agent:dev（临时 P546） | 仅按 05:32 任务末段修 cmd-agents.sh 与 smoke.sh 新增的两处静默处理及本人报告，不改其它区域或运行测试 |
 | `docs/team/reports/P543-dev.md` | PM（P543 已接受） | 调查 11274f9d，只读 |
 | `openspec/changes/separate-maintenance-tests/**`、`docs/team/reports/P544-dev.md`、`docs/team/reports/V226-verify.md` | PM（P544、V226 已接受） | 规划稿 a4716322，只读待裁定 |
 | `docs/team/reports/P547-dev2.md` | PM（已接受） | d6154e3b 勘误并入 P540 只读规划稿 |
@@ -46,7 +46,7 @@
 | `docs/team/reports/V231-dev-bob.md` | PM（已接受） | 1a47f0fd；临时写权结束 |
 | `docs/team/reports/A27-dev-bob.md`、`openspec/changes/archive/2026-12-17-authorize-development-merges/` | PM（已接受） | 05725123 已定稿，A27 临时写权结束 |
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
-| `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | 380f7e50 按 V229 05:29 UTC 限一次离线私有 review 生成样本与启动预览，限本人报告及专用私有临时根，禁写中央记录或改旧证据 |
+| `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | 380f7e50 独立结论 03c4f464 已收，临时实测权限结束，保留原件 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
 | `skills/teamsmith/tests/section-paths.tsv` 仅 6d 行、`docs/team/reports/P535-dev3.md` | agent:dev3（仅 P535） | 0.5.0 测试清单补漏，不动产品或执行门禁 |
 | `skills/teamsmith/tests/checkout-shape-probe.sh` 仅 ⑨ 现有三侧样本、`docs/team/reports/P536-dev-bob.md` | agent:dev-bob（仅 P536） | 0.5.0 测试同目录归属前提，不改 lint 或产品 |

@@ -34,3 +34,5 @@ branch: task/P546-role-guidance-implementation
 本轮只准静态文本与 Git 差异核查，git diff --cached --check、git diff --check de7cea4e HEAD、git diff --name-status de7cea4e HEAD，核无遗留冲突标记及越界。仅确需动到已授权 shell 时 bash -n。禁止行为测试、安装、team review、运行示例、额外模型、锁操作或修改任何现用项目状态。不要改已定稿规格、其他项目记录或清单。独立验收另行安排。
 
 05:23 UTC · 基准同步已完成，勿重复。仅在本人分支 4aa98a19 上修正 skills/teamsmith/templates/PROTOCOL.md.tmpl 第 5 步（31–39 行）和本人报告。V229 eaa7f448 经 PM 核实：平台先合时不能又做本地 squash。按 workflows.md:255–265 与原基准，两条路明确互斥或简洁转引，不丢独立授权、产品冲突移交、合入版复核和关闭条件。只读对照、git diff --check，提交后停。勿改其它文件，不动旧排队问题，不执行示例、模型、安装、测试或其它实测。
+
+05:32 UTC · 380f7e50 已获独立结论，但 PM 最终核差异发现两处新增静默处理违反仓库规则，见主检出 reviews/V229.md 05:32 末段。原任务仅修 scripts/lib/cmd-agents.sh 的新增 daily_real 和 tests/smoke.sh 新增字面检查及其调用（都在 skills/teamsmith 下），另更新本人报告。复用已解析的本次来源，不能改变缺页行为或改用同名副本；字面检查只把确实没有匹配当成功，缺失、读错应失败，不隐藏错误。不扩展到其他历史函数，不改指引，不加测试或检查项。不再合并基准。只准静态走读、bash -n 两个文件、git diff --check 和本人分支提交。严禁执行测试、示例、安装、模型或容器。
