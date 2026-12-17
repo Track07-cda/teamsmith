@@ -1349,7 +1349,7 @@ The correctness gate SHALL distinguish a product-only checkout, which deliberate
 
 Only a check whose named prerequisite is one of those deliberately absent internal surfaces SHALL skip on a product-only checkout. Each such attribution MUST print `SKIP（条件不满足）`, the affected check and missing prerequisite, be counted as a skip rather than a pass, and reach the gate's output and per-section/run accounting. Missing product files, unavailable required tools, a failed executed assertion, and corruption of a present internal surface MUST retain their existing failure/degradation rules; the checkout classification MUST NOT swallow them. An executed check's verdict MUST rest on evidence the subject itself carries: when the call's command word is the wrapped command itself (`tmux`), an isolation wrapper defined in one file MUST NOT certify a mutation call made by another file, while a dedicated wrapper name defined alongside the caller MAY keep its directory-level meaning; a check MUST NOT be reported as satisfied on evidence the subject does not have. A run with prerequisite skips and no failures SHALL exit 0, without claiming the skipped checks passed; a real failure alongside skips MUST still exit non-zero.
 
-The same correctness command SHALL run on both shapes, with no second public suite. The product's static checks, skill loading, published-spec validation, container-build checks and every ledger-independent fixture MUST remain eligible exactly as before (including the existing FAST/full and tool-premise rules). A fixture that provisions its own ledger MUST still run in the product-only checkout. For an internal checkout, except for the three route-page control replacements, the reply-observer duplicate-execution retirement, the routing-argv repeat replacements, the routing-parameter replacements, the selected-settings display replacements, the perf help claim replacement and the late-record recipe replacements specified below, every pre-existing assertion MUST still execute with its original verdict and at least its pre-change per-section pass count under identical run settings; replacing an existing assertion with a new one MUST NOT satisfy that coverage comparison. CI's correctness step MUST retain its blocking failure semantics, and it SHALL run the product floor the way `verification#CI runs the two gates separately and performance does not block` states: a failing applicable product assertion in that step fails the job, and the selection it makes is disclosed in the output tail rather than presented as the full gate.
+The same correctness command SHALL run on both shapes, with no second public suite. The product's static checks, skill loading, published-spec validation, container-build checks and every ledger-independent fixture MUST remain eligible exactly as before (including the existing FAST/full and tool-premise rules). A fixture that provisions its own ledger MUST still run in the product-only checkout. For an internal checkout, except for the three route-page control replacements, the reply-observer duplicate-execution retirement, the routing-argv repeat replacements, the routing-parameter replacements, the selected-settings display replacements, the perf help claim replacement, the late-record recipe replacements and the marker-reply supersession replacements specified below, every pre-existing assertion MUST still execute with its original verdict and at least its pre-change per-section pass count under identical run settings; replacing an existing assertion with a new one MUST NOT satisfy that coverage comparison. CI's correctness step MUST retain its blocking failure semantics, and it SHALL run the product floor the way `verification#CI runs the two gates separately and performance does not block` states: a failing applicable product assertion in that step fails the job, and the selection it makes is disclosed in the output tail rather than presented as the full gate.
 
 The route-page replacement exception is the three complete nested walks in the route-page controls for a column-zero
 command line, an undeclared command-page usage and an unread group level, as specified by
@@ -1493,6 +1493,17 @@ records, unrelated staged work, the comparison basis and separate conflict repor
 fixture-prepared states are not execution of a suggested command. No other assertion, negative control
 or prerequisite may be dropped. Report actual replacement results separately from the retired inventory.
 
+The marker-reply supersession exception applies only to the following expectations inside §62 capture:
+in `reply-capture.mjs`, the zero calls and earlier pending status after queued ordinary, tool, error,
+length or message-level aborted continuations with non-aborted settlement, and the single call,
+pending/saved pair and final-only body at number 1 for two marked stops in retry/before-settle continuation;
+in `reply-capture-real.mjs`, zero stored replies for `queued`, `continued` and `retry`. These same cases
+SHALL instead prove one save of the earlier complete reply, or one per entry for the two marked stops,
+checking each body's own receipt number. Evidence SHALL map the old expectations from source to the
+executed replacements, not count the old ones as passes. No case, unrelated assertion, whole-activity
+abort, mixed-tool exclusion, negative control, prerequisite, section count or parent verdict is waived.
+The existing capture entry's focused results suffice for this replacement, not as a complete run.
+
 #### Scenario: The release export skips only unavailable internal checks
 
 - **GIVEN** a clean product-only tree exported from committed HEAD by `bash docs/team/tools/publish-public.sh`, with the gate's required tools available
@@ -1525,7 +1536,7 @@ or prerequisite may be dropped. Report actual replacement results separately fro
 
 - **GIVEN** pre-change and post-change independent internal checkouts with identical tools and FAST settings
 - **WHEN** `TEAM_SMOKE_FAST=1 bash skills/teamsmith/tests/smoke.sh </dev/null` runs in each
-- **THEN** every pre-existing assertion outside the three named route-page replacements, the identified reply-observer retired executions, the named routing-argv retired executions, the routing-parameter retired executions, the explicit selected-settings display inventory, the single perf help claim replacement and the late-record recipe replacements is present in the post-change executed assertion inventory with its original verdict, each unaffected section's pass count is at least its baseline, and no new checkout-prerequisite skip appears
+- **THEN** every pre-existing assertion outside the three named route-page replacements, the identified reply-observer retired executions, the named routing-argv retired executions, the routing-parameter retired executions, the explicit selected-settings display inventory, the single perf help claim replacement, the late-record recipe replacements and the marker-reply supersession replacements is present in the post-change executed assertion inventory with its original verdict, each unaffected section's pass count is at least its baseline, and no new checkout-prerequisite skip appears
 - **AND** this FAST run does not produce the route-page replacement evidence; that separate source-attributed baseline, retained non-FAST record/manual undeclared-usage receipt and explicit non-FAST `routes.sh pages` inventory are judged by the named scenario below, without relaxing any retained assertion or count obligation
 - **AND** reply-observer replacement evidence comes from its focused absence sample and normal §62 run, with only the named duplicate executions retired and with parent/child counts kept separate
 - **AND** evidence for the preceding routing-argv replacement batch comes from its short actual-shell samples and its already accepted final complete 61b integration run, with only that batch's named repeats retired; its first CORE's normal real callers remain exercised and no first-order speedup is inferred. A later routing-parameter batch supplies its newly affected evidence under the scenarios below and cites that accepted record for unchanged coverage, not a new complete 61b run
@@ -1587,7 +1598,7 @@ or prerequisite may be dropped. Report actual replacement results separately fro
   CLI claim, counts FAST/smoke output as the sample evidence, or labels a retired nested walk as an executed pass
 - **WHEN** that evidence is compared with the named replacement scope and executed assertion inventory
 - **THEN** it fails the coverage comparison even if the reported total equals or exceeds the baseline;
-  only the three specified route-page complete-walk replacements, the separately named reply-observer retirement, the routing-argv retirement, the routing-parameter retirement, the selected-settings display replacement inventory, the single perf help claim replacement and only the §48 and §50 checks named in the late-record recipe exception above are allowed
+  only the three specified route-page complete-walk replacements, the separately named reply-observer retirement, the routing-argv retirement, the routing-parameter retirement, the selected-settings display replacement inventory, the single perf help claim replacement, only the §48 and §50 checks named in the late-record recipe exception above and only the marker-reply supersession expectations named above are allowed
 
 #### Scenario: Routing argv replacements detect the original resplitting errors
 
@@ -2203,8 +2214,8 @@ The evidence SHALL include real busy and unconfirmed writer paths; crash/fault b
 - **AND** replacing those observations by fake receipts/hosts is explicitly insufficient, with no live-team state used as a test fixture
 
 #### Scenario: Source ownership and settlement assertions are falsifiable
-- **WHEN** source-attempt serialization/owner checks or the final-settlement/latest-message predicate are removed in disposable mutations
-- **THEN** duplicate-load/concurrent-source or queued/abort-supersession assertions respectively fail, and a pre-attempt crash record cannot be silently promoted from pending
+- **WHEN** disposable mutations defeat source-attempt serialization/owner checks, restore last-message-only selection, or bypass the wait for non-aborted final settlement
+- **THEN** duplicate-load/concurrent-source, retention across queued or continued work, or no-early-publication/cancellation assertions respectively fail, and a pre-attempt crash record cannot be silently promoted from pending
 - **AND** restored product code passes, with journal/raw-store evidence and no hash/current-page reconciliation
 
 #### Scenario: Marker selection and no-work effects are independently inspected

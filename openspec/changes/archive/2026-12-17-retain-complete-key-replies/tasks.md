@@ -12,7 +12,7 @@ One implementation batch. Paths below start at `skills/teamsmith/`. References: 
 ## 2. Keep real Pi and regression evidence in the existing entry
 
 - [x] 2.1 **K — queued work and tool exclusion; V — real Pi; I — §62 replacements.** In `tests/reply-capture-real.mjs` and its existing `tests/fixtures/reply-capture-provider.ts`, replace only the three contrary store expectations for `queued`, `continued`, `retry`. Check the first entry’s number and bytes, actual event order, transcript and next request. Keep original continuations, tool-only exclusion, overall abort, terminal, identity, reload and no-work observations. Map the old six plus three expectations to the executed results, preserving all unrelated assertions, controls and parent accounting.
-- [ ] 2.2 **V — falsifiable source ownership and settlement; I — retained coverage.** Use the existing focused commands in `design.md` as authorized. Record named failures for last-only, premature eligibility and ignored overall cancellation on disposable copies, then passing restoration. Preserve the existing parser, source and owner mutations. Report the actual scope, skips and raw evidence; do not report selected groups as full smoke.
+- [x] 2.2 **V — falsifiable source ownership and settlement; I — retained coverage.** Use the existing focused commands in `design.md` as authorized. Record named failures for last-only, premature eligibility and ignored overall cancellation on disposable copies, then passing restoration. Preserve the existing parser, source and owner mutations. Report the actual scope, skips and raw evidence; do not report selected groups as full smoke. Evidence: `8b8aa32c` (mutations/restoration), `78d50b5a` (candidate), `3bad54d5` (merged review).
 
 ## Workflow follow-up
 
