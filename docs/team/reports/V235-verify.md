@@ -695,3 +695,27 @@ E 下 `sha256sum -c --quiet usage.ok && sha256sum -c --quiet binding` 返回 0�
 3. 若需闭合新版两个实际回收，由 PM 和验证者先核前段原件，再单独列入任务书。仅对新私有样本中再次核实的一致身份、记录、占用、唯一预览与命令，分别只准 `review-T5.5`、`teamsmith-override`；不能拿旧 PID 或先前容器快照当作下一次仍在占用。旧版 `usage.ok fe88ab3f…` 的 `plain` 与 `old` 五行没有该报错，默认配置不改 IFS，目录、命令生成和回收代码未变，可沿用其原始差异与锁保护证据。上节自定义组四次目录变化中的两次只能作旧行为对照，不可覆盖报错。3.1 普通项目及 3.3 既有证据依上列差异限定复用，§40 文档与 P122 不重复，仍缺的 3.4 独立项另计。
 
 本轮只读 Git、源码、文档与旧原件，未运行任何配置、产品、样例、测试、容器、打包安装、进程观察或清理，未写临时驱动或改现场。
+
+## 10:58 UTC 续项 · c6b68875 隔离身份一次通过
+
+**新源码、镜像和四处目录来源相符。本次只核身份，3.2 仍未通过。** 仅在 `/var/tmp/v235-config.x9JRUW` 准备，先核 10:20 原绑定 9ecac20d… 和三份文件，逐行看 `revision.diff`：`run.sh` 只换 base、host、fixed、提交和树，`cmp` 核 `inside.py` 无变，19 项 `source.sha256` 只替换 `common.sh`（7d8f6b45… → 333b54c5…）。独立检出与宿主 source 均干净、19 项逐一相符。`identity` 在执行任何产品步骤之前直接退出；保留原驱动其它分支仅为核差异，不调用。
+
+```text
+bash /var/tmp/v235-config.x9JRUW/run.sh identity 304aef489373ae77c3817917fc642f2616eb6bb98fd35254a31e2808af4d2ab1
+source c6b68875fae422e952d9259c9cddac13b0a9e0bb 40ff9b40c14983b0e4bdf2695480a6e379b516e6 clean detached depth=1 no remotes/alternates
+identity=ok
+end=2026-12-17T10:59:36Z rc=0
+5485ee708fbb393704ac801b40a72a84ad8203e5f9c50e2c864658af28c54017  revision.diff
+4b423c6d7c21bc936355b317d224df6aeffa2ad4dd627fb74fb6be5ba615e271  run.sh
+a40355fe95c8beecad4cdcb19b56ba16115ae523e12e78b9eb6d4e8b03135fd5  inside.py
+3becfd188db83cb43c397a45a9f2b59d49e9566c555d811aa13c0a465046d6c8  source.sha256
+12bf2ca8ed96842b16ff070da62544a27d3e70c754ffcac45bb33ea6409f40f4  identity.ok
+6b1ee4ad9f63c4fe03b4a1e42b83225e69ec893af88a5f914495461efe1e9915  identity.log
+5ce605fccc7b9de75d4b2b0f342ea46540ac2aba2e9821f3acb6bd9847d810f9  identity.receipt
+782d1d48cf319de4244fa7b18b7e88efd9972b67e5cfa27a3a2417266438a5e0  identity.image
+50a337cd4e6c8484bcc0809edd2779cf409713f2450ac2c30b11d4f82674fb9c  .pi/team/state/bg/V235-config-identity.log
+```
+
+原工作树 `team_bg_run` 一次，唤醒后 `team_bg_wait V235-config-identity`，10.5 秒。原件 `/run/host/var/tmp/p555-config.YkaQsO/evidence/identity`，`identity.image`、`identity.log:1–31,116–120` 核固定镜像 fb553021…，无终端、只有 lo；`/work:ro` 是新 source（32:445937858），`/e`、`/tmp`、`/var/tmp` 仅新 `{evidence,legacy,default}/identity`（32:445944269–271），实测逐一符合，未挂原包或旧现场。两个临时目录开始和结束均空，HOME、Git、npm、tmux 在 `/e/i`，退出后 i 下只有十个目录，锁目录空。V222 输入副本 297 行、4a074402…，58 个工具和六个源码入口可执行，proc 可读，无 lsof。在原件目录 `sha256sum -c identity.ok && sha256sum -c binding` 九项 OK。
+
+**下一步仅建议：** 以 `v235-packonly.RaQJYH` 的正常包单项为准，换本次路径、版本、19 项与本次 `identity.ok`，不带旧 targeted 前提，不用身份驱动里的 `pack flip`。一次打包、一次安装后按上节逐项核 120 文件；预览、人工核原件、正式回收拆开。未准备下一阶段，未运行产品或样例、取锁、打包安装、测试、清理或重试。
