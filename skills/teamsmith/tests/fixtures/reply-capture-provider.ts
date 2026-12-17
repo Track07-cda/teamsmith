@@ -56,7 +56,15 @@ export default function (pi: ExtensionAPI) {
     if (process.env.P396_CASE === 'queued' && ends === 1) pi.sendUserMessage('CASE queued-followup', { deliverAs: 'followUp' })
   })
   pi.on('turn_end', (event, ctx) => {
-    log({ type: 'turn_end', id: event.messageEntryId, entry: event.messageEntryId ? ctx.sessionManager.getEntry(event.messageEntryId) : null, ...state(ctx) })
+    log({
+      type: 'turn_end',
+      id: event.messageEntryId,
+      entry: event.messageEntryId ? ctx.sessionManager.getEntry(event.messageEntryId) : null,
+      outcome: event.outcome,
+      toolResults: event.toolResults?.length ?? null,
+      toolResultEntryIds: event.toolResultEntryIds,
+      ...state(ctx),
+    })
   })
   pi.on('agent_end', (event, ctx) => { log({ type: 'agent_end', willRetry: event.willRetry, ...state(ctx) }) })
   pi.on('agent_before_settle', (_event, ctx) => {

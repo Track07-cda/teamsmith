@@ -175,39 +175,85 @@ async function run(name, kind = 'print', opts = {}) {
   if (start?.sessionFile && existsSync(start.sessionFile)) cpSync(start.sessionFile, join(dir, 'transcript.jsonl'))
   assert(start && !start.finalPidPresent, 'initial startup precedes final pm.pid metadata')
   if (!['ordinary', 'custom'].includes(opts.invalid)) assert(start.spawnPresent, 'initial capture observes the spawn proof')
-  for (const event of ends) {
+  assert.equal(turns.length, ends.length, `${name}: one turn_end per finalized assistant message`)
+  for (const [index, event] of ends.entries()) {
     if (opts.invalid) assert(text(event.message).includes('[[team-reply'), `${name}: unproven context must stay literal`)
     else if (kind === 'partial') assert(text(event.message).includes('[[team-reply:未闭'))
     else assert(!text(event.message).includes('[[team-reply'), `${name}: finalized marker leaked`)
-    const turn = turns.find(t => t.entry?.message?.timestamp === event.message.timestamp)
-    assert(turn?.id && turn.entry.id === turn.id, `${name}: real entry binding`)
+    const turn = turns[index]
+    assert(turn?.id && turn.entry?.id === turn.id, `${name}: real entry binding`)
     assert.deepEqual(turn.entry.message, event.message)
     assert.notEqual(event.leaf, turn.id, `${name}: message_end precedes Pi append`)
   }
   assert(events.find(e => e.type === 'agent_settled'), `${name}: missing real settled`)
   const transcript = jsonl(start.sessionFile)
-  for (const entry of transcript.filter(e => e.type === 'message' && e.message.role === 'assistant')) {
+  const transcriptAssistants = transcript.filter(e => e.type === 'message' && e.message.role === 'assistant')
+  assert.deepEqual(turns.map(turn => turn.id), transcriptAssistants.map(entry => entry.id), `${name}: turn entries are the persisted assistant entries in order`)
+  assert.deepEqual(turns.map(turn => text(turn.entry.message)), transcriptAssistants.map(entry => text(entry.message)), `${name}: turn entries and persisted transcript agree`)
+  for (const entry of transcriptAssistants) {
     if (kind !== 'partial' && !opts.invalid) assert(!text(entry.message).includes('[[team-reply'), 'transcript cleanup')
   }
   const index = join(state, 'key-replies/index.v1'), count = existsSync(index) ? readFileSync(index).length / 4096 : 0
-  const expected = !opts.invalid && !opts.noPublish && ['print', 'tui'].includes(kind) ? 1 : 0
+  const expected = !opts.invalid && !opts.noPublish && ['print', 'tui', 'queued', 'continued', 'retry'].includes(kind) ? 1 : 0
   assert.equal(count, expected, `${name}: store count`)
   const journalDir = join(state, 'reply-capture'), sourceFiles = existsSync(journalDir) ? readdirSync(journalDir).filter(s => s.endsWith('.json') && s !== 'runtime.json') : []
   const source = sourceFiles.length ? json(join(journalDir, sourceFiles[0])) : null
   if (expected) {
-    const record = Object.values(source.sources)[0]
-    assert.equal(record.status, 'saved'); assert.equal(record.no, 1)
+    const saved = Object.values(source.sources).filter(record => record.status === 'saved')
+    assert.equal(saved.length, 1, `${name}: one saved source`)
+    const record = saved[0]
+    assert.equal(record.no, 1, `${name}: first saved number`)
+    const boundTurn = turns.find(turn => turn.id === record.entryId)
+    assert(boundTurn, `${name}: saved source matches a real turn entry`)
+    const expectedBody = text(boundTurn.entry.message)
     const body = readdirSync(join(state, 'key-replies/bodies')).map(file => readFileSync(join(state, 'key-replies/bodies', file), 'utf8'))
-    assert.deepEqual(body, [text(ends.at(-1).message)])
+    assert.deepEqual(body, [expectedBody], `${name}: stored body matches its own source entry`)
+    const raw = command('bash', [join(skill, 'scripts/team'), '--root', root, 'reply', 'show', '1', '--raw'], { cwd: root, env })
+    assert.equal(raw, expectedBody, `${name}: raw show matches the saved entry bytes`)
+    if (['queued', 'continued', 'retry'].includes(kind)) {
+      assert.equal(record.entryId, turns[0].id, `${name}: the first marked stop is the saved source`)
+      assert.equal(expectedBody, `决定 ${name} 保留。\n`)
+    }
   }
   if (kind === 'overallabort') assert(events.find(e => e.type === 'agent_settled').aborted, 'real stop followed by overall abort')
   if (['queued', 'continued', 'tool', 'retry'].includes(kind)) {
     assert.equal(ends.length, kind === 'retry' ? 3 : 2); assert.equal(requests.length, kind === 'retry' ? 3 : 2)
-    if (kind === 'retry') assert(ends.some(e => e.message.stopReason === 'error') && ends.at(-1).message.stopReason === 'stop', 'real 503 error terminal then retry stop')
-    if (kind === 'tool') assert(ends.some(e => e.message.stopReason === 'toolUse' && e.message.content.some(b => b.type === 'toolCall')), 'actual tool-use terminal and tool metadata retained')
+    if (kind === 'retry') {
+      assert(ends.some(e => e.message.stopReason === 'error') && ends.at(-1).message.stopReason === 'stop', 'real 503 error terminal then retry stop')
+      assert.equal(turns[1].outcome, 'error', 'retry error turn outcome')
+    }
+    if (kind === 'tool') {
+      assert(ends.some(e => e.message.stopReason === 'toolUse' && e.message.content.some(b => b.type === 'toolCall')), 'actual tool-use terminal and tool metadata retained')
+      assert.equal(turns[0].outcome, 'completed', 'tool turn outcome')
+      assert.equal(turns[0].toolResults, 1, 'tool turn carries its real tool result')
+      assert.equal(turns[0].toolResultEntryIds?.length, 1, 'tool turn exposes its real tool result entry id')
+    }
+    if (['queued', 'continued', 'retry'].includes(kind)) {
+      const expectedStops = kind === 'retry' ? ['stop', 'error', 'stop'] : ['stop', 'stop']
+      const expectedOutcomes = expectedStops.map(stop => stop === 'error' ? 'error' : 'completed')
+      assert.deepEqual(ends.map(e => e.message.stopReason), expectedStops, `${name}: every message terminal state`)
+      assert.deepEqual(turns.map(turn => turn.outcome), expectedOutcomes, `${name}: every turn outcome`)
+      const settledEvents = events.filter(e => e.type === 'agent_settled')
+      assert.equal(settledEvents.length, 1, `${name}: one final settlement`)
+      assert.equal(settledEvents[0].aborted, false, `${name}: final activity was not cancelled`)
+      assert.equal(events.filter(e => e.type === 'before_agent_start').length, 1, `${name}: one activity`)
+      const lifecycle = events.filter(e => ['before_agent_start', 'message_end', 'turn_end', 'agent_settled'].includes(e.type))
+      const expectedLifecycle = ['before_agent_start', ...expectedStops.flatMap(() => ['message_end', 'turn_end']), 'agent_settled']
+      assert.deepEqual(lifecycle.map(e => e.type), expectedLifecycle, `${name}: complete ordered lifecycle`)
+      const settledAt = events.findIndex(e => e.type === 'agent_settled')
+      assert.ok(events.every((e, i) => e.type !== 'agent_end' || i < settledAt), `${name}: every agent_end precedes settlement`)
+      assert.equal(turns[0].outcome, 'completed', `${name}: first marked stop completed`)
+      assert.equal(turns[0].toolResults, 0, `${name}: first marked stop has no tool result`)
+      assert.deepEqual(turns[0].toolResultEntryIds, [], `${name}: first marked stop has no tool result entry id`)
+    }
     const history = requests[1].messages.filter(m => m.role === 'assistant')
     assert.equal(history.length, 1); assert.equal(history[0].content, text(ends[0].message))
     assert(!JSON.stringify(history).includes('[[team-reply'), 'next provider history is clean')
+    if (kind === 'retry') {
+      const retryHistory = requests[2].messages.filter(m => m.role === 'assistant')
+      assert.equal(retryHistory.length, 1, `${name}: third request carries no failed attempt`)
+      assert.equal(retryHistory[0].content, text(ends[0].message), `${name}: third request keeps the first cleaned answer`)
+    }
   }
   if (kind === 'print') assert.equal(readFileSync(join(dir, 'stdout'), 'utf8'), text(ends.at(-1).message) + '\n', 'exact final print stdout')
   for (const file of ['stdout', 'stderr']) {

@@ -70,12 +70,15 @@ The first form derives the title from the first nonblank line; `[[team-reply:<sh
 you wrote instead (an empty title is invalid, not omitted). The marker is case-sensitive, alone at column zero with no
 trailing spaces, and outside code: a marker inside a fenced block or a paired inline span is a literal example, more
 than one complete marker line is ambiguous, and a marker that is not final is misplaced -- none of those publishes.
-Your marked answer goes out with only that control line removed, and the directed PM extension publishes the rest of
-that same message to the reply page. An unmarked answer is never published by inference, and when capture is
-unavailable the answer still goes out unchanged. Replies written to the patrol, to another seat, to another project's
-PM and tool receipts are not for the user and stay out of the page. When it is not obvious, ask **who is this reply
-written for?**; if it cannot be settled, treat the reply as written for the user. A batch of user-facing replies may be
-one reply. `team reply post --from pm --title '<short title>' --stdin` stays the manual publication, backfill and
+Your marked answer goes out with only that control line removed, and the directed PM extension keeps the rest of each
+marked message that finishes as a successful stop with no tool call. Only after the whole activity settles without
+cancellation does each kept source earn at most one automatic attempt; a reminder, queued follow-up, retry, tool
+round or before-settle continuation does not replace an earlier kept answer, and a message that calls a tool is
+cleaned but not published. An unmarked answer is never published by inference, and when capture is unavailable the
+answer still goes out unchanged. Replies written to the patrol, to another seat, to another project's PM and tool
+receipts are not for the user and stay out of the page. When it is not obvious, ask **who is this reply written
+for?**; if it cannot be settled, treat the reply as written for the user. A batch of user-facing replies may be one
+reply. `team reply post --from pm --title '<short title>' --stdin` stays the manual publication, backfill and
 recovery entry only -- never the daily default. See `{{SKILL_DIR}}/references/protocol.md` §4b.
 
 ## Your loop

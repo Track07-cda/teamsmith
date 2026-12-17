@@ -294,7 +294,14 @@ function branchWitness(view, startLeaf, source, settledLeaf = view.leaf) {
   const at = ids.indexOf(source), end = ids.indexOf(settledLeaf)
   return (startLeaf === null || start >= 0) && at > start && end >= at && view.leaf === ids.at(-1)
 }
-const successful = m => m?.role === 'assistant' && m.stopReason === 'stop' && !m.content.some(b => b.type === 'toolCall')
+/** A turn event may bind only the entry actually appended after the branch position recorded before this message. */
+function appendedAfter(view, beforeLeaf, entryId) {
+  const ids = view.branch.map(entry => entry.id)
+  const before = beforeLeaf === null ? -1 : ids.indexOf(beforeLeaf)
+  const at = ids.indexOf(entryId)
+  return (beforeLeaf === null || before >= 0) && at > before
+}
+const successful = m => m?.role === 'assistant' && m.stopReason === 'stop' && Array.isArray(m.content) && !m.content.some(b => b.type === 'toolCall')
 
 /** The real command, argv-only. No shell interpolation, fake receipt, or second writer. */
 export function runReplyWriter({ team, identity, env }, record) {
@@ -345,9 +352,16 @@ function sameReplyMessage(a, b) {
   return a.content.every((item, i) => {
     const other = b.content[i]
     if (!item || !other || item.type !== other.type) return false
-    if (item.type !== 'text') return isDeepStrictEqual(item, other)
+    if (item.type !== 'text') return samePersistedBlock(item, other)
     return normalizeReplyText(item.text) === normalizeReplyText(other.text)
   })
+}
+// Pi persists messages as JSON, so an explicit optional `undefined` property disappears from the
+// journal and transcript copy. Compare non-text blocks in that persisted form so an unchanged
+// block still matches after settlement, while any present field change remains a mismatch.
+function samePersistedBlock(a, b) {
+  try { return isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b))) }
+  catch { return false } // A nonserializable value cannot be a persisted transcript block.
 }
 
 /** Pi event state, deliberately independent of the host. Only view.entry/branch of the actual current session bind a source. */
@@ -374,7 +388,7 @@ export class ReplyCapture {
     catch { /* An unavailable diagnostic sink must not block final message cleanup. */ }
   }
   before(view) {
-    this.activity = this.memoryHost(view) ? { id: randomUUID(), startLeaf: view.leaf, ordinal: 0, latest: null } : null
+    this.activity = this.memoryHost(view) ? { id: randomUUID(), startLeaf: view.leaf, ordinal: 0, latest: null, bound: [] } : null
   }
   start(message, view) {
     if (message.role !== 'assistant' || !this.activity) return
@@ -391,6 +405,7 @@ export class ReplyCapture {
     if (!latest || latest.ended) return parsed.message
     latest.ended = true
     latest.message = parsed.message
+    latest.beforeLeaf = view.leaf
     if (!parsed.candidate || !successful(parsed.message)) return parsed.message
     try {
       if (!this.eligibleHost(view)) return parsed.message
@@ -405,43 +420,65 @@ export class ReplyCapture {
   turn(event, view) {
     const a = this.activity, latest = a?.latest
     if (!latest?.intent || latest.entryId) return
+    const id = event?.messageEntryId
+    // A duplicate notification for an already bound source must not consume a newer staged intent.
+    if (id && a.bound.some(entry => entry.entryId === id)) return
     // A refused host used to drop the pending intent without a word; the only symptom was a reply page
     // that never grew. Name it, with the same diagnostic sink that records a mismatched binding.
     if (!this.eligibleHost(view)) { this.report('ineligible-at-turn'); return }
-    const entry = view.entry(event.messageEntryId)
-    if (!event.messageEntryId || entry?.type !== 'message' || !sameReplyMessage(entry.message, latest.message) ||
-        !sameReplyMessage(event.message, latest.message) || !branchWitness(view, a.startLeaf, event.messageEntryId)) {
+    const entry = id ? view.entry(id) : undefined
+    const valid = typeof id === 'string' && id.length > 0 && entry?.type === 'message' && entry.id === id &&
+      successful(event.message) && successful(entry.message) && event.outcome === 'completed' &&
+      Array.isArray(event.toolResults) && event.toolResults.length === 0 &&
+      Array.isArray(event.toolResultEntryIds) && event.toolResultEntryIds.length === 0 &&
+      sameReplyMessage(event.message, latest.message) && sameReplyMessage(entry.message, latest.message) &&
+      appendedAfter(view, latest.beforeLeaf, id) && branchWitness(view, a.startLeaf, id)
+    if (!valid) {
       latest.intent = null // A bad binding cannot be repaired by another event or current-leaf inference.
-      this.report('binding-mismatch', event.messageEntryId)
+      this.report('binding-mismatch', id ?? '')
       return
     }
     try {
-      const key = sourceKey(this.identity, event.messageEntryId)
+      const key = sourceKey(this.identity, id)
       const bound = this.journal.transact(snapshot => {
         const intent = snapshot.intents[latest.intent]
-        if (!intent || intent.status !== 'unbound' || snapshot.sources[key]) return false
-        snapshot.sources[key] = { ...intent, status: 'pending', entryId: event.messageEntryId, source: [...tupleOf(this.identity), event.messageEntryId] }
+        if (!intent || intent.status !== 'unbound' || intent.activity !== a.id || intent.ordinal !== latest.ordinal ||
+            !isDeepStrictEqual(intent.startLeaf, a.startLeaf) || snapshot.sources[key]) return false
+        snapshot.sources[key] = { ...intent, status: 'pending', entryId: id, source: [...tupleOf(this.identity), id] }
         delete snapshot.intents[latest.intent]
         return true
       })
-      if (bound) latest.entryId = event.messageEntryId
-    } catch (e) { latest.intent = null; this.report(`binding:${e.code ?? e.name}`, event.messageEntryId) }
+      if (bound) {
+        a.bound.push({ ordinal: latest.ordinal, entryId: id })
+        latest.entryId = id
+      }
+    } catch (e) { latest.intent = null; this.report(`binding:${e.code ?? e.name}`, id ?? '') }
   }
   settled(event, view) {
-    const a = this.activity, latest = a?.latest
+    const a = this.activity
     this.activity = null
-    if (a && !event.aborted && latest?.entryId && latest.ended && successful(latest.message) && this.eligibleHost(view) &&
-        branchWitness(view, a.startLeaf, latest.entryId)) {
+    const settled = event?.aborted === false
+    if (a && settled && a.bound.length && this.eligibleHost(view)) {
       try {
         this.journal.transact(snapshot => {
-          const record = snapshot.sources[sourceKey(this.identity, latest.entryId)]
-          if (record?.status !== 'pending' || record.activity !== a.id || record.ordinal !== latest.ordinal) return
-          record.status = 'eligible'
-          record.settledLeaf = view.leaf
+          for (const bound of a.bound) {
+            const record = snapshot.sources[sourceKey(this.identity, bound.entryId)]
+            const actual = view.entry(bound.entryId)?.message
+            if (record?.status !== 'pending' || record.activity !== a.id || record.ordinal !== bound.ordinal ||
+                !isDeepStrictEqual(record.startLeaf, a.startLeaf) ||
+                !isDeepStrictEqual(record.source, [...tupleOf(this.identity), bound.entryId]) ||
+                !successful(record.message) || !successful(actual) || !sameReplyMessage(actual, record.message) ||
+                !branchWitness(view, record.startLeaf, bound.entryId)) continue
+            record.status = 'eligible'
+            record.settledLeaf = view.leaf
+          }
         })
-      } catch (e) { this.report(`eligibility:${e.code ?? e.name}`, latest.entryId); return }
+      } catch (e) {
+        for (const bound of a.bound) this.report(`eligibility:${e.code ?? e.name}`, bound.entryId)
+        return
+      }
     }
-    if (!event.aborted) this.recover(view)
+    if (settled) this.recover(view)
   }
   reset() { this.activity = null }
   recover(view) {

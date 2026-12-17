@@ -228,12 +228,17 @@ A reply is never held back because of its kind: a status or progress report, a d
 request are marked exactly as a conclusion is, and reading like process never makes a reply unpublishable.
 When the reader cannot be settled, treat the reply as meant for the user rather than risk the user missing it.
 
-A batch of user-facing replies may be one reply. The directed PM extension captures a marked message once it settles
-as the latest successful answer of the current activity, and passes the **complete sanitized body** — your answer
-with only the recognized control line removed — through the existing writer into the same reply store. An unmarked
-answer is never published by inference: no session scan, no body-hash or page matching, and no automatic fallback that
-posts with the CLI. Each marked activity earns at most one automatic attempt — a busy, failed or unconfirmed capture
-is never retried automatically.
+A batch of user-facing replies may be one reply. The directed PM extension keeps each explicitly marked assistant
+message that finishes as a successful stop with no tool call and binds it to its own persisted entry; a later
+reminder, queued follow-up, retry, tool round or before-settle continuation does not replace an earlier kept message.
+After the whole activity settles without cancellation, each kept source earns at most one automatic attempt with its
+**complete sanitized body** — your answer with only the recognized control line removed — through the existing
+writer into the same reply store. A message that calls a tool is cleaned but not published; a message ending in
+error, length or a message-level abort is cleaned and only excludes itself; if the activity is cancelled or never
+reports a final non-aborted settlement, no kept source is attempted. Distinct entries with identical text remain
+separate sources. An unmarked answer is never published by inference: no session scan, no body-hash or page matching,
+and no automatic fallback that posts with the CLI. A busy, failed or unconfirmed attempt is never retried
+automatically.
 
 Publication **never gates the answer**: the same answer goes out whether capture reported `saved`,
 an input rejection, storage unavailable, a busy writer or `unconfirmed`. Any diagnostic is separate from the answer
