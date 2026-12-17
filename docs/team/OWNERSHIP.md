@@ -54,8 +54,9 @@
 | `docs/team/reports/P556-dev2.md` | PM（P556 已接受） | 调查结论 b0f91a54，取证方法以 V236 为准 |
 | `docs/team/reports/V236-verify.md` | PM（V236 已接受） | 5c660295 两组实测，仅调查，非修复验收 |
 | `skills/teamsmith/references/protocol.md` 两处勘误、`docs/team/reports/P557-dev-bob.md` | agent:dev-bob（仅 P557） | 文档勘误与报告，不运行测试 |
-| `docs/team/reports/P558-dev2.md` | agent:dev2（仅 P558） | 只读调查，仅写本人报告，不运行测试 |
-| `docs/team/reports/P559-dev.md` | agent:dev（仅 P559） | 只读调查，仅写本人报告，不运行测试 |
+| `docs/team/reports/{P558-dev2,P559-dev}.md` | PM（调查已接受） | e813e41b、798e0614，无实施 |
+| `openspec/changes/safe-late-record-guidance/**`、`docs/team/reports/P560-dev.md` | agent:dev（仅 P560） | 仅方案与报告 |
+| `skills/teamsmith/tests/{section-paths.tsv,task-model-routing.sh}`、`docs/team/reports/P561-dev3.md` | agent:dev3（仅 P561） | 仅 6d 精确路径与清理定义前移，不运行测试 |
 | `docs/team/reports/{P551-dev2,P553-dev3,P555-dev3,V233-verify,V235-verify}.md` | PM（验收完成） | 2ee57ce6、b175ac20，原临时写权收回 |
 | `openspec/changes/archive/2026-12-17-separate-maintenance-tests/**`、`docs/team/reports/A29-dev-bob.md` | PM（A29 已接受） | e9381439 已定稿，临时写权收回 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
