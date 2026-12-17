@@ -866,3 +866,30 @@ de5a76ca82ec9e8483dd0edd21ea7db8a2851641b53eb363d32935cfb13ac9e2  usage.py
 |tmpdir：1 个根（无占用 1 · 占用 0）|明确 TMPDIR 覆盖项目设置，清单报 999999 已退出，唯一候选的台账须匹配路径、run、项目|`override/teamsmith-override` 及其 `.teamsmith-tmp` 文件|
 
 - `usage.py:104–153` 先核两仓 HEAD、注册列表、配置与记录无改，初始及每条原行后留快照。两清单均须真实容量与 inode 可用/总量，config 存活 PID 和 fd 吻合；预览须无删除、唯一 `[reclaim]` 且计划总数 1。清单、预览后快照全等才走下一条，实收后须点名已回收并完成 1 项，快照仅减去表中精确两项，其余文件、两台账、私有锁及注册、两 socket、终端及窗格、异名占用进程启动值和持有文件均不变。第一处额外错误、缺证、差异即停，留原件不重试。无独立专项、重装或其它清理。
+
+## 11:22 UTC 续项 · 自定义两项实收通过，3.2 组合证据齐备
+
+**新包已正确显示「无占用 2」而只删除一个合格目录；环境覆盖时也只删了指定目录。** 两组各一次，预览和清单均未改变样本，两次实际删除各少一个目录和其中一个普通文件。登记、占用、异仓、未标记对象、终端与锁保持原状。没有重试、重装、其它删除或专项执行。
+
+一次 `team_bg_run` → 唤醒后 `team_bg_wait V235-label-sweep`，13.4 秒。以 `E=/run/host/var/tmp/p555-label.OgdGbK/evidence/sweep` 为准，后台日志不含开头。`cd "$E" && sha256sum -c --quiet sweep.ok && sha256sum -c --quiet binding` 返回 0。`sweep.image` 对 `sweep.log:1–17,118–119`：仅 lo，120e5b49 / 2c20ef0f 和含空格原位实装 83ee6f69… 只读，设备 32，目录号 445984955、445994104；三专属写入来源 446004256–258 均匹配，两个临时目录起始空。
+
+```text
+bash /var/tmp/v235-label-sweep.RgZX6T/run.sh sweep 5d1c908ae38e7f531e6bfc1b0ebde359c872d124aad38def88456be55f520ef1
+sweep=ok
+end=2026-12-17T11:23:05Z rc=0
+d7b843af4af7521a4fd9021c625d7f68b7c2e52c28735c77ce43f39747e9a5d4  sweep.ok
+a17613d8d4c45f63b6206422cc239a34595dbca25d1c2756c5093acc910ec9b5  sweep.log
+```
+
+- `E/r/meta` 十组 `.rc/.stdout/.stderr`，两路输出共 217 行。init、board 各 0，两次 `dispatch --print` 各 1、仅模拟容量不足（120.0 MB、40000 inode），未派单。只读用 `ast.literal_eval` 取 `sweep.log:133,136,139,142,145,148` 的命令，与两个 `*.refusal.stderr` 原文三行分别逐字相等。六次均从关联树执行，返回 0、stderr 空。两份 `status.stdout:5` 均为实读 22.0 GB / 930.2 GB、inode 0 / 0，与 Btrfs `:11` 空闲 23644303360 字节及 0 inode 相符。无变量名错误、无容量失败。除安装路径、进程号、可用量和合计标签，清单与预览同 11:11 原文。
+- `config.status.stdout:41` 为「合计：3 个根（无占用 2 · 占用 1）」。`config.preview.stdout:14–21,31` 与 `config.sweep.stdout:14–21,30–32` 只选 `/n/r/shared scratch/review-T5.5`，命中 `/n/r/custom/work/records/reviews/T5.5.md` 已提交（blob a1bfd494…）；W1.1 给出取消登记命令但未动，M8.2 标外仓、未标记目录不收。`initial/config.status/config.preview` 三份 JSON 均 a9ca65f2…，实收后 39 → 37，仅该目录及 `.git` 消失，输出 1 个根、4 KB。
+- `override.status.stdout:29` 为「合计：1 个根（无占用 1 · 占用 0）」。三步均明确 TMPDIR 覆盖配置。`override.preview.stdout:8–11,19` 与 `override.sweep.stdout:8–11,18–20` 只选 `/n/r/override/teamsmith-override`，台账匹配路径、run、项目。`config.sweep/override.status/override.preview` 三份 JSON 均 a917c70d…，实收后 62716982…，37 → 35，仅该目录及 `.teamsmith-tmp` 消失，输出 1 个根、4 KB。
+- 独立逐键比较七份快照，除上述四条无增减或存量差异。两仓 HEAD 7b9ea8d2、13bc85c5 和 4+2 项登记、配置、主树记录、两台账、私有锁及 `.holder`、`.runs/1.run`、监听与过期 socket 不变。`sweep.log:132–150` 每步仍为 server 1006、pane 1007、进程 1008 状态 S、启动值 29168418、fd 3 持有 `teamsmith-busy/held`；清单、预览、实收均点名 `1008(fd)`。
+- **复用范围**：重核 `usage.ok` fe88ab3f…（9efc6eee，安装 031c5469…，仅无自定义 IFS 的默认项目和旧目录）和 `preview.ok` b6734671…（c6b68875，安装 80be8a6f…，自定义 doctor、普通包拒绝整机、配置错误与主线程退出预览），`sha256sum -c --quiet` 均 0。依据 `83c10cc3`、`985cb803`、`dea85509` 两次逐文件差异，前次只恢复配置外 IFS，后次只改清单合计文字，不改变上述路径、拒绝和保护行为。不是在 120e5b49 重跑全部；旧版自定义报错结果未用于通过。
+
+### 3.4 仍缺的证据（仅列项，未准备、未执行）
+
+1. `tmp-hygiene-checks.sh:606–621`：真实缺少 `/proc` 证据且无 `lsof`，合格目录因机制不可用被点名、退出 3、全保留。主线程退出后读取不完整的预览不是两种机制均不可用。`:595–602` 另有登记者已死、只由活进程 cwd 占用的情形，本次活进程 fd 不证明这一种。
+2. `:936–965`：源码显式 tmux 操作的选择性结果，包含陈旧非默认 socket、指定孤儿与默认、监听及无关对象的区分。包内拒绝和默认不动不能证明显式操作。
+3. `:968–994`：`ledgerrepo` 路径和 run 正确而仅仓库不同，正常清单不列为本仓、`[foreign]`、3 且保留；如计反例，须有误列及内层 0 且异仓目录确实消失，不能以外层 1 代替。M8.2 是 Git 归属，不是台账归属。
+4. `help-surface.sh claims`：V233 仅静态核过 `--host` 参数、调用目录、退出 23 与六项指纹；在已核材料中未见可沿用的同前提执行原件。非性能测量。
