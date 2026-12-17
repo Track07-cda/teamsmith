@@ -374,15 +374,16 @@ any subcommand.
 
 #### Scenario: The packed tarball carries the entry and the team guidance skills, and nothing of the ledger
 
-- **WHEN** `npm pack --dry-run --json` runs from the repository root and its file list is walked
+- **WHEN** the file list is read from the actual `npm pack` tarball used for the private prefix installation
 - **THEN** it lists `bin/team.mjs`, all four bundled `SKILL.md` files, `install.sh` and the single bundled starter task label catalog inside the Teamsmith skill
 - **AND** it lists no path under `docs/team/`, `.pi/`, `openspec/` or `node_modules/`
 - **AND** the `package.json` declaration check rejects a `files` whitelist missing `bin/`, even when npm still includes the declared bin target
-- **AND** the file-list check rejects a package missing `bin/team.mjs`, naming that path; a package missing either new role entry also fails, naming that entry even if it was omitted from the source under test
+- **AND** the file-list check rejects an actual tarball or private inventory that lacks `bin/team.mjs`, naming that path
+- **AND** the same check rejects a package missing either `skills/teamsmith-worker/SKILL.md` or `skills/teamsmith-config/SKILL.md`, naming the missing path even if it was omitted from the source under test
 
 #### Scenario: The entry is the wrapper, and it is transparent through npm's own shim
 
-- **GIVEN** a real tarball produced by `npm pack` from the same tree and a private npm prefix
+- **GIVEN** that same real tarball and a private npm prefix
 - **WHEN** `node bin/team.mjs version`, `node bin/team.mjs help` and an unknown subcommand run, and then
   `npm install -g --prefix <T> ./teamsmith-<version>.tgz` is followed by `<T>/bin/team version` and
   `<T>/bin/team help`
@@ -867,3 +868,21 @@ A normal new launch from a complete source SHALL name its applicable role page b
 
 - **WHEN** an existing project follows the documented authorized ordinary-refresh path
 - **THEN** the advice preserves custom text outside the managed boundaries, names any conflict and other init effects, and leaves assignment identity, branches and live processes alone; a missing role page points to a complete source rather than silently changing installation
+
+### Requirement: The ordinary package does not ship the Teamsmith maintenance suite
+
+The npm distribution SHALL carry the runtime of the existing CLI, Pi resources and project installation, but no Teamsmith maintenance suites, fixtures or maintenance-only data. The sole operational exception under `skills/teamsmith/tests/` SHALL be the existing temp-directory inventory and sweep entry. Git and local-source installs SHALL remain source-based, without a second package or installer.
+
+#### Scenario: The real package contains runtime files and only the operational exception
+
+- **WHEN** the manifest of one candidate tarball and the files installed from that tarball are inspected
+- **THEN** the existing npm entry, bundled Skills, runtime extensions, scripts, templates, starter labels and Pulse runtime are present, with `skills/teamsmith/tests/tmp-hygiene.sh` the only file under that `tests/` directory
+- **AND** that file offers inventory and project-root sweep, but does not run machine-wide tmux cleanup, maintenance lint, document checks or self-tests; the tarball contains no smoke or perf suite, test sample, section table or release self-test
+- **AND** a manifest with the cleanup file missing fails, naming that file independently of an omitted CLI wrapper; a previous real manifest that includes the maintenance suite fails, naming the unwanted files
+
+#### Scenario: A project install reflects the selected source
+
+- **GIVEN** a CLI from the ordinary package and separate fresh local projects, one for the default link and one for `--copy`
+- **WHEN** each project initializes using that CLI
+- **THEN** its installed Skills and `/team` extension resolve to that source or its copy as selected, its project CLI runs, and neither route adds any maintenance suite
+- **AND** a Git-backed Pi installation and a local-checkout installation still use the original source files; a link uses that checkout, and a copy from a full checkout can still include its tests
