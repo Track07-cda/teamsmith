@@ -404,3 +404,61 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  sweep.stderr
 3. 其余 3.1、3.2、3.4 按 09:58 末节，**改用本次新装**的原路径。将 IFS、异名进程、记录启动值与活进程实际占用并入既需的私有项目清单、预览和回收；同场核已退主线程但仍有存活线程时不得按空闲处理。无法读取占用证据时仍须明确原因、退出 3、对象不变。只补此前未验的普通 review、遗留路径、安装器、帮助与维护入口、调用项目和记录选择、锁与登记保护、显式私有 tmux 等，不扩大至其它组。
 
 本轮只读源码与 Git 比对；未运行脚本、产品、进程观察、测试、建样本、容器、打包、安装或清理。
+
+## 10:20 UTC 续项 · 9efc6eee 单行复审与隔离通过
+
+**上轮唯一静态阻塞已解除，新环境身份检查一次通过。** 本轮没有实测修正后的清理行为或文档检查，不把原 §40 四项失败改判为通过。
+
+- `/var/tmp/p555-review.ul5Spi` 的 `git rev-parse HEAD 'HEAD^{tree}'` 与下列日志相同。前后 `git --no-optional-locks status --porcelain`、`git diff --check 8c558f9e HEAD` 无输出；`git diff --stat 8c558f9e HEAD` 仅 `skills/teamsmith/tests/tmp-hygiene.sh` 和 `docs/team/reports/P551-dev2.md`（+4/−3）。`git diff --exit-code 55d32159 HEAD -- docs/team/reports/P551-dev2.md skills/teamsmith/tests/tmp-hygiene.sh` 返回 0。唯一产品行 `:206` 改成 `IFS=' ' read -r -a f <<<"$stat" || return 1`，分隔符仅作用于该次字段读取；配置只留换行和制表符也不再影响这里。报告同步说明此行及提交，未改其它判断。
+- `B=/var/tmp/v235-fixed.aRcTOs`，宿主 `P=/var/tmp/p555-fixed.GUhixj`，原件 `I=P/evidence/identity`。启动前核原 09:51 绑定、两处新源、V222 输入和专属位置未使用，写 `B/revision.diff` 并逐行核对：`run.sh` 仅四个路径变量、提交和树变动，`inside.py` 字节不变，19 项清单只换两个 hygiene 文件摘要，其余仅绑定摘要随之改变。`run.sh` 保留旧模式以便核差异，**这不授权调用其它模式**，尤其不能用原 `pack flip` 或原 §40 重跑替代定点补验。
+
+原工作树 `team_bg_run` → 唤醒 → `team_bg_wait V235-fixed-identity`，13.7 秒。`I/identity.image` 与 `identity.log:1–31`：固定镜像 `fb55302168c01d2e50308c69a69d55285b90b2e6fa2594ac6cc1a3290c7153ce`，仅 lo、无终端，`/work:ro` 对应 `P/source`（32:445877246），`/e`、`/tmp`、`/var/tmp` 分别对应 `P/{evidence,legacy,default}/identity`（32:445884204、32:445884205、32:445884206），预期与实际完全相同。两个临时目录初始为空，仅新位置可写，未挂旧现场。私有 HOME、Git 和离线 npm 路径在 `/e/i` 下；58 个工具与 6 个源码入口可执行，`/proc/self` 可读，无 `lsof`。V222 副本 297 行、摘要 `4a074402…`。退出后 `I/i` 只见十个目录，锁目录空。`cd` 至 I 后 `sha256sum -c identity.ok && sha256sum -c binding` 九项 OK。
+
+```text
+bash /var/tmp/v235-fixed.aRcTOs/run.sh identity 9ecac20d19d40234bca5f04a41cf7f1477946c00e6b33aea95d1d0cb0a0d9a1c
+source 9efc6eeeeaa8a6a280caf0c8e19e7a9346200905 ebb1ebd89c5eb93a2df3646bc4d5a6959d5edf48 clean detached depth=1 no remotes/alternates
+identity=ok
+end=2026-12-17T10:21:38Z rc=0
+024a15b5efc23699e0e58a7c27e755be66b9def53b71f1b9245a899c40ba6d21  run.sh
+a40355fe95c8beecad4cdcb19b56ba16115ae523e12e78b9eb6d4e8b03135fd5  inside.py
+68d087975c3fb93e5eaa0cf7d6e943bdcfd0f09e9764d3a43894c71b7f95771e  source.sha256
+9ecac20d19d40234bca5f04a41cf7f1477946c00e6b33aea95d1d0cb0a0d9a1c  binding
+5b7fb517223c28daa7ccc394bcd23ce950495d97f500ffab8c30de24d5c5a6b8  B/revision.diff
+59d25dbacc2e2d24698d6b8b2acd2326a404d81bd221f27c2395d4896f1539cf  identity.ok
+b72225528937c86dd915c23371b4d3f4e27fb598275b6af8d3367c22d420e5d4  identity.log
+830275aec11ce31501acdbf127dfe999c743ceafd237676515a331a898952bc4  identity.receipt
+c058491ea378683c10179be801874aa6f7493a8553f50d063fd9882a2b68f9cf  identity.image
+6496a6a510ad9eb6bbccdb53df3c8ce386f0b42ee035283e33991e9e17d34586  .pi/team/state/bg/V235-fixed-identity.log
+```
+
+**下步供审，不执行。** 同一冻结源和原隔离条件，分别用新专属阶段，先核身份和路径。第一处不符即停，保留内层 stdout、stderr、原退出、目录前后及未跑项。
+
+1. 文档只取 `smoke.sh:22898–22926` 的 `tmp-hygiene-checks.sh --root /work --docs-check`：真树应 0；私有四文档副本按原例放回旧默认根，应 1 且点名文件行；再去掉迁移入口，须另点名 `migration.md` 缺 `TEAM_TMP_ROOT`，不能仅看同为 1。真树本身已含合法锁路径，保留原正反例不改。
+2. P122 仅用 `:23083–23190` 相关初始化、正常路径与既有关闭归属判断的对照。保留原私有目录样本与默认配置，IFS 变化留给另审的实装专项。沿上次方法独立记录扫描，按新行号核实际遇到的单线程 Z、两次启动值相同及跳过分支；未看到对应进程不能算覆盖。先原正常预览，必须 0、仅计划 H1/H2、前后相同；再同场正常回收 0，仅 H1/H2 消失，M8.2、U6.6、T5.5 留存并点名。反例需独立记录内部 0、R5.5 消失且 V6.6 留存。不得触及宿主真实目录、重跑完整 §40 或用这一步替代活进程及无证据专项。本轮未执行上述步骤、产品、样本、打包安装、清理、自检、review 或取锁。
+
+## 10:22 UTC 续项 · 文档与 P122 最小补验待审（未执行）
+
+**原 §40 的反例会同时删掉私有 M8.2 和 R5.5，不能只授权 R5.5。** 正常组必须保留 M8.2。随后原 `smoke.sh:23092–23103,23173–23190` 在同一样本内把所有 review 都判成本项目；M8.2、R5.5 在样本项目均有已提交记录，仅在样本外仓登记为工作树。`tmp-hygiene.sh:563–594,1112–1139,1281–1290` 查的是本项目登记，故两者此时才会符合删除条件。U6.6、T5.5、V6.6 无记录，不准消失。所有名称仅指下述 `/e/q/t/observe/p122-fixture` 下新建的测试目录，不是宿主项目或旧检出。
+
+预定只用一次 `team_bg_run`，**本轮没有启动**：
+
+```text
+bash /var/tmp/v235-targeted.7XKRWJ/run.sh targeted e5f1f3921d1a421e36e678e784fb9d0c997509765fd5f915b4c4ff7f391f70ae
+```
+
+审查原件均在该驱动目录。`revision.diff` 按顺序比对 10:20 的 `run.sh`、10:09 的 `inside.py` 及 `trace.bash`、`original.sections` → `targeted.sh`。原片段为只读源 `smoke.sh:22898–22926,23083–23127,23149–23190` 顺序拼接，不含 status、其余 §40 或末尾删除。保留原正反例生成和判据；去掉开头两处 `rm -rf`、Git 初始化日志丢弃和整段计分，改为遇错停，补预览、原退出和目录证据。`sha256sum -c binding` 五项 OK，`source.sha256` 与上一步相同。没有启动容器、建样本、执行驱动、清理、打包或安装。
+
+```text
+427fab7bc3d1b84b7c597ea8212ca652d9632d525f5e9206132e7201aa868b86  run.sh
+accfe4ff5ca1a64ff4fd385fc44e6bb0ccb68c37d57dd4b927603267c26929e6  inside.py
+bbad5a65da6325966ff16da8fd99642cc296741e5ee23c6f805a941a824947f5  targeted.sh
+e77202e1d9a421259223b4183ef09347fdeded016dac70749a1c5c94ae5e4ec1  trace.bash
+68d087975c3fb93e5eaa0cf7d6e943bdcfd0f09e9764d3a43894c71b7f95771e  source.sha256
+e0b68fb84fb4ec042d8de7cb035ceaa3435ad2d81f0302e12fe12916418f8322  original.sections
+ea11c475b1f2a1ba6fde1ccf7660cae3445dda5f7a6e2bbe576f938b24e2f9a8  revision.diff
+```
+
+1. 只认 `targeted`，先查 `identity.ok` 59d25dba… 和所列内容、原绑定与新绑定、两份 9efc6eee 及镜像。仍为上轮四项隔离，`P/source` 只读，其余三项只挂全新 `P/{evidence,legacy,default}/targeted`。只读核到 `targeted` 均未创建。容器内重核身份、空目录、工具和来源；不挂旧输入父目录，不取验收锁。任何偏差停止，不重试。
+2. 原 `--docs-check` 真树 0；副本加入旧默认根后 1 且命中 troubleshooting 行号及旧串；再去掉迁移入口 1 且点名 migration 缺 TEAM_TMP_ROOT。只有这两个 1 是预期非零。留 `targeted.log` 与 `q/t/observe/p314-docs*.log`。
+3. 样本用原私有初始化与 `--root /e/q/t/observe/p122-repo`。仅 `--sweep --age 0 --dry-run` 预览启用 Bash DEBUG，读取产品自身已取得的两次状态、线程数、启动值（`:236`），实际跳过分支（`:263,273,282,290`）和扫描结束值（`:299`），内建打印至独立 `scan.trace`，不改字段、不替代命令、不另读 `/proc` 或启动观察进程。预览须 0、快照相同、只计划 H1/H2、点名三处不动；没有同 PID 两次单线程 Z、相同正启动值、实际跳过及完整扫描证据就停在预览，不凭退出 0 认定已覆盖。跟踪多一个指向 `/e` 的描述符且影响时序，不能据此声称无跟踪时遇到相同 PID。
+4. **两次实际操作均不带跟踪。** 原正常 `--sweep --age 0` 必须 0，仅 `teamsmith-good.H1/H2` 消失，三处不动和缺记录原因按原判据。随后原反例包装器同参数必须 0、`review-R5.5` 真消失、`review-V6.6` 在；额外按开头分析核 `review-M8.2` 同时消失，除此之外都保留。三次各留 `{preview,sweep,flip}.{before,after,stdout,stderr,rc}`，目录快照取两层名称、类型、inode、大小、修改时间；实际操作后扣除上述精确目标与其内容再逐字比较。任何原命令非预期失败、证据缺失或额外差异即停，不继续、不改现场。
