@@ -40,10 +40,11 @@
 | `docs/team/reports/P547-dev2.md` | PM（已接受） | d6154e3b 勘误并入 P540 只读规划稿 |
 | `docs/team/reports/P548-dev2.md` | PM（已接受） | 开发分支默认合并授权只读调查 81c7962d |
 | `openspec/changes/authorize-development-merges/**`、`docs/team/reports/P549-dev2.md` | PM（P549 已接受） | 已审提案，除下列 P550 例外仅只读 |
-| P550 任务书列明的指引、模板、命令提示、该变更 tasks.md 和本人报告 | agent:dev3（仅 P550） | 限默认开发合并授权指引，不改运行逻辑或未合入的角色拆分，交付后移交 |
+| P550 指引、提示及本人报告 | PM（已接受） | 已合入 1ed65a60，临时权限结束 |
 | `docs/team/reports/V227-dev3.md` | PM（已接受） | f5da1a75；复验权限结束 |
 | `docs/team/reports/V230-dev-bob.md`、`docs/team/reports/A26-dev3.md` | PM（已接受） | V230、A26 的临时写入权均结束 |
-| `docs/team/reports/V231-dev-bob.md` | agent:dev-bob（仅 V231） | 1ed65a60 原验证者 3.2，仅新临时目录内一次私有原生 review 核实合入内容，现用项目中央记录禁写 |
+| `docs/team/reports/V231-dev-bob.md` | PM（已接受） | 1a47f0fd；临时写权结束 |
+| `openspec/changes/authorize-development-merges/`、对应 archive、`openspec/specs/{init-skill,verification}/spec.md` 和 `docs/team/reports/A27-dev-bob.md` | agent:dev-bob（仅 A27） | 仅 D299 两项新增正文、本人报告和原生移档，覆盖上列 P549 只读例外，交回即止 |
 | `docs/team/reports/V228-verify.md` | PM（已接受） | a1047e25 只读 |
 | `docs/team/reports/V229-verify.md`；由 team review 写入 `docs/team/reviews/P546.md`、`docs/team/reviews/P546-verify.log` | agent:verify（仅 V229） | D295：64313cf8 单次观察已结束，收回运行与临时写权，保留证据，不重试 |
 | `skills/teamsmith/tests/tmp-hygiene.sh` 的命令清单识别及原自检样本、`docs/team/reports/P537-dev2.md` | agent:dev2（仅 P537） | 0.5.0 测试误判修正，不改清理和锁 |
