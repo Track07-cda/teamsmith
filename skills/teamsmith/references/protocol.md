@@ -483,7 +483,7 @@ a human.
 - The session activity stream is opt-in: `team monitor --activity` (and it only lists live windows in this session).
   It is off by default for a very practical reason: 6 agents ≈ ~9MB of JSONL read per render (measured 7MB→67MB RSS,
   refreshed every 3s), and the noise covers up the state you actually needed to see.
-- The panel refreshes every 5s by default while the patrol beat stays `TEAM_PULSE_INTERVAL` (900s by default).
+- The visible page's data refreshes every 3s by default (`TEAM_MONITOR_REFRESH`); the patrol beat is separate and stays `TEAM_PULSE_INTERVAL` (900s by default).
 - **Pending counts** include unread notifications and meetings, reports awaiting verification, blocked rows and
   stopped seats with unfinished work. `TEAM_PULSE_PENDING_BOARD=1` includes the existing `todo/wip/review` counts
   for display and recovery; for a running PM it offers only `todo` tasks that are ready to assign.
@@ -978,8 +978,7 @@ acceptance lock **before** starting its hard timeout when a gate will run. Only 
 received at entry adds the suite lock to that request; the wait remains one bounded phase, and the record accounts
 it separately (`limit=Ns queued=Ns ran=Ns`),
 a queue that exceeds the cap is `FAIL` with the holder named (never `TIMEOUT`), a run that really overruns is still
-`TIMEOUT` with `ran=Ns`, and `SMOKE_LOCK_WRAPPED=1` tells a nested run that an ancestor already holds the lock (so
-it does not queue again and cannot deadlock against its own suite). Without `flock` the degradation is printed.
+`TIMEOUT` with `ran=Ns`. Without `flock` the degradation is printed.
 The gate judges **correctness only**: it contains no wall-clock or CPU-share red line, and a pure-logic guard in the
 gate's own sources (`tests/gate-guard.sh`) fails when a frame-budget/CPU-share marker reappears in it or when the
 performance suite loses its markers. The three panel numbers — the interactive first frame, the uncached frame
