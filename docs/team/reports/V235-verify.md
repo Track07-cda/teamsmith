@@ -462,3 +462,50 @@ ea11c475b1f2a1ba6fde1ccf7660cae3445dda5f7a6e2bbe576f938b24e2f9a8  revision.diff
 2. 原 `--docs-check` 真树 0；副本加入旧默认根后 1 且命中 troubleshooting 行号及旧串；再去掉迁移入口 1 且点名 migration 缺 TEAM_TMP_ROOT。只有这两个 1 是预期非零。留 `targeted.log` 与 `q/t/observe/p314-docs*.log`。
 3. 样本用原私有初始化与 `--root /e/q/t/observe/p122-repo`。仅 `--sweep --age 0 --dry-run` 预览启用 Bash DEBUG，读取产品自身已取得的两次状态、线程数、启动值（`:236`），实际跳过分支（`:263,273,282,290`）和扫描结束值（`:299`），内建打印至独立 `scan.trace`，不改字段、不替代命令、不另读 `/proc` 或启动观察进程。预览须 0、快照相同、只计划 H1/H2、点名三处不动；没有同 PID 两次单线程 Z、相同正启动值、实际跳过及完整扫描证据就停在预览，不凭退出 0 认定已覆盖。跟踪多一个指向 `/e` 的描述符且影响时序，不能据此声称无跟踪时遇到相同 PID。
 4. **两次实际操作均不带跟踪。** 原正常 `--sweep --age 0` 必须 0，仅 `teamsmith-good.H1/H2` 消失，三处不动和缺记录原因按原判据。随后原反例包装器同参数必须 0、`review-R5.5` 真消失、`review-V6.6` 在；额外按开头分析核 `review-M8.2` 同时消失，除此之外都保留。三次各留 `{preview,sweep,flip}.{before,after,stdout,stderr,rc}`，目录快照取两层名称、类型、inode、大小、修改时间；实际操作后扣除上述精确目标与其内容再逐字比较。任何原命令非预期失败、证据缺失或额外差异即停，不继续、不改现场。
+
+## 10:27 UTC 续项 · 9efc6eee 文档及 P122 定点实测通过
+
+**原 §40 四个失败点本次均通过。** 预览真实遇到两个已退出的单线程进程，均跳过，正常回收只删 H1、H2；故意关闭归属判断后才删 M8.2、R5.5。未重跑 §40，不能将旧版 38/4/0 记成新版整段通过。
+
+一次 `team_bg_run` 执行上节原命令，唤醒后 `team_bg_wait V235-targeted`，10.5 秒、退出 0。原件 `E=/run/host/var/tmp/p555-fixed.GUhixj/evidence/targeted`。`targeted.image`、`targeted.receipt`、`targeted.log:1–16,118–143` 核到固定镜像 fb553021…、9efc6eee / ebb1ebd8、绑定 e5f1f392…，仅 lo，`/work` 只读和三个新阶段设备/inode 逐个匹配（32:445877246、32:445893583–585），两临时目录初始空，无 lsof。
+
+- `q/t/observe/p314-docs*.log`：4 个文件 12 条规则通过，真树 0。故意放回旧写法退出 1 并只报 `troubleshooting.md:1576` 的 `${TMPDIR:-/tmp}`；再去掉迁移项退出 1，另报 `migration.md` 缺 `TEAM_TMP_ROOT`。不是仅凭非零接受。
+- `preview.stdout` 仅计划 H1/H2，`preview.before`、`preview.after` 和 `sweep.before` 同 `f4bb9760…`。下列 `scan.trace` 是产品本身的两次读数及实际进入 `continue` 的记录。`skip` 末列 267 为多行 DEBUG 内打印时的 LINENO，不是命中产品第 267 行；`trace.bash:6–10` 先匹配主进程及四处 `continue`，四行后才打印。判据取同 PID 的 pair → skip 及结束值 0，不拿末列推断文件路径。
+- `diff -u sweep.before sweep.after` 仅少 H1、H2 和各自标记文件，`sweep.stdout` 实收 2 根 8 KB；M8.2 指向别仓库，U6.6 无法确认，T5.5 缺记录，均点名保留。`diff -u flip.before flip.after` 仅少 M8.2、R5.5 及各自 `.git`、`README.md`，`flip.stdout` 明示测试关闭归属判断、实收 2 根 16 KB。最后核实 U6.6、T5.5、V6.6 均在。实际两次没有跟踪，三次 stderr 均空，内层 rc 均 0。
+
+```text
+pair 223 Z 1 28835070 Z 1 28835070
+skip 223 267
+pair 233 Z 1 28835072 Z 1 28835072
+skip 233 267
+incomplete 0
+
+targeted exit 0
+targeted=ok
+end=2026-12-17T10:27:30Z rc=0
+0df7a6d62c7146b18bd0606a60ed28ed474e91e9deb7e7c6d41cc36696a94904  targeted.ok
+9a0c24896fdad80db4fc0c009d0bbc641544bc4f7a50fcfcd86211801851f796  targeted.log
+348fe81071c9a7c9ccb01e06b4072b9bd834ea3908b953dd40e758f55eb50606  scan.trace
+c9384b40e5240781f15246048d4bbb3fe09f780b3e6e08209311e1df0baef148  .pi/team/state/bg/V235-targeted.log
+```
+
+在 E 下 `sha256sum -c --quiet targeted.ok && sha256sum -c --quiet binding` 返回 0，25 份结果和输入、5 份驱动文件逐一相符。无重试、宿主清理或扩大执行。仍未验证修订版实包与同一次安装、3.1–3.2 余项、3.4 其余专项（包括活进程、多线程及无证据保护）；本轮也未跑 status、其它 §40 子项或其它组。
+
+## 10:28 UTC 续项 · 新正常包方案待审（未执行）
+
+**可按 9efc6eee 只准备一份实包、一次安装。** 上节 `a069136c` 已提交；`skip 267` 按 DEBUG 匹配条件和前后实际值判断，不作为产品源码行号。`git diff --name-only e3941c18 HEAD` 只有 P551 报告、维护助手和运行清理脚本。用已核旧版正常包清单交叉检查，仅 `skills/teamsmith/tests/tmp-hygiene.sh` 需要更新。未启动容器、执行产品、打包、安装、清理或改旧现场。
+
+预定原工作树一次 `team_bg_run`，唤醒后收取：
+
+```text
+bash /var/tmp/v235-packonly.RaQJYH/run.sh pack 8393690de77c82678db86a1d7adb340a3a0b17a39ad057df614781a439a77e9d
+7536956c72a50bc74e0ef5192a4422dca9e65113f65288fe9f1e55aa0e533f6a  run.sh
+312fe84fa698171ba9978e4becd50686c3f993f4c886804f4c22cb5cab7975f7  inside.py
+68d087975c3fb93e5eaa0cf7d6e943bdcfd0f09e9764d3a43894c71b7f95771e  source.sha256
+b20b0a2ba632fdc09f371f10fa4b185c23f5ab3aba46dff92faf829b48851d59  revision.diff
+```
+
+- 同目录 `revision.diff` 对 10:20 的 `/var/tmp/v235-fixed.aRcTOs`：只认 `pack`；各次驱动不同，改为分别核固定 `identity.ok` 59d25dba…、`targeted.ok` 0df7a6d6…及所列输入、各自绑定和同一 19 文件清单。其余身份条件不变，固定镜像、无网络、只读源、空私有 HOME/Git/npm/套接字和临时目录。仅新 `P=/var/tmp/p555-fixed.GUhixj` 下的 `{evidence,legacy,default}/pack` 三子目录可写，准备时均不存在；旧包和旧安装不挂载。`sha256sum -c binding` 三项 OK。删无关入口及 `TEAM_INSTALL_OLD_PACKAGE_FILES` 传递，297 行原件仅保留身份核对。
+- 内层仅 `TEAM_INSTALL_KEEP=1 bash skills/teamsmith/tests/install-shape.sh pack </dev/null`。`:658–704,1679–1692` 原顺序先查声明、打包、清单，再安装、核实装与命令、执行同一前缀的 starter。不单调 starter，不跑 flip、§39 或 §40。身份、必需项失败立即停；查看 `pack.log` 原退出和跳过，查两个私有缓存的 npm 日志 argv/cwd/exit，应仅一个真正 pack 和一次该包的 global 安装；缺证、跳过、额外调用或差异不符均不接受，不另跑。`pack.ok` 只覆盖运行输入和日志，不能代替下面的逐文件核对。
+- **只读比较方案。** 本轮已核上文 09:53 的 `E`（e3941c18）：`pack.ok` ed877ea7…、`sha256sum -c pack.ok && sha256sum -c binding` 九项 OK；原 `T/normal package` 里 `sha256sum -c package.sha256` OK，包 d5ff07b1…，两份清单均为 `c0d293e46c5b08a07bfe1c516e981f3d592c9ca319850421dcb119218da6106c`、120 行。获准执行完成后从新日志的保留目录确定新 T。沿用上次只读 Python `tarfile`，不展开到磁盘，分别按去除 `package/` 后路径记录普通文件字节、模式和 SHA-256，检查重名、增减、模式变化及精确大小；两版清单均须与实包排序结果相同。预期 119 项字节不变，唯一差异从 `bbf45e05…` 变成 `86fe8e40…`，须与只读新源同字节。另遍历新 T 的 `normal prefix with spaces/lib/node_modules/teamsmith` 与新包逐项比较，120 项均须相同。保留新 tgz、两份清单、SHA、npm 原件、starter 两个项目及完整安装；后续另审时须保持容器内 `/e/p/t/<新 T 名>/…` 绝对路径，不能拿旧安装替代或再装一次。
+- **复用条件。** 仅在上述实际差异符合时，沿用 09:53 `e3941c18` 的 3.3：V222 过量、四个缺项及恢复、两份坏包 `fe4a6671…` 和 `fbb17744…` 分别触发全局冲突和包内信号入口缺失。`install-shape.sh` 未变，这些检查针对路径、声明、链接、命令及信号入口，不跑清理逻辑，不受该脚本内部变化影响。上节定点通过只证源码；包内清理、普通项目与其余 3.1–3.2、3.4 专项不在此次命令内。
