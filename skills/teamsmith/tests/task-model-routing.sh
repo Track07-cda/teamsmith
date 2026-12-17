@@ -329,6 +329,11 @@ mkdir -p "$REPO/.worktrees"
 git -C "$REPO" worktree add -qb task/T1-fixture "$REPO/.worktrees/dev"
 git -C "$REPO" worktree add -qb task/T2-fixture "$REPO/.worktrees/verify"
 printf '| ID | 任务 | Agent | 分支 | 依赖 | 状态 |\n|---|---|---|---|---|---|\n| T1 | fixture | dev | task/T1-fixture | - | todo |\n| T2 | fixture | verify | task/T2-fixture | - | todo |\n' > "$REPO/docs/team/BOARD.md"
+# P561：定义前移到选择分组之前：dispatch 分支经 routing_publication_probes（lib/model-routing-roles.sh）
+# 在旧定义之前调用本函数。2>/dev/null || true 原本就容忍目标窗口不存在——预期拒绝后的收尾
+# （routing_refusal_observe 之后、roles.sh 的拒绝续跑用例）与未启动/已关窗的预清理（limits 并发只有
+# 一席拿到窗口、transaction 开头清一次）都在此列。前移只改定义时序，不改调用、目标，也不新增吞错。
+stop_fixture_seat() { (cd "$REPO" && tmux kill-window -t "routing-fixture:$1") 2>/dev/null || true; }
 if has preview || has dispatch || has resume || has transaction || has limits || has boundary; then
   # Private socket bound shim; cleanup never reaches the shared server.
   LIVE_SOCKET="routing-${BASHPID}-${RANDOM}"
@@ -455,7 +460,6 @@ hooked() {
   ' _ "$SKILL" "$TMP/hook.sh" "$@")
 }
 run_hook() { RC=0; effect_snapshot "before hook $*"; OUT="$(hooked "$@" 2>&1)" || RC=$?; printf 'hook rc=%s\n%s\n' "$RC" "$OUT"; effect_snapshot "after hook rc=$RC $*"; }
-stop_fixture_seat() { (cd "$REPO" && tmux kill-window -t "routing-fixture:$1") 2>/dev/null || true; }
 assignment_snapshot() { printf '%s:%s:%s' "$(sha "$STATE/dev.env")" "$(sha "$STATE/dev.pending")" "$(sha "$REPO/docs/team/BOARD.md")"; }
 if has boundary; then
   routing_parameter_probes

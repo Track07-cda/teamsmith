@@ -23105,7 +23105,7 @@ P122_HYG_FLIP() { TMPDIR="$P122D" TMUX="$P122_TMDS/private,0" \
 mkdir -p "$P122D/foreign-repo" "$P122D/review-U6.6" \
   "$P122D/review-T5.5" "$P122D/teamsmith-good.H1" "$P122D/teamsmith-good.H2"
 ( cd "$P122D/foreign-repo" && git init -q -b main && git config user.email t@t && git config user.name t \
-    && printf 'foreign\n' >README.md && git add README.md && git commit -qm foreign \
+    && printf 'foreign\n' >foreign-sample.txt && git add foreign-sample.txt && git commit -qm foreign \
     && git branch -q p551-foreign && git worktree add -q "$P122D/review-M8.2" p551-foreign ) >/dev/null 2>&1
 : >"$P122D/review-U6.6/.git"
 printf 'gitdir: %s\n' "$P122_REPO/.git" >"$P122D/review-T5.5/.git"
