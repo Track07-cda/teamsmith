@@ -1,5 +1,7 @@
 # V235 · 普通安装包与维护工具分离
 
+**11:41 UTC · BLOCKED: 候选 `120e5b49` 原生 P555 验收 FAIL，不建议合入。** 此次 change 通过，严格校验 21 项只通过 4 项。17 份现行规格因 225 条警告失败，包含 init-skill 和 verification；这些文件不在 26 项改动内。1.1–3.4 的分批行为证据仍有效，但不能代替全库严格校验。见末节原件。
+
 **截至 11:33 UTC，候选 3.1–3.4 分批实测证据齐备，交 PM 审核。** 最新 `120e5b49` 普通包 120 个文件与实装一致，自定义目录清理只删获准对象，五项补验符合预期；未变部分沿用原件，见 `dea85509`、`65a9ab49` 及末节。不是新版全量重跑，未执行后续正式 review、规格工具或合入版复核。
 
 ## 第一轮 · 静态审查
@@ -1001,3 +1003,37 @@ d445dabea31ad1f35bce505f52b5fd42706de3235e58fa8de5e386e7a7898512  inside.py
 2. 参照 V231，只需要一个私有发起仓 A（/e/a，复制独立浅仓，无远端/借用对象），在其 `.worktrees/verify` 用 **/work 的候选脚本** 直接 `bash /work/skills/teamsmith/scripts/team review P555 --dir /work --branch "$H"`。被验目录直接用只读源，无须再建第三份。A 配置本地 dev，`TEAM_GATES='python3 -I -B /e/observe.py && openspec validate --all --strict'`。前半只观察私有锁、目录、环境和版本：必须在 /work，A 的 `.git/.teamsmith-review.lock.holder` 指向祖先 PID/启动时间，fd 6 同文件且 FLOCK WRITE，无套件锁变量；后半是唯一规格命令，由原生工具收取退出与原始输出。浅仓不含真实 dev 基线，原生差异栏不证明范围，使用本节独立完整差异。
 3. 期望外层 0、实际运行、PASS、执行者 verify、完整分支 H 与对应 HEAD、干净、作者摘录、无跳过或锁异常；收取后人工核严格校验逐项结果及汇总，必须包含此次 change、init-skill、verification，不能只看外层状态。原件以宿主 `evidence/review` 为根：`a/docs/team/reviews/P555.md` 和 `P555-verify.log` 由工具生成，`m/meta/{candidate.cli,candidate.rc,project.observed}`、`review.{log,image,receipt,ok}` 留原命令、锁证据、输出和摘要。失败即停，保留已生成文件，不覆盖中央记录、不重试。
 4. **合入后仍由本人**核实际 dev 合入 SHA、父版到落地版的差异对上表 26 文件及并行变动，特别查 smoke 两处、common、维护助手/入口、安装和帮助；核规格、原生工具、打包输入、120 项内容/模式、实包与实装摘要和各项复用前提。仅记录变化也须将独立原生验收绑定实际合入版、核必要运行路径；若产品、规格或打包输入发生未覆盖差异，停报具体影响，另订必要补验，不以候选 PASS 代替。不勾清单、不代 PM 接受或合入。
+
+## 11:41 UTC 续项 · 候选独立验收 FAIL
+
+**BLOCKED: 首次失败为 `openspec validate --all --strict`，不是锁或隔离故障。** 第一份未通过的是 `spec/agent-adapters`，原始日志第 1–5 行列 requirements[1–4] 每项超过 500 字符。逐行核全部 248 行：224 条长度警告，另 1 条 `seat-visibility` 的 Purpose 仍为占位说明（:195），未见其他诊断。此次变更本身通过，但两份所涉现行规格分别有 15 和 29 条长度警告。11:35 完整差异不含 openspec；说明这些文件在开发基线和候选内容相同，不把它写成另跑过基线。请 PM 单独处理现行规格与严格检查的冲突；不建议改包、重跑行为或把警告自行豁免。
+
+- 原工作树按上节命令 `team_bg_run` 一次，唤醒后 `team_bg_wait V235-review`，11.3 秒，退出 1。原件 `E=/run/host/var/tmp/p555-label.OgdGbK/evidence/review`，以下相对 E。绑定 405129fd…；`review.image`、`review.receipt`、`review.log:1–19,117–131`：隔离镜像 fb553021…、仅 lo、空临时目录，四处挂载分别 32:445984955（只读 /work）、32:446029673–675，与宿主记录逐项一致。源和 A、发起工作树均为 H / 2c20ef0f 且入场干净；独立检出和宿主源各 19 项摘要相符。
+- `m/meta/project.observed`：/work、/usr/local/bin/openspec、OPENSPEC_TELEMETRY=0、DO_NOT_TRACK=1、CI=true，H 与树均同。祖先 61 启动刻度 29279381 与持有记录一致，`/e/a/.git/.teamsmith-review.lock` 角色 project、设备及 inode 32:446039454，fd 6 同文件，FLOCK WRITE。无套件锁请求。观察成功才经 && 进入严格检查。
+- `a/docs/team/reviews/P555.md:1–17` 与 `m/meta/candidate.cli`：实际执行者 verify，调用目录 /e/a/.worktrees/verify，作者摘录 P555-dev3.md，/work 干净且忽略项 0，queued=0s ran=1s，判定 FAIL。浅仓差异栏为空不作范围证据；范围见 11:35。下列为实际调用及原件摘录；1 是原生 review 与外层实录，未另存 OpenSpec 子进程的数字退出码。
+
+```text
+bash /work/skills/teamsmith/scripts/team review P555 --dir /work --branch 120e5b49032932e56b976b103cb8dbd53c9d046a
+python3 -I -B /e/observe.py && openspec validate --all --strict
+Totals: 4 passed, 17 failed (21 items)
+Details: openspec validate agent-adapters --type spec
+review rc= 1
+end=2026-12-17T11:41:34Z rc=1
+```
+
+`a/docs/team/reviews/P555-verify.log` 全部判定（起始行，失败项后为长度警告数）：
+
+- 通过：71 extension-slash、72 help-surface、200 **change/separate-maintenance-tests**、246 writing-discipline。
+- 失败：1 agent-adapters 4；6 agent-self-reminder 6；13 background-jobs 3；17 board-and-status 7；25 boundary 12；38 delivery-guard 9；48 dispatch 22；73 **init-skill 15**；89 key-replies 12；102 meeting 5；108 memory-and-deps 17；126 notify-and-inbox 21；148 panel 37；186 pm-lifecycle 7；194 seat-visibility 4（另加上述占位 1）；201 **verification 29**；231 watchdog 14。
+
+```text
+868b15f9928e2aeebfe93aa3c98f292013e2f98eae6bd09ebfd430ad95174e54  review.log
+a8c7a02c69e7ee1dbedfe27bd8e1164bfab7822472aac2da45819c3ee272f980  review.receipt
+59729ea90ffed1ddab181ffaf138d7aabaa7a33d5ea64705370b5fc9f9a19f1f  m/meta/project.observed
+92694c664ab50c5e6a7cb85bd4943861ed92ea375995daa97482e12315cc72f3  m/meta/candidate.cli
+4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865  m/meta/candidate.rc
+b7c5b9557c992c5885a760a03b22e02897db95fe60e34076848a6c2d88fff6d1  a/docs/team/reviews/P555.md
+1c6e3281410a187b3eeadb0d1e985e2015661307f44a977088d0816ebc7b8ba7  a/docs/team/reviews/P555-verify.log
+```
+
+失败即停，未进入成功后的 /work 二次状态核对和 review.ok 生成。未执行工具建议的 Details 命令、降级校验、重试、额外测试、打包安装、清理、中央写入、合入或发布。原件全留；合入版无结论。
