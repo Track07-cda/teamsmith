@@ -24,7 +24,7 @@
 | 0.5.1 验收排队 | [D283](DECISIONS.md)、[P538/V224 复审](reviews/scope-review-queue-by-project-proposal.md)：不同仓库可并行，同仓排队，实际大型测试仍互斥 | D294 撤回 P541 草稿。[P545 独立验收](reviews/V227.md)候选 cd377c91 按 [D297](DECISIONS.md) 合入 dev，提交 74447d25；原验证者 3.1 实际执行 24/0/0，已接受；A26 已在 b0f21508 定稿。中途未执行完时报未完成，不自动重放前序命令 |
 | 角色指引 | [P540/V225 复审](reviews/split-guidance-by-role-proposal.md)已过。共用技能列表，PM 不自行开发，共享说明不放 PM 专属流程 | D294 撤回 P542 草稿，P547 打包判据勘误已通过 V228 审阅，P546 四个入口已实现；两角色真实名单、旧项目采用和模型设置已核。[V229](reviews/V229.md) 真实 PM 已按要求记录无法派人的原因，未改产品；其后编辑看板出错，缺正常终答，未接受合并，不自动重试，不拖住排队修正 |
 | 依赖精简 | [D292](DECISIONS.md)：专注 Pi、Magic Context 推荐、OpenSpec 按项目选用、维护测试与普通安装分离 | [P543 调查](reports/P543-dev.md)已完成，[P544 分离维护测试方案](reviews/separate-maintenance-tests-proposal.md)通过独立审阅，旧路径与整机终端清理两项兼容决定待用户裁定。本仓继续遵循 OpenSpec |
-| 开发分支合并 | [D297](DECISIONS.md) 本仓已执行；[P548 调查](reviews/P548.md)确认不能用分支名称或保护设置推断用途 | [P549 方案](reviews/authorize-development-merges-proposal.md)通过独立复审与 PM 审阅，待实施，远端与发布授权独立；未改现有安装 |
+| 开发分支合并 | [D297](DECISIONS.md) 本仓已执行；[P548 调查](reviews/P548.md)确认不能用分支名称或保护设置推断用途 | [P549 方案](reviews/authorize-development-merges-proposal.md)通过独立复审与 PM 审阅，P550 实施，另由非作者验收；远端与发布授权独立；未改现有安装 |
 | 用户交流 | [D291](DECISIONS.md)：默认启用独立交互席位、明确要求转交 PM、不重复确认、项目事实只问 PM，用户可直达 PM | 未实施。向专业负责人直接询问是后续扩展建议，不默认为已取代 D291 |
 
 ### 二、交付顺序与验收依据
