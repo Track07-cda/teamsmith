@@ -53,9 +53,9 @@
 | `docs/team/reports/V234-dev-bob.md` | PM（V234 已接受） | bcc8c8e3，限静态复审 |
 | `docs/team/reports/P556-dev2.md` | PM（P556 已接受） | 调查结论 b0f91a54，取证方法以 V236 为准 |
 | `docs/team/reports/V236-verify.md` | PM（V236 已接受） | 5c660295 两组实测，仅调查，非修复验收 |
-| `skills/teamsmith/references/protocol.md` 两处勘误、`docs/team/reports/P557-dev-bob.md` | agent:dev-bob（仅 P557） | 文档勘误与报告，不运行测试 |
-| `docs/team/reports/V237-verify.md` | agent:verify（仅 V237） | 仅静态复核 P557 与本人报告 |
+| `docs/team/reports/{P557-dev-bob,V237-verify}.md` | PM（P557、V237 已接受） | d1c4f6b2 合入版核对完成，文档临时写权结束 |
 | `docs/team/reports/V238-dev2.md` | agent:dev2（仅 V238） | 独立审查 P561、私有运行准备与本人报告，未授权执行 |
+| `docs/team/reports/V239-verify.md` | agent:verify（仅 V239） | 只读审阅 P560 与本人报告，不运行产品或测试 |
 | `docs/team/reports/{P558-dev2,P559-dev}.md` | PM（调查已接受） | e813e41b、798e0614，无实施 |
 | `openspec/changes/safe-late-record-guidance/**`、`docs/team/reports/P560-dev.md` | agent:dev（仅 P560） | 仅方案与报告 |
 | `skills/teamsmith/tests/{section-paths.tsv,task-model-routing.sh}`、`docs/team/reports/P561-dev3.md` | agent:dev3（仅 P561） | 仅 6d 精确路径与清理定义前移，不运行测试 |

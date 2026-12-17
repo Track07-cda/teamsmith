@@ -42,4 +42,21 @@ $ git diff --check bb87accc HEAD
 
 ## Final assessment
 
-本次改动 CRITICAL 0 · WARNING 0 · SUGGESTION 0。按任务书仅静态核对，未运行产品、`team review`、OpenSpec CLI、测试、容器或其他模型，未取共享锁。Ledger ban: NOT RUN（禁止验收脚本）。Flip: N/A（文字勘误，前后差异见上）。无偏离。PM 指定合并提交后再比对，不自行重跑。
+本次改动 CRITICAL 0 · WARNING 0 · SUGGESTION 0。按任务书仅静态核对，未运行产品、`team review`、OpenSpec CLI、测试、容器或其他模型，未取共享锁。Ledger ban: NOT RUN（禁止验收脚本）。Flip: N/A（文字勘误，前后差异见上）。无偏离。
+
+## 12:48 UTC · 合入版静态复核 PASS
+
+独立检出 `d1c4f6b26fd3fa8dcb7db18fea121d5b1c348c87` 仅合入上述两份文件，内容和文件模式逐项等同 `50d6d2f2`，原候选复核结论适用。仅核本次合入范围，不主张整棵树相同，未运行测试。
+
+```text
+$ git rev-parse HEAD HEAD^
+d1c4f6b26fd3fa8dcb7db18fea121d5b1c348c87
+46858e6089c83e7665b63d05fda29b3515ae694a
+$ git diff --name-status 46858e60 HEAD
+A	docs/team/reports/P557-dev-bob.md
+M	skills/teamsmith/references/protocol.md
+$ git diff --exit-code 50d6d2f2 HEAD -- skills/teamsmith/references/protocol.md docs/team/reports/P557-dev-bob.md
+（空，退出 0）
+```
+
+`git ls-tree` 对两版上述路径分别返回 `100644`，报告 `794ad2debd2c784c79d159438028cbb057bb4a9f`、协议 `3f677650a6ffc942c0e1c9e981e4fb13b5089f82`。独立检出 `git status --porcelain`、`git diff --check 46858e60 HEAD` 均无输出，退出 0。
