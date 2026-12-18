@@ -12,7 +12,7 @@
 | `skills/teamsmith/tests/{smoke.sh,perf.sh}` 的 P545⑤ 样本及性能持有记录角色，`docs/team/reports/P570-dev2.md` | agent:dev2（仅 P570） | 既有角色勘误，不改共享库、扫描或测量机制 |
 | `docs/team/reports/V244-verify.md` | PM（V244 已接受） | a2219d07，真实 PM 一次实测通过 |
 | `docs/team/reports/V245-verify.md`；`docs/team/reviews/P566.md`、`docs/team/reviews/P566-verify.log` | PM（V245 已接受） | 6e92be54，固定版完整产品检查及性能材料已核，原生记录私存 |
-| `docs/team/reports/V246-verify.md` | agent:verify（仅 V246） | 固定版公开内容、三种安装、实装包与标签核对，仅私有检验目录，不改用户安装及配置 |
+| `docs/team/reports/V246-verify.md` | PM（V246 已接受） | 4ff52a22，三种安装、实装包、标签和 dev 合并版均已核 |
 | `docs/team/reports/V213-verify.md`、`docs/team/reviews/P521.md` 与 `docs/team/reviews/P521-verify.log` | PM（V213 已接受） | 实际两种诊断及合并版文件核对通过；保留首轮 FAIL，收回临时写权 |
 | `docs/team/reports/V214-dev3.md`、`docs/team/reviews/V214.md` | PM（V214 已接受） | 保留固定方案两轮独立审阅记录 |
 | `docs/team/reports/P523-dev2.md`、`docs/team/reports/P524-dev.md` | PM（P523/P524 已接受） | 原方案及实施记录保留；实施临时写权结束 |
