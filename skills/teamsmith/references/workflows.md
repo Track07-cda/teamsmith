@@ -250,7 +250,7 @@ source route instead of fetching or substituting one.
 
 The performance readings (interactive first frame, frame assembly, steady-state pane CPU) live in a separate suite
 and are never part of a review. Release-reference readings are taken **once before a release** in the designated
-container. `--container` requests that environment; if it is unavailable, even a successful host fallback is
+container. `team perf --container` requests that environment; if it is unavailable, even a successful host fallback is
 non-reference. The host command is explicitly not the reference. The suite only measures and prints readings, and names the environment it measured
 in: exit `0` = a reading was taken, `3` = it could not measure (setup failed, or the performance lock was
 unavailable). There is no threshold and no verdict to give, so a reading never delays a merge and never changes a

@@ -329,11 +329,6 @@ mkdir -p "$REPO/.worktrees"
 git -C "$REPO" worktree add -qb task/T1-fixture "$REPO/.worktrees/dev"
 git -C "$REPO" worktree add -qb task/T2-fixture "$REPO/.worktrees/verify"
 printf '| ID | 任务 | Agent | 分支 | 依赖 | 状态 |\n|---|---|---|---|---|---|\n| T1 | fixture | dev | task/T1-fixture | - | todo |\n| T2 | fixture | verify | task/T2-fixture | - | todo |\n' > "$REPO/docs/team/BOARD.md"
-# P561：定义前移到选择分组之前：dispatch 分支经 routing_publication_probes（lib/model-routing-roles.sh）
-# 在旧定义之前调用本函数。2>/dev/null || true 原本就容忍目标窗口不存在——预期拒绝后的收尾
-# （routing_refusal_observe 之后、roles.sh 的拒绝续跑用例）与未启动/已关窗的预清理（limits 并发只有
-# 一席拿到窗口、transaction 开头清一次）都在此列。前移只改定义时序，不改调用、目标，也不新增吞错。
-stop_fixture_seat() { (cd "$REPO" && tmux kill-window -t "routing-fixture:$1") 2>/dev/null || true; }
 if has preview || has dispatch || has resume || has transaction || has limits || has boundary; then
   # Private socket bound shim; cleanup never reaches the shared server.
   LIVE_SOCKET="routing-${BASHPID}-${RANDOM}"
@@ -347,6 +342,14 @@ if has preview || has dispatch || has resume || has transaction || has limits ||
   printf '#!/usr/bin/env bash\nexec %q -L %q "$@"\n' "$REAL_TMUX" "$LIVE_SOCKET" > "$TMP/bin/tmux"; chmod +x "$TMP/bin/tmux"
   export PATH="$TMP/bin:$PATH"
   tmux_iso_require routing launch --tmpdir "$TMUX_TMPDIR" --sock-name "$LIVE_SOCKET" --own-root "$TMP" --own-root "$TMUX_TMPDIR"
+  # P561：定义前移到选择分组之前——dispatch 分支经 routing_publication_probes（lib/model-routing-roles.sh）
+  # 在旧定义之前调用本函数。P568：再移到私有终端建好并核验（上方 tmux_iso_require）之后、任何实际调用
+  # 之前——静态 tmux lint 按文件顺序取隔离证据，定义若早于私有 TMUX_TMPDIR 赋值，这条 kill-window 就缺
+  # 私有目录证据。需要本函数或同一私有终端的选中组（dispatch、resume、limits、transaction、boundary）
+  # 都经过本条件块，块内定义在同一 shell 对后续块有效。2>/dev/null || true 原本就容忍目标窗口不存在——
+  # 预期拒绝后的收尾（routing_refusal_observe 之后、roles.sh 的拒绝续跑用例）与未启动/已关窗的预清理
+  # （limits 并发只有一席拿到窗口、transaction 开头清一次）都在此列。只改定义时序，不改调用、目标，也不新增吞错。
+  stop_fixture_seat() { (cd "$REPO" && tmux kill-window -t "routing-fixture:$1") 2>/dev/null || true; }
   before="$(sha "$STATE/dev.env")"; board="$(sha "$REPO/docs/team/BOARD.md")"
   run dispatch dev T1 docs/team/tasks/T1-fixture.md --print
   check preview-success eq "$RC" 0; check preview-no-assignment eq "$(sha "$STATE/dev.env")" "$before"; check preview-no-board eq "$(sha "$REPO/docs/team/BOARD.md")" "$board"

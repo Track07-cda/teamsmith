@@ -858,9 +858,10 @@ visible line naming it, and only the pids the fixture itself registered are sign
 **Two resources, two identities (`scope-review-queue-by-project`).** An ordinary `team review` takes a
 **repository acceptance lock** `P(A)` first — after the checkout preconditions and only when a gate will run,
 at `<physical git-common-dir of the initiator's TEAM_MAIN_ROOT>/.teamsmith-review.lock` (fd 6, records
-`<p>.holder` / `<p>.runs/` in the same shape). Worktrees, detach checkouts and physical aliases of one repository
-share it; an independent clone, another project name, another `TMPDIR` or the `--dir` checkout do not. The
-Teamsmith suite lock `M` (published path + companion, fds 8/9) is requested by a suite when it actually enters,
+`<p>.holder` / `<p>.runs/` in the same shape). The lock belongs to the initiating repository, not the checkout under
+review. Worktrees, detached checkouts and physical aliases of that repository share it even when the project name,
+`TMPDIR` or `--dir` changes; an independent clone with a different Git common directory does not. The Teamsmith
+suite lock `M` (published path + companion, fds 8/9) is requested by a suite when it actually enters,
 and by `review` only when a **nonempty `TEAM_SMOKE_LOCK`** was received at entry (also inherited, including from
 an older tool or a `TEAM_SMOKE_NO_LOCK=1` grandparent) — it is never synthesized for child calls, and `SMOKE_LOCK`
 alone does not request it from review. The repository lock is never passed to the gate as a suite lock.
@@ -870,12 +871,19 @@ sleeping, and the single top-level wait clock is not reset when the blocking res
 
 **Proved reuse is by role, identity and a really locked descriptor.** Before waiting, an entry walks its live
 ancestor chain (starttime-checked) and inspects only the reserved descriptors — 6 (project), 9 (companion) and 8
-(published path, for old published-side writers) — requiring that the descriptor's `/proc/<pid>/fdinfo` carries a
-`FLOCK` lock record, that the file identity matches the adjacent record's `lock_dev_ino`, and that the record's
-`role=project|suite` matches the resource. A record without `role` (or a performance record) never proves a suite
-or project hold; an open file, a bare `.machine` name, an unregistered fd, an environment marker, a stale pid or a
-same-name/different-inode file proves nothing, and clearing `SMOKE_LOCK_WRAPPED` cannot turn a proved hold into a
-top-level entry. A subtree that already holds **the same resource** reuses it and only registers its own run
+(published path, for old published-side writers). Every candidate requires a live ancestor and an adjacent live
+record with matching pid/starttime, plus an actual `FLOCK` record in the descriptor's `/proc/<pid>/fdinfo`. An
+explicit valid `role=project|suite|perf` takes precedence. Without a valid role, `cmd=perf.sh` or `cmd=team perf…`
+classifies the record as performance; other records fall back to suite. A performance record never proves a suite
+or project hold. A missing role does not by itself reject a legacy suite record, but the fallback cannot satisfy
+the project classification required on fd 6. On fd 6 the basename must be `.teamsmith-review.lock` and the
+project record's `lock_dev_ino` must equal the locked descriptor's identity. On fd 9 the adjacent suite record's
+`lock_dev_ino` must likewise exactly equal the descriptor identity. The fd 8 compatibility path instead requires
+the requested published path's current identity to equal the descriptor identity; its adjacent suite record may
+omit `lock_dev_ino` or record `-`, but a different present value rejects the proof. An open file, a bare `.machine`
+name, an unregistered fd, an environment marker, a stale pid or a same-name/different-inode file does not prove a
+hold by itself, and clearing `SMOKE_LOCK_WRAPPED` cannot turn a proved hold into a top-level entry. A subtree that
+already holds **the same resource** reuses it and only registers its own run
 record (never rewrites or removes the ancestor's holder record, never inherits the lock fd). A subtree holding
 **another** managed acceptance lock (including `P(A) → P(B)`) tries the missing resource once, non-blocking: a busy
 resource is released (its own partial claim only) and named as an inner step that did not start — the gate or
@@ -886,19 +894,20 @@ suite configuration resolve to the same file/inode, entry reports a role conflic
 Performance runs keep their own lock; their records are not a suite hold.
 
 **Compatibility with published-side writers (no config change).** The fixed legacy original is
-`v0.5.0^{commit}` = `1aa63294752f93c1c65d4f5b228ea5ee2a8ab903`. Older writers (`smoke.sh`, `team review`) lock only
-the published file `${TMPDIR:-/tmp}/teamsmith-smoke.lock` and write their holder record beside it as
-`teamsmith-smoke.lock.holder`; they know nothing about the companion file. New entries keep the same published file
-as a compatibility declaration (fd 8) and put the effective run mutex on its companion
-`.teamsmith-smoke.lock.machine` (fd 9, the file that path-prefix cleanup cannot reach), and new `smoke` still
-requests the pair, so an old published-only writer still blocks a new suite and an explicit nonempty
-`TEAM_SMOKE_LOCK` still makes a new `review` request the pair. A plain new `team review` (no `TEAM_SMOKE_LOCK`)
-requests only its repository lock `P(A)`, so it runs independently of an old published-file writer and does not
-create the companion; a new entry receiving the old writer's value passes the same published path through, and
-neither old nor new passes or synthesizes a value the caller did not give. The compatibility tests compare the
-fixed `v0.5.0` files and the new entry on the same published file with a live published-only holder, so old/new
-entry order is observed from real command entries rather than inferred from old `.holder` records. No new setting
-is introduced for this.
+`v0.5.0^{commit}` = `1aa63294752f93c1c65d4f5b228ea5ee2a8ab903`. On a normal locked run, these old `smoke.sh` and
+`team review` entries take both the published file `${TMPDIR:-/tmp}/teamsmith-smoke.lock` and its companion
+`.teamsmith-smoke.lock.machine`, and write their holder record beside the companion as
+`.teamsmith-smoke.lock.machine.holder`. They also export the resolved published path as TEAM_SMOKE_LOCK; old
+fast-mode `smoke` can synthesize and export a private path. A normally locked new suite keeps the same published
+file as a compatibility declaration (fd 8) and puts the effective run mutex on its companion (fd 9, the file that
+path-prefix cleanup cannot reach), so an independent published-only holder still blocks it. A new `review` with an
+explicit or inherited nonempty TEAM_SMOKE_LOCK likewise requests the pair. A plain new `team review` (no
+TEAM_SMOKE_LOCK) requests only its repository lock `P(A)`, so it runs independently of a published-only holder and
+does not create the companion. New `review`/`smoke` preserve a value received at entry but do not synthesize
+TEAM_SMOKE_LOCK for children. The compatibility tests compare the fixed `v0.5.0` files and the new entry on the
+same published file with an independently constructed live published-only holder, observing real command entries.
+That holder is a fixture for published-file compatibility, not the old implementation's normal lock shape. No new
+setting is introduced for this.
 
 **A confirmed refusal cannot become a pass.** A review that will launch a gate creates a short-lived private
 directory under its temp root, keeps it open as fd 7 (not inherited by the gate or children), pre-creates an empty
@@ -1002,7 +1011,7 @@ ran=Ns`), the fixture-knob rule (those `TEAM_*` knobs only work under `TEAM_SMOK
 they are ignored and printed) and the gate's time-independent half of that check (`tests/panel-knobs.sh`) are
 unchanged; a performance run changes no review verdict. Its release-reference readings are taken once before a
 release in the designated image and pasted into that release's record (`docs/team/reviews/release-<version>.md`).
-`--container` requests that image; a successful host fallback remains non-reference, so the release record uses the
+`team perf --container` requests that image; a successful host fallback remains non-reference, so the release record uses the
 environment named in the output, not the option alone. The release checklist names the command. The contracts live in the specs
 (`verification#The correctness gate judges correctness only, and a duration is a reading`,
 `verification#The performance suite is separate, self-describing, and its numbers are reference-only`,
