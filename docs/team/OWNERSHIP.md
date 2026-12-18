@@ -8,7 +8,7 @@
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本与发布说明，`docs/team/reports/P566-dev.md` | agent:dev（仅 P566） | 0.5.1 版本准备，不改行为 |
 | `skills/teamsmith/references/{migration,protocol,workflows}.md` 各一处性能命令说明及 `docs/team/reports/P567-dev3.md` | agent:dev3（仅 P567） | 0.5.1 完整检查 14b 文档勘误；严禁改运行中候选或测试 |
 | `skills/teamsmith/tests/task-model-routing.sh` 清理定义位置及 `docs/team/reports/P568-dev2.md` | agent:dev2（仅 P568） | 保留 P561，窗口清理置于终端隔离准备后、首个调用前 |
-| `skills/teamsmith/references/config.md` 排队环境变量说明、`protocol.md` §9b-2 旧版兼容段及 `docs/team/reports/P569-dev-bob.md` | agent:dev-bob（仅 P569） | 不增配置、不改规则 |
+| `skills/teamsmith/references/config.md` 排队环境变量说明、`protocol.md` §9b-2 仓库排队、持有证明及旧版兼容三段及 `docs/team/reports/P569-dev-bob.md` | agent:dev-bob（仅 P569） | 不增配置、不改规则 |
 | `skills/teamsmith/tests/{smoke.sh,perf.sh}` 的 P545⑤ 样本及性能持有记录角色，`docs/team/reports/P570-dev2.md` | agent:dev2（仅 P570） | 既有角色勘误，不改共享库、扫描或测量机制 |
 | `docs/team/reports/V244-verify.md` | PM（V244 已接受） | a2219d07，真实 PM 一次实测通过 |
 | `docs/team/reports/V245-verify.md`；原生工具仅在后续指定阶段写 `docs/team/reviews/P566.md`、`docs/team/reviews/P566-verify.log` | agent:verify（仅 V245） | 仅 0.5.1 固定候选发布检查及本轮专用镜像与私有目录；禁止跨项目锁 |
