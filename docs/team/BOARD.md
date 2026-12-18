@@ -980,7 +980,7 @@
 | V248 | 独立审阅 Magic Context 推荐化与旧项目兼容方案 | dev-bob | - | P543 | done | 2026-12-18T09:38:52Z |
 | V249 | 独立审阅 team install 全局安装和升级方案 | dev3 | - | P571 | done | 2026-12-18T09:41:20Z |
 | V250 | 核清三处测试报错和 Pulse 及验收排队说明的修订范围 | verify | - | V237,V245 | done | 2026-12-18T09:38:53Z |
-| V251 | 核对 Magic Context 定稿及项目规格 | dev-bob | - | V248 | todo | 2026-12-18T09:46:00Z |
+| V251 | 核对 Magic Context 定稿及项目规格 | dev-bob | - | V248 | wip | 2026-12-18T09:46:26Z |
 
 ## 当前里程碑
 
