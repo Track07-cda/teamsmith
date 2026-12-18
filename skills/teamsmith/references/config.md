@@ -371,12 +371,15 @@ TEAM_SMOKE_LOCK_WAIT (default 1800 s, 4× with a moving usable heartbeat) bounds
 hit is `FAIL` with the holder named and the gate not run, never `TIMEOUT`. For the suite itself,
 TEAM_SMOKE_NO_LOCK=1, absent `flock` and fast mode still print and record the degraded `no_lock=1` window.
 TEAM_SMOKE_NO_LOCK=1 and fast mode do not bypass review's repository queue. Without `flock`, review separately
-prints and records that its queue is unenforced. Compatibility is unchanged in value and file scope:
-old writers (fixed original `v0.5.0` commit `1aa63294`) lock only the published
-`${TMPDIR:-/tmp}/teamsmith-smoke.lock` and write
-`teamsmith-smoke.lock.holder`; new suites still take that published file first and then the companion
-`.teamsmith-smoke.lock.machine`, so old published-only writers still block them, while a plain new `review`
-without TEAM_SMOKE_LOCK only uses `<git-common-dir>/.teamsmith-review.lock` and passes no new value to children.
+prints and records that its queue is unenforced. The published path and companion naming stay compatible:
+on a normal locked run, the fixed old `v0.5.0` (`1aa63294`) `smoke` and `review` take both the published
+`${TMPDIR:-/tmp}/teamsmith-smoke.lock` and its companion `.teamsmith-smoke.lock.machine`, write the holder record
+beside the companion, and export the resolved published path as TEAM_SMOKE_LOCK. Old fast-mode `smoke` can also
+synthesize and export a private path. The live published-only holder in the compatibility test is a separate
+fixture, not the old implementation's lock shape. A normally locked new suite takes the same pair, so that
+published-only holder blocks it. New `review`/`smoke` preserve a received TEAM_SMOKE_LOCK without synthesizing
+one for children: a review with a nonempty value requests the pair; without it, review uses only
+`<git-common-dir>/.teamsmith-review.lock` and passes no new value.
 No configuration key or config value changes. Full rules: `references/protocol.md` §9b-2.
 
 Environment-only temp-root knobs are deliberately **not** part of the config surface (no schema row, not writable into

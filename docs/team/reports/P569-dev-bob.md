@@ -140,3 +140,100 @@ backticked_queue_env_names=none
 ## Suggested next steps
 
 由 PM 安排非作者按后续任务书独立核对本次差异，并在获准环境中补验 `config-cli` 的真实结果；本任务不推送、不合并。
+
+## 04:49 UTC 返修：真实 0.5.0 的双锁与导出兼容说明
+
+**本轮结论：`9721a20c` 已纠正两处兼容说明。** 固定旧版正常取锁时就是发布锁与伴生锁双锁，持有记录写在伴生锁旁，并会主动导出解析后的 TEAM_SMOKE_LOCK；只持发布锁的是测试另造的兼容样本，不是旧版实现。新版保留入口收到的值，不为子调用合成 TEAM_SMOKE_LOCK；review 收到非空值才另外请求套件双锁，未收到时只取仓库锁。本段取代前次报告沿用旧兼容概括的结论。
+
+### 前次错误
+
+前次截至 `755e64d4` 的修订只核对了排队边界，没有独立打开固定旧版实现便保留了两句旧说明：一是“0.5.0 只取发布锁、在发布锁旁写记录”，二是“旧版与新版都不会传递或合成调用者未给的值”。前者把独立模拟样本当成旧版形状，后者漏掉旧版正常取锁后的导出及 FAST 的私有路径合成。本轮以真实 `1aa63294` 源码逐项纠正，未把该样本当成版本事实。
+
+### 静态事实依据
+
+| 证据 | 核对结果 |
+|---|---|
+| 旧版 `gate-lock.sh:74–96,147–163` | 默认发布路径可推导同目录伴生路径；`gate_lock_acquire_pair` 依次在 fd 8、fd 9 取发布锁和伴生锁。 |
+| 旧版 `gate-lock.sh:296–303` | `gate_lock_write_holder <lock>` 写入 `<lock>.holder`；传入伴生锁时记录就在伴生锁旁。 |
+| 旧版 `cmd-review.sh:1168,1209,1223` | review 取双锁，导出解析后的 TEAM_SMOKE_LOCK，并把持有记录写给伴生锁。 |
+| 旧版 `smoke.sh:691,760,796` | smoke 取双锁、在伴生锁旁写持有记录，再导出 TEAM_SMOKE_LOCK 给子套件。 |
+| 旧版 `smoke.sh:552–553,636–648,703–707` | FAST 在入口未给值时会合成并导出私有路径；FAST、NO_LOCK、无 `flock` 或建锁失败属于不取双锁的降级路径，因此文档用“正常取锁时”限定。 |
+| 当前 `cmd-review.sh:1099–1105` 与 `smoke.sh:564–571` | 新 review 只在入口收到非空 TEAM_SMOKE_LOCK 时请求套件双锁；新 review/smoke 不合成该变量，smoke 的内部路径另走 `SMOKE_LOCK`。 |
+| 当前 `smoke.sh:20155–20204` | 兼容样本先提取固定旧版，再独立用 `flock --close -x "$PUB"` 造只持发布锁的持有者；该持有者是夹具，不是旧版自身的取锁实现。 |
+
+### 本轮修改范围
+
+- `references/config.md`：只改 Acceptance queues 段末尾的兼容说明，保留三个环境变量的纯文本体例及第 33 节相关边界。
+- `references/protocol.md`：只改 §9b-2 的 **Compatibility with published-side writers** 段，写清旧版双锁、伴生记录、主动导出、FAST 合成、新版传入/不传入的区别及样本角色。
+- 未修改 P567 的性能说明、测试、产品代码、规格、配置或其他章节；未合并其他分支。
+
+### 范围外只报
+
+**WARNING（既有文档错述，未修改）：** `references/protocol.md:860–863` 仍写“同仓的 worktree/path alias 共用仓库锁，而另一项目名、另一 TMPDIR 或另一 `--dir` 不共用”。这与现行规格及本任务已修正的 `config.md` 相矛盾：同一 Git 公共目录下改变这些值仍共用仓库锁，只有不同 Git 公共目录的独立仓库才不共用。本轮只获准修改该文件的兼容段，因此留交 PM 另案处理。
+
+本轮追加后的总计数：**CRITICAL 0 · WARNING 1（仅上述范围外既有文字） · SUGGESTION 0**。指定两处兼容段已交付；这不表示整个 §9b-2 的同类错述都已修完。
+
+### 本轮实际验收
+
+```text
+$ git diff --check && git diff --cached --check && git status --short
+ M skills/teamsmith/references/config.md
+ M skills/teamsmith/references/protocol.md
+$ rg -n -o 'lock only the published|know nothing about the companion|neither old nor new|another project name|independent published-only|separate fixture|normal locked run|synthesize and export' skills/teamsmith/references/config.md skills/teamsmith/references/protocol.md
+skills/teamsmith/references/protocol.md:862:another project name
+skills/teamsmith/references/protocol.md:889:normal locked run
+skills/teamsmith/references/protocol.md:893:synthesize and export
+skills/teamsmith/references/protocol.md:895:independent published-only
+skills/teamsmith/references/config.md:375:normal locked run
+skills/teamsmith/references/config.md:378:synthesize and export
+$ rg -n '`TEAM_SMOKE_(LOCK|LOCK_WAIT|NO_LOCK)' skills/teamsmith/references/config.md
+backticked_queue_env_names=none
+$ git add -- skills/teamsmith/references/config.md skills/teamsmith/references/protocol.md && git diff --cached --check && git diff --cached --stat
+ skills/teamsmith/references/config.md   | 15 +++++++++------
+ skills/teamsmith/references/protocol.md | 27 ++++++++++++++-------------
+ 2 files changed, 23 insertions(+), 19 deletions(-)
+$ git commit -m "docs(P569): correct legacy lock compatibility" -m "Agent: dev-bob"
+[task/P569-queue-env-docs 9721a20c] docs(P569): correct legacy lock compatibility
+ 2 files changed, 23 insertions(+), 19 deletions(-)
+```
+
+- Verdict: 指定静态检查通过；范围外 WARNING 已单独保留，未混入本轮修改。
+- Unverified: 仍按任务书未运行测试、产品命令、容器、终端、锁或清理，未触碰 V245 现场；实际行为测试留待非作者按后续授权补验。
+- Ledger ban: 未运行，理由同前；本报告追加单独提交，不推送、不合并。
+
+## 04:58 UTC 返修：仓库锁归属与旧记录角色识别
+
+**本轮结论：`fc9f55a8` 已解决前次范围外 WARNING，并修正同节另一处旧记录判断。** `protocol.md` 现在明确仓库锁属于发起仓库的 Git 公共目录，项目名、TMPDIR 或被验 `--dir` 不改变同仓排队；旧记录缺少有效角色时并非一概不能证明套件持有，但也绝不是只凭记录即可复用。当前计数恢复为 **CRITICAL 0 · WARNING 0 · SUGGESTION 0**。
+
+### 事实依据与修改
+
+1. **仓库锁看发起仓库，不看被验目录。** `cmd-review.sh:1046–1055` 从 `TEAM_MAIN_ROOT` 解析 Git 公共目录并生成 `repo_lock_path`，明确不取 `--dir` 的仓库、不按 TMPDIR 或项目名选项目；规格 `verification` 第 134–140 行同样覆盖 worktree、被验 checkout、临时目录和项目名。Two resources 段已改为：同一发起仓库在这些变化下仍共用锁，只有不同 Git 公共目录的独立克隆不共用。显式或继承非空 TEAM_SMOKE_LOCK 另取套件锁的原文未改。
+2. **有效角色优先，旧记录有回退分类。** `gate-lock.sh:510–517` 先接受有效的 `project|suite|perf`；没有有效角色时，`cmd=perf.sh` 或 `cmd=team perf…` 归为 perf，其余归为 suite。因此缺角色本身不排除旧套件记录，但该回退不能满足 fd 6 所需的 project 角色。Proved reuse 段已按此替换“缺角色一律不证明”的错句。
+3. **记录只是必要条件之一。** `gate-lock.sh:520–532,624–683` 还要求活祖辈、相邻活记录与祖辈 pid/starttime 相符，以及描述符 `fdinfo` 中真实 `FLOCK`。fd 6 另核 `.teamsmith-review.lock` 基名，fd 6 与 fd 9 都要求记录 `lock_dev_ino` 精确等于已加锁描述符身份；fd 8 兼容路径要求请求中的发布路径当前身份等于描述符身份，允许相邻 suite 记录的 `lock_dev_ino` 缺失或为 `-`，但已填的不一致值仍拒绝。文档分别写出三种条件，没有再合成一条绝对规则。
+
+本轮只修改上述两段中有事实错误的句子及本报告，未改 `config.md`、P567、产品、测试、规格或配置。
+
+### 本轮实际验收
+
+```text
+$ rg -n -o 'initiating repository|different Git common directory|Without a valid role|fallback cannot satisfy|On fd 6|On fd 9|fd 8 compatibility|record without role|another project name' skills/teamsmith/references/protocol.md
+861:initiating repository
+863:different Git common directory
+876:Without a valid role
+878:fallback cannot satisfy
+879:On fd 6
+880:On fd 9
+881:fd 8 compatibility
+$ git diff --check && git diff --cached --check
+# 无输出，rc=0
+$ git add -- skills/teamsmith/references/protocol.md && git diff --cached --check && git diff --cached --stat
+ skills/teamsmith/references/protocol.md | 26 +++++++++++++++++---------
+ 1 file changed, 17 insertions(+), 9 deletions(-)
+$ git commit -m "docs(P569): correct repository lock and role proof rules" -m "Agent: dev-bob"
+[task/P569-queue-env-docs fc9f55a8] docs(P569): correct repository lock and role proof rules
+ 1 file changed, 17 insertions(+), 9 deletions(-)
+```
+
+- Verdict: 指定静态检查通过；前次 WARNING 已在授权段落内解决，无新增范围外发现。
+- Unverified: 仍仅静态，未运行测试、产品命令、容器、终端、锁或清理，未触碰 V245 现场。
+- Ledger ban: 未运行，理由同前；本报告追加单独提交，不推送、不合并。
