@@ -11,6 +11,7 @@
 | `docs/team/reports/P573-dev3.md`、`docs/team/reports/P574-dev-bob.md` | PM（探索已接受） | 763265c2、bf838beb，交叉审阅另交报告 |
 | `docs/team/reports/V247-verify.md` | PM（V247 已接受） | dd30cb94，普通任务与 Pi 兼容范围 |
 | `docs/team/reports/V248-dev-bob.md` | PM（V248 已接受） | 6d2b54bb，方案复审，不授权实施 |
+| `docs/team/reports/V251-dev-bob.md` | agent:dev-bob（仅 V251） | 核对 D311 与记忆方案定稿及项目规格 |
 | `docs/team/reports/V249-dev3.md` | PM（V249 已接受） | 0ac87364，全局安装复审，尚待取舍 |
 | `docs/team/reports/V250-verify.md` | PM（V250 已接受） | 2be609e6，维护范围静态核对 |
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本与发布说明，`docs/team/reports/P566-dev.md` | agent:dev（仅 P566） | 0.5.1 版本准备，不改行为 |
