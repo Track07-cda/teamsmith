@@ -11,6 +11,8 @@ deltas: -
 branch: task/P576-recommend-magic-context-apply
 ---
 
+10:22 UTC · V253 首轮未通过。在本人分支用 git show 3a2bcf09:docs/team/reports/V253-verify.md 读全文并对照主检出 reviews/V253.md。只修范围内指引、模板、相应测试和报告：CRITICAL 1、WARNING 1–4、四态备份/恢复和设置样例保护、SUGGESTION 1。落实先读原文再单独确认、准确日志路径、只做一次初次诊断；保留原有 Pi 要求和初始化页行数上限。测试用既有入口做最少调整，首次取证早于任何重入、核实际失败项，防其他失败误过；不新建检查段，不改已符合 D311 的产品行为。CRITICAL 2 即 2.2 是按计划待独立实测，不勾选、不代跑。保持原静态命令限制，逐项写明证据。
+
 10:06 UTC · 依主检出 reviews/P576.md 对 7d1f735e 的复核修订新增测试及报告，保持原命令限制，保留首轮证据。只纠正直接相关的测试与证据问题；不得扩改其它测试段或引入新段。
 
 先读 AGENTS、本人线程、OWNERSHIP、D226/295/311、reviews/recommend-magic-context-proposal.md（93b1020a 已 ACCEPTED）、V248 复审与 V251 报告。按同源 worker 页、openspec-apply-change 在本人工作树确认根、status、instructions apply，逐份阅读全部工件及相应现行条款。没有阶段页时按 references/openspec.md 对应做法。不在主检出编辑。
