@@ -38,3 +38,5 @@ branch: task/V254-install-global-skills-verify
 11:16 UTC · 已核 claims 的四份原件，21/0/0。待本人确认无异常并提交该步独立报告后，仅原验证人按原 D、固定镜像和原隔离要求，确认清单、输入、上步证据、空目录及空间，team_bg_run 一次 bash "$D/launch.sh" upgrade 后结束回合，只做 tasks.md:40 的 doc,walk。核实际执行范围、私有命令和终端、升级与恢复各分支及退出，不把模拟步骤当真实包替换。异常停报不重试，不启动 updatecheck 或 validate。
 
 11:17 UTC · PM 已核 upgrade 四原件。仅在原验证人逐项确认无异常并提交报告后，按原 D、固定镜像与隔离要求，从本人工作树核前步、清单、输入、本步空目录及空间后 team_bg_run 一次 bash "$D/launch.sh" updatecheck，结束回合。仅 tasks.md:41 原定 updatecheck，核私有 npm、终端、超时与异常处理、提示和缓存，保留原始输出。首错停报，不重试不启动 validate 或实际会话。
+
+11:19 UTC · 已接受 b1fb73da、7c93fcee。原验证人按同一 D 和隔离要求，核清单、输入、上步原件、空目录、空间后 team_bg_run 一次 bash "$D/launch.sh" validate（仅 openspec validate install-global-skills --strict），结束回合。保留退出码及原始证据，首错停报。通过后报告补剩余真实 Pi/同路径升级与撤回的最小离线方案，区分同一路径与另一个安装来源，复用留存包；只写方案，未另授不运行。
