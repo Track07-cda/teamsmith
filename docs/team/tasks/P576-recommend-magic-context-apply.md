@@ -1,0 +1,20 @@
+---
+id: P576
+title: 新项目无需强制安装 Magic Context，保留旧项目检查与接手路径
+agent: dev2
+deps: P572,V251
+category: code
+phase: apply
+change: recommend-magic-context
+specs: memory-and-deps,init-skill
+deltas: -
+branch: task/P576-recommend-magic-context-apply
+---
+
+先读 AGENTS、本人线程、OWNERSHIP、D226/295/311、reviews/recommend-magic-context-proposal.md（93b1020a 已 ACCEPTED）、V248 复审与 V251 报告。按同源 worker 页、openspec-apply-change 在本人工作树确认根、status、instructions apply，逐份阅读全部工件及相应现行条款。没有阶段页时按 references/openspec.md 对应做法。不在主检出编辑。
+
+仅实施已审 tasks.md 1.1–1.3、2.1，按完成事实勾选，2.2 由非作者另验，未验项不得称通过。仅限 OWNERSHIP 指定文件的相应段；先做配置和诊断，再改指引及替换旧样例。与整包方案共用 README、migration、smoke 等，只动记忆和首次检查，不做全局安装或 OpenSpec 选择。复用原机制，不新建安装/开关/解析器，不增加测试段、关键词检查、无理由的容错。尤其注意旧项目四态、首次 bootstrap 的再次读取、真实诊断与提示不可混淆。使用设计 §1–§4 取舍，有必要超范围或改变既定行为先报 BLOCKED。
+
+本阶段验收命令替代通用命令，仅 OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" 的 list --json、status --change recommend-magic-context --json、instructions apply --change recommend-magic-context --json、validate recommend-magic-context --type change --strict --no-interactive；改过的 .sh 逐份 bash -n、git diff --check、暂存/基线范围及报告静态隐私检查。禁止运行产品、测试、真实会话、容器、共享锁、额外模型或安装，不碰实际配置、插件、待命、进程或现有项目。独立验收另派，不改正式规格，不对外发布。
+
+每步小提交含 P576 与 Agent: dev2，只交 docs/team/reports/P576-dev2.md。给出实际命令、替换前后断言和未验范围、后续独立检查可复核的对应位置。不写私人路径或身份，不推送合并。

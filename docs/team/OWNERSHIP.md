@@ -7,7 +7,8 @@
 |---|---|---|
 | `docs/team/reports/P571-dev.md` | PM（P571 已接受） | 全局来源静态调查，ffe90cc4 |
 | `docs/team/reports/P575-dev.md`、`openspec/changes/install-global-skills/**` | agent:dev（仅 P575） | 全局 Skill 安装提案，非实施 |
-| `docs/team/reports/P572-dev2.md`、`openspec/changes/recommend-magic-context/**` | PM（P572 已接受） | 定稿 527f8943，实施另授 |
+| `docs/team/reports/P572-dev2.md`、`openspec/changes/recommend-magic-context/**`（下行进度除外） | PM（P572 已接受） | 定稿 527f8943 |
+| `README.md`；`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`；`skills/teamsmith/` 下 `SKILL.md`、`scripts/lib/{common,cmd-project}.sh`、`templates/{config.sh,pm-prompt.md,memory-seed.md}.tmpl`、`references/{config,migration,memory,troubleshooting}.md`、`tests/smoke.sh`；`openspec/changes/recommend-magic-context/tasks.md` 已完成项及 `docs/team/reports/P576-dev2.md` | agent:dev2（仅 P576） | 仅已审记忆、诊断及初次设置相关段，2.2 另验 |
 | `docs/team/reports/P573-dev3.md`、`docs/team/reports/P574-dev-bob.md` | PM（探索已接受） | 763265c2、bf838beb，交叉审阅另交报告 |
 | `docs/team/reports/V247-verify.md` | PM（V247 已接受） | dd30cb94，普通任务与 Pi 兼容范围 |
 | `docs/team/reports/V248-dev-bob.md` | PM（V248 已接受） | 6d2b54bb，方案复审，不授权实施 |
