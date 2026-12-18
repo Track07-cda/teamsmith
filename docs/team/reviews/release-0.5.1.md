@@ -95,3 +95,5 @@ PM 在本地固定提交 5ed9bb6c 上建附注标签 v0.5.1，标签对象 a5ecd
 07:33 UTC · [V246](V246.md) 4ff52a22 已接受，合并后 20/20 与发布提交一致，除团队记录外两份 919 项清单均为 be6a10c4…，私存原件 7 份核对通过。本地发布检查完成，按 D308 将 main 从 1aa63294 快进到已验的 5ed9bb6c；正式推送范围只含 main 与 v0.5.1，发布目标不含后续开发记录。远端结果、公开检查和 npm 暂存另核。
 
 07:36 UTC · 正式推送成功，远端 main 与 v0.5.1 解引用均为 5ed9bb6c78cff0cf04dd011a4f80eb44d7c34dda，附注标签对象 a5ecd0ae530b75b60d6a602491fa762abef98768，未推其他标签。GitHub [gates 50249402346](https://github.com/Track07-cda/teamsmith/actions/runs/50249402346) 已确认在同一提交运行。另一次只读查询 TLS 超时，不影响已确认的发布引用，待核最终结果。未暂存 npm。
+
+08:14 UTC · GitHub [50249402346](https://github.com/Track07-cda/teamsmith/actions/runs/50249402346) 最终为 completed/success，main 推送提交 5ed9bb6c，07:35:42Z–08:10:53Z，35 分 11 秒。四组与 coverage 全部成功；夜间自检按条件跳过，不计为本次执行。已核实装包 SHA-256 0967b88e…，按 D308 向 npm 官方暂存这一份原包，等本人批准。
