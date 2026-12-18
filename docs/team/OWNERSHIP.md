@@ -5,6 +5,10 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
+| `docs/team/reports/P571-dev.md` | agent:dev（仅 P571） | 核清全局 Skill 安装与重新加载后的实际来源；仅规划 |
+| `docs/team/reports/P572-dev2.md`、`openspec/changes/recommend-magic-context/**` | agent:dev2（仅 P572） | 设计未安装 Magic Context 时的使用和接手流程；仅规划 |
+| `docs/team/reports/P573-dev3.md` | agent:dev3（仅 P573） | 核清 OpenSpec 可选时普通任务如何派发和独立验收；仅规划 |
+| `docs/team/reports/P574-dev-bob.md` | agent:dev-bob（仅 P574） | 划清专注 Pi 后可精简的启动逻辑和旧项目兼容范围；仅规划 |
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本与发布说明，`docs/team/reports/P566-dev.md` | agent:dev（仅 P566） | 0.5.1 版本准备，不改行为 |
 | `skills/teamsmith/references/{migration,protocol,workflows}.md` 各一处性能命令说明及 `docs/team/reports/P567-dev3.md` | agent:dev3（仅 P567） | 0.5.1 完整检查 14b 文档勘误；严禁改运行中候选或测试 |
 | `skills/teamsmith/tests/task-model-routing.sh` 清理定义位置及 `docs/team/reports/P568-dev2.md` | agent:dev2（仅 P568） | 保留 P561，窗口清理置于终端隔离准备后、首个调用前 |
