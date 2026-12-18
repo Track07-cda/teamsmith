@@ -5,7 +5,8 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `docs/team/reports/P571-dev.md` | agent:dev（仅 P571） | 核清全局 Skill 安装与重新加载后的实际来源；仅规划 |
+| `docs/team/reports/P571-dev.md` | PM（P571 已接受） | 全局来源静态调查，ffe90cc4 |
+| `docs/team/reports/P575-dev.md`、`openspec/changes/install-global-skills/**` | agent:dev（仅 P575） | 全局 Skill 安装提案，非实施 |
 | `docs/team/reports/P572-dev2.md`、`openspec/changes/recommend-magic-context/**` | agent:dev2（仅 P572） | 设计未安装 Magic Context 时的使用和接手流程；仅规划 |
 | `docs/team/reports/P573-dev3.md` | agent:dev3（仅 P573） | 核清 OpenSpec 可选时普通任务如何派发和独立验收；仅规划 |
 | `docs/team/reports/P574-dev-bob.md` | agent:dev-bob（仅 P574） | 划清专注 Pi 后可精简的启动逻辑和旧项目兼容范围；仅规划 |

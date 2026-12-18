@@ -1,0 +1,18 @@
+---
+id: P575
+title: 设计 team install 全局安装和升级
+agent: dev
+deps: P571
+category: analysis
+phase: propose
+change: install-global-skills
+specs: init-skill
+deltas: init-skill
+branch: task/P575-install-global-skills
+---
+
+仅方案。先读 AGENTS、同源 worker 页、本人线程、OWNERSHIP、D309–310、P571 报告及审阅。按 openspec-propose 在本人工作树核实 list/context 指向当前根、读 config 和生成指示，再在 openspec/changes/install-global-skills/ 交必需工件。核现行 init-skill、帮助及来源约定，检查 P572 同时涉及的初始化条款，避免两份提案改同条；确需其他领域先报告。
+
+沿 D309 核清两条最短用户路径：已有 Pi 包能用时不需要重复安装；从 npm CLI 全局安装时不依赖项目。重点对照当前 CLI 来源与另一套 npm、同名异源、存在手工维护的 handover、失效链接、重复执行、失败后部分写入、实际撤回。比较独立四页与整包，说明哪个行为要用户选择；用旧项目能继续用作基线，不默认改旧脚本默认语义或引入另一份安装实现。专门比较升级时现有页自动更新与新增名称如何出现，评估整个目录的链接能否少一步，以及多来源选择和兼容风险。不能宣称重新加载就是安装。只列有决策价值的分歧和推荐，标为待定而非已批准。
+
+工件用可观测结果说明最小独立验收、隔离与回退，复用原有验证，不增加一套管理机制。只写本变更及 docs/team/reports/P575-dev.md。只准静态核对、上述工件命令、openspec status 和 openspec validate install-global-skills --strict、git diff --check、范围与隐私检查。禁止执行产品或测试、安装、读用户设置、会话或其他工作树，禁止修改正式规格、代码、环境、配置。提交含 P575、Agent: dev，不推送合并。
