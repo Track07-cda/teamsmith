@@ -7,11 +7,11 @@
 |---|---|---|
 | `docs/team/reports/P571-dev.md` | PM（P571 已接受） | 全局来源静态调查，ffe90cc4 |
 | `docs/team/reports/P575-dev.md`、`openspec/changes/install-global-skills/**` | agent:dev（仅 P575） | 全局 Skill 安装提案，非实施 |
-| `docs/team/reports/P572-dev2.md`、`openspec/changes/recommend-magic-context/**` | agent:dev2（仅 P572） | 设计未安装 Magic Context 时的使用和接手流程；仅规划 |
+| `docs/team/reports/P572-dev2.md`、`openspec/changes/recommend-magic-context/**` | PM（P572 已接受） | 定稿 527f8943，实施另授 |
 | `docs/team/reports/P573-dev3.md`、`docs/team/reports/P574-dev-bob.md` | PM（探索已接受） | 763265c2、bf838beb，交叉审阅另交报告 |
 | `docs/team/reports/V247-verify.md` | PM（V247 已接受） | dd30cb94，普通任务与 Pi 兼容范围 |
 | `docs/team/reports/V248-dev-bob.md` | PM（V248 已接受） | 6d2b54bb，方案复审，不授权实施 |
-| `docs/team/reports/V251-dev-bob.md` | agent:dev-bob（仅 V251） | 核对 D311 与记忆方案定稿及项目规格 |
+| `docs/team/reports/V251-dev-bob.md` | PM（V251 已接受） | ba8fd7a9，D311 定稿与规格核对 |
 | `docs/team/reports/V249-dev3.md` | PM（V249 已接受） | 0ac87364，旧逐名方案审阅 |
 | `docs/team/reports/V252-dev3.md` | agent:dev3（仅 V252） | 独立核对 D311 的整包方案和升级发现 |
 | `docs/team/reports/V250-verify.md` | PM（V250 已接受） | 2be609e6，维护范围静态核对 |
