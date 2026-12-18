@@ -34,3 +34,5 @@ branch: task/V254-install-global-skills-verify
 11:12 UTC · 接受 e88d83aa。仅原验证人在本人工作树按上段同一 D、固定镜像、五份输入与清单，核前一步原件、空间与本步空输出后 team_bg_run 一次 bash "$D/launch.sh" help，结束回合。仅 tasks.md:38 原命令，核 coverage,route 两组原始输出和退出、双语分组与入口是否一致，保留失败现场，异常停止不重试。不得追加 claims、其余步骤或重跑。
 
 11:15 UTC · 接受 ecc74878。按上段原人、原 D 与隔离约束，核输入及上步原件、空间、空输出后 team_bg_run 一次 bash "$D/launch.sh" claims，结束回合。只运行 tasks.md:39 的 TEAM_HELP_SURFACE_ONLY=install 专测；查原始输出、实际范围与退出码。首错保留并停报；不扩其他命令、不重试、不启动其余步骤。
+
+11:16 UTC · 已核 claims 的四份原件，21/0/0。待本人确认无异常并提交该步独立报告后，仅原验证人按原 D、固定镜像和原隔离要求，确认清单、输入、上步证据、空目录及空间，team_bg_run 一次 bash "$D/launch.sh" upgrade 后结束回合，只做 tasks.md:40 的 doc,walk。核实际执行范围、私有命令和终端、升级与恢复各分支及退出，不把模拟步骤当真实包替换。异常停报不重试，不启动 updatecheck 或 validate。
