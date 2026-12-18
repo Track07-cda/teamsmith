@@ -3,7 +3,7 @@ name: teamsmith-config
 description: teamsmith-config guides settings changes in an existing project — read the current values, preview the change, apply it only with authorization, and read back the result. Use for project configuration, task-category model mappings, the PM model and the settings console; not for starting a team, reinstalling or upgrading the tool, or changing assignments automatically.
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.5.1"
 ---
 
 # teamsmith-config · settings in an existing project
