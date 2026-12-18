@@ -1,0 +1,18 @@
+---
+id: V254
+title: 独立验收全局 Skill 安装及同路径升级
+agent: dev3
+deps: P575,V252
+category: verify
+phase: verify
+change: install-global-skills
+specs: init-skill
+deltas: -
+branch: task/V254-install-global-skills-verify
+---
+
+读 AGENTS、本人线程、OWNERSHIP、D226/295/311、P577 任务、方案审阅与 V252 和 reviews/P577.md。请作为非实施者按 openspec-verify-change 审 PM 独立检出 /var/tmp/p577-review.Lsjvsv @ 9c14673ad7d59b9564667a51e84d2b7232dc5286，树 ec23ae8ec92cf2b84f0fccb96b7f7d26e38cefbe。核身份、干净度与相对 07331be4 的 15 文件，读全部变更工件、现行 init-skill、help-surface 对应条款、完整差异、开发报告及所需 Pi 安装与发现文档。不可用方案审阅或作者结论代替实际核验。
+
+仅源码审查。按设计核用户两条安装路径、实际 bin 及别名调用来源、错连整树/单页、不读项目配置、唯一目标冲突和晚到障碍、旧直接入口、手写页、项目初始化等价、双语帮助/版本检查与恢复指引。核新增测试能否证明上述事实：特别检查私有 HOME 是否覆盖所有写入及故意改坏副本；命令失败、前置缺失、未触发预期改坏是否被误算通过；文件与父目录比较、帮助面的重复执行、旧项目保留。逐项核 1.1–2.2 已勾选范围与缺证，另列 2.3 和 3.1 应留独立实测的最小范围（同会话 reload、不换目录；非项目另起对照）。核报告所说“新增 34 个嵌入式 Python 测试片段”实际统计口径及静态检查范围。对重复测试提出可删减处，不降原覆盖。阻碍须有实例、影响和最小修法。
+
+本轮仅允许静态阅读、只读 Git、git diff --check 和在固定副本中 OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" 的 list --json、status --change install-global-skills --json、instructions apply --change install-global-skills --json。禁止运行产品、测试、模型、容器、终端、Pi、安装、联网、共享锁或准备执行材料，不读真实用户设置或凭据，不修改候选、中央记录或工件。本人分支仅交 docs/team/reports/V254-dev3.md，首句结论、逐项依据和未验范围，不含私人身份或绝对路径；小步提交 V254、Agent: dev3，不合并推送。实测和合并复核另行安排。
