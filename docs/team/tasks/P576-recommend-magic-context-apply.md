@@ -11,6 +11,8 @@ deltas: -
 branch: task/P576-recommend-magic-context-apply
 ---
 
+10:06 UTC · 依主检出 reviews/P576.md 对 7d1f735e 的复核修订新增测试及报告，保持原命令限制，保留首轮证据。只纠正直接相关的测试与证据问题；不得扩改其它测试段或引入新段。
+
 先读 AGENTS、本人线程、OWNERSHIP、D226/295/311、reviews/recommend-magic-context-proposal.md（93b1020a 已 ACCEPTED）、V248 复审与 V251 报告。按同源 worker 页、openspec-apply-change 在本人工作树确认根、status、instructions apply，逐份阅读全部工件及相应现行条款。没有阶段页时按 references/openspec.md 对应做法。不在主检出编辑。
 
 仅实施已审 tasks.md 1.1–1.3、2.1，按完成事实勾选，2.2 由非作者另验，未验项不得称通过。仅限 OWNERSHIP 指定文件的相应段；先做配置和诊断，再改指引及替换旧样例。与整包方案共用 README、migration、smoke 等，只动记忆和首次检查，不做全局安装或 OpenSpec 选择。复用原机制，不新建安装/开关/解析器，不增加测试段、关键词检查、无理由的容错。尤其注意旧项目四态、首次 bootstrap 的再次读取、真实诊断与提示不可混淆。使用设计 §1–§4 取舍，有必要超范围或改变既定行为先报 BLOCKED。
