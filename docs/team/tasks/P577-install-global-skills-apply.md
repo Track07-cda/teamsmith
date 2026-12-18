@@ -1,0 +1,20 @@
+---
+id: P577
+title: team install 一次链接全包，升级后可发现新增 Skill
+agent: dev
+deps: P575,V252
+category: code
+phase: apply
+change: install-global-skills
+specs: init-skill
+deltas: -
+branch: task/P577-install-global-skills-apply
+---
+
+先读 AGENTS、本人线程、OWNERSHIP、D226/295/311、reviews/install-global-skills-proposal.md（68ff56a4 已 ACCEPTED）及 V252 原报告，旧 V249 的逐名路线已作废。按同源 worker 页与 openspec-apply-change 在自己工作树核根、status、instructions apply，读全套工件、现行 init-skill 与 help-surface 对应条款。无阶段页则按 references/openspec.md 对应做法。
+
+只实施已审的 CLI、帮助和升级提示、文档与既有测试替换，执行 tasks 1.1–1.4、2.1–2.3 的编写部分，不代验。逐步记录已实际完成项，有独立实测待做的留空，尤其 2.3 实测和 3.1。复用现有来源与链接操作，不实现第二套安装器，不动 bin 包装器、install.sh、项目安装语义、设置、Pi 逻辑。真正创建前出现障碍的样本须用原参数调用真实 ln，不伪造失败。样本仅限 tests，不新增常驻测试段、静默失败或产品测试分支。保障所有测试使用独立 HOME 且禁止指向真实安装。README 仅安装与旧卸载段，migration 仅 §6 安装与升级；P576 并行处理记忆与首次诊断，不得覆盖或自行解决重叠。范围冲突或需改约定立即报 BLOCKED。V252 的跨目录对照要求留独立验收。
+
+本阶段验收命令替代通用命令，仅 OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" 的 list --json、status --change install-global-skills --json、instructions apply --change install-global-skills --json、validate install-global-skills --type change --strict --no-interactive；改过的 Shell 文件逐份 bash -n、git diff --check、暂存/基线范围及报告静态隐私检查。不运行产品、测试、安装、升级、真实 Pi、容器、共享锁或额外模型，不读真实配置凭据或会话，不动任何在用安装或项目。独立验收另派。
+
+每个可核对步骤提交 P577 和 Agent: dev。交 docs/team/reports/P577-dev.md，说明每步实际改动、验证替换与原样本保留情况、命令、结果、未验项和后续核对点。不写私人路径和身份，不合并推送。

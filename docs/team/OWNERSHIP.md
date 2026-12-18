@@ -6,7 +6,8 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `docs/team/reports/P571-dev.md` | PM（P571 已接受） | 全局来源静态调查，ffe90cc4 |
-| `docs/team/reports/P575-dev.md`、`openspec/changes/install-global-skills/**` | PM（P575 已接受） | 整包提案 9010b57b，实施另授 |
+| `docs/team/reports/P575-dev.md`、`openspec/changes/install-global-skills/**`（下行进度除外） | PM（P575 已接受） | 整包提案 9010b57b |
+| `README.md` 安装/旧卸载；`skills/teamsmith/` 下 `scripts/team`、`scripts/lib/cmd-{init,watch,update}.sh`、`scripts/strings/{commands,help.en,help.zh}.tsv`、`references/migration.md` §6 安装升级、`tests/{install-shape,help-surface,upgrade-recipe,task-model-routing}.sh`；`openspec/changes/install-global-skills/tasks.md` 本人完成项及 `docs/team/reports/P577-dev.md` | agent:dev（仅 P577） | 整包安装；不改 P576 的记忆、依赖和首次检查 |
 | `docs/team/reports/P572-dev2.md`、`openspec/changes/recommend-magic-context/**`（下行进度除外） | PM（P572 已接受） | 定稿 527f8943 |
 | `README.md`；`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`；`skills/teamsmith/` 下 `SKILL.md`、`scripts/lib/{common,cmd-project}.sh`、`templates/{config.sh,pm-prompt.md,memory-seed.md}.tmpl`、`references/{config,migration,memory,troubleshooting}.md`、`tests/smoke.sh`；`openspec/changes/recommend-magic-context/tasks.md` 已完成项及 `docs/team/reports/P576-dev2.md` | agent:dev2（仅 P576） | 仅已审记忆、诊断及初次设置相关段，2.2 另验 |
 | `docs/team/reports/P573-dev3.md`、`docs/team/reports/P574-dev-bob.md` | PM（探索已接受） | 763265c2、bf838beb，交叉审阅另交报告 |
