@@ -1002,7 +1002,7 @@ ran=Ns`), the fixture-knob rule (those `TEAM_*` knobs only work under `TEAM_SMOK
 they are ignored and printed) and the gate's time-independent half of that check (`tests/panel-knobs.sh`) are
 unchanged; a performance run changes no review verdict. Its release-reference readings are taken once before a
 release in the designated image and pasted into that release's record (`docs/team/reviews/release-<version>.md`).
-`--container` requests that image; a successful host fallback remains non-reference, so the release record uses the
+`team perf --container` requests that image; a successful host fallback remains non-reference, so the release record uses the
 environment named in the output, not the option alone. The release checklist names the command. The contracts live in the specs
 (`verification#The correctness gate judges correctness only, and a duration is a reading`,
 `verification#The performance suite is separate, self-describing, and its numbers are reference-only`,

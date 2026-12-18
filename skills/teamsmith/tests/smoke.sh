@@ -20027,7 +20027,7 @@ fi
 
 
 # 2.3 性能角色：真实持有私有 8/9 且记录旁边是性能角色 → 不能借成套件锁，也不触发验收不等待
-P545_PF="$P34D/p545-perf.sh"
+P545_PF="$P34D/p545-perf-holder.sh"
 P545_PF_LOCK="$P34D/p545-perf.lock"
 P545_PF_OUT="$P34D/p545-perf.out"
 rm -f "$P545_PF_LOCK" "$P545_PF_OUT"
@@ -20039,7 +20039,7 @@ SKILL="$1"; LOCK="$2"; OUT="$3"
 gate_lock_acquire_pair "$LOCK" || exit 9
 comp="$(gate_lock_companion_path "$LOCK")"
 IFS=$'\t' read -r ident ino < <(gate_lock_claim_identity "$comp")
-gate_lock_write_holder "$comp" "$$" top "perf.sh" "perf" "$PWD" "$(date +%s)" - - - 0 - - "$ident" "$ino" perf
+gate_lock_write_holder "$comp" "$$" top 'perf.sh' "perf" "$PWD" "$(date +%s)" - - - 0 - - "$ident" "$ino" perf
 out="$(bash -c '. "$1"; gate_lock_ancestor_managed_locks' _ "$SKILL/scripts/lib/gate-lock.sh")"
 if [ -n "$out" ]; then printf 'leaked:%s\n' "$out" > "$OUT"; else printf 'not-proved\n' > "$OUT"; fi
 if bash -c '. "$1"; gate_lock_prove_ancestor_locked "$2" suite' _ "$SKILL/scripts/lib/gate-lock.sh" "$LOCK" >/dev/null 2>&1; then

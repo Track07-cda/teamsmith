@@ -241,7 +241,7 @@ bash skills/teamsmith/scripts/team perf --container   # request the reference co
 bash skills/teamsmith/scripts/team perf --host        # non-reference host readings
 ```
 
-Only readings that report the designated container image are release-reference readings. `--container` requests
+Only readings that report the designated container image are release-reference readings. `team perf --container` requests
 that image; if it is unavailable, even a successful host fallback is non-reference. Neither performance result is
 a correctness verdict. These directions describe the release carrying the
 separation; they do not migrate an existing project or fetch source automatically.

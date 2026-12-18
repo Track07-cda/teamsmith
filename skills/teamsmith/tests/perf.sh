@@ -196,7 +196,7 @@ perf_lock_or_continue() {
   touch "$lock" "$comp" 2>/dev/null || true
   local ident ino
   IFS=$'\t' read -r ident ino < <(gate_lock_claim_identity "$comp")
-  gate_lock_write_holder "$comp" "$$" top "perf.sh" "perf" "$PWD" "$(date +%s)" - - - 0 - - "$ident" "$ino" || true
+  gate_lock_write_holder "$comp" "$$" top "perf.sh" "perf" "$PWD" "$(date +%s)" - - - 0 - - "$ident" "$ino" perf || true
   export PERF_LOCK_TAKEN=1 PERF_LOCK_CLAIMER_PID="$$" PERF_LOCK_CLAIMER_IDENTITY="$ident" PERF_LOCK_CLAIMER_DEV_INO="$ino"
   export PERF_LOCK="$lock" PERF_LOCK_COMPANION="$comp"
   local rc2=0
