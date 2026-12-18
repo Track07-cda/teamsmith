@@ -978,12 +978,12 @@
 | P575 | 设计 team install 全局安装和升级 | dev | - | P571 | review | 2026-12-18T09:39:25Z |
 | V247 | 独立审阅普通项目的派单验收和 Pi 兼容范围 | verify | - | P573,P574 | done | 2026-12-18T09:31:40Z |
 | V248 | 独立审阅 Magic Context 推荐化与旧项目兼容方案 | dev-bob | - | P543 | done | 2026-12-18T09:38:52Z |
-| V249 | 独立审阅 team install 全局安装和升级方案 | dev3 | - | P571 | wip | 2026-12-18T09:39:26Z |
+| V249 | 独立审阅 team install 全局安装和升级方案 | dev3 | - | P571 | done | 2026-12-18T09:41:20Z |
 | V250 | 核清三处测试报错和 Pulse 及验收排队说明的修订范围 | verify | - | V237,V245 | done | 2026-12-18T09:38:53Z |
 
 ## 当前里程碑
 
-2026-12-18 · 0.5.2 方案阶段，见 [D310](DECISIONS.md)：全局 Skill 安装、Magic Context 推荐化、OpenSpec 项目选择、Pi 兼容范围。仅规划，独立审阅后汇总，不代表开发或发版。
+2026-12-18 · [0.5.2 版本建议](ROADMAP.md) 已汇总，待五项选择。全局安装和 Magic Context 提案通过独立静态复审；普通流程和 Pi 兼容完成范围审阅，非实施或发布授权。
 
 2026-12-18 · [0.5.1 已发布](reviews/release-0.5.1.md)。GitHub main 与 v0.5.1 一致，npm latest 已确认，正式包与实装包逐字节一致。
 
