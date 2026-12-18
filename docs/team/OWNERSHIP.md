@@ -9,6 +9,7 @@
 | `skills/teamsmith/references/{migration,protocol,workflows}.md` 各一处性能命令说明及 `docs/team/reports/P567-dev3.md` | agent:dev3（仅 P567） | 0.5.1 完整检查 14b 文档勘误；严禁改运行中候选或测试 |
 | `skills/teamsmith/tests/task-model-routing.sh` 清理定义位置及 `docs/team/reports/P568-dev2.md` | agent:dev2（仅 P568） | 保留 P561，窗口清理置于终端隔离准备后、首个调用前 |
 | `skills/teamsmith/references/config.md` 排队环境变量说明及 `docs/team/reports/P569-dev-bob.md` | agent:dev-bob（仅 P569） | 不增配置、不改规则 |
+| `skills/teamsmith/tests/{smoke.sh,perf.sh}` 的 P545⑤ 样本及性能持有记录角色，`docs/team/reports/P570-dev2.md` | agent:dev2（仅 P570） | 既有角色勘误，不改共享库、扫描或测量机制 |
 | `docs/team/reports/V244-verify.md` | PM（V244 已接受） | a2219d07，真实 PM 一次实测通过 |
 | `docs/team/reports/V245-verify.md`；原生工具仅在后续指定阶段写 `docs/team/reviews/P566.md`、`docs/team/reviews/P566-verify.log` | agent:verify（仅 V245） | 仅 0.5.1 固定候选发布检查及本轮专用镜像与私有目录；禁止跨项目锁 |
 | `docs/team/reports/V213-verify.md`、`docs/team/reviews/P521.md` 与 `docs/team/reviews/P521-verify.log` | PM（V213 已接受） | 实际两种诊断及合并版文件核对通过；保留首轮 FAIL，收回临时写权 |
