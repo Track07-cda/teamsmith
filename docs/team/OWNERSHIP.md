@@ -12,6 +12,7 @@
 | `docs/team/reports/V247-verify.md` | PM（V247 已接受） | dd30cb94，普通任务与 Pi 兼容范围 |
 | `docs/team/reports/V248-dev-bob.md` | agent:dev-bob（仅 V248） | 只读审阅 Magic Context 方案 |
 | `docs/team/reports/V249-dev3.md` | agent:dev3（仅 V249） | 独立审阅全局 Skill 安装和升级方案 |
+| `docs/team/reports/V250-verify.md` | agent:verify（仅 V250） | 只读核对旧报错和说明修订范围 |
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本与发布说明，`docs/team/reports/P566-dev.md` | agent:dev（仅 P566） | 0.5.1 版本准备，不改行为 |
 | `skills/teamsmith/references/{migration,protocol,workflows}.md` 各一处性能命令说明及 `docs/team/reports/P567-dev3.md` | agent:dev3（仅 P567） | 0.5.1 完整检查 14b 文档勘误；严禁改运行中候选或测试 |
 | `skills/teamsmith/tests/task-model-routing.sh` 清理定义位置及 `docs/team/reports/P568-dev2.md` | agent:dev2（仅 P568） | 保留 P561，窗口清理置于终端隔离准备后、首个调用前 |
