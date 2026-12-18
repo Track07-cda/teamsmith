@@ -11,6 +11,8 @@ anchor: none (infra) — D308 冻结版本的正式发布检查与同包实装
 branch: task/V246-release-051-package
 ---
 
+07:21 UTC · 接受 ebeb1239，PM 已收取 45 份原件及同一发行包。PM 仅建本地附注标签 v0.5.1，标签对象 a5ecd0ae530b75b60d6a602491fa762abef98768，已同步到独立克隆，未推远端。现按 plan.txt 第 3 步做一次独立短核：核 S 标签对象、指向 5ed9bb6c 的提交、树及独立干净状态、原包与清单不变后，用同一隔离方式、真实用户名和名单路径、独立私有目录，普通 openspec validate --all 成功后才运行 bash "$S/docs/team/tools/release-check.sh" --root "$S" --names-file "$N" --skip-install。仅安装复用可跳过，原两条标签差异须消失。按 D290 与 V222 复用 1b 自测。不重跑其他测试、自测、打包安装，不改标签、用户配置、主检出或远端。一次 team_bg_run，完成后收取；异常即停，交最终独立报告和原件位置。
+
 07:16 UTC · 接受 fc17db18、f5aa62dd，按 plan.txt 第 2 步生成并验证正式包。核同一独立副本、同 SHA/树、输出目录为空、独立 0700 步骤根、子进程 022、离线与隔离保持 1a 不变。仅一次 team_bg_run（本人工作树），S 中 npm pack --json --pack-destination "$P/package"，先核包身份、成员与权限再从私有目录用这一个 T 做 npm install -g --prefix "$P/exact" "$T" 和安装后 help、version 及逐文件对照。按任务原文留存唯一正式包、命令、原始记录和核对清单，私信位置及摘要。首错保留停报，不重试、不另打包、不跑清理命令。禁止创建标签或远端操作；标签后短核待另行通知。
 
 07:10 UTC · PM 已核 1a 清单 c0332b59… 22 份原件。提交 1a 报告后，若核验同为仅两条预期标签差异且无其他问题，则按 plan.txt 的 1b 单次执行候选原生 release-check.sh --root "$S" --self-test（不传 --skip-install，不传私有名单）。独立新建 0700 步骤目录，沿用 1a 的私有环境、临时 Git 身份、022 子进程、离线 npm。核候选身份、干净度、工具与空间后只从本人工作树 team_bg_run，结束回合；只允许脚本在专用临时仓内建测试标签。按原要求取两组各 4/4、保留原件并核干净度后报告；异常即停，不重跑，不进入正式发行包打包。
