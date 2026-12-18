@@ -6,7 +6,7 @@ deps: P543
 category: analysis
 phase: explore
 change: -
-specs: agent-adapters#The contract promises Pi; the launch and notify seam is an internal frozen seam
+specs: agent-adapters#The adapter template contract is enforced, not guessed
 deltas: -
 branch: task/P574-pi-launch-simplification
 ---
