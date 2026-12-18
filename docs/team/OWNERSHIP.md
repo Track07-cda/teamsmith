@@ -12,7 +12,8 @@
 | `docs/team/reports/V247-verify.md` | PM（V247 已接受） | dd30cb94，普通任务与 Pi 兼容范围 |
 | `docs/team/reports/V248-dev-bob.md` | PM（V248 已接受） | 6d2b54bb，方案复审，不授权实施 |
 | `docs/team/reports/V251-dev-bob.md` | agent:dev-bob（仅 V251） | 核对 D311 与记忆方案定稿及项目规格 |
-| `docs/team/reports/V249-dev3.md` | PM（V249 已接受） | 0ac87364，全局安装复审，尚待取舍 |
+| `docs/team/reports/V249-dev3.md` | PM（V249 已接受） | 0ac87364，旧逐名方案审阅 |
+| `docs/team/reports/V252-dev3.md` | agent:dev3（仅 V252） | 独立核对 D311 的整包方案和升级发现 |
 | `docs/team/reports/V250-verify.md` | PM（V250 已接受） | 2be609e6，维护范围静态核对 |
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本与发布说明，`docs/team/reports/P566-dev.md` | agent:dev（仅 P566） | 0.5.1 版本准备，不改行为 |
 | `skills/teamsmith/references/{migration,protocol,workflows}.md` 各一处性能命令说明及 `docs/team/reports/P567-dev3.md` | agent:dev3（仅 P567） | 0.5.1 完整检查 14b 文档勘误；严禁改运行中候选或测试 |
