@@ -11,6 +11,8 @@ deltas: memory-and-deps,init-skill
 branch: task/P572-recommend-magic-context
 ---
 
+09:31 UTC 补充：读 git show 62912f11:docs/team/reports/V248-dev-bob.md，只修本提案 R1–R3 及 W1，最小改动，评估显式重建是否应沿用已有整体覆盖约定，不能把新选择当作用户已定。避免自行解析或二次执行 Bash。明确旧项目、临时值、读取与写入位置不同和新手步骤。仅重验修订后单项、静态差异和隐私，保留旧证据，交原审阅人。
+
 0.5.2 只做方案，不实施。先读 AGENTS、同源 worker 指引、本人线程、OWNERSHIP、D310、对应阶段 Skill 及任务关联正式规格。
 
 P543 已完成本项调查；读其第 3、4 节及 D292、D295、D310，重新核实 0.5.1 四份 Skill、初始化/启动/诊断/路径、恢复及文档、测试与现行规格。按 openspec-propose 在自己任务工作树确认 openspec list/context 的根与 config，按工具指示生成 proposal/design/specs/tasks。仅设计 Magic Context 推荐化，核无插件时用户如何正常开始、如何凭项目记录恢复与说明能力差异，明确已有显式严格要求、旧配置无值、新项目和插件已启用时的处理。不可把探测文件存在说成记忆可用。涉及既有项目选择不明先列方案及影响，不自行改旧项目。

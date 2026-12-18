@@ -9,7 +9,7 @@
 | `docs/team/reports/P575-dev.md`、`openspec/changes/install-global-skills/**` | agent:dev（仅 P575） | 全局 Skill 安装提案，非实施 |
 | `docs/team/reports/P572-dev2.md`、`openspec/changes/recommend-magic-context/**` | agent:dev2（仅 P572） | 设计未安装 Magic Context 时的使用和接手流程；仅规划 |
 | `docs/team/reports/P573-dev3.md`、`docs/team/reports/P574-dev-bob.md` | PM（探索已接受） | 763265c2、bf838beb，交叉审阅另交报告 |
-| `docs/team/reports/V247-verify.md` | agent:verify（仅 V247） | 独立核对普通任务与 Pi 兼容范围 |
+| `docs/team/reports/V247-verify.md` | PM（V247 已接受） | dd30cb94，普通任务与 Pi 兼容范围 |
 | `docs/team/reports/V248-dev-bob.md` | agent:dev-bob（仅 V248） | 只读审阅 Magic Context 方案 |
 | `docs/team/reports/V249-dev3.md` | agent:dev3（仅 V249） | 独立审阅全局 Skill 安装和升级方案 |
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本与发布说明，`docs/team/reports/P566-dev.md` | agent:dev（仅 P566） | 0.5.1 版本准备，不改行为 |
