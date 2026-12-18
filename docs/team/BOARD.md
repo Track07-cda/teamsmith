@@ -974,6 +974,8 @@
 
 ## 当前里程碑
 
+2026-12-18 · [0.5.1 已发布](reviews/release-0.5.1.md)。GitHub main 与 v0.5.1 一致，npm latest 已确认，正式包与实装包逐字节一致。
+
 见 [ROADMAP.md](ROADMAP.md)。创建于 2026-09-14。
 
 ## 阻塞与风险

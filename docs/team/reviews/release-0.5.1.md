@@ -1,5 +1,11 @@
 # Teamsmith 0.5.1 · 发布记录
 
+**已正式发布。** 用户完成网页批准，npm 官方发布时间 2026-12-18 08:28:06.941 UTC。[npm latest](https://registry.npmjs.org/teamsmith/latest) 与指定版本均为 0.5.1。GitHub main 与 [v0.5.1](https://github.com/Track07-cda/teamsmith/releases/tag/v0.5.1) 指向 5ed9bb6c，[公开检查](https://github.com/Track07-cda/teamsmith/actions/runs/50249402346) 全部必跑项通过。
+
+08:30:51 UTC 按 D290 从 [npm 官方](https://registry.npmjs.org/teamsmith/-/teamsmith-0.5.1.tgz) 下载一次正式包用于核对，不重装。1,499,322 字节与发布前实际安装的原件逐字节一致。SHA-256 `0967b88e5f374dcc36d46e91a4667d307f4853cce6d0e31b50890837f42dba15`，registry shasum、SHA-512 integrity 均匹配，120 文件，解压 4,458,120 字节。原始记录：本机 REL-0.5.1/registry-verified.json。未更改已有项目的安装或配置，未重启在用 PM。
+
+## 过程记录（UTC）
+
 2026-12-18 03:02 UTC · D308。已启动，未发布。GitHub main 与 npm latest 仍为 0.5.0。产品范围冻结在 dev efeb122f，保留未提交的个人工作区改动。P566 准备版本，V244 仅准备隔离实测，待版本固定后发一条真实请求。当前 PM 不重启。
 
 03:05 UTC · 首稿 79abc3fb 八文件范围、四份技能和 README 四处链接已核。新首节写有“尚未对外发布”，同一文件将随包发出，交回仅改此节为不依赖时间的说明。尚未冻结版本。通过 ci/resolve-pi-version.sh 一次解析官方 Pi 1.10.0，本地留存 REL-0.5.1/pi-version。
