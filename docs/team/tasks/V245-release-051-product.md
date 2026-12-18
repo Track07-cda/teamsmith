@@ -11,6 +11,8 @@ anchor: none (infra) — D308 固定候选的常规发布检查
 branch: task/V245-release-051-product
 ---
 
+03:14 UTC · 禁止 --pid=host，包括准备、正式测试及后续自检，全部在私有 PID 空间。smoke.sh:7014、7817 的扫描和清理不能接触其他项目进程。CI 第 179–185 行的背景见 M47；在私有空间准备原样 tmux 后台裸读对照方案，须有控制终端及前后台进程组、真实停止、私有清理依据，不强制停止伪造结果、不改测试。准备阶段仍只运行镜像与 identity，交 PM 核下一步。
+
 先读 AGENTS、本人线程、OWNERSHIP、D226/D285–290/D296/D308、RELEASE-PUBLIC.md、P566 任务及报告、V244、V219 最后 D282 与现行 ci/build-image.sh、ci/Containerfile、.github/workflows/gates.yml、review 和 smoke 实际入口。不执行旧任务命令，不重做真实 PM。固定独立检出、宿主根由 PM 私信，release/0.5.1-candidate = dee1e969080cb32ead5d0f06c66daaadffbe2311 树 c242ce2fb6ad4b316503c030ef90a507e8efc6ba。宿主根/source 是无 alternates 非浅完整独立 Git 克隆，禁止改写。先核两处身份、Git 干净含忽略项、v0.5.0 基准、efeb122f 以来仅 P566 八个产品文件与账本，核对实际内容和版本，检查磁盘可用空间与本轮专用标签未占用。
 
 首轮仅准准备专用镜像和隔离材料并做一次 identity，不运行产品检查。PM 已用 ci/resolve-pi-version.sh 一次取得上游 Pi 1.10.0（主检出私存 REL-0.5.1/pi-version）。只从上述宿主私有 source 按真实构建入口构建一次，PI_VERSION=1.10.0，专用标签 localhost/teamsmith-gates:rel-051-dee1e969，绝不用旧镜像代替。宿主进程从双方可见目录调用 distrobox-host-exec podman，使用绝对宿主 Containerfile 和 context 路径；若脚本直接运行会传入错误容器内路径，核清后采用等效的原生参数，记录差异。镜像只用本轮标签及不可变 ID，不碰其他标签、共享环境或用户设置。保留所有步骤实际输出、退出码、镜像 ID。网络仅允许正常构建依赖下载，不带用户凭据；身份核对和正式检查禁网。长作业逐个 team_bg_run，启动即结束回合，收到完成通知后收取。
