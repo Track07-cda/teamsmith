@@ -32,3 +32,5 @@ branch: task/V254-install-global-skills-verify
 11:09 UTC · 已接受 158583b6，V253 对照执行已结束。仅原验证人在本人工作树按上段同一 D、固定镜像、五份输入与清单，满足上段空间与隔离条件后 team_bg_run 一次 bash "$D/launch.sh" routes，结束回合；仅 tasks.md:37 的 bash "$T/routes.sh" walk。核前次安装记录、实际读写路径、三层返回与输出，首错保留并停报。不重跑安装、不启动后五条、实际模型或其他项目。
 
 11:12 UTC · 接受 e88d83aa。仅原验证人在本人工作树按上段同一 D、固定镜像、五份输入与清单，核前一步原件、空间与本步空输出后 team_bg_run 一次 bash "$D/launch.sh" help，结束回合。仅 tasks.md:38 原命令，核 coverage,route 两组原始输出和退出、双语分组与入口是否一致，保留失败现场，异常停止不重试。不得追加 claims、其余步骤或重跑。
+
+11:15 UTC · 接受 ecc74878。按上段原人、原 D 与隔离约束，核输入及上步原件、空间、空输出后 team_bg_run 一次 bash "$D/launch.sh" claims，结束回合。只运行 tasks.md:39 的 TEAM_HELP_SURFACE_ONLY=install 专测；查原始输出、实际范围与退出码。首错保留并停报；不扩其他命令、不重试、不启动其余步骤。
