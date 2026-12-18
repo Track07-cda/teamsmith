@@ -1,0 +1,20 @@
+---
+id: V245
+title: 独立执行 0.5.1 完整产品检查
+agent: verify
+deps: V244
+category: verify
+phase: opsx-verify
+change: -
+specs: verification
+anchor: none (infra) — D308 固定候选的常规发布检查
+branch: task/V245-release-051-product
+---
+
+先读 AGENTS、本人线程、OWNERSHIP、D226/D285–290/D296/D308、RELEASE-PUBLIC.md、P566 任务及报告、V244、V219 最后 D282 与现行 ci/build-image.sh、ci/Containerfile、.github/workflows/gates.yml、review 和 smoke 实际入口。不执行旧任务命令，不重做真实 PM。固定独立检出、宿主根由 PM 私信，release/0.5.1-candidate = dee1e969080cb32ead5d0f06c66daaadffbe2311 树 c242ce2fb6ad4b316503c030ef90a507e8efc6ba。宿主根/source 是无 alternates 非浅完整独立 Git 克隆，禁止改写。先核两处身份、Git 干净含忽略项、v0.5.0 基准、efeb122f 以来仅 P566 八个产品文件与账本，核对实际内容和版本，检查磁盘可用空间与本轮专用标签未占用。
+
+首轮仅准准备专用镜像和隔离材料并做一次 identity，不运行产品检查。PM 已用 ci/resolve-pi-version.sh 一次取得上游 Pi 1.10.0（主检出私存 REL-0.5.1/pi-version）。只从上述宿主私有 source 按真实构建入口构建一次，PI_VERSION=1.10.0，专用标签 localhost/teamsmith-gates:rel-051-dee1e969，绝不用旧镜像代替。宿主进程从双方可见目录调用 distrobox-host-exec podman，使用绝对宿主 Containerfile 和 context 路径；若脚本直接运行会传入错误容器内路径，核清后采用等效的原生参数，记录差异。镜像只用本轮标签及不可变 ID，不碰其他标签、共享环境或用户设置。保留所有步骤实际输出、退出码、镜像 ID。网络仅允许正常构建依赖下载，不带用户凭据；身份核对和正式检查禁网。长作业逐个 team_bg_run，启动即结束回合，收到完成通知后收取。
+
+在该宿主根下 mktemp -d 新建个人证据目录，不改已有 evidence。参考主检出 .pi/team/state/evidence/REL-0.5.0/product-rc2 的 gate.sh、in-container.sh、run.sh（旧路径/版本/锁不可照搬）。只读挂载宿主 source 及本次独立可写证据目录；独立 HOME、TMPDIR、配置缓存、私有终端，禁止挂入真实项目、用户家、凭据或终端。按原生 CI 及项目实测要求核 PID 可见范围，不得读取无关进程内容或作用于真实用户进程。容器内临时目录只能映射到本轮磁盘目录，不用宿主 /tmp。以镜像 ID、--pull=never 验证实际 Pi、Node、OpenSpec、工具版本、SHA/树、读写范围、网络及锁位置。不关闭测试自身互斥，原生 review 外层和内部只用各自独立私有锁及伴随路径，禁止获取、试取、排队或删除跨项目共享锁。核现版锁解析、容器工作目录、计划中的原生 review 输出路径和历史保留；注意不同安装来源、项目锁、锁继承和真实临时路径。任何命令、隔离、范围或身份不符即停，保留首错并报 PM，不重试。
+
+提交 docs/team/reports/V245-verify.md，列实际命令、摘要和下一步执行计划，不带个人路径或秘密。计划只含一次原生 team review P566 --dir 固定检出 --branch 完整SHA、TEAM_REVIEW_TIMEOUT=14400、私有驱动内 openspec validate --all 成功后 TEAM_META=0 TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --keep </dev/null，全量不选段不切片。此步待 PM 核实准备后再发指令。当前不启动 review、产品测试、自检、安装、性能或其他验证，不修改产品、配置或正式分支，不推送、打标签或发布。只在本人任务分支提交报告并通知 PM 私有证据位置。

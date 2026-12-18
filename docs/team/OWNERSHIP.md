@@ -6,7 +6,8 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本与发布说明，`docs/team/reports/P566-dev.md` | agent:dev（仅 P566） | 0.5.1 版本准备，不改行为 |
-| `docs/team/reports/V244-verify.md` 和本次私有验证目录 | agent:verify（仅 V244） | 非实施者，隔离临时 PM 真实保存验证；不动现有 PM |
+| `docs/team/reports/V244-verify.md` | PM（V244 已接受） | a2219d07，真实 PM 一次实测通过 |
+| `docs/team/reports/V245-verify.md`；原生工具仅在后续指定阶段写 `docs/team/reviews/P566.md`、`docs/team/reviews/P566-verify.log` | agent:verify（仅 V245） | 仅 0.5.1 固定候选发布检查及本轮专用镜像与私有目录；禁止跨项目锁 |
 | `docs/team/reports/V213-verify.md`、`docs/team/reviews/P521.md` 与 `docs/team/reviews/P521-verify.log` | PM（V213 已接受） | 实际两种诊断及合并版文件核对通过；保留首轮 FAIL，收回临时写权 |
 | `docs/team/reports/V214-dev3.md`、`docs/team/reviews/V214.md` | PM（V214 已接受） | 保留固定方案两轮独立审阅记录 |
 | `docs/team/reports/P523-dev2.md`、`docs/team/reports/P524-dev.md` | PM（P523/P524 已接受） | 原方案及实施记录保留；实施临时写权结束 |
