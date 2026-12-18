@@ -15,6 +15,7 @@
 | `docs/team/reports/V248-dev-bob.md` | PM（V248 已接受） | 6d2b54bb，方案复审，不授权实施 |
 | `docs/team/reports/V251-dev-bob.md` | PM（V251 已接受） | ba8fd7a9，D311 定稿与规格核对 |
 | `docs/team/reports/V249-dev3.md` | PM（V249 已接受） | 0ac87364，旧逐名方案审阅 |
+| `docs/team/reports/V253-verify.md` | agent:verify（仅 V253） | P576 独立审查与验收，不改候选 |
 | `docs/team/reports/V252-dev3.md` | PM（V252 已接受） | e19e8031，整包方案和升级发现 |
 | `docs/team/reports/V250-verify.md` | PM（V250 已接受） | 2be609e6，维护范围静态核对 |
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本与发布说明，`docs/team/reports/P566-dev.md` | agent:dev（仅 P566） | 0.5.1 版本准备，不改行为 |
