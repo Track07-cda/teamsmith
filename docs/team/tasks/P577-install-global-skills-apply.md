@@ -11,6 +11,8 @@ deltas: -
 branch: task/P577-install-global-skills-apply
 ---
 
+10:26 UTC · 首轮未通过。先读主检出 reviews/V254.md 与 git show 2755f1ba:docs/team/reports/V254-dev3.md 全文。按 C1–3、W1–5 及逐项漏点修正；先消除 C2 误用真实命令、终端风险。W5 仅落实已审禁止改源要求：目标写回源树会造环，创建父目录前就要识别，保留正常别名与冲突规则；复用来源校验与旧入口样例，不另起保护体系。撤回按真实链接本身和连续归属，存疑不动。删减重复执行与重复改坏样例，不降低既有覆盖。不另加测试段/选项/持久记录。按实际情况纠正 tasks 勾选、Python 数量与检查证据。沿用原静态命令，不执行或编译测试片段，不运行安装、升级、测试或 Pi；原作者分步提交，原审阅者另行复审。无法在原范围解决先报具体阻碍。
+
 先读 AGENTS、本人线程、OWNERSHIP、D226/295/311、reviews/install-global-skills-proposal.md（68ff56a4 已 ACCEPTED）及 V252 原报告，旧 V249 的逐名路线已作废。按同源 worker 页与 openspec-apply-change 在自己工作树核根、status、instructions apply，读全套工件、现行 init-skill 与 help-surface 对应条款。无阶段页则按 references/openspec.md 对应做法。
 
 只实施已审的 CLI、帮助和升级提示、文档与既有测试替换，执行 tasks 1.1–1.4、2.1–2.3 的编写部分，不代验。逐步记录已实际完成项，有独立实测待做的留空，尤其 2.3 实测和 3.1。复用现有来源与链接操作，不实现第二套安装器，不动 bin 包装器、install.sh、项目安装语义、设置、Pi 逻辑。真正创建前出现障碍的样本须用原参数调用真实 ln，不伪造失败。样本仅限 tests，不新增常驻测试段、静默失败或产品测试分支。保障所有测试使用独立 HOME 且禁止指向真实安装。README 仅安装与旧卸载段，migration 仅 §6 安装与升级；P576 并行处理记忆与首次诊断，不得覆盖或自行解决重叠。范围冲突或需改约定立即报 BLOCKED。V252 的跨目录对照要求留独立验收。
