@@ -99,3 +99,5 @@ PM 在本地固定提交 5ed9bb6c 上建附注标签 v0.5.1，标签对象 a5ecd
 08:14 UTC · GitHub [50249402346](https://github.com/Track07-cda/teamsmith/actions/runs/50249402346) 最终为 completed/success，main 推送提交 5ed9bb6c，07:35:42Z–08:10:53Z，35 分 11 秒。四组与 coverage 全部成功；夜间自检按条件跳过，不计为本次执行。已核实装包 SHA-256 0967b88e…，按 D308 仅暂存这一份原包，网页批准由用户完成。
 
 08:17 UTC · 首次 npm 暂存退出 1（ENEEDAUTH），无暂存回执，未到用户批准步骤。PM 误把凭据文件当作 npm 用户配置；对照 0.5.0 成功记录，改回只向发布进程间接提供认证的方式，不改用户配置、不读取或输出凭据、不重打包。首错和实装包各自保留。
+
+08:19 UTC · npm 官方暂存成功，命令退出 0，teamsmith@0.5.1（public，latest）回执 b816a7da-c50b-4d3f-91f6-b90fa2846d32。120 份文件，shasum 6a785a0be7abf34c3e556d3ec9a331c9faa540a7 与实装原件一致，原件 SHA-256 再核未变。此时官方 latest 仍是 0.5.0，待用户本人网页批准。批准后仅核官方 latest、指定版本与同一份正式包，不再安装。
