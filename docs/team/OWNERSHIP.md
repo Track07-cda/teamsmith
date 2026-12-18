@@ -6,6 +6,7 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本与发布说明，`docs/team/reports/P566-dev.md` | agent:dev（仅 P566） | 0.5.1 版本准备，不改行为 |
+| `skills/teamsmith/references/{migration,protocol,workflows}.md` 各一处性能命令说明及 `docs/team/reports/P567-dev3.md` | agent:dev3（仅 P567） | 0.5.1 完整检查 14b 文档勘误；严禁改运行中候选或测试 |
 | `docs/team/reports/V244-verify.md` | PM（V244 已接受） | a2219d07，真实 PM 一次实测通过 |
 | `docs/team/reports/V245-verify.md`；原生工具仅在后续指定阶段写 `docs/team/reviews/P566.md`、`docs/team/reviews/P566-verify.log` | agent:verify（仅 V245） | 仅 0.5.1 固定候选发布检查及本轮专用镜像与私有目录；禁止跨项目锁 |
 | `docs/team/reports/V213-verify.md`、`docs/team/reviews/P521.md` 与 `docs/team/reviews/P521-verify.log` | PM（V213 已接受） | 实际两种诊断及合并版文件核对通过；保留首轮 FAIL，收回临时写权 |
