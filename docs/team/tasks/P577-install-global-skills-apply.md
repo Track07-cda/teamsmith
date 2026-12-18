@@ -11,6 +11,8 @@ deltas: -
 branch: task/P577-install-global-skills-apply
 ---
 
+10:43 UTC · 第二轮 276e14cd。先读 git show 276e14cd:docs/team/reports/V254-dev3.md 的第二轮与主检出 reviews/V254.md。只改本人四个测试文件及报告，产品和说明不再改。优先收口 updatecheck 的准备失败路径（含超时替身、终端及 pi 实际选择）；纠正三处确定误判。其余按第二轮逐项最小修正：恢复归属和真实基线、反例定因、原安装链接、帮助和完整提示。取消所有主命令额外两轮，保留原覆盖；不加通用黑名单或第二套包。需要真实完整安装包的操作、同源坏源和真正项目副本等可按报告留给非作者一次独立实测，明确缺口，不把模拟内容称实包。原静态命令限制不变，禁止运行或编译测试，不碰用户环境。分步提交。
+
 10:26 UTC · 首轮未通过。先读主检出 reviews/V254.md 与 git show 2755f1ba:docs/team/reports/V254-dev3.md 全文。按 C1–3、W1–5 及逐项漏点修正；先消除 C2 误用真实命令、终端风险。W5 仅落实已审禁止改源要求：目标写回源树会造环，创建父目录前就要识别，保留正常别名与冲突规则；复用来源校验与旧入口样例，不另起保护体系。撤回按真实链接本身和连续归属，存疑不动。删减重复执行与重复改坏样例，不降低既有覆盖。不另加测试段/选项/持久记录。按实际情况纠正 tasks 勾选、Python 数量与检查证据。沿用原静态命令，不执行或编译测试片段，不运行安装、升级、测试或 Pi；原作者分步提交，原审阅者另行复审。无法在原范围解决先报具体阻碍。
 
 先读 AGENTS、本人线程、OWNERSHIP、D226/295/311、reviews/install-global-skills-proposal.md（68ff56a4 已 ACCEPTED）及 V252 原报告，旧 V249 的逐名路线已作废。按同源 worker 页与 openspec-apply-change 在自己工作树核根、status、instructions apply，读全套工件、现行 init-skill 与 help-surface 对应条款。无阶段页则按 references/openspec.md 对应做法。
