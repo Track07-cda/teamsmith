@@ -74,3 +74,5 @@ branch: task/V254-install-global-skills-verify
 12-20 18:49 UTC · 接受 653c62ea 失败记录和 528c474d 修订。V253 identity 已结束。仅在本人工作树、新 D=dev3-notice-git.z32ITP，核清单 0b7ee479…、只读源码、空白 Git 挂载位置及独立空 index、空间和隔离后，team_bg_run 一次 bash "$D/launch.sh" identity 并结束回合。只在新空 index 建独立无远端的临时 Git 库，核 4493 份文件、树与干净状态，保留原件后停报。异常不重试，未授权执行 updatecheck。
 
 12-20 18:51 UTC · 接受 6a0121c6，V253 仅 identity 已结束。本人原工作树 dev3-notice-git.z32ITP，核 0b7ee479…、三份回执、独立 Git 树和新空输出，源码与独立 Git 元数据一并只读。仅 team_bg_run 一次 bash "$D/launch.sh" updatecheck 后结束回合，严格沿用 18:46 的逐行核对、禁止执行提示及首错停要求，留原件。无其它测试。
+
+12-20 18:54 UTC · 接受 47382ae5，原验证人复核实际合入 dev 的 8e4f09ff0c326704c4397769f55d56c83fdf7865，独立干净检出 /var/tmp/p577-merged.PpKwv8nq，树 525c6065fff20ee8e332f50d481b26b1e44ec23e。仅静态读取与 Git 比对：相对父 f8173719 的清单与 07331be4→05377158 一致，15 份内容、权限及 930 个 docs/team 外文件逐一核实。再核 2.3、3.1 是否具备勾选证据、既有通过和跳过范围及合入后可否复用，不重跑、不执行产品、不改检出和清单。只追加本人报告，缺口停报，保留证据。
