@@ -5,6 +5,7 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
+| `skills/teamsmith/scripts/lib/cmd-status.sh` 收件读取与确认、`docs/team/reports/P578-dev-bob.md` | agent:dev-bob（仅 P578） | 修正 V253 实证未显示新消息丢失未读提示，不改配置、规格、指引及其他功能 |
 | `docs/team/reports/P571-dev.md` | PM（P571 已接受） | 全局来源静态调查，ffe90cc4 |
 | `docs/team/reports/P575-dev.md`、`openspec/changes/install-global-skills/**`（下行进度除外） | PM（P575 已接受） | 整包提案 9010b57b |
 | `README.md` 安装/旧卸载；`skills/teamsmith/` 下 `scripts/team`、`scripts/lib/cmd-{init,watch,update}.sh`、`scripts/strings/{commands,help.en,help.zh}.tsv`、`references/migration.md` §6 安装升级、`tests/{install-shape,help-surface,upgrade-recipe,task-model-routing}.sh`；`openspec/changes/install-global-skills/tasks.md` 本人完成项及 `docs/team/reports/P577-dev.md` | agent:dev（仅 P577） | 整包安装；不改 P576 的记忆、依赖和首次检查 |
