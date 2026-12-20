@@ -36,13 +36,27 @@ you install is the product (this file, `skills/`, `bin/`, `openspec/specs/`), no
 
 ## Install
 
-### Global CLI + project install (recommended)
+If Pi already offers the Teamsmith pages you need — from one Pi package, from project pages and a user package
+together, or from the user-level Pi package — nothing further is needed: no CLI, new link, settings edit or
+project refresh.
+
+### Global CLI (optional) and project install
+
+Before running `team install`, check that the invoked `team` is the installation you mean when several exist: inspect `type -a team` and the resolved executable. No project is required for that step.
 
 ```bash
 npm install -g teamsmith     # the `team` CLI: one npm bin entry, checks bash >= 5 and prints the fix if it is missing
+team install                 # optional: one user-level link to the invoked package's whole skills/ directory
 cd your-project
 team init                    # config + docs skeleton + the bundled skills into the project's .pi/skills/
 ```
+
+`team install` works outside any project and creates `~/.agents/skills/teamsmith.bundle` → the invoked
+package's entire `skills/` directory, including the independent `handover` Skill and later bundled Skills.
+A link that already resolves to that directory is skipped; any other occupant of the name is refused and left
+unchanged. A same-path package upgrade needs no second `team install`: reload Pi and compare each selected
+page's path and actual file with the package inventory, because old direct entries, filters and project pages
+can still take precedence (see [`skills/teamsmith/references/migration.md` §6](skills/teamsmith/references/migration.md)).
 
 A new project uses the default model saved in Pi user settings for `routine`, `analysis`, `verify`, and PM.
 Use `--task-models` to replace the full task map or `--pm-model` to set just the PM model.
@@ -82,6 +96,9 @@ pi install -l git:git@github.com:Track07-cda/teamsmith@v0.5.1   # project level:
   skill directory — the `<skill>` used in every command below — is `<clone>/skills/teamsmith`.
 - `pi list` shows what is installed (add `--approve` for a project you have not trusted in this session yet);
   uninstall with `pi remove [-l] --approve <source>`.
+- A user-level package is available in every project; a project-level package is available only in that
+  project. Add nothing else when a Pi package already offers the pages you need. After a same-path package
+  upgrade, reload Pi and compare the selected file and source for each name with the package inventory.
 
 ### From a checkout (developers)
 
@@ -99,8 +116,13 @@ On a non-Pi host, `install.sh` puts the skill **files** where a skill directory 
 ./install.sh                 # symlink every skill under skills/ into ~/.agents/skills (edit repo → live)
 ./install.sh --copy          # copy instead of symlink
 ./install.sh --target DIR    # custom target (e.g. ~/.pi/agent/skills)
-./install.sh --uninstall     # remove what this repo installed
+./install.sh --uninstall     # removes its target's same-name links, real directories and the old pi-team alias
 ```
+
+`install.sh` is the legacy name-based installer. It replaces same-name links in its target. Its
+`install.sh --uninstall` removes same-name links, real directories and the old `pi-team` alias regardless of
+who created them. Do not use it to undo `team install`; see the recovery and inventory checks in
+`references/migration.md` §6.
 
 ### What the package declares — and what it deliberately does not
 

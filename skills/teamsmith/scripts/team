@@ -17,6 +17,8 @@ set -euo pipefail
 # 以 act=allowed-owned 放行、逐条记进 state/tmux-calls.log（M62 的泄漏链就是「CLI 导出 + tmux 把
 # server 环境复制进每个 pane」）。例外只能由人在 argv 上给：`--teamsmith-allow-destructive`。
 
+# P577：先保留调用时的脚本路径（未解析软链），team install 靠它从词面后缀恢复被打包根。
+TEAM_INVOKED_SCRIPT="${BASH_SOURCE[0]}"
 TEAM_CLI="$(basename "$0")"
 # P276：`--yes` **在这次 argv 上出现过**（与继承的 TEAM_ASSUME_YES 分开）。
 # `team reap` 的授权必须是「人在命令行上显式给的」——配置键/环境变量/继承值都不能让一个信号默认发出。
@@ -102,6 +104,11 @@ if [ "$CMD" = "help" ]; then
   team_help_route 0 "${ARGS[@]}"
   exit $?
 fi
+
+# P577 · `team install` links the invoked package outside any project: it never loads the contract.
+case "$CMD" in
+  install) team_cmd_install "$@"; exit $? ;;
+esac
 
 # Keep the caller's override distinct from the config loader's defaults, even when empty.
 _TEAM_INIT_DOCS_SET="${TEAM_DOCS_DIR+x}"

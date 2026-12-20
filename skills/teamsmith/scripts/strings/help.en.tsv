@@ -72,7 +72,7 @@ face.state	the state directory
 face.docs	the team ledger
 face.config	the project contract
 face.worktree	worktrees and branches
-face.skills	the skill copy under .pi/skills
+face.skills	skills installed for the user or the project
 face.meetings	the shared meeting area
 term.pm.def	A PM is the agent that owns the project: it writes the briefs, dispatches the seats, verifies what comes back and merges it. There is exactly one PM per project.
 term.seat.def	A seat is one worker agent. It has its own tmux window, its own git worktree and its own session, so two seats never edit the same files.
@@ -109,6 +109,13 @@ cmd.init.title	write the contract and the document skeleton
 cmd.init.what	Writes the project contract and the document skeleton, and copies the skills into the project (under `.pi/skills`) so the project keeps working when the machine's skills are upgraded. It is the step of `team bootstrap` that does not touch worktrees or windows.
 cmd.init.when	Use it when you want a project that is initialised but has no seats running yet, or when you are repairing only the contract and the skeleton.
 cmd.init.example	team init
+cmd.install.title	link the whole bundled skills directory for this user
+cmd.install.what	Creates one user-level link at `~/.agents/skills/teamsmith.bundle` to the invoked package's entire `skills/` directory, including the independent `handover` Skill and any later bundled Skills. It works outside projects, skips a link that already resolves to the same directory, and refuses any other occupant without replacing it.
+cmd.install.when	Use it for shared discovery from a stable npm CLI after checking that the invoked `team` is the installation you mean. A working Pi package needs no link, and a same-path package upgrade needs no second install.
+cmd.install.example	team install
+cmd.install.read	the invoked package's `skills/` directory and the bundle destination
+cmd.install.write	the single link `~/.agents/skills/teamsmith.bundle` and any missing parent directories
+cmd.install.see	`team init`, `team version --check`
 cmd.init.read	the templates that ship with the skill, Pi user settings for missing first-run model inputs
 cmd.init.write	the contract and the document skeleton
 cmd.init.see	`team bootstrap`, `team doctor`

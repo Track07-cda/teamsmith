@@ -143,14 +143,21 @@ team_skill_copy_tree() { # <src> <dest>：复制全部，只排除 .git/ 与 nod
   return 0
 }
 
-team_skill_install_one() { # <link|copy> <src> <dest>
-  local mode="$1" src="$2" dest="$3"
+team_skill_install_one() { # <link|copy> <src> <dest> [exact]
+  local mode="$1" src="$2" dest="$3" exact="${4:-}"
   if [ "$mode" = "copy" ]; then
     if team_skill_copy_tree "$src" "$dest"; then
       printf '  copy  %s\n' "$dest"
       return 0
     fi
     team_err "copy 失败：$src → $dest"
+    return 1
+  fi
+  if [ "$exact" = "1" ]; then
+    if ln -sT -- "$src" "$dest"; then
+      printf '  link  %s → %s\n' "$dest" "$src"
+      return 0
+    fi
     return 1
   fi
   if ln -s "$src" "$dest" 2>/dev/null; then
@@ -436,5 +443,176 @@ team_project_extension_install_row() { # → "" / "pass <text>" / "warn <text>"
     return 0
   fi
   printf 'warn %s 既不是软链也不是普通文件：修法 %s init --force\n' "$dest" "$TEAM_CLI"
+  return 0
+}
+
+# ---------------------------------------------------------------- P577 · 全局整包目录链接：team install
+# 解析目标父目录的真实落点（realpath -m 处理不存在的路径尾段，不创建目录）：用于不改源约束。
+team_install_real_parent() { # <parent> → 规范化路径；非绝对路径或解析失败返回 1
+  local p="$1"
+  case "$p" in /*) ;; *) return 1 ;; esac
+  realpath -m -- "$p"
+}
+
+# 从**调用时的脚本路径**恢复被打包根 A：npm 包装器把 <A>/skills/teamsmith/scripts/team 交给 bash。
+# 后缀必须在 cd -P 之前按词面剥掉 —— 若 A 的日常目录被软链到完整 B，按物理路径走会把 A 认成 B。
+# 解析只允许前缀/包根别名（cd -P 前缀目录）；绝不从 cwd、TEAM_SKILL_DIR、npm 或 Pi 回推 A。
+team_install_invoked_root() {
+  local raw="${TEAM_INVOKED_SCRIPT:-}" suffix="/skills/teamsmith/scripts/team" prefix root
+  [ -n "$raw" ] || return 1
+  case "$raw" in
+    /*) ;;
+    *) raw="$PWD/$raw" ;;
+  esac
+  case "$raw" in
+    *"$suffix") prefix="${raw%$suffix}" ;;
+    *) return 1 ;;
+  esac
+  [ -n "$prefix" ] || return 1
+  root="$(cd -P "$prefix" && pwd -P)" || return 1
+  [ -n "$root" ] || return 1
+  printf '%s\n' "$root"
+  return 0
+}
+
+team_cmd_install() { # 无参数：把当前包的整个 skills/ 链接到 ~/.agents/skills/teamsmith.bundle
+  if [ $# -gt 0 ]; then
+    team_usage_die "install: unsupported argument $1"
+  fi
+  local home="${HOME:-}" root src daily cli phys_cli declared inv kind name detail
+  local bad=0 dest parent parent_real src_real dest_link dest_real actual
+  if [ -z "$home" ]; then
+    team_err "install: HOME is not set"
+    return 1
+  fi
+  if ! root="$(team_install_invoked_root)"; then
+    team_err "install: cannot determine the invoked package root from ${TEAM_INVOKED_SCRIPT:-<empty script path>}"
+    return 1
+  fi
+  src="$root/skills"
+  daily="$src/teamsmith"
+  cli="$daily/scripts/team"
+  # 源树 = A 自己的三处物理路径；重定向到 B 的任何一处都先拒绝（不建父目录、不写目标）。
+  if [ ! -d "$src" ] || [ -L "$src" ]; then
+    team_err "install: source check failed: the package skills tree is missing or redirected: $src"
+    return 1
+  fi
+  if [ ! -d "$daily" ] || [ -L "$daily" ]; then
+    team_err "install: source check failed: the teamsmith skill directory is missing or redirected: $daily"
+    return 1
+  fi
+  if ! phys_cli="$(readlink -f "$cli")"; then
+    team_err "install: source check failed: cannot resolve the invoked CLI $cli"
+    return 1
+  fi
+  if [ "$phys_cli" != "$cli" ]; then
+    team_err "install: source check failed: the invoked CLI resolves to $phys_cli instead of $cli"
+    return 1
+  fi
+  # 复用 cmd-init.sh 的包检查、来源清单与页面名检查；TEAM_SKILL_DIR 只在本函数内指向已核实的 A。
+  local TEAM_SKILL_DIR="$daily"
+  if ! team_skill_own_tree; then
+    team_err "install: source check failed: $root is not a teamsmith package (missing or foreign package.json)"
+    return 1
+  fi
+  declared="$(team_skill_declared)"
+  inv="$(team_skill_inventory)"
+  while IFS=$'\t' read -r kind name detail; do
+    [ -n "$kind" ] || continue
+    case "$kind" in
+      missing|broken)
+        if printf '%s\n' "$declared" | grep -qxF -- "$name"; then
+          if [ "$kind" = missing ]; then
+            team_err "install: source check failed: missing declared skill $name ($detail)"
+          else
+            team_err "install: source check failed: invalid declared skill $name ($detail)"
+          fi
+          bad=1
+        fi ;;
+      ok)
+        if printf '%s\n' "$declared" | grep -qxF -- "$name"; then
+          if ! actual="$(readlink -f "$detail")"; then
+            team_err "install: source check failed: cannot resolve declared skill $name directory $detail"
+            bad=1
+          elif [ "$actual" != "$src/$name" ]; then
+            team_err "install: source check failed: declared skill $name directory resolves to $actual instead of $src/$name"
+            bad=1
+          elif ! actual="$(readlink -f "$detail/SKILL.md")"; then
+            team_err "install: source check failed: cannot resolve declared skill $name page $detail/SKILL.md"
+            bad=1
+          elif [ "$actual" != "$src/$name/SKILL.md" ]; then
+            team_err "install: source check failed: declared skill $name page resolves to $actual instead of $src/$name/SKILL.md"
+            bad=1
+          fi
+        fi ;;
+      unregistered)
+        : ;; # 额外有效 Skill 属于整包链接范围，不需要登记或改写清单
+    esac
+  done <<< "$inv"
+  [ "$bad" -eq 0 ] || return 1
+
+  dest="$home/.agents/skills/teamsmith.bundle"
+  parent="$(dirname "$dest")"
+  if ! src_real="$(readlink -f "$src")"; then
+    team_err "install: source check failed: cannot resolve the package skills tree $src"
+    return 1
+  fi
+  # 只检查这一个目标名；旧直接入口既不是冲突也不是已安装的证据。
+  if [ -L "$dest" ]; then
+    if ! dest_link="$(readlink "$dest")"; then
+      team_err "install: conflict at $dest: cannot read link; intended source $src; nothing changed"
+      return 1
+    fi
+    dest_real=""
+    if [ -e "$dest" ]; then
+      if ! dest_real="$(readlink -f "$dest")"; then
+        team_err "install: conflict at $dest: link target cannot be resolved; intended source $src; nothing changed"
+        return 1
+      fi
+    fi
+    if [ -n "$dest_real" ] && [ "$dest_real" = "$src_real" ]; then
+      printf '  skip  %s (already links to %s)\n' "$dest" "$src"
+      return 0
+    fi
+    if [ -z "$dest_real" ]; then
+      team_err "install: conflict at $dest: broken link -> ${dest_link:-<unknown>}; intended source $src; nothing changed"
+    else
+      team_err "install: conflict at $dest: link -> $dest_real; intended source $src; nothing changed"
+    fi
+    return 1
+  fi
+  if [ -e "$dest" ]; then
+    if [ -d "$dest" ]; then
+      team_err "install: conflict at $dest: directory exists; intended source $src; nothing changed"
+    elif [ -f "$dest" ]; then
+      team_err "install: conflict at $dest: ordinary file exists; intended source $src; nothing changed"
+    else
+      team_err "install: conflict at $dest: an existing entry is not a link; intended source $src; nothing changed"
+    fi
+    return 1
+  fi
+  # W5：共享父目录（含缺失部分经现存祖先解析）若已落在包内 skills 树，不得向源树写入或造环。
+  if ! parent_real="$(team_install_real_parent "$parent")"; then
+    team_err "install: source check failed: cannot resolve destination parent $parent"
+    return 1
+  fi
+  if [ "$parent_real" = "$src_real" ]; then
+    printf '  skip  %s (shared directory %s already resolves to %s)\n' "$dest" "$parent" "$src"
+    return 0
+  fi
+  case "$parent_real" in
+    "$src_real"/*)
+      team_err "install: source check failed: destination $dest resolves inside the package skills tree $src; refusing to write into the source"
+      return 1 ;;
+  esac
+  if ! mkdir -p "$parent"; then
+    team_err "install: failed to create parent directory $parent"
+    return 1
+  fi
+  # 复用单链写入器，只为本入口打开精确目标（-T）：不改写既有目标，也不给同名目录内部再写一层 skills。
+  if ! team_skill_install_one link "$src" "$dest" 1; then
+    team_err "install: link failed: could not create $dest -> $src; no link was added"
+    return 1
+  fi
   return 0
 }

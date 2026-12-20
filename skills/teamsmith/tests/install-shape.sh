@@ -40,6 +40,12 @@ wrapper="$tree/bin/team.mjs"
 keep="$_keep_arg"
 [ "$keep" = "1" ] && export TEAM_TMP_KEEP=1
 tmp="$(tmp_root_create install-shape)" || exit 3
+# P577 / V254 W4：脚本级私有 HOME 与 npm 缓存/配置，打包与安装绝不继承调用方环境。
+export HOME="$tmp/home"; mkdir -p "$HOME" || exit 3
+export NPM_CONFIG_CACHE="$tmp/npm-cache"; mkdir -p "$NPM_CONFIG_CACHE" || exit 3
+export NPM_CONFIG_USERCONFIG="$tmp/npmrc"; : > "$NPM_CONFIG_USERCONFIG" || exit 3
+export XDG_CONFIG_HOME="$tmp/xdg-config" XDG_CACHE_HOME="$tmp/xdg-cache"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" || exit 3
 PASS=0
 FAIL=0
 SKIP=0
@@ -362,7 +368,7 @@ mk_unknown() { # <repo> <shape>：造一个不认识的条目（nodir=没有 SKI
   dest="$p/.pi/skills/teamsmith"
   case "$shape" in
     nodir) mkdir -p "$dest"; printf 'not a skill\n' > "$dest/random.txt" ;;
-    othername) mkdir -p "$dest"; printf -- '---\nname: something-else\n---\n\n# other\n' > "$dest/SKILL.md" ;;
+    othername) mkdir -p "$dest"; printf -- '---\nname: something-else\ndescription: wrong-name fixture\n---\n\n# other\n' > "$dest/SKILL.md" ;;
     file) mkdir -p "$p/.pi/skills"; printf 'not a directory\n' > "$dest" ;;
   esac
 }
@@ -760,6 +766,65 @@ chk_installed_prefix() { # <tree> <private prefix>：逐项检查已安装的包
   return 0
 }
 
+chk_prefix_bundle_flow() { # <private prefix>（私有 pack 安装 A 的副本）：日常目录误指完整 B 在建目标前失败；恢复后正常 bin/前缀别名成功
+  local prefix="$1" A tmpd cwd npmroot B stub out rc alias_prefix A2prefix A2 home_redirect home_bin home_alias
+  local real_b_skills real_a2_skills path_stub env_clean
+  A="$prefix/lib/node_modules/teamsmith"
+  [ -f "$A/package.json" ] && [ -f "$A/skills/teamsmith/scripts/team" ] \
+    || { printf 'pack prefix A 不完整：%s' "$A"; return 1; }
+  tmpd="$(mktemp -d "$tmp/prefix-bundle.XXXXXX")" || return 1
+  cwd="$tmpd/outside-project"; npmroot="$tmpd/npm-prefix-b"; stub="$tmpd/bin/npm"
+  mkdir -p "$cwd" "$tmpd/bin" "$npmroot/lib/node_modules" || return 1
+  B="$npmroot/lib/node_modules/teamsmith"
+  cp -a "$A" "$B" || { printf '无法复制完整 B'; return 1; }
+  # shell 的 npm 属于 B：记录调用并回答 root -g 为 B 的 node_modules；产品不得咨询它。
+  cat > "$stub" <<EOF
+#!/usr/bin/env bash
+printf '%s\\n' "\$*" >> "$tmpd/npm-calls.log"
+if [ "\${1:-}" = root ] && [ "\${2:-}" = -g ]; then printf '%s\\n' "$npmroot/lib/node_modules"; exit 0; fi
+exit 1
+EOF
+  chmod +x "$stub" || return 1
+  : > "$tmpd/npm-calls.log" || return 1
+  path_stub="$tmpd/bin:$PATH"
+  real_b_skills="$(readlink -f "$B/skills")" || return 1
+  # 破坏性样本放在 A 的副本上：把副本内的日常目录指向完整 B，命令必须在创建目标前失败。
+  A2prefix="$tmpd/prefix-a-copy"; cp -a "$prefix" "$A2prefix" || return 1
+  A2="$A2prefix/lib/node_modules/teamsmith"
+  [ -f "$A2/bin/team.mjs" ] || { printf 'prefix 副本缺 bin/team.mjs'; return 1; }
+  [ -L "$A2prefix/bin/team" ] || { printf 'prefix 副本没有保留 npm 安装的 bin/team 链接'; return 1; }
+  [ "$(readlink -f "$A2prefix/bin/team")" = "$(readlink -f "$A2/bin/team.mjs")" ] \
+    || { printf 'prefix 副本的 bin/team 没有解析到包内 bin/team.mjs'; return 1; }
+  mv "$A2/skills/teamsmith" "$tmpd/A2-teamsmith-original" || return 1
+  ln -s "$B/skills/teamsmith" "$A2/skills/teamsmith" || return 1
+  env_clean=(env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT -u TEAM_SESSION -u TEAM_SKILL_DIR -u TEAM_CONFIG -u TEAM_CONFIG_FILE -u TEAM_STATE_DIR)
+  home_redirect="$tmpd/home-redirect"; mkdir -p "$home_redirect" || return 1
+  out="$( cd "$cwd" && "${env_clean[@]}" HOME="$home_redirect" PATH="$path_stub" "$A2prefix/bin/team" install 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] || { printf 'A 日常目录误指完整 B 竟成功：%s' "$(printf '%s' "$out" | tail -1)"; return 1; }
+  case "$out" in *"source check failed"*"teamsmith skill directory"*) ;; *) printf 'A 误指 B 的错误输出未点名源问题：%s' "$(printf '%s' "$out" | tr '\n' ' ')"; return 1 ;; esac
+  [ ! -e "$home_redirect/.agents" ] || { printf 'A 误指 B 时已创建共享目标/父目录'; return 1; }
+  [ ! -s "$tmpd/npm-calls.log" ] || { printf 'A 误指 B 时咨询了 npm（B）'; return 1; }
+  rm "$A2/skills/teamsmith" || return 1
+  mv "$tmpd/A2-teamsmith-original" "$A2/skills/teamsmith" || return 1
+  real_a2_skills="$(readlink -f "$A2/skills")" || return 1
+  [ "$real_a2_skills" != "$real_b_skills" ] || { printf '恢复后 A 与 B 指向同一 skills，夹具没生效'; return 1; }
+  home_bin="$tmpd/home-bin"; mkdir -p "$home_bin" || return 1
+  out="$( cd "$cwd" && "${env_clean[@]}" HOME="$home_bin" PATH="$path_stub" "$A2prefix/bin/team" install 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || { printf '恢复后 A 正常 bin install rc=%s: %s' "$rc" "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1; }
+  [ -L "$home_bin/.agents/skills/teamsmith.bundle" ] \
+    && [ "$(readlink -f "$home_bin/.agents/skills/teamsmith.bundle")" = "$real_a2_skills" ] \
+    || { printf '恢复后 A 正常 bin 没有链到 A/skills'; return 1; }
+  alias_prefix="$tmpd/prefix-a-alias"; ln -s "$A2prefix" "$alias_prefix" || return 1
+  home_alias="$tmpd/home-alias"; mkdir -p "$home_alias" || return 1
+  out="$( cd "$cwd" && "${env_clean[@]}" HOME="$home_alias" PATH="$path_stub" "$alias_prefix/bin/team" install 2>&1 )"; rc=$?
+  [ "$rc" -eq 0 ] || { printf '恢复后 A 前缀别名 install rc=%s: %s' "$rc" "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1; }
+  [ -L "$home_alias/.agents/skills/teamsmith.bundle" ] \
+    && [ "$(readlink -f "$home_alias/.agents/skills/teamsmith.bundle")" = "$real_a2_skills" ] \
+    || { printf '恢复后 A 前缀别名没有链到 A/skills'; return 1; }
+  [ ! -s "$tmpd/npm-calls.log" ] || { printf 'A 的调用咨询了 npm（B）'; return 1; }
+  printf '私有 pack：日常目录误指完整 B 在创建前失败；恢复后正常 bin 与前缀别名均链到 A/skills，且未咨询 npm'
+}
+
 chk_prefix_bin_scope() { # <prefix>：npm 只给 team 建链接；四个信号入口由窗口前缀注入，不占全局命令名
   local prefix="$1" pkg skill shim t missing="" shadowed="" got sys notsys="" probe want_n ok_n val
   pkg="$prefix/lib/node_modules/teamsmith"
@@ -894,11 +959,19 @@ check_holds() { # <label> <chk fn> <args...>：判据成立 → 绿
   if [ "$rc" -eq 0 ]; then ok "$label：$out"; else bad "$label：$out"; fi
 }
 
-check_breaks() { # <label> <chk fn> <args...>：判据必须红（翻转侧）
+check_breaks() { # <label> <chk fn> <args...>：判据必须红（翻转侧；夹具/环境失败不算红）
   local label="$1" fn="$2"; shift 2
   local out rc
   out="$("$fn" "$@" 2>&1)"; rc=$?
-  if [ "$rc" -ne 0 ]; then ok "$label：翻转后红（$out）"; else bad "$label：翻转后判据还绿（没钉住）"; fi
+  if [ "$rc" -eq 0 ]; then
+    bad "$label：翻转后判据还绿（没钉住）"
+  elif [ "$rc" -eq 3 ] || [ -z "$out" ] \
+    || [[ "$out" == *"夹具没生效"* ]] || [[ "$out" == *"没有 CLI"* ]] \
+    || [[ "$out" == *"No such file"* ]] || [[ "$out" == *"command not found"* ]]; then
+    bad "$label：翻转后因夹具或环境失败，不能算红（$out）"
+  else
+    ok "$label：翻转后红（$out）"
+  fi
 }
 require_step() { # <步骤> <command...>：必要命令失败立即停，不改成通用 setup/ assertion 状态
   local label="$1" rc; shift
@@ -1154,6 +1227,397 @@ chk_agents_refresh() { # <tree> <repo>：LF / CRLF / 末行无换行 / 旧名标
   return 0
 }
 
+# ── P577 · team install（用户级整包 skill 链接）夹具 ─────────────────────────────────────
+gs_src_of() { # <tree> → 该树被链接的整包 skills 目录（真实路径）
+  printf '%s/skills\n' "$(cd -P "$1" && pwd -P)"
+}
+gs_manifest() { # <dir> <outfile>：根自身 + 全树类型/权限/属主/链接自身身份/路径/链接文本/大小 + 普通文件哈希；任何失败都返回非 0
+  local d="$1" out="$2" tree="$2.tree" sums="$2.sha"
+  [ -d "$d" ] || { printf 'gs_manifest: 不是目录：%s\n' "$d" >&2; return 1; }
+  if ! ( cd "$d" || exit 1
+         find . -mindepth 1 -printf '%y\t%m\t%u:%g\t%D:%i\t%P\t%l\t%s\n' \
+           | awk -F'\t' 'BEGIN{OFS="\t"} {if ($1=="d") $7="-"; print}' \
+           | LC_ALL=C sort > "$tree" || exit 1
+         find . -type f ! -type l -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > "$sums" || exit 1
+       ); then
+    rm -f "$tree" "$sums"
+    return 1
+  fi
+  if ! { printf '%s\n' '--root--'; stat -c '%d:%i %f %a %u:%g' "$d" || exit 1; printf '%s\n' '--tree--'; cat "$tree" || exit 1; printf '%s\n' '--sha--'; cat "$sums" || exit 1; } > "$out"; then
+    rm -f "$tree" "$sums" "$out"
+    return 1
+  fi
+  rm -f "$tree" "$sums"
+  return 0
+}
+gs_tree_meta() { # <dir> <outfile>：全树元数据（类型/权限/属主/身份/大小/mtime/路径/链接文本），不读大文件内容
+  local d="$1" out="$2" tmpout="$2.tmp"
+  [ -d "$d" ] || { printf 'gs_tree_meta: 不是目录：%s\n' "$d" >&2; return 1; }
+  if ! ( cd "$d" || exit 1
+         { printf '%s\n' '--root--'; stat -c '%d:%i %f %a %u:%g %Y' "$d" || exit 1
+           find . -mindepth 1 -printf '%y\t%m\t%u:%g\t%D:%i\t%s\t%T@\t%P\t%l\n' | LC_ALL=C sort
+         } > "$tmpout" || exit 1 ); then
+    rm -f "$tmpout"
+    return 1
+  fi
+  mv "$tmpout" "$out" || { rm -f "$tmpout"; return 1; }
+  return 0
+}
+gs_parent_identity() { # <dir> → 目录自身身份（设备/inode/类型权限/属主）
+  stat -c '%d:%i %f %a %u:%g' "$1"
+}
+gs_link_identity() { # <link> → 链接自身身份（不跟随；设备/inode）
+  stat -c '%d:%i' "$1"
+}
+gs_run() { # <tree> <cwd> <home> [VAR=VAL ...] -- <team args...> → stdout+stderr；rc 是命令自己的
+  local t="$1" cwd="$2" home="$3"; shift 3
+  local -a extra=()
+  while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do extra+=("$1"); shift; done
+  [ "$#" -gt 0 ] && shift
+  ( cd "$cwd" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT -u TEAM_SESSION \
+      -u TEAM_SKILL_DIR -u TEAM_CONFIG -u TEAM_CONFIG_FILE -u TEAM_STATE_DIR HOME="$home" "${extra[@]}" \
+      bash "$t/skills/teamsmith/scripts/team" "$@" 2>&1 )
+}
+gs_has_one_link_line() { # <output>
+  printf '%s\n' "$1" | awk 'index($0,"  link  "){n++} END{exit (n==1?0:1)}'
+}
+gs_chk_ok() { # <tree>：空 HOME/非项目目录的精确单链、源与结果；二次同源 skip 不变
+  local t="$1" tmpd home cwd out rc bundle want name entries got_bundle
+  tmpd="$(mktemp -d "$tmp/gs-ok.XXXXXX")" || return 1
+  home="$tmpd/home"; cwd="$tmpd/not-a-project"; mkdir -p "$home" "$cwd"
+  gs_manifest "$cwd" "$tmpd/cwd.before" || return 1
+  out="$(gs_run "$t" "$cwd" "$home" -- install)"; rc=$?
+  [ "$rc" -eq 0 ] || { printf 'fresh install rc=%s: %s' "$rc" "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1; }
+  gs_has_one_link_line "$out" || { printf 'fresh install did not report exactly one link line: %s' "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1; }
+  bundle="$home/.agents/skills/teamsmith.bundle"; want="$(gs_src_of "$t")"
+  parent_id0="$(gs_parent_identity "$home/.agents/skills")" || return 1
+  bundle_id0="$(gs_link_identity "$bundle")" || return 1
+  case "$out" in *"$bundle"*"$want"*) ;; *) printf 'install output misses destination/source: %s' "$(printf '%s' "$out" | tail -1)"; return 1 ;; esac
+  if [ -L "$bundle" ]; then got_bundle="$(readlink -f "$bundle")"; else got_bundle=absent; fi
+  [ -L "$bundle" ] && [ "$got_bundle" = "$want" ] \
+    || { printf 'bundle link wrong: %s -> %s (want %s)' "$bundle" "$got_bundle" "$want"; return 1; }
+  entries="$(ls -1A "$home/.agents/skills")" || return 1
+  [ "$entries" = "teamsmith.bundle" ] || { printf 'destination contained [%s] instead of only teamsmith.bundle' "$entries"; return 1; }
+  for name in teamsmith teamsmith-worker teamsmith-config teamsmith-init handover; do
+    [ -f "$bundle/$name/SKILL.md" ] || { printf 'linked directory misses %s/SKILL.md' "$name"; return 1; }
+  done
+  gs_manifest "$cwd" "$tmpd/cwd.after" || return 1
+  cmp -s "$tmpd/cwd.before" "$tmpd/cwd.after" || { printf 'install wrote something into the caller cwd'; return 1; }
+  gs_manifest "$home" "$tmpd/home.before" || return 1
+  out="$(gs_run "$t" "$cwd" "$home" -- install)"; rc=$?
+  [ "$rc" -eq 0 ] || { printf 'second install rc=%s: %s' "$rc" "$(printf '%s' "$out" | tail -1)"; return 1; }
+  case "$out" in *'  skip  '*) ;; *) printf 'second install did not report skip: %s' "$(printf '%s' "$out" | tail -1)"; return 1 ;; esac
+  gs_manifest "$home" "$tmpd/home.after" || return 1
+  cmp -s "$tmpd/home.before" "$tmpd/home.after" || { printf 'second install changed the home tree'; return 1; }
+  [ "$(gs_link_identity "$bundle")" = "$bundle_id0" ] || { printf 'second install changed the bundle link identity'; return 1; }
+  [ "$(gs_parent_identity "$home/.agents/skills")" = "$parent_id0" ] || { printf 'second install changed the shared parent identity'; return 1; }
+  printf '唯一整包链接、源/目标/结果清楚、无项目写入、二次 skip 且逐项不变'
+}
+gs_chk_extra() { # <tree>：scratch 树加一个未登记的有效 Skill，整包链接照样包含它且不改清单
+  local t="$1" ft="$tmp/gs-extra-src" home="$tmp/gs-extra-home" out rc bundle
+  rm -rf "$ft" "$home"
+  scratch_tree "$ft" || return 1
+  mkdir -p "$ft/skills/future-skill" || return 1
+  printf -- '---\nname: future-skill\ndescription: future fixture skill\n---\n# future\n' > "$ft/skills/future-skill/SKILL.md" || return 1
+  mkdir -p "$home" || return 1
+  out="$(gs_run "$ft" "$tmp" "$home" -- install)"; rc=$?
+  [ "$rc" -eq 0 ] || { printf 'install with extra skill rc=%s: %s' "$rc" "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1; }
+  bundle="$home/.agents/skills/teamsmith.bundle"
+  [ "$(readlink -f "$bundle")" = "$(gs_src_of "$ft")" ] \
+    || { printf 'bundle does not point to the whole scratch skills directory'; return 1; }
+  [ -f "$bundle/future-skill/SKILL.md" ] || { printf 'extra unregistered skill not reachable through bundle'; return 1; }
+  [ -f "$bundle/handover/SKILL.md" ] || { printf 'handover not reachable through bundle'; return 1; }
+  printf '未登记的有效 Skill 也经由整包链接可达'
+}
+gs_chk_ignores_project() { # <tree>：cwd 项目与继承的 TEAM_* 都不参与，链接只认所调用包
+  local t="$1" tmpd proj home out rc
+  tmpd="$(mktemp -d "$tmp/gs-project.XXXXXX")" || return 1
+  proj="$tmpd/proj"; git_new "$proj" || return 1
+  printf '# project\n' > "$proj/README.md" || return 1
+  home="$tmpd/home"; mkdir -p "$home" || return 1
+  gs_manifest "$proj" "$tmpd/proj.before" || return 1
+  out="$(gs_run "$t" "$proj" "$home" \
+    TEAM_ROOT="$proj" TEAM_MAIN_ROOT="$proj" TEAM_PROJECT=foreign TEAM_SESSION=foreign \
+    TEAM_SKILL_DIR="$tmpd/other/skills/teamsmith" TEAM_CONFIG="$proj/.pi/team/config.sh" \
+    TEAM_STATE_DIR="$proj/.pi/team/state" -- install)"; rc=$?
+  [ "$rc" -eq 0 ] || { printf 'install with inherited identity rc=%s: %s' "$rc" "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1; }
+  [ "$(readlink -f "$home/.agents/skills/teamsmith.bundle")" = "$(gs_src_of "$t")" ] \
+    || { printf 'link did not follow the invoked package'; return 1; }
+  gs_manifest "$proj" "$tmpd/proj.after" || return 1
+  cmp -s "$tmpd/proj.before" "$tmpd/proj.after" || { printf 'install changed the caller project or created .pi there'; return 1; }
+  printf '项目与继承身份不参与：链接指向所调用树、项目逐字节逐权限不变'
+}
+gs_chk_old_entries() { # <tree>：旧直接入口/断链/手写 handover/无关条目/设置/旧项目配置全保留，只新增 bundle
+  local t="$1" tmpd home proj out rc marker dest bundle want before_entry
+  tmpd="$(mktemp -d "$tmp/gs-old.XXXXXX")" || return 1
+  home="$tmpd/home"; proj="$tmpd/old-project"
+  mkdir -p "$home/.agents/skills" "$home/.pi/agent" "$tmpd/old-current" "$tmpd/old-older" "$tmpd/unrelated" || return 1
+  printf 'current direct\n' > "$tmpd/old-current/SKILL.md"; chmod 0644 "$tmpd/old-current/SKILL.md" || return 1
+  printf 'older direct\n' > "$tmpd/old-older/SKILL.md"; chmod 0644 "$tmpd/old-older/SKILL.md" || return 1
+  printf 'unrelated\n' > "$tmpd/unrelated/SKILL.md"; chmod 0644 "$tmpd/unrelated/SKILL.md" || return 1
+  ln -s "$tmpd/old-current" "$home/.agents/skills/teamsmith" || return 1
+  ln -s "$tmpd/old-older" "$home/.agents/skills/teamsmith-init" || return 1
+  ln -s "$tmpd/missing-old-entry" "$home/.agents/skills/teamsmith-worker" || return 1
+  mkdir -p "$home/.agents/skills/handover" || return 1
+  printf '# handwritten handover\n' > "$home/.agents/skills/handover/SKILL.md" || return 1
+  printf 'hand notes\n' > "$home/.agents/skills/handover/notes.txt" || return 1
+  chmod 0640 "$home/.agents/skills/handover/SKILL.md" || return 1
+  chmod 0600 "$home/.agents/skills/handover/notes.txt" || return 1
+  ln -s "$tmpd/unrelated" "$home/.agents/skills/unrelated-skill" || return 1
+  printf 'keep note\n' > "$home/.agents/skills/note.txt"; chmod 0600 "$home/.agents/skills/note.txt" || return 1
+  printf '{"theme":"dark"}\n' > "$home/.pi/agent/settings.json"; chmod 0640 "$home/.pi/agent/settings.json" || return 1
+  git_new "$proj" || return 1
+  mkdir -p "$proj/.pi/team" "$proj/.pi/skills/teamsmith" "$proj/.pi/extensions" "$proj/docs/team" || return 1
+  marker="$tmpd/sourced-marker"
+  printf 'touch %q\nTEAM_ROOT=%q\n' "$marker" "$proj" > "$proj/.pi/team/config.sh" || return 1
+  chmod 0640 "$proj/.pi/team/config.sh" || return 1
+  printf 'project copy\n' > "$proj/.pi/skills/teamsmith/SKILL.md" || return 1
+  printf '// project extension\n' > "$proj/.pi/extensions/team.ts" || return 1
+  printf '# project\n' > "$proj/AGENTS.md" || return 1
+  dest="$home/.agents/skills/teamsmith.bundle"
+  before_entry="$(gs_parent_identity "$home/.agents/skills")" || return 1
+  gs_manifest "$home" "$tmpd/home.before" || return 1
+  gs_manifest "$proj" "$tmpd/proj.before" || return 1
+  gs_tree_meta "$(gs_src_of "$t")" "$tmpd/src.before" || return 1
+  gs_manifest "$tmpd/old-current" "$tmpd/old-current.before" || return 1
+  gs_manifest "$tmpd/old-older" "$tmpd/old-older.before" || return 1
+  gs_manifest "$tmpd/unrelated" "$tmpd/unrelated.before" || return 1
+  out="$(gs_run "$t" "$proj" "$home" TEAM_ROOT="$proj" TEAM_MAIN_ROOT="$proj" TEAM_CONFIG="$proj/.pi/team/config.sh" TEAM_CONFIG_FILE="$proj/.pi/team/config.sh" -- install --config "$proj/.pi/team/config.sh")"; rc=$?
+  [ "$rc" -eq 0 ] || { printf 'install with old entries rc=%s: %s' "$rc" "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1; }
+  gs_has_one_link_line "$out" || { printf 'install did not report exactly one link line'; return 1; }
+  bundle="$dest"; want="$(gs_src_of "$t")"
+  [ -L "$bundle" ] && [ "$(readlink -f "$bundle")" = "$want" ] || { printf 'bundle link is wrong'; return 1; }
+  [ ! -e "$marker" ] || { printf 'old project config was sourced (marker exists)'; return 1; }
+  [ "$(gs_parent_identity "$home/.agents/skills")" = "$before_entry" ] || { printf 'shared parent identity changed'; return 1; }
+  [ "$(readlink "$home/.agents/skills/teamsmith")" = "$tmpd/old-current" ] || { printf 'old direct link changed'; return 1; }
+  [ "$(readlink "$home/.agents/skills/teamsmith-init")" = "$tmpd/old-older" ] || { printf 'older direct link changed'; return 1; }
+  [ -L "$home/.agents/skills/teamsmith-worker" ] && [ "$(readlink "$home/.agents/skills/teamsmith-worker")" = "$tmpd/missing-old-entry" ] || { printf 'broken direct link changed'; return 1; }
+  [ "$(stat -c '%a' "$home/.agents/skills/handover/SKILL.md")" = "640" ] || { printf 'handwritten handover mode changed'; return 1; }
+  cmp -s "$home/.agents/skills/handover/SKILL.md" <(printf '# handwritten handover\n') || { printf 'handwritten handover bytes changed'; return 1; }
+  gs_manifest "$home" "$tmpd/home.after" || return 1
+  awk -F'\t' '$5 != ".agents/skills/teamsmith.bundle"' "$tmpd/home.after" > "$tmpd/home.nobundle" || return 1
+  cmp -s "$tmpd/home.before" "$tmpd/home.nobundle" || { printf 'existing home entries/settings changed beyond the new bundle link'; return 1; }
+  gs_manifest "$proj" "$tmpd/proj.after" || return 1
+  cmp -s "$tmpd/proj.before" "$tmpd/proj.after" || { printf 'old project files/resources changed'; return 1; }
+  gs_tree_meta "$(gs_src_of "$t")" "$tmpd/src.after" || return 1
+  cmp -s "$tmpd/src.before" "$tmpd/src.after" || { printf 'package source tree changed'; return 1; }
+  gs_manifest "$tmpd/old-current" "$tmpd/old-current.after" || return 1
+  cmp -s "$tmpd/old-current.before" "$tmpd/old-current.after" || { printf 'external direct current page changed'; return 1; }
+  gs_manifest "$tmpd/old-older" "$tmpd/old-older.after" || return 1
+  cmp -s "$tmpd/old-older.before" "$tmpd/old-older.after" || { printf 'external direct older page changed'; return 1; }
+  gs_manifest "$tmpd/unrelated" "$tmpd/unrelated.after" || return 1
+  cmp -s "$tmpd/unrelated.before" "$tmpd/unrelated.after" || { printf 'unrelated external skill changed'; return 1; }
+  printf '旧直接入口/断链/手写 handover/无关条目/设置/旧项目资源逐字节逐权限保留，配置未 source，仅新增 bundle'
+}
+gs_chk_parent_alias() { # <tree> <same|sub|outside>：共享父目录别名（直接同源根 / 源内子目录 / 普通外部别名）
+  local t="$1" mode="$2" tmpd home cwd src out rc bundle real_shared before after
+  tmpd="$(mktemp -d "$tmp/gs-parent.XXXXXX")" || return 1
+  home="$tmpd/home"; cwd="$tmpd/cwd"; mkdir -p "$home/.agents" "$cwd" || return 1
+  src="$(gs_src_of "$t")"; bundle="$home/.agents/skills/teamsmith.bundle"
+  gs_tree_meta "$src" "$tmpd/src.before" || return 1
+  case "$mode" in
+    same) ln -s "$src" "$home/.agents/skills" || return 1 ;;
+    sub) ln -s "$src/teamsmith" "$home/.agents/skills" || return 1 ;;
+    outside)
+      real_shared="$tmpd/real-shared"; mkdir -p "$real_shared" || return 1
+      ln -s "$real_shared" "$home/.agents/skills" || return 1 ;;
+    *) printf 'unknown parent alias mode %s' "$mode"; return 1 ;;
+  esac
+  out="$(gs_run "$t" "$cwd" "$home" -- install)"; rc=$?
+  gs_tree_meta "$src" "$tmpd/src.after" || return 1
+  cmp -s "$tmpd/src.before" "$tmpd/src.after" || { printf '%s parent alias: source tree changed' "$mode"; return 1; }
+  case "$mode" in
+    same)
+      [ "$rc" -eq 0 ] || { printf 'same parent alias rc=%s: %s' "$rc" "$(printf '%s' "$out" | tail -1)"; return 1; }
+      case "$out" in *'  skip  '*) ;; *) printf 'same parent alias not reported as skip: %s' "$(printf '%s' "$out" | tail -1)"; return 1 ;; esac
+      case "$out" in *'  link  '*) printf 'same parent alias reported a link creation'; return 1 ;; esac
+      [ ! -e "$bundle" ] && [ ! -L "$bundle" ] || { printf 'same parent alias wrote a target into the source tree'; return 1; }
+      printf '共享父目录直接指向源 skills 根：skip、不写源、不报新建' ;;
+    sub)
+      [ "$rc" -ne 0 ] || { printf 'sub parent alias unexpectedly rc=0'; return 1; }
+      case "$out" in *"source check failed"*"resolves inside the package skills tree"*) ;; *) printf 'sub parent alias wrong refusal: %s' "$(printf '%s' "$out" | tr '\n' ' ')"; return 1 ;; esac
+      [ ! -e "$bundle" ] && [ ! -L "$bundle" ] || { printf 'sub parent alias wrote into source subtree'; return 1; }
+      printf '共享父目录落在源内子目录：拒绝且不写源/目标' ;;
+    outside)
+      [ "$rc" -eq 0 ] || { printf 'outside parent alias rc=%s: %s' "$rc" "$(printf '%s' "$out" | tail -1)"; return 1; }
+      [ -L "$bundle" ] && [ "$(readlink -f "$bundle")" = "$src" ] || { printf 'outside parent alias link wrong'; return 1; }
+      [ "$(ls -1A "$real_shared" | tr '\n' ' ')" = "teamsmith.bundle " ] || { printf 'outside parent alias entries wrong'; return 1; }
+      printf '普通共享父目录别名：照常新建唯一（正常别名不被拒绝）' ;;
+  esac
+}
+gs_chk_conflict() { # <tree> <file|dir|foreign|broken|fifo>：占用该名时拒绝、既有条目逐字节逐权限不变、重跑同结果
+  local t="$1" shape="$2" tmpd home dest out rc before parent_before want
+  tmpd="$(mktemp -d "$tmp/gs-conflict.XXXXXX")" || return 1
+  home="$tmpd/home"; dest="$home/.agents/skills/teamsmith.bundle"; mkdir -p "$home/.agents/skills" || return 1
+  case "$shape" in
+    file) printf 'keep-file\n' > "$dest"; chmod 0640 "$dest" || return 1 ;;
+    dir) mkdir -p "$dest"; printf 'keep-dir\n' > "$dest/marker"; chmod 0600 "$dest/marker" || return 1 ;;
+    foreign)
+      mkdir -p "$tmpd/foreign-pkg" || return 1
+      cp -a "$t/skills" "$tmpd/foreign-pkg/skills" || return 1
+      ln -s "$tmpd/foreign-pkg/skills" "$dest" || return 1 ;;
+    broken) ln -s "$tmpd/missing-target" "$dest" || return 1 ;;
+    fifo) mkfifo "$dest" || return 2 ;;
+    *) printf 'unknown conflict shape %s' "$shape"; return 1 ;;
+  esac
+  parent_before="$(gs_parent_identity "$home/.agents/skills")" || return 1
+  gs_manifest "$home" "$tmpd/before" || return 1
+  out="$(gs_run "$t" "$tmp" "$home" -- install)"; rc=$?
+  want="$(gs_src_of "$t")"
+  [ "$rc" -ne 0 ] || { printf '%s conflict unexpectedly rc=0: %s' "$shape" "$(printf '%s' "$out" | tail -1)"; return 1; }
+  case "$out" in *"conflict at $dest"*"nothing changed"*) ;; *) printf '%s conflict output misses target/nothing changed: %s' "$shape" "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1 ;; esac
+  case "$out" in *"$want"*) ;; *) printf '%s conflict output misses intended source: %s' "$shape" "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1 ;; esac
+  if [ "$shape" = foreign ]; then
+    case "$out" in *"link -> $(readlink -f "$tmpd/foreign-pkg/skills")"*) ;; *) printf 'foreign conflict output misses actual target: %s' "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1 ;; esac
+  fi
+  gs_manifest "$home" "$tmpd/after" || return 1
+  cmp -s "$tmpd/before" "$tmpd/after" || { printf '%s conflict changed the existing entry or directory' "$shape"; return 1; }
+  [ "$(gs_parent_identity "$home/.agents/skills")" = "$parent_before" ] || { printf '%s conflict changed parent identity' "$shape"; return 1; }
+  out="$(gs_run "$t" "$tmp" "$home" -- install)"; rc=$?
+  [ "$rc" -ne 0 ] || { printf '%s conflict rerun unexpectedly rc=0' "$shape"; return 1; }
+  gs_manifest "$home" "$tmpd/after2" || return 1
+  cmp -s "$tmpd/before" "$tmpd/after2" || { printf '%s conflict changed on rerun' "$shape"; return 1; }
+  printf '%s 占用：拒绝（rc=%s）、既有条目/父目录身份不变、重跑仍拒绝' "$shape" "$rc"
+}
+gs_chk_refuse_source() { # <tree> <needle...>：被拒绝且没有创建 HOME/目标/父目录
+  local t="$1"; shift
+  local home out rc needle cwd
+  cwd="${GS_CWD:-$tmp}"
+  home="$(mktemp -d "$tmp/gs-refuse.XXXXXX")" || return 1
+  rmdir "$home" || { printf '无法移除空 HOME 夹具：%s' "$home"; return 1; }
+  out="$(gs_run "$t" "$cwd" "$home" -- install)"; rc=$?
+  [ "$rc" -ne 0 ] || { printf 'invalid source accepted (rc=0): %s' "$(printf '%s' "$out" | tail -1)"; return 1; }
+  [ ! -e "$home" ] && [ ! -L "$home" ] || { printf 'refusal wrote under HOME'; return 1; }
+  case "$out" in *"source check failed"*) ;; *) printf 'refusal leak: %s' "$(printf '%s' "$out" | tr '\n' ' ')"; return 1 ;; esac
+  for needle in "$@"; do
+    case "$out" in *"$needle"*) ;; *) printf 'refusal did not name [%s]: %s' "$needle" "$(printf '%s' "$out" | tr '\n' ' ')"; return 1 ;; esac
+  done
+  printf '拒绝（rc=%s）且未创建目标或父目录；%s' "$rc" "$(printf '%s' "$out" | tail -1)"
+}
+gs_chk_option() { # <tree> <flag> [extra...]：不支持的参数 exit 2 且不写 HOME
+  local t="$1" flag="$2"; shift 2
+  local tmpd home out rc
+  tmpd="$(mktemp -d "$tmp/gs-option.XXXXXX")" || return 1
+  home="$tmpd/home"; mkdir -p "$home" || return 1
+  out="$(gs_run "$t" "$tmp" "$home" -- install "$flag" "$@")"; rc=$?
+  [ "$rc" -eq 2 ] || { printf '%s should exit 2, actual %s: %s' "$flag" "$rc" "$(printf '%s' "$out" | tail -1)"; return 1; }
+  case "$out" in *"$flag"*) ;; *) printf '%s refusal did not name the option' "$flag"; return 1 ;; esac
+  gs_manifest "$home" "$tmpd/after" || return 1
+  local entries
+  entries="$(find "$home" -mindepth 1 -print -quit)" || return 1
+  [ -z "$entries" ] || { printf '%s refusal wrote under HOME' "$flag"; return 1; }
+  printf '%s 被拒绝（exit 2）且无写入' "$flag"
+}
+gs_chk_existing_link() { # <tree>：既有同源链接（绝对与相对）被跳过，rc=0 且逐项不变
+  local t="$1" tmpd mode home want bundle rel out rc before
+  want="$(gs_src_of "$t")"
+  for mode in absolute relative; do
+    tmpd="$(mktemp -d "$tmp/gs-existing.XXXXXX")" || return 1
+    home="$tmpd/home"; bundle="$home/.agents/skills/teamsmith.bundle"
+    mkdir -p "$home/.agents/skills" || return 1
+    if [ "$mode" = absolute ]; then
+      ln -s "$want" "$bundle" || return 1
+    else
+      rel="$(realpath --relative-to="$home/.agents/skills" "$want")" || return 1
+      case "$rel" in ''|/*) printf 'relative link fixture failed: %s' "$rel"; return 1 ;; esac
+      ln -s "$rel" "$bundle" || return 1
+    fi
+    before="$(readlink "$bundle")" || return 1
+    parent_id0="$(gs_parent_identity "$home/.agents/skills")" || return 1
+    bundle_id0="$(gs_link_identity "$bundle")" || return 1
+    gs_manifest "$home" "$tmpd/before" || return 1
+    out="$(gs_run "$t" "$tmp" "$home" -- install)"; rc=$?
+    if [ "$rc" -ne 0 ]; then
+      case "$out" in
+        *"conflict at $bundle"*"intended source $want"*)
+          printf '%s existing exact link refused at target/intended source (rc=%s): %s' "$mode" "$rc" "$(printf '%s' "$out" | tail -1)" ;;
+        *)
+          printf '%s existing exact link unexpected failure rc=%s without target diagnostic: %s' "$mode" "$rc" "$(printf '%s' "$out" | tail -1)" ;;
+      esac
+      return 1
+    fi
+    case "$out" in *'  skip  '*) ;; *) printf '%s existing exact link not skipped: %s' "$mode" "$(printf '%s' "$out" | tail -1)"; return 1 ;; esac
+    [ "$(readlink "$bundle")" = "$before" ] || { printf '%s existing link text changed' "$mode"; return 1; }
+    [ "$(gs_link_identity "$bundle")" = "$bundle_id0" ] || { printf '%s existing link identity changed' "$mode"; return 1; }
+    [ "$(gs_parent_identity "$home/.agents/skills")" = "$parent_id0" ] || { printf '%s existing link changed shared parent identity' "$mode"; return 1; }
+    gs_manifest "$home" "$tmpd/after" || return 1
+    cmp -s "$tmpd/before" "$tmpd/after" || { printf '%s existing exact link changed tree' "$mode"; return 1; }
+  done
+  printf '既有同源链接（绝对与相对）被跳过（skip, rc=0, 文本与目录不变）'
+}
+gs_chk_late_obstacle() { # <tree> <dir|dirlink>：唯一创建前由真实 ln 包装器放入障碍，原参数调用真实 ln
+  local t="$1" kind="$2" tmpd home cwd wrap dest src tmpb bdir real_ln out rc nested moved_manifest bmanifest
+  local calls_before calls_after calls_first first_line retry_line expected_ln_t expected_ln_plain race_id
+  tmpd="$(mktemp -d "$tmp/gs-late.XXXXXX")" || return 1
+  home="$tmpd/home"; cwd="$tmpd/not-a-project"; wrap="$tmpd/bin"; bdir="$tmpd/b-dir"
+  mkdir -p "$home" "$cwd" "$wrap" "$bdir" || return 1
+  printf 'keep-b\n' > "$bdir/marker"; chmod 0600 "$bdir/marker" || return 1
+  src="$(gs_src_of "$t")"; dest="$home/.agents/skills/teamsmith.bundle"
+  real_ln="$(command -v ln)" || return 1
+  cat > "$wrap/ln" <<EOF
+#!/usr/bin/env bash
+printf 'call' >> "$tmpd/ln-calls.log" || exit 97
+for a in "\$@"; do printf ' %q' "\$a" >> "$tmpd/ln-calls.log" || exit 97; done
+printf '\n' >> "$tmpd/ln-calls.log" || exit 97
+if [ ! -e "$tmpd/race-done" ]; then
+  mkdir -p "$(dirname "$dest")" || exit 97
+  case "$kind" in
+    dir) mkdir "$dest" || exit 97 ;;
+    dirlink) "$real_ln" -sT -- "$bdir" "$dest" || exit 97 ;;
+  esac
+  stat -c '%d:%i' "$dest" > "$tmpd/race-done" || exit 97
+fi
+exec "$real_ln" "\$@"
+EOF
+  chmod +x "$wrap/ln" || return 1
+  gs_manifest "$bdir" "$tmpd/b.before" || return 1
+  expected_ln_t="$(printf 'call'; printf ' %q' -sT -- "$src" "$dest"; printf '\n')" || return 1
+  expected_ln_plain="$(printf 'call'; printf ' %q' -s -- "$src" "$dest"; printf '\n')" || return 1
+  out="$(gs_run "$t" "$cwd" "$home" PATH="$wrap:$PATH" -- install)"; rc=$?
+  # 先证明包装器触发、真实 ln 恰好按原参数调用一次、障碍确实是指定对象，再判预期失败或误报。
+  [ -e "$tmpd/race-done" ] || { printf 'late %s obstacle: wrapper did not trigger' "$kind"; return 1; }
+  [ -s "$tmpd/ln-calls.log" ] || { printf 'late %s obstacle: real ln was not called' "$kind"; return 1; }
+  calls_first="$(wc -l < "$tmpd/ln-calls.log" | tr -d ' ')" || return 1
+  [ "$calls_first" -eq 1 ] || { printf 'late %s obstacle: real ln called %s times on first attempt (want 1)' "$kind" "$calls_first"; return 1; }
+  first_line="$(sed -n '1p' "$tmpd/ln-calls.log")" || return 1
+  [ "$first_line" = "$expected_ln_t" ] || [ "$first_line" = "$expected_ln_plain" ] \
+    || { printf 'late %s obstacle: real ln first call args differ: %s' "$kind" "$first_line"; return 1; }
+  race_id="$(cat "$tmpd/race-done")" || return 1
+  [ -n "$race_id" ] || { printf 'late %s obstacle: wrapper did not record obstacle identity' "$kind"; return 1; }
+  if [ "$kind" = dir ]; then
+    [ -d "$dest" ] && [ ! -L "$dest" ] || { printf 'late dir obstacle: obstacle is not a real directory'; return 1; }
+  else
+    [ -L "$dest" ] && [ "$(readlink "$dest")" = "$bdir" ] || { printf 'late dirlink obstacle: obstacle is not the designated link'; return 1; }
+  fi
+  [ "$(stat -c '%d:%i' "$dest")" = "$race_id" ] \
+    || { printf 'late %s obstacle: obstacle identity changed after install' "$kind"; return 1; }
+  if [ "$rc" -eq 0 ]; then printf 'late %s obstacle: install reported success (rc=0)' "$kind"; return 1; fi
+  case "$out" in *"  link  "*) printf 'late %s obstacle: reported a link creation' "$kind"; return 1 ;; esac
+  case "$out" in *"link failed"*) ;; *) printf 'late %s obstacle: operation not identified: %s' "$kind" "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1 ;; esac
+  if [ "$kind" = dir ]; then
+    nested="$(find "$dest" -mindepth 1 -print -quit)" || { printf 'late dir obstacle find failed'; return 1; }
+    [ -z "$nested" ] || { printf 'late dir obstacle got nested write: %s' "$nested"; return 1; }
+  fi
+  gs_manifest "$bdir" "$tmpd/b.after" || return 1
+  cmp -s "$tmpd/b.before" "$tmpd/b.after" || { printf 'late %s obstacle wrote inside B directory' "$kind"; return 1; }
+  mv "$dest" "$tmpd/obstacle-moved" || return 1
+  gs_manifest "$tmpd/obstacle-moved" "$tmpd/moved.before" || return 1
+  calls_before="$calls_first"
+  out="$(gs_run "$t" "$cwd" "$home" PATH="$wrap:$PATH" -- install)"; rc=$?
+  [ "$rc" -eq 0 ] || { printf 'late %s retry rc=%s: %s' "$kind" "$rc" "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; return 1; }
+  calls_after="$(wc -l < "$tmpd/ln-calls.log" | tr -d ' ')" || return 1
+  [ "$calls_after" -eq "$((calls_before + 1))" ] || { printf 'late %s retry: real ln calls %s -> %s (want one more)' "$kind" "$calls_before" "$calls_after"; return 1; }
+  retry_line="$(sed -n '2p' "$tmpd/ln-calls.log")" || return 1
+  [ "$retry_line" = "$expected_ln_t" ] || [ "$retry_line" = "$expected_ln_plain" ] \
+    || { printf 'late %s retry: real ln args differ: %s' "$kind" "$retry_line"; return 1; }
+  [ -L "$dest" ] && [ "$(readlink -f "$dest")" = "$src" ] || { printf 'late %s retry did not create the link' "$kind"; return 1; }
+  [ "$(ls -1A "$home/.agents/skills" | tr '\n' ' ')" = "teamsmith.bundle " ] \
+    || { printf 'late %s retry: parent does not contain exactly the one new entry' "$kind"; return 1; }
+  gs_manifest "$tmpd/obstacle-moved" "$tmpd/moved.after" || return 1
+  cmp -s "$tmpd/moved.before" "$tmpd/moved.after" || { printf 'late %s retry changed the moved obstacle' "$kind"; return 1; }
+  printf '创建前 %s 障碍：障碍与真实 ln 调用已核实，失败且无嵌套写/无创建误报，移开后重试只加一条链接' "$kind"
+}
+
 # ---------------------------------------------------------------- surfaces · R1
 if want surfaces; then
   section "surfaces · 安装节在前、.pi/skills 被点名（R1 的四个宣称面）"
@@ -1359,6 +1823,92 @@ if want install; then
   assert_not_file "$p/.pi/skills" "--print 没写 .pi/skills/"
   assert_not_file "$p/.pi/team/config.sh" "--print 没写配置"
   assert_eq "--print 没动仓库（.git 指纹不变）" "$(files_hash "$p/.git")" "$before"
+
+  # ── P577 · team install：用户级整包链接、项目独立、冲突表与源检查 ──
+  require_holds "P577 ① 空 HOME/无项目：精确单链、源/目标/结果、二次 skip 逐项不变" gs_chk_ok "$tree"
+  require_holds "P577 ② 整包链接包含独立的 handover 与未登记的有效 Skill（不改清单）" gs_chk_extra "$tree"
+  require_holds "P577 ③ cwd 项目与继承身份不参与：链接所调用树、项目逐字节逐权限不变" gs_chk_ignores_project "$tree"
+  require_holds "P577 ④ 旧直接入口/断链/手写 handover/无关条目/设置/旧项目资源保留，配置未 source，仅新增 bundle" gs_chk_old_entries "$tree"
+  pa="$tmp/gs-parent-same"; require_step "P577 ④b same 父目录私有树准备" scratch_tree "$pa"
+  require_holds "P577 ④b 共享父目录直接指向源 skills 根：skip、不写源、不报新建" gs_chk_parent_alias "$pa" same
+  pa="$tmp/gs-parent-sub"; require_step "P577 ④b sub 父目录私有树准备" scratch_tree "$pa"
+  require_holds "P577 ④b 共享父目录落在源内子目录：拒绝且不写源/目标" gs_chk_parent_alias "$pa" sub
+  pa="$tmp/gs-parent-outside"; require_step "P577 ④b outside 父目录私有树准备" scratch_tree "$pa"
+  require_holds "P577 ④b 普通共享父目录别名：照常新建唯一链接" gs_chk_parent_alias "$pa" outside
+  require_holds "P577 ⑤a 既有同源链接（绝对与相对）被跳过且文本/目录不变" gs_chk_existing_link "$tree"
+  for shape in file dir foreign broken; do
+    require_holds "P577 ⑤ 冲突条目 $shape：拒绝且保留既有条目（含重跑）" gs_chk_conflict "$tree" "$shape"
+  done
+  if mkdir -p "$tmp/gs-fifo-probe" && mkfifo "$tmp/gs-fifo-probe/p" 2>/dev/null; then
+    rm -rf "$tmp/gs-fifo-probe"
+    require_holds "P577 ⑤ 冲突条目 fifo：拒绝且保留既有条目（含重跑）" gs_chk_conflict "$tree" fifo
+  else
+    rm -rf "$tmp/gs-fifo-probe"; skip "本机不能建 FIFO：跳过 other existing entry 冲突臂"
+  fi
+  require_holds "P577 ⑤b 唯一创建前出现真实目录（原参数走真实 ln）：失败、无嵌套写、移开重试成功" \
+    gs_chk_late_obstacle "$tree" dir
+  require_holds "P577 ⑤b 唯一创建前出现异源目录链接（原参数走真实 ln）：失败、B 不被写、移开重试成功" \
+    gs_chk_late_obstacle "$tree" dirlink
+  ft="$tmp/gs-src-missing"; require_step "P577 ⑥ missing dir 私有树复制" scratch_tree "$ft"
+  require_step "P577 ⑥ missing dir 删除 handover" rm -rf "$ft/skills/handover"
+  require_holds "P577 ⑥ 源检查 missing dir：点名 missing declared skill handover，不建目标" \
+    gs_chk_refuse_source "$ft" "missing declared skill handover"
+  ft="$tmp/gs-src-missing-page"; require_step "P577 ⑥ missing page 私有树复制" scratch_tree "$ft"
+  require_step "P577 ⑥ missing page 删除页面" rm -f "$ft/skills/handover/SKILL.md"
+  require_holds "P577 ⑥ 源检查 missing page：目录在但 SKILL.md 缺失，点名 invalid declared skill handover" \
+    gs_chk_refuse_source "$ft" "invalid declared skill handover"
+  ft="$tmp/gs-src-misnamed-handover"; require_step "P577 ⑥ misnamed handover 私有树复制" scratch_tree "$ft"
+  require_step "P577 ⑥ misnamed handover 改页面名" sed -i 's/^name: handover$/name: handover-x/' "$ft/skills/handover/SKILL.md"
+  require_holds "P577 ⑥ 源检查 misnamed handover：点名 invalid declared skill handover" \
+    gs_chk_refuse_source "$ft" "invalid declared skill handover"
+  ft="$tmp/gs-src-misnamed"; require_step "P577 ⑥ misnamed 私有树复制" scratch_tree "$ft"
+  require_step "P577 ⑥ misnamed 复制页面" cp "$ft/skills/handover/SKILL.md" "$ft/skills/teamsmith-worker/SKILL.md"
+  require_holds "P577 ⑥ 源检查 misnamed：点名 invalid declared skill teamsmith-worker" \
+    gs_chk_refuse_source "$ft" "invalid declared skill teamsmith-worker"
+  bt="$tmp/gs-src-complete-b"; require_step "P577 ⑥ 完整 B 私有树复制" scratch_tree "$bt"
+  ft="$tmp/gs-src-redirect-page"; require_step "P577 ⑥ redirect page 私有树复制" scratch_tree "$ft"
+  require_step "P577 ⑥ redirect page 删除目录" rm -rf "$ft/skills/handover"
+  require_step "P577 ⑥ redirect page 建目录链接" ln -s "$bt/skills/handover" "$ft/skills/handover"
+  require_holds "P577 ⑥ 源检查 redirected declared 目录：目录误链到完整 B 也被拒绝" \
+    gs_chk_refuse_source "$ft" "declared skill handover" "directory resolves to"
+  ft="$tmp/gs-src-redirect-page-file"; require_step "P577 ⑥ redirect 页面文件私有树复制" scratch_tree "$ft"
+  require_step "P577 ⑥ redirect 页面文件删除原页" rm -f "$ft/skills/handover/SKILL.md"
+  require_step "P577 ⑥ redirect 页面文件建链接" ln -s "$bt/skills/handover/SKILL.md" "$ft/skills/handover/SKILL.md"
+  require_holds "P577 ⑥ 源检查 redirected SKILL.md：目录未动但页面文件误链到完整 B 也被拒绝" \
+    gs_chk_refuse_source "$ft" "declared skill handover" "page resolves to"
+  ft="$tmp/gs-src-redirect-daily"; require_step "P577 ⑥ redirect teamsmith 私有树复制" scratch_tree "$ft"
+  require_step "P577 ⑥ redirect teamsmith 移走目录" mv "$ft/skills/teamsmith" "$ft/teamsmith-elsewhere"
+  require_step "P577 ⑥ redirect teamsmith 建目录链接" ln -s "$ft/teamsmith-elsewhere" "$ft/skills/teamsmith"
+  require_holds "P577 ⑥ 源检查 redirected teamsmith 目录：整目录误链被拒绝" \
+    gs_chk_refuse_source "$ft" "teamsmith skill directory is missing or redirected"
+  ft="$tmp/gs-src-redirect-skills"; require_step "P577 ⑥ redirect skills 私有树复制" scratch_tree "$ft"
+  require_step "P577 ⑥ redirect skills 移走整树" mv "$ft/skills" "$ft/skills-real"
+  require_step "P577 ⑥ redirect skills 建整树链接" ln -s "$ft/skills-real" "$ft/skills"
+  require_holds "P577 ⑥ 源检查 redirected skills/：整树软链被拒绝" \
+    gs_chk_refuse_source "$ft" "skills tree is missing or redirected"
+  ft="$tmp/gs-src-redirect-cli"; require_step "P577 ⑥ redirect CLI 私有树复制" scratch_tree "$ft"
+  require_step "P577 ⑥ redirect CLI 移走入口" mv "$ft/skills/teamsmith/scripts/team" "$ft/team-real"
+  require_step "P577 ⑥ redirect CLI 建入口链接" ln -s "$ft/team-real" "$ft/skills/teamsmith/scripts/team"
+  require_holds "P577 ⑥ 源检查 redirected CLI：解析到别处的 team 被拒绝" \
+    gs_chk_refuse_source "$ft" "invoked CLI resolves"
+  ft="$tmp/gs-src-incomplete"; require_step "P577 ⑥ incomplete 私有树复制" scratch_tree "$ft"
+  require_step "P577 ⑥ incomplete 删除 package.json" rm -f "$ft/package.json"
+  require_holds "P577 ⑥ 源检查 incomplete：缺 package.json 被拒绝" \
+    gs_chk_refuse_source "$ft" "not a teamsmith package"
+  proj="$tmp/gs-src-project-copy"; require_step "P577 ⑥ project copy 建仓库" git_new "$proj"
+  require_step "P577 ⑥ project copy 建项目技能目录" mkdir -p "$proj/.pi/skills/handover"
+  printf -- '---\nname: handover\ndescription: project-only handover fixture\n---\nproject-only\n' > "$proj/.pi/skills/handover/SKILL.md" \
+    || required_fail "P577 ⑥ project copy 写项目页面失败" 1
+  ft="$tmp/gs-src-missing-with-project"; require_step "P577 ⑥ project-only 私有树复制" scratch_tree "$ft"
+  require_step "P577 ⑥ project-only 删除 handover" rm -rf "$ft/skills/handover"
+  GS_CWD="$proj" require_holds "P577 ⑥ 源检查 project-only copy：不借用项目副本，仍拒绝且不写" \
+    gs_chk_refuse_source "$ft" "missing declared skill handover"
+  require_holds "P577 ⑦ 参数拒绝 --target" gs_chk_option "$tree" --target "$tmp/gs-option-target"
+  [ ! -e "$tmp/gs-option-target" ] && ok "P577 ⑦ --target 不创建自定义目标" || bad "P577 ⑦ --target 意外创建了目标"
+  for flag in --copy --uninstall --force; do
+    require_holds "P577 ⑦ 参数拒绝 $flag" gs_chk_option "$tree" "$flag"
+  done
+
 fi
 
 # ---------------------------------------------------------------- conflict · R2
@@ -1383,7 +1933,7 @@ if want conflict; then
     "$(cmp -s "$tree/skills/teamsmith/SKILL.md" "$p/.pi/skills/teamsmith/SKILL.md" && echo same || echo differ)" "same"
   # ③ 指向别处的软链：默认拒绝且目标不变，--force 重指
   p="$tmp/c-foreign"; git_new "$p"; mkdir -p "$p/.pi/skills" "$tmp/foreign-skill"
-  printf -- '---\nname: teamsmith\n---\n' > "$tmp/foreign-skill/SKILL.md"
+  printf -- '---\nname: teamsmith\ndescription: foreign fixture\n---\n' > "$tmp/foreign-skill/SKILL.md"
   ln -s "$tmp/foreign-skill" "$p/.pi/skills/teamsmith"
   out="$(init_proj "$tree" "$p")"; rc=$?
   [ "$rc" -ne 0 ] && ok "别源软链：默认 init 非 0（rc=$rc）" || bad "别源软链：默认 init 居然 0"
@@ -1684,6 +2234,7 @@ if want pack; then
     require_step "正常样包与含空格的 prefix 准备" prepare_normal_install
     ok "同一实际样包已留存：$(basename "$normal_tgz") · SHA-256 $(awk '{print $1}' "$normal_pack_dir/package.sha256") · 含空格的 prefix 只安装一次"
     require_holds "私有 prefix 安装后 version/help、全局命令与包内信号入口" chk_installed_prefix "$tree" "$normal_prefix"
+    require_holds "私有 pack A：正常 bin/前缀别名（npm 指向 B）成功，日常目录误指完整 B 在创建前失败" chk_prefix_bundle_flow "$normal_prefix"
     REQUIRED_MODE=1
     require_step "已安装 starter 真用户路径" starter_pack_checks "$normal_prefix"
     REQUIRED_MODE=0
@@ -2146,6 +2697,232 @@ PYINITRENDER
   pf="$tmp/f-init-render-red"; git_new "$pf"; init_cfg_fixture "$ft" "$pf" --no-skills >/dev/null 2>&1
   check_holds "⑮ 对照：真实树裸 init 取契约现值" chk_init_render_from_config "$tree" "$pg"
   check_breaks "⑮ 翻转：回落顺序退回目录名/硬编码默认（不看契约现值）" chk_init_render_from_config "$ft" "$pf"
+  # ⑯ P577（install-global-skills · task 1.4）：team install 的源检查/冲突/既有链接红侧
+  # 全部夹具在 flip 单独选中时也自足；正对照失败立即停，反例只接受指定红因与具体误写。
+  require_holds "⑯ 对照：真实树整包链接可用" gs_chk_ok "$tree"
+  require_holds "⑯ 对照：真实树跳过既有同源链接" gs_chk_existing_link "$tree"
+  require_holds "⑯ 对照：真实树拒绝 file 占用" gs_chk_conflict "$tree" file
+  require_holds "⑯ 对照：真实树拒绝 dir 占用" gs_chk_conflict "$tree" dir
+  # ⑯a/b 共用同一处 missing/broken 分支改坏；独立输入保留缺页和错名两种来源差异。
+  ctl="$tmp/f-gs-missing-ctl"; require_step "⑯a 对照树复制" scratch_tree "$ctl"
+  require_step "⑯a 对照缺 handover 页" rm -rf "$ctl/skills/handover"
+  require_step "⑯a 对照 CLI 可执行" test -x "$ctl/skills/teamsmith/scripts/team"
+  require_holds "⑯a 对照：真实树拒绝缺 handover 的源" gs_chk_refuse_source "$ctl" "missing declared skill handover"
+  fm_base="$tmp/f-gs-missing-broken-open"; require_step "⑯a/b 坏副本复制" scratch_tree "$fm_base"
+  require_step "⑯a/b 坏副本 CLI 可执行" test -x "$fm_base/skills/teamsmith/scripts/team"
+  python3 - "$fm_base/skills/teamsmith/scripts/lib/cmd-init.sh" <<'PYGSMISS'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old = r"""      missing|broken)
+        if printf '%s\n' "$declared" | grep -qxF -- "$name"; then
+          if [ "$kind" = missing ]; then
+            team_err "install: source check failed: missing declared skill $name ($detail)"
+          else
+            team_err "install: source check failed: invalid declared skill $name ($detail)"
+          fi
+          bad=1
+        fi ;;
+"""
+if old not in s:
+    print("夹具没生效：找不到 P577 missing/broken 检查块"); sys.exit(1)
+open(p, "w", encoding="utf-8").write(s.replace(old, '      missing|broken) : ;;\n', 1))
+PYGSMISS
+  [ "$?" -eq 0 ] || fail_setup "P577 missing/broken 翻转夹具没生效"
+  require_step "⑯a/b 改坏落到 missing/broken 分支" grep -qF 'missing|broken) : ;;' "$fm_base/skills/teamsmith/scripts/lib/cmd-init.sh"
+  fm="$tmp/f-gs-missing-open"; require_step "⑯a 缺 handover 坏副本复制" cp -a "$fm_base" "$fm"
+  require_step "⑯a 缺 handover 页面" rm -rf "$fm/skills/handover"
+  require_step "⑯a 坏副本 CLI 可执行" test -x "$fm/skills/teamsmith/scripts/team"
+  require_breaks_match "⑯a 翻转：拆掉 missing 拒绝 → 缺 handover 也被链接" \
+    "invalid source accepted" gs_chk_refuse_source "$fm" "missing declared skill handover"
+  ctl="$tmp/f-gs-misnamed-ctl"; require_step "⑯b 对照树复制" scratch_tree "$ctl"
+  require_step "⑯b 对照复制页面" cp "$ctl/skills/handover/SKILL.md" "$ctl/skills/teamsmith-worker/SKILL.md"
+  require_step "⑯b 对照 CLI 可执行" test -x "$ctl/skills/teamsmith/scripts/team"
+  require_holds "⑯b 对照：真实树拒绝名实不符的 teamsmith-worker" gs_chk_refuse_source "$ctl" "invalid declared skill teamsmith-worker"
+  fm="$tmp/f-gs-broken-open"; require_step "⑯b 名实不符坏副本复制" cp -a "$fm_base" "$fm"
+  require_step "⑯b 名实不符复制页面" cp "$fm/skills/handover/SKILL.md" "$fm/skills/teamsmith-worker/SKILL.md"
+  require_step "⑯b 坏副本 CLI 可执行" test -x "$fm/skills/teamsmith/scripts/team"
+  require_breaks_match "⑯b 翻转：拆掉 broken 拒绝 → 名实不符的源也被链接" \
+    "invalid source accepted" gs_chk_refuse_source "$fm" "invalid declared skill teamsmith-worker"
+  # ⑯c redirected declared handover 目录：真实树拒绝；拆掉目录+页面两处物理来源比对后链接成功
+  ctl="$tmp/f-gs-redirect-ctl"; require_step "⑯c 对照树复制" scratch_tree "$ctl"
+  require_step "⑯c 对照移走 handover" mv "$ctl/skills/handover" "$ctl/handover-elsewhere"
+  require_step "⑯c 对照建目录链接" ln -s "$ctl/handover-elsewhere" "$ctl/skills/handover"
+  require_step "⑯c 对照 CLI 可执行" test -x "$ctl/skills/teamsmith/scripts/team"
+  require_holds "⑯c 对照：真实树拒绝 redirected handover 目录" gs_chk_refuse_source "$ctl" "declared skill handover" "directory resolves to"
+  fm="$tmp/f-gs-redirect-open"; require_step "⑯c 坏副本复制" scratch_tree "$fm"
+  require_step "⑯c 移走 handover" mv "$fm/skills/handover" "$fm/handover-elsewhere"
+  require_step "⑯c 建目录链接" ln -s "$fm/handover-elsewhere" "$fm/skills/handover"
+  python3 - "$fm/skills/teamsmith/scripts/lib/cmd-init.sh" <<'PYGSREDIR'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old_dir = '          elif [ "$actual" != "$src/$name" ]; then\n'
+old_page = '          elif [ "$actual" != "$src/$name/SKILL.md" ]; then\n'
+for old in (old_dir, old_page):
+    if old not in s:
+        print("夹具没生效：找不到 P577 redirected 目录/页面比对"); sys.exit(1)
+    s = s.replace(old, '          elif false; then\n', 1)
+open(p, "w", encoding="utf-8").write(s)
+PYGSREDIR
+  [ "$?" -eq 0 ] || fail_setup "P577 redirected 目录翻转夹具没生效"
+  require_step "⑯c 改坏落到目录与页面比对" bash -c 'test "$(grep -c "elif false; then" "$1")" = 2' _ "$fm/skills/teamsmith/scripts/lib/cmd-init.sh"
+  require_step "⑯c 坏副本 CLI 可执行" test -x "$fm/skills/teamsmith/scripts/team"
+  require_breaks_match "⑯c 翻转：拆掉 redirected 目录与页面比对 → handover 目录指向别处也照链" \
+    "invalid source accepted" gs_chk_refuse_source "$fm" "declared skill handover" "directory resolves to"
+  # ⑯c2 SKILL.md 文件误链到完整 B：真实树拒绝；只拆掉页面来源比对后链接成功
+  ctl="$tmp/f-gs-redirect-file-ctl"; require_step "⑯c2 对照树复制" scratch_tree "$ctl"
+  require_step "⑯c2 对照建暂存页" mkdir -p "$ctl/redirected-page"
+  require_step "⑯c2 对照复制页面" cp "$ctl/skills/handover/SKILL.md" "$ctl/redirected-page/SKILL.md"
+  require_step "⑯c2 对照删原页" rm -f "$ctl/skills/handover/SKILL.md"
+  require_step "⑯c2 对照建页面链接" ln -s "$ctl/redirected-page/SKILL.md" "$ctl/skills/handover/SKILL.md"
+  require_step "⑯c2 对照 CLI 可执行" test -x "$ctl/skills/teamsmith/scripts/team"
+  require_holds "⑯c2 对照：真实树拒绝 SKILL.md 误链（目录本身未动）" gs_chk_refuse_source "$ctl" "declared skill handover" "page resolves to"
+  fm="$tmp/f-gs-redirect-file-open"; require_step "⑯c2 坏副本复制" scratch_tree "$fm"
+  require_step "⑯c2 建暂存页" mkdir -p "$fm/redirected-page"
+  require_step "⑯c2 复制页面" cp "$fm/skills/handover/SKILL.md" "$fm/redirected-page/SKILL.md"
+  require_step "⑯c2 删原页" rm -f "$fm/skills/handover/SKILL.md"
+  require_step "⑯c2 建页面链接" ln -s "$fm/redirected-page/SKILL.md" "$fm/skills/handover/SKILL.md"
+  python3 - "$fm/skills/teamsmith/scripts/lib/cmd-init.sh" <<'PYGSREDIRFILE'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old_page = '          elif [ "$actual" != "$src/$name/SKILL.md" ]; then\n'
+if old_page not in s:
+    print("夹具没生效：找不到 P577 redirected 页面文件比对"); sys.exit(1)
+open(p, "w", encoding="utf-8").write(s.replace(old_page, '          elif false; then\n', 1))
+PYGSREDIRFILE
+  [ "$?" -eq 0 ] || fail_setup "P577 redirected 文件翻转夹具没生效"
+  require_step "⑯c2 改坏落到页面比对" grep -qF 'elif false; then' "$fm/skills/teamsmith/scripts/lib/cmd-init.sh"
+  require_step "⑯c2 坏副本 CLI 可执行" test -x "$fm/skills/teamsmith/scripts/team"
+  require_breaks_match "⑯c2 翻转：拆掉 SKILL.md 来源比对 → 页面文件误链也照链" \
+    "invalid source accepted" gs_chk_refuse_source "$fm" "declared skill handover" "page resolves to"
+  # ⑯d 既有外源软链：真实树拒绝；改成 rm+ln 覆盖后冲突判据红
+  fm="$tmp/f-gs-conflict-link-open"; require_step "⑯d 坏副本复制" scratch_tree "$fm"
+  require_step "⑯d 坏副本 CLI 可执行" test -x "$fm/skills/teamsmith/scripts/team"
+  python3 - "$fm/skills/teamsmith/scripts/lib/cmd-init.sh" <<'PYGSLINK'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old = """    if [ -z "$dest_real" ]; then
+      team_err "install: conflict at $dest: broken link -> ${dest_link:-<unknown>}; intended source $src; nothing changed"
+    else
+      team_err "install: conflict at $dest: link -> $dest_real; intended source $src; nothing changed"
+    fi
+    return 1
+"""
+new = """    rm -f "$dest"
+    ln -sT -- "$src" "$dest"
+    return 0
+"""
+if old not in s:
+    print("夹具没生效：找不到 P577 软链冲突块"); sys.exit(1)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYGSLINK
+  [ "$?" -eq 0 ] || fail_setup "P577 软链冲突翻转夹具没生效"
+  require_step "⑯d 改坏落到软链冲突块" bash -c '! grep -qF "conflict at \$dest: link ->" "$1" && grep -qF "rm -f \"\$dest\"" "$1"' _ "$fm/skills/teamsmith/scripts/lib/cmd-init.sh"
+  require_breaks_match "⑯d 翻转：外源软链改成 rm+ln 覆盖 → 冲突判据红" \
+    "foreign conflict unexpectedly rc=0" gs_chk_conflict "$fm" foreign
+  # ⑯e file/dir 既有占用：真实树拒绝；改成 rm -rf 后冲突判据红
+  fm="$tmp/f-gs-conflict-entry-open"; require_step "⑯e 坏副本复制" scratch_tree "$fm"
+  require_step "⑯e 坏副本 CLI 可执行" test -x "$fm/skills/teamsmith/scripts/team"
+  python3 - "$fm/skills/teamsmith/scripts/lib/cmd-init.sh" <<'PYGSENTRY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old = """  if [ -e "$dest" ]; then
+    if [ -d "$dest" ]; then
+      team_err "install: conflict at $dest: directory exists; intended source $src; nothing changed"
+    elif [ -f "$dest" ]; then
+      team_err "install: conflict at $dest: ordinary file exists; intended source $src; nothing changed"
+    else
+      team_err "install: conflict at $dest: an existing entry is not a link; intended source $src; nothing changed"
+    fi
+    return 1
+  fi
+"""
+new = """  if [ -e "$dest" ]; then
+    rm -rf "$dest"
+  fi
+"""
+if old not in s:
+    print("夹具没生效：找不到 P577 既有占用冲突块"); sys.exit(1)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYGSENTRY
+  [ "$?" -eq 0 ] || fail_setup "P577 既有占用冲突翻转夹具没生效"
+  require_step "⑯e 改坏落到既有占用冲突块" bash -c '! grep -qF "directory exists; intended source" "$1" && grep -qF "rm -rf \"\$dest\"" "$1"' _ "$fm/skills/teamsmith/scripts/lib/cmd-init.sh"
+  require_breaks_match "⑯e 翻转：file/dir 占用改成 rm -rf 覆盖 → 冲突判据红" \
+    "dir conflict unexpectedly rc=0" gs_chk_conflict "$fm" dir
+  # ⑯f 既有同源链接：真实树 skip；把同源判定反转后 skip 判据红
+  fm="$tmp/f-gs-existing-open"; require_step "⑯f 坏副本复制" scratch_tree "$fm"
+  require_step "⑯f 坏副本 CLI 可执行" test -x "$fm/skills/teamsmith/scripts/team"
+  python3 - "$fm/skills/teamsmith/scripts/lib/cmd-init.sh" <<'PYGSEXIST'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old = '    if [ -n "$dest_real" ] && [ "$dest_real" = "$src_real" ]; then\n'
+new = '    if [ -n "$dest_real" ] && [ "$dest_real" != "$src_real" ]; then\n'
+if old not in s:
+    print("夹具没生效：找不到 P577 同源链接判定"); sys.exit(1)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYGSEXIST
+  [ "$?" -eq 0 ] || fail_setup "P577 既有链接翻转夹具没生效"
+  require_step "⑯f 改坏落到同源判定" grep -qF '[ "$dest_real" != "$src_real" ]' "$fm/skills/teamsmith/scripts/lib/cmd-init.sh"
+  require_breaks_match "⑯f 翻转：同源链接判定反转 → 既有同源链接不再 skip" \
+    "existing exact link refused at target/intended source" gs_chk_existing_link "$fm"
+  # ⑯g 旧直接入口保留：真实树不动旧条目；注入 rm -rf 旧 teamsmith 后判据红
+  require_holds "⑯g 对照：真实树保留旧直接入口与无关条目" gs_chk_old_entries "$tree"
+  fm="$tmp/f-gs-old-open"; require_step "⑯g 坏副本复制" scratch_tree "$fm"
+  require_step "⑯g 坏副本 CLI 可执行" test -x "$fm/skills/teamsmith/scripts/team"
+  python3 - "$fm/skills/teamsmith/scripts/lib/cmd-init.sh" <<'PYGSOLD'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old = '  if ! mkdir -p "$parent"; then\n'
+new = '  rm -rf "$home/.agents/skills/teamsmith"\n  if ! mkdir -p "$parent"; then\n'
+if old not in s:
+    print("夹具没生效：找不到 P577 父目录创建行"); sys.exit(1)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYGSOLD
+  [ "$?" -eq 0 ] || fail_setup "P577 旧入口翻转夹具没生效"
+  require_step "⑯g 改坏落到父目录创建前" grep -qF 'rm -rf "$home/.agents/skills/teamsmith"' "$fm/skills/teamsmith/scripts/lib/cmd-init.sh"
+  require_breaks_match "⑯g 翻转：安装前 rm -rf 旧直接入口 → 保留判据红" \
+    "old direct link changed" gs_chk_old_entries "$fm"
+  # ⑯h 创建前障碍：真实树用 -T 失败且无嵌套写；去掉 -T 的副本产生嵌套写/误报成功 → 判据红；恢复后两臂再验
+  require_holds "⑯h 对照：真实树创建前目录障碍由真实 ln 拒绝且移开后重试成功" gs_chk_late_obstacle "$tree" dir
+  require_holds "⑯h 对照：真实树创建前目录链接障碍由真实 ln 拒绝且移开后重试成功" gs_chk_late_obstacle "$tree" dirlink
+  fm="$tmp/f-gs-late-open"; require_step "⑯h 坏副本复制" scratch_tree "$fm"
+  require_step "⑯h 坏副本 CLI 可执行" test -x "$fm/skills/teamsmith/scripts/team"
+  python3 - "$fm/skills/teamsmith/scripts/lib/cmd-init.sh" <<'PYGSLATE'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old = '    if ln -sT -- "$src" "$dest"; then\n'
+new = '    if ln -s -- "$src" "$dest"; then\n'
+if old not in s:
+    print("夹具没生效：找不到 P577 精确建链行"); sys.exit(1)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYGSLATE
+  [ "$?" -eq 0 ] || fail_setup "P577 精确建链翻转夹具没生效"
+  require_step "⑯h 改坏落到精确建链行" grep -qF 'if ln -s -- "$src" "$dest"; then' "$fm/skills/teamsmith/scripts/lib/cmd-init.sh"
+  require_breaks_match "⑯h 翻转：去掉 -T 后目录障碍被嵌套写入/误报成功" \
+    "late dir obstacle: install reported success" gs_chk_late_obstacle "$fm" dir
+  require_breaks_match "⑯h 翻转：去掉 -T 后目录链接障碍被写入 B/误报成功" \
+    "late dirlink obstacle: install reported success" gs_chk_late_obstacle "$fm" dirlink
+  python3 - "$fm/skills/teamsmith/scripts/lib/cmd-init.sh" <<'PYGSLATERESTORE'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+old = '    if ln -s -- "$src" "$dest"; then\n'
+new = '    if ln -sT -- "$src" "$dest"; then\n'
+if old not in s:
+    print("夹具没生效：找不到 P577 去掉 -T 的副本行"); sys.exit(1)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PYGSLATERESTORE
+  [ "$?" -eq 0 ] || fail_setup "P577 精确建链恢复夹具没生效"
+  require_step "⑯h 恢复落到精确建链行" grep -qF 'if ln -sT -- "$src" "$dest"; then' "$fm/skills/teamsmith/scripts/lib/cmd-init.sh"
+  require_holds "⑯h 恢复：把 -T 恢复后目录障碍重新通过" gs_chk_late_obstacle "$fm" dir
+  require_holds "⑯h 恢复：把 -T 恢复后目录链接障碍重新通过" gs_chk_late_obstacle "$fm" dirlink
   # ⑥ 真实树没被夹具动过：git status 指纹前后一致
   porcelain_after="$(cd "$tree" && git status --porcelain | sha256sum)"
   assert_eq "⑥ 夹具没碰真实树（git status 指纹不变）" "$porcelain_after" "$porcelain_before"

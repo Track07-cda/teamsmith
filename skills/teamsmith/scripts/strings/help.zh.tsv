@@ -58,7 +58,7 @@ face.state	状态目录
 face.docs	团队账本
 face.config	项目契约
 face.worktree	工作树与分支
-face.skills	`.pi/skills` 下的 skill 副本
+face.skills	用户或项目的 skill 目录
 face.meetings	共享会议区
 term.pm.def	PM 是拥有这个项目的 agent：它写任务书、派单、复验交回来的东西并合并。一个项目只有一个 PM。
 term.seat.def	席位就是一个 worker agent。它有自己的 tmux 窗口、自己的 git 工作树和自己的会话，所以两个席位不会改到同一批文件。
@@ -95,6 +95,13 @@ cmd.init.title	写契约与文档骨架
 cmd.init.what	写项目契约和文档骨架，并把随包发布的 skill 都复制进项目（放在 `.pi/skills`），这样机器上的 skill 升级时项目照旧能用。它是 `team bootstrap` 里不碰工作树、不碰窗口的那一步。
 cmd.init.when	当你想要一个已初始化、但还没有席位在跑的项目时用它；只修契约和骨架时也用它。
 cmd.init.example	team init
+cmd.install.title	为当前用户链接整包 skills 目录
+cmd.install.what	在当前用户的 `~/.agents/skills/teamsmith.bundle` 建一个指向所调用包的整个 `skills/` 目录的链接，包含独立的 `handover` Skill 以及以后随包发布的有效 Skill。它不需要项目，已指向同一目录的链接会跳过，其他占用该名字的条目会被拒绝且不改动。
+cmd.install.when	使用稳定的 npm CLI 做用户级共享发现时运行一次，并先确认调用的是预期的 `team`。已经可用的 Pi 包不需要再建链接；同一路径的包升级不需要第二次安装。
+cmd.install.example	team install
+cmd.install.read	所调用包的 `skills/` 目录与目标链接位置
+cmd.install.write	唯一的链接 `~/.agents/skills/teamsmith.bundle` 及缺失的父目录
+cmd.install.see	`team init`、`team version --check`
 cmd.init.read	随 skill 发布的模板；首次缺少模型参数时读取 Pi 用户设置
 cmd.init.write	契约与文档骨架
 cmd.init.see	`team bootstrap`、`team doctor`

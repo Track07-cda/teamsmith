@@ -176,7 +176,6 @@ team_cmd_version_check() {
   printf '  %-14s %s\n' "CHANGELOG" "${changelog_ver:-（没有 CHANGELOG.md）}"
   printf '  %-14s %s\n' "指纹" "$hash"
   printf '  %-14s %s\n' "最近改动" "$([ -n "$spec" ] && printf '%s（%s）' "$(team_skill_mtime_when "${spec%% *}")" "$(basename "${spec#* }")" || echo '—')"
-  printf '  %-14s %s\n' "安装方式" "$([ "$kind" = git ] && echo "git checkout（同步/拉取即更新）" || echo "copy 安装（升级需重新 install.sh）")"
   printf '  %-14s %s\n' "skill 目录" "$TEAM_SKILL_DIR"
   if [ "$kind" = "git" ]; then
     local rev; rev="$(git -C "$TEAM_SKILL_DIR" log --oneline -1 2>/dev/null || true)"

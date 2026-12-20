@@ -41,6 +41,7 @@ begin	bootstrap	status	dispatch	review
 cmd	help	start	help [<group>] [<command>]	-	group command	-	-	-	read-only	none	idempotent	levels=3	help	team help dispatch
 cmd	bootstrap	start	bootstrap [--agents <names>] [--task-models <map>] [--pm-model <model>] [--print]	--agents --task-models --pm-model --print	-	-	pm seat worktree brief change gate ledger pulse yes	config docs skills	starts-process	none	not-reversible:the skeleton, the skill copy and the worktrees it writes have no single undo	-	bootstrap	team bootstrap --agents "dev verify" --task-models "code=provider/model"
 cmd	init	start	init [--copy] [--no-skills] [--force] [--agents <names>] [--task-models <map>] [--pm-model <model>]	--copy --no-skills --force --agents --task-models --pm-model	-	-	pm seat ledger gate	config docs skills	writes-config	none	not-reversible:the written contract and document skeleton have no undo	-	init	team init --no-skills --agents "dev verify" --task-models "code=provider/model"
+cmd	install	start	install	-	-	-	-	skills	writes-skills	none	idempotent	-	install	team install
 cmd	doctor	start	doctor	-	-	-	gate	-	read-only	none	idempotent	-	doctor	team doctor
 cmd	roster	observe	roster	-	-	-	seat worktree	-	read-only	none	idempotent	-	roster	team roster
 cmd	status	observe	status [<ID>]	-	-	-	brief ledger	-	read-only	none	idempotent	-	status	team status

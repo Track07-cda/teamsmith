@@ -290,7 +290,7 @@ team_update_check_notice() { # 真实 up 的版本提示：打一行或什么都
   fi
   [ "$latest" = '-' ] && return 0
   team_version_newer "$local_v" "$latest" || return 0
-  printf 'i 本地 teamsmith %s，npm 上已有 %s（工具从不自己安装）：npm i -g teamsmith@%s --registry https://registry.npmjs.org && bash "$(npm root -g)/teamsmith/install.sh"\n' \
+  printf 'i teamsmith %s is installed; npm has %s (this tool never installs itself). Optional first-time shared discovery: team install. Upgrade: npm i -g teamsmith@%s --registry https://registry.npmjs.org\n' \
     "$local_v" "$latest" "$latest"
   return 0
 }

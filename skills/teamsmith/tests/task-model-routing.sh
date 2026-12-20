@@ -41,6 +41,7 @@ cleanup() {
 trap cleanup EXIT
 has() { case ",$SELECT," in *",$1,"*) return 0 ;; esac; return 1; }
 check() { local name="$1"; shift; if "$@"; then PASS=$((PASS+1)); printf 'PASS %s\n' "$name"; else FAIL=$((FAIL+1)); printf 'FAIL %s\n' "$name"; fi; }
+setup_fail() { printf 'FAIL setup: %s\n' "$*" >&2; exit 3; }
 eq() { [ "$1" = "$2" ]; }
 contains() { [[ "$1" == *"$2"* ]]; }
 sha() { if [ -f "$1" ]; then sha256sum "$1" | cut -d' ' -f1; else printf absent; fi; }
@@ -64,11 +65,14 @@ if has argv-worker || has argv-pm; then
   printf '\nRESULT pass=%s fail=%s selected=%s\n' "$PASS" "$FAIL" "$SELECT"
   [ "$FAIL" = 0 ]; exit $?
 fi
-mkdir -p "$REPO/.pi/team" "$REPO/docs/team/tasks" "$REPO/docs/team/threads"
-git -C "$REPO" init -q -b main
-git -C "$REPO" config user.name fixture; git -C "$REPO" config user.email fixture@example.invalid
-printf '# fixture\n' > "$REPO/README.md"; git -C "$REPO" add README.md; git -C "$REPO" commit -qm fixture
-cat > "$REPO/.pi/team/config.sh" <<EOF
+mkdir -p "$REPO/.pi/team" "$REPO/docs/team/tasks" "$REPO/docs/team/threads" || setup_fail "routing 仓库目录建不出"
+git -C "$REPO" init -q -b main || setup_fail "routing 仓库 git init 失败"
+git -C "$REPO" config user.name fixture || setup_fail "routing git user.name 失败"
+git -C "$REPO" config user.email fixture@example.invalid || setup_fail "routing git user.email 失败"
+printf '# fixture\n' > "$REPO/README.md" || setup_fail "routing README 写不出"
+git -C "$REPO" add README.md || setup_fail "routing README git add 失败"
+git -C "$REPO" commit -qm fixture || setup_fail "routing 初始提交失败"
+cat > "$REPO/.pi/team/config.sh" <<EOF || setup_fail "routing 配置写入失败"
 TEAM_PROJECT='routing-fixture'
 TEAM_SESSION='routing-fixture'
 TEAM_PM_WINDOW='pm'
@@ -87,14 +91,17 @@ TEAM_TMP_MIN_FREE_INODES=0
 TEAM_MODEL_LIMITS=''
 TEAM_PI_BIN='$TMP/recording-pi'
 EOF
-cat > "$TMP/recording-pi" <<EOF
+[ "$(tail -n 1 "$REPO/.pi/team/config.sh")" = "TEAM_PI_BIN='$TMP/recording-pi'" ] || setup_fail "routing 配置末行缺少 TEAM_PI_BIN"
+cat > "$TMP/recording-pi" <<EOF || setup_fail "recording-pi 写入失败"
 #!/usr/bin/env bash
 printf '%s\\n' "\$@" >> '$TMP/argv.log'
 python3 -c 'import json,sys; open(sys.argv[1],"a").write(json.dumps(sys.argv[2:])+chr(10))' '$TMP/argv-jsonl' "\$@"
 [ ! -f '$TMP/fail-launch' ] || exit 9
 sleep 180
 EOF
-chmod +x "$TMP/recording-pi"
+chmod +x "$TMP/recording-pi" || setup_fail "recording-pi chmod 失败"
+[ -x "$TMP/recording-pi" ] || setup_fail "recording-pi 不可执行"
+grep -qF "argv.log" "$TMP/recording-pi" || setup_fail "recording-pi 内容缺少记录路径"
 effect_snapshot() {
   [ -n "$EVIDENCE" ] || return 0
   { printf '\n%s\n' "$1"; sha256sum "$REPO/.pi/team/config.sh" "$REPO/docs/team/BOARD.md" 2>/dev/null || true
@@ -1118,29 +1125,37 @@ if has heal || has adopt || has updatecheck; then
     LIVE_SOCKET="routing-${BASHPID}-${RANDOM}"
     TMUX_TMPDIR="$(tmp_root_socket_dir routing "tmux-$(id -u)/routing-999999-99999")" \
       || TMUX_TMPDIR="$TMP/tmux"
-    export TMUX_TMPDIR; mkdir -p "$TMUX_TMPDIR" "$TMP/bin"
+    export TMUX_TMPDIR; mkdir -p "$TMUX_TMPDIR" "$TMP/bin" || setup_fail "私有 tmux 目录建不出"
     REAL_TMUX="$(routing_real_tmux)" || { printf 'routing: 找不到真 tmux\n' >&2; exit 3; }
-    printf '#!/usr/bin/env bash\nexec %q -L %q "$@"\n' "$REAL_TMUX" "$LIVE_SOCKET" > "$TMP/bin/tmux"; chmod +x "$TMP/bin/tmux"
+    printf '#!/usr/bin/env bash\nexec %q -L %q "$@"\n' "$REAL_TMUX" "$LIVE_SOCKET" > "$TMP/bin/tmux" || setup_fail "无法写私有 tmux 包装器"
+    chmod +x "$TMP/bin/tmux" || setup_fail "无法授权私有 tmux 包装器"
     export PATH="$TMP/bin:$PATH"
   fi
-  tmux_iso_require routing launch --tmpdir "$TMUX_TMPDIR" --sock-name "$LIVE_SOCKET" --own-root "$TMP" --own-root "$TMUX_TMPDIR"
+  [ -x "$TMP/bin/tmux" ] || setup_fail "私有 tmux 包装器不可执行"
+  grep -qF "$REAL_TMUX" "$TMP/bin/tmux" || setup_fail "私有 tmux 包装器内容不对"
+  [ "$(PATH="$TMP/bin:$PATH" command -v tmux)" = "$TMP/bin/tmux" ] || setup_fail "私有 tmux 包装器未排在 PATH 首位"
+  ( PATH="$TMP/bin:$PATH"; tmux_iso_require routing launch --tmpdir "$TMUX_TMPDIR" --sock-name "$LIVE_SOCKET" --own-root "$TMP" --own-root "$TMUX_TMPDIR" ) \
+    || setup_fail "私有 tmux 终端隔离前置未通过"
 fi
 startup_clean=(env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_ROOT_SOURCE -u TEAM_ROOT_WAS -u TEAM_PROJECT \
   -u TEAM_SESSION -u TEAM_SESSION_FROM -u TEAM_PM_WINDOW -u TEAM_AGENTS -u TEAM_DOCS_DIR \
   -u TEAM_WORKTREES_DIR -u TEAM_GATES -u TEAM_VCS -u TEAM_CONFIG -u TEAM_CONFIG_FILE \
   -u TEAM_STATE_DIR -u TEAM_SKILL_DIR -u TEAM_PULSE_WINDOW -u TEAM_MODEL_RETIRED_ENV -u TEAM_UPDATE_CHECK)
-s_run() { # <dir> [VAR=VAL…] -- <team args…>：真 CLI、干净环境、私有 PATH
+s_run() { # <dir> [VAR=VAL…] -- <team args…>：真 CLI、干净环境、私有 HOME/PATH
   local d="$1"; shift
   local -a extra=()
   while [ $# -gt 0 ] && [ "$1" != '--' ]; do extra+=("$1"); shift; done
   [ "${1:-}" = '--' ] && shift
-  RC=0; OUT="$( cd "$d" && "${startup_clean[@]}" "${extra[@]}" timeout 300 bash "$CLI" "$@" 2>&1 )" || RC=$?
+  RC=0; OUT="$( cd "$d" && "${startup_clean[@]}" "${extra[@]}" HOME="$HOME" PATH="$TMP/bin:$PATH" timeout 300 bash "$CLI" "$@" 2>&1 )" || RC=$?
   printf 'command=%q ' "$@"; printf '\nrc=%s\n%s\n' "$RC" "$OUT"
 }
 s_new_repo() { # <dir>
-  rm -rf "$1"; mkdir -p "$1/.pi/team" "$1/docs/team/tasks" "$1/docs/team/reports" "$1/docs/team/threads" "$1/docs/team/inbox" "$1/docs/team/reviews"
+  rm -rf "$1" || setup_fail "无法清空 $1"
+  mkdir -p "$1/.pi/team" "$1/docs/team/tasks" "$1/docs/team/reports" "$1/docs/team/threads" "$1/docs/team/inbox" "$1/docs/team/reviews" \
+    || setup_fail "无法建 startup 仓库目录 $1"
   ( cd "$1" && git init -q -b main && git config user.name fixture && git config user.email fixture@example.invalid \
-      && printf '# startup fixture\n' > README.md && git add -A && git commit -qm fixture ) >/dev/null 2>&1
+      && printf '# startup fixture\n' > README.md && git add -A && git commit -qm fixture ) >/dev/null 2>&1 \
+    || setup_fail "无法初始化 startup Git 仓库 $1"
 }
 s_backups() { find "$1/.pi/team/state/config-backups" -maxdepth 1 -type f -name 'config.sh.pre-*' 2>/dev/null | wc -l | tr -d ' '; }
 s_audit() { if [ -f "$1/.pi/team/state/config.log" ]; then sha "$1/.pi/team/state/config.log"; else printf absent; fi; }
@@ -1154,7 +1169,7 @@ s_stop_pm() { # <dir> <session>：停掉夹具自己的 PM（私有 socket 与�
   done
 }
 s_brief() { # <dir> <id> <category>
-  cat > "$1/docs/team/tasks/$2-fixture.md" <<EOF
+  cat > "$1/docs/team/tasks/$2-fixture.md" <<EOF || setup_fail "无法写任务样本 $2"
 # $2 · fixture
 agent: dev
 phase: apply
@@ -1165,13 +1180,14 @@ branch: task/$2-fixture
 ## Scope
 No real provider. The brief only exists so dispatch can resolve its category.
 EOF
-  mkdir -p "$1/.worktrees"
-  ( cd "$1" && git worktree add -qb "task/$2-fixture" ".worktrees/dev" ) >/dev/null 2>&1 || true
+  mkdir -p "$1/.worktrees" || setup_fail "无法建 $1/.worktrees"
+  ( cd "$1" && git worktree add -qb "task/$2-fixture" ".worktrees/dev" ) >/dev/null 2>&1 \
+    || setup_fail "无法为 $2 建私有工作树"
 }
 
 if has heal; then
   H="$TMP/heal"; s_new_repo "$H"
-  cat > "$H/.pi/team/config.sh" <<EOF
+  cat > "$H/.pi/team/config.sh" <<EOF || setup_fail "heal 配置写入失败"
 TEAM_PROJECT='heal-fixture'
 TEAM_SESSION='routing-heal'
 TEAM_PM_WINDOW='pm'
@@ -1192,6 +1208,7 @@ TEAM_MODEL_LIMITS=''
 TEAM_UPDATE_CHECK=0
 TEAM_PI_BIN='$TMP/recording-pi'
 EOF
+  [ "$(tail -n 1 "$H/.pi/team/config.sh")" = "TEAM_PI_BIN='$TMP/recording-pi'" ] || setup_fail "heal 配置末行缺少 TEAM_PI_BIN"
   s_brief "$H" H1 default
   cp -p "$H/.pi/team/config.sh" "$TMP/heal-original"
   # ① --print：同一份预告、一个字节都不写（配置 hash / 备份目录 / 审计 / 身份记录四不变）
@@ -1299,7 +1316,7 @@ fi
 
 if has adopt; then
   A="$TMP/adopt"; s_new_repo "$A"
-  cat > "$A/.pi/team/config.sh" <<EOF
+  cat > "$A/.pi/team/config.sh" <<EOF || setup_fail "adopt 配置写入失败"
 TEAM_PROJECT='adopt-fixture'
 TEAM_SESSION='routing-adopt'
 TEAM_PM_WINDOW='pm'
@@ -1320,6 +1337,7 @@ TEAM_MODEL_LIMITS=''
 TEAM_UPDATE_CHECK=0
 TEAM_PI_BIN='$TMP/recording-pi'
 EOF
+  [ "$(tail -n 1 "$A/.pi/team/config.sh")" = "TEAM_PI_BIN='$TMP/recording-pi'" ] || setup_fail "adopt 配置末行缺少 TEAM_PI_BIN"
   s_brief "$A" A1 default
   # ① 缺记录：--print 打印将要登记的那一行，且不建文件（design §7）
   s_run "$A" -- up --print
@@ -1398,7 +1416,7 @@ if has updatecheck; then
   [ -n "$U_LOCAL" ] || U_LOCAL="$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$TREE/package.json" | head -1)"
   # 更旧的那个必须**严格小于**本地版本：同主版本、次版本减一（0.3.0 → 0.2.0）；次版本为 0 时退主版本。
   U_OLDER="$(printf '%s\n' "$U_LOCAL" | awk -F. '{ if ($2+0 > 0) printf "%d.%d.0\n", $1, $2-1; else printf "%d.0.0\n", ($1+0 > 0 ? $1-1 : 0) }')"
-  cat > "$U/.pi/team/config.sh" <<EOF
+  cat > "$U/.pi/team/config.sh" <<EOF || setup_fail "updatecheck 配置写入失败"
 TEAM_PROJECT='updatecheck-fixture'
 TEAM_SESSION='routing-update'
 TEAM_PM_WINDOW='pm'
@@ -1419,24 +1437,66 @@ TEAM_MODEL_LIMITS=''
 TEAM_UPDATE_CHECK=1
 TEAM_PI_BIN='$TMP/recording-pi'
 EOF
+  [ "$(tail -n 1 "$U/.pi/team/config.sh")" = "TEAM_PI_BIN='$TMP/recording-pi'" ] || setup_fail "updatecheck 配置末行缺少 TEAM_PI_BIN"
+  grep -qxF "TEAM_PI_BIN='$TMP/recording-pi'" "$U/.pi/team/config.sh" || setup_fail "updatecheck 配置缺 TEAM_PI_BIN"
+  uc_config0="$(sha "$U/.pi/team/config.sh")"
+  [ -x "$TMP/recording-pi" ] || setup_fail "updatecheck 的 recording-pi 不可执行"
+  grep -qF "argv.log" "$TMP/recording-pi" || setup_fail "updatecheck 的 recording-pi 内容不对"
   s_brief "$U" U1 default
+  mkdir -p "$HOME/.agents/skills" "$TMP/updatecheck-foreign-handover" || setup_fail "updatecheck 异源 handover 目录建不出"
+  printf -- '---\nname: handover\ndescription: foreign handover fixture\n---\nforeign\n' > "$TMP/updatecheck-foreign-handover/SKILL.md" \
+    || setup_fail "updatecheck 异源 handover 页面写不出"
+  ln -s "$TMP/updatecheck-foreign-handover" "$HOME/.agents/skills/handover" || setup_fail "updatecheck 异源 handover 链接建不出"
+  check updatecheck-foreign-handover-at-place bash -c '[ -L "$1" ] && [ "$(readlink "$1")" = "$2" ] && [ -f "$2/SKILL.md" ]' _ \
+    "$HOME/.agents/skills/handover" "$TMP/updatecheck-foreign-handover"
+  uc_links_before="$(find "$HOME/.agents/skills" -mindepth 1 -printf '%P -> %l\n' | LC_ALL=C sort)" \
+    || setup_fail "updatecheck 共享链接清单读取失败"
+  check updatecheck-links-baseline test -n "$uc_links_before"
+  check updatecheck-links-foreign-handover-row contains "$uc_links_before" "handover -> $TMP/updatecheck-foreign-handover"
   # 桩 npm（与既有 fake-bin 同族）：计数 + 按答案文件回答；TEAM_UPDATE_CHECK=0 的零调用是可断言的。
-  npm_stub() { # <答案|FAIL>
-    if [ "$1" = FAIL ]; then
-      printf '#!/usr/bin/env bash\nprintf "call\\n" >> "%s"\nexit 1\n' "$TMP/npm-calls" > "$TMP/bin/npm"
-    else
-      printf '#!/usr/bin/env bash\nprintf "call\\n" >> "%s"\nprintf "%%s\\n" "%s"\n' "$TMP/npm-calls" "$1" > "$TMP/bin/npm"
-    fi
-    chmod +x "$TMP/bin/npm"
+  npm_stub() { # <答案|FAIL|SLEEP30>：写完后当场核实写入、可执行、内容与 PATH 首位，才允许后续调用
+    local tmp="$TMP/bin/npm.new" answer="$1"
+    rm -f "$tmp" || setup_fail "无法清理旧的 npm 替身临时文件"
+    case "$answer" in
+      FAIL) printf '#!/usr/bin/env bash\nprintf "call\\n" >> "%s"\nexit 1\n' "$TMP/npm-calls" > "$tmp" ;;
+      SLEEP30) printf '#!/usr/bin/env bash\nprintf "call\\n" >> "%s"\nsleep 30\n' "$TMP/npm-calls" > "$tmp" ;;
+      *) printf '#!/usr/bin/env bash\nprintf "call\\n" >> "%s"\nprintf "%%s\\n" "%s"\n' "$TMP/npm-calls" "$answer" > "$tmp" ;;
+    esac || setup_fail "npm 替身写入失败"
+    chmod +x "$tmp" || setup_fail "npm 替身 chmod 失败"
+    mv -f "$tmp" "$TMP/bin/npm" || setup_fail "npm 替身替换失败"
+    [ -x "$TMP/bin/npm" ] || setup_fail "npm 替身不可执行"
+    grep -qF "$TMP/npm-calls" "$TMP/bin/npm" || setup_fail "npm 替身内容不对"
+    case "$answer" in
+      FAIL) grep -qF 'exit 1' "$TMP/bin/npm" || setup_fail "npm 替身缺少失败分支" ;;
+      SLEEP30) grep -qF 'sleep 30' "$TMP/bin/npm" || setup_fail "npm 替身缺少超时分支" ;;
+      *) grep -qF -- "$answer" "$TMP/bin/npm" || setup_fail "npm 替身缺少答案 $answer" ;;
+    esac
+    [ "$(PATH="$TMP/bin:$PATH" command -v npm)" = "$TMP/bin/npm" ] || setup_fail "npm 替身未排在 PATH 首位"
   }
   npm_calls() { [ -f "$TMP/npm-calls" ] && wc -l < "$TMP/npm-calls" | tr -d ' ' || printf '0'; }
-  npm_stub 9.9.9; : > "$TMP/npm-calls"
+  npm_stub 9.9.9; : > "$TMP/npm-calls" || setup_fail "无法清空 npm 调用日志"
+  check updatecheck-npm-stub-first-on-path eq "$(PATH="$TMP/bin:$PATH" command -v npm)" "$TMP/bin/npm"
+  check updatecheck-npm-stub-marker grep -qF "$TMP/npm-calls" "$TMP/bin/npm"
   s_run "$U" -- up
   check updatecheck-start-rc eq "$RC" 0
   check updatecheck-start-decision contains "$OUT" 'PM 已启动'
-  check updatecheck-newer-line contains "$OUT" "本地 teamsmith $U_LOCAL，npm 上已有 9.9.9"
-  check updatecheck-upgrade-command contains "$OUT" "npm i -g teamsmith@9.9.9 --registry https://registry.npmjs.org"
-  check updatecheck-never-installs contains "$OUT" '工具从不自己安装'
+  uc_notice_lines="$(printf '%s\n' "$OUT" | grep -F 'is installed; npm has ')"
+  uc_notice_count="$(printf '%s\n' "$OUT" | grep -cF 'is installed; npm has ')"
+  # 指示行要求：本地/线上版本、不自动安装、首次可选 team install 在命令前；npm 升级命令完整占据行尾。
+  uc_notice_command="$(printf '%s\n' "$uc_notice_lines" | awk '{i=index($0,"npm i -g "); if(i){print substr($0,i)}}')"
+  uc_notice_prefix="$(printf '%s\n' "$uc_notice_lines" | awk '{i=index($0,"npm i -g "); if(i){print substr($0,1,i-1)}}')"
+  check updatecheck-notice-exactly-one-line eq "$uc_notice_count" 1
+  check updatecheck-notice-local-version contains "$uc_notice_lines" "i teamsmith $U_LOCAL is installed"
+  check updatecheck-notice-npm-version contains "$uc_notice_lines" "npm has 9.9.9"
+  check updatecheck-notice-no-auto-install contains "$uc_notice_lines" "this tool never installs itself"
+  check updatecheck-notice-first-optional contains "$uc_notice_prefix" "Optional first-time shared discovery"
+  check updatecheck-notice-first-team-install contains "$uc_notice_prefix" "team install"
+  check updatecheck-notice-command-suffix eq "$uc_notice_command" "npm i -g teamsmith@9.9.9 --registry https://registry.npmjs.org"
+  # 完整输出（不只筛出的行）不得夹带旧脚本或第二份 npm 升级建议。
+  check updatecheck-notice-no-old-script bash -c '! printf "%s\n" "$1" | grep -qE "install\.sh|&&[[:space:]]*(bash|npm|team)"' _ "$OUT"
+  check updatecheck-notice-single-npm-upgrade eq "$(printf '%s\n' "$OUT" | grep -oF 'npm i -g teamsmith@' | grep -c .)" 1
+  check updatecheck-notice-single-team-install eq "$(printf '%s\n' "$OUT" | grep -oF 'team install' | grep -c .)" 1
+  check updatecheck-notice-links-unchanged eq "$(find "$HOME/.agents/skills" -mindepth 1 -printf '%P -> %l\n' | LC_ALL=C sort)" "$uc_links_before"
   check updatecheck-first-call eq "$(npm_calls)" 1
   check updatecheck-cache-written bash -c 'grep -q "^LATEST=9.9.9\$" "$1" && grep -q "^LOCAL=$2\$" "$1" && grep -q "^CHECKED_AT=[0-9]*\$" "$1"' _ "$U/.pi/team/state/update-check.env" "$U_LOCAL"
   # 新鲜缓存：再跑两次，零调用（TTL 24h 内不重复联网），但仍打同一行（缓存里的结论）
@@ -1445,18 +1505,18 @@ EOF
   check updatecheck-fresh-decision contains "$OUT" 'PM 在运行'
   s_run "$U" -- up; check updatecheck-fresh-rc2 eq "$RC" 0
   check updatecheck-fresh-zero-calls eq "$(npm_calls)" "$fresh0"
-  check updatecheck-cached-line contains "$OUT" 'npm 上已有 9.9.9'
+  check updatecheck-cached-line contains "$OUT" 'npm has 9.9.9'
   # 其余四种回答：过期缓存 → 各查一次、一声不响（相同/更旧/报错/解析不出）
   u_arm() { # <答案|FAIL> <名称> [env…]
     local answer="$1" name="$2"; shift 2
-    printf 'CHECKED_AT=1\nLATEST=9.9.9\nLOCAL=%s\n' "$U_LOCAL" > "$U/.pi/team/state/update-check.env"
+    printf 'CHECKED_AT=1\nLATEST=9.9.9\nLOCAL=%s\n' "$U_LOCAL" > "$U/.pi/team/state/update-check.env" || setup_fail "无法写 updatecheck 缓存样本"
     npm_stub "$answer"
     local n0; n0="$(npm_calls)"
     s_run "$U" "$@" -- up
     UCALLS=$(( $(npm_calls) - n0 )); UOUT="$OUT"; URC="$RC"
     check "updatecheck-$name-rc" eq "$URC" 0
     check "updatecheck-$name-decision" contains "$UOUT" 'PM 在运行'
-    check "updatecheck-$name-silent" bash -c '! [[ "$1" == *"npm 上已有"* ]]' _ "$UOUT"
+    check "updatecheck-$name-silent" bash -c '! [[ "$1" == *"npm has"* ]]' _ "$UOUT"
   }
   u_arm "$U_LOCAL" same; check updatecheck-same-one-call eq "$UCALLS" 1
   u_arm "$U_OLDER" older; check updatecheck-older-one-call eq "$UCALLS" 1
@@ -1464,7 +1524,7 @@ EOF
   check updatecheck-failing-cache bash -c 'grep -q "^LATEST=-\$" "$1"' _ "$U/.pi/team/state/update-check.env"
   u_arm not-a-version unparsable; check updatecheck-unparsable-one-call eq "$UCALLS" 1
   # TEAM_UPDATE_CHECK=0：连查询都不发生，缓存一个字节都不动
-  printf 'CHECKED_AT=1\nLATEST=9.9.9\nLOCAL=%s\n' "$U_LOCAL" > "$U/.pi/team/state/update-check.env"
+  printf 'CHECKED_AT=1\nLATEST=9.9.9\nLOCAL=%s\n' "$U_LOCAL" > "$U/.pi/team/state/update-check.env" || setup_fail "无法写 updatecheck 缓存样本"
   cache0="$(sha "$U/.pi/team/state/update-check.env")"; dis0="$(npm_calls)"
   npm_stub 9.9.9
   s_run "$U" TEAM_UPDATE_CHECK=0 -- up
@@ -1472,21 +1532,21 @@ EOF
   check updatecheck-disabled-decision contains "$OUT" 'PM 在运行'
   check updatecheck-disabled-zero-calls eq "$(npm_calls)" "$dis0"
   check updatecheck-disabled-cache-pure eq "$(sha "$U/.pi/team/state/update-check.env")" "$cache0"
-  check updatecheck-disabled-silent bash -c '! [[ "$1" == *"npm 上已有"* ]]' _ "$OUT"
+  check updatecheck-disabled-silent bash -c '! [[ "$1" == *"npm has"* ]]' _ "$OUT"
   # 有界：桩 npm 挂住 30s → 查询必须在 2s 上限内被放弃（静默、rc 与启动决策不变）
-  printf '#!/usr/bin/env bash\nprintf "call\\n" >> "%s"\nsleep 30\n' "$TMP/npm-calls" > "$TMP/bin/npm"; chmod +x "$TMP/bin/npm"
-  printf 'CHECKED_AT=1\nLATEST=9.9.9\nLOCAL=%s\n' "$U_LOCAL" > "$U/.pi/team/state/update-check.env"
+  npm_stub SLEEP30
+  printf 'CHECKED_AT=1\nLATEST=9.9.9\nLOCAL=%s\n' "$U_LOCAL" > "$U/.pi/team/state/update-check.env" || setup_fail "无法写 updatecheck 缓存样本"
   uc0="$(npm_calls)"; ut0="$(date +%s)"
   s_run "$U" -- up
   ut1="$(date +%s)"
   check updatecheck-bounded-rc eq "$RC" 0
   check updatecheck-bounded-decision contains "$OUT" 'PM 在运行'
-  check updatecheck-bounded-silent bash -c '! [[ "$1" == *"npm 上已有"* ]]' _ "$OUT"
+  check updatecheck-bounded-silent bash -c '! [[ "$1" == *"npm has"* ]]' _ "$OUT"
   check updatecheck-bounded-called eq "$(( $(npm_calls) - uc0 ))" 1
   # P316：不判秒数；桩挂 30s 而命令返回，本身就证明它没被拖住（rc/决策/缓存三条已断言）。
   printf '  \033[2m· 参考 updatecheck-bounded：用时 %ss（不判快慢）\033[0m\n' "$((ut1 - ut0))"
   # --print：不联网、不写缓存，并说明跳过了检查
-  printf 'CHECKED_AT=1\nLATEST=9.9.9\nLOCAL=%s\n' "$U_LOCAL" > "$U/.pi/team/state/update-check.env"
+  printf 'CHECKED_AT=1\nLATEST=9.9.9\nLOCAL=%s\n' "$U_LOCAL" > "$U/.pi/team/state/update-check.env" || setup_fail "无法写 updatecheck 缓存样本"
   cache0="$(sha "$U/.pi/team/state/update-check.env")"; pr0="$(npm_calls)"
   npm_stub 9.9.9
   s_run "$U" -- up --print
@@ -1494,7 +1554,9 @@ EOF
   check updatecheck-print-skip contains "$OUT" '--print 下不联网、不写缓存'
   check updatecheck-print-zero-calls eq "$(npm_calls)" "$pr0"
   check updatecheck-print-cache-unchanged eq "$(sha "$U/.pi/team/state/update-check.env")" "$cache0"
-  rm -f "$TMP/bin/npm"
+  check updatecheck-config-unchanged eq "$(sha "$U/.pi/team/config.sh")" "$uc_config0"
+  check updatecheck-links-unchanged-all eq "$(find "$HOME/.agents/skills" -mindepth 1 -printf '%P -> %l\n' | LC_ALL=C sort)" "$uc_links_before"
+  rm -f "$TMP/bin/npm" || setup_fail "无法清理 npm 替身"
 fi
 
 # 收尾：私有通道如果是**本段**装的，就还原 PATH 并撤掉包装 —— 别把它留给后续（flip 套件会以子进程

@@ -65,7 +65,8 @@ cleanup() {
   [ "${BASHPID:-$$}" = "$$" ] || return 0
   if [ -n "$LIVE_SOCKET" ] && tmux_iso_guard_soft recipe cleanup \
        --tmpdir "${TMUX_TMPDIR:-}" --sock-name "$LIVE_SOCKET" --own-root "$TMP" --own-root "$TMUX_TMPDIR"; then
-    tmux -L "$LIVE_SOCKET" kill-server 2>/dev/null || true
+    if [ -n "${REAL_TMUX:-}" ]; then "$REAL_TMUX" -L "$LIVE_SOCKET" kill-server 2>/dev/null || true
+    else tmux -L "$LIVE_SOCKET" kill-server 2>/dev/null || true; fi
   fi
   tmp_root_reap_all
 }
@@ -73,6 +74,7 @@ trap cleanup EXIT
 
 pass() { PASS=$((PASS + 1)); printf 'PASS %s\n' "$1"; }
 fail() { FAIL=$((FAIL + 1)); printf 'FAIL %s\n' "$1"; }
+stop_setup() { printf 'FAIL setup: %s\n' "$*" >&2; exit 3; }
 check() { local n="$1"; shift; if "$@"; then pass "$n"; else fail "$n"; fi; }
 not() { ! "$@"; }   # 否定一条 shell 函数断言（不能用 bash -c：新 shell 里没有这些函数）
 eq() { [ "$1" = "$2" ]; }
@@ -81,6 +83,49 @@ contains() { [[ "$1" == *"$2"* ]]; }
 complete_map_line() { grep -qE -- "--task-models '[^<]*'" "$1"; }
 sha() { if [ -f "$1" ]; then sha256sum "$1" | cut -d' ' -f1; else printf absent; fi; }
 section6_of() { sed -n '/^## 6\. Upgrade recipe/,/^## 7\./p' "$1"; }
+legacy_uninstall_scope_check() { # README §Install 与 §6 都写明 --uninstall 的真实删除范围
+  local f
+  for f in "$TREE/README.md" "$DOC"; do
+    [ -f "$f" ] || return 1
+    grep -qF -- 'install.sh --uninstall' "$f" || return 1
+    grep -qF -- 'real directories' "$f" || return 1
+    grep -qF -- 'pi-team' "$f" || return 1
+  done
+  return 0
+}
+inventory_matches_bundle() { # <package-root> <bundle-link>：链接目标与整包清单/逐文件哈希一致；读取失败判红
+  local pkg="$1" b="$2" name before after
+  [ -L "$b" ] || return 1
+  [ -d "$pkg/skills" ] || return 1
+  [ "$(readlink -f "$b")" = "$(readlink -f "$pkg/skills")" ] || return 1
+  if ! before="$(cd "$pkg/skills" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum)"; then return 1; fi
+  if ! after="$(cd "$b" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum)"; then return 1; fi
+  [ -n "$before" ] || return 1
+  [ "$before" = "$after" ] || return 1
+  for name in teamsmith teamsmith-worker teamsmith-config teamsmith-init handover; do
+    [ -f "$b/$name/SKILL.md" ] || return 1
+  done
+  return 0
+}
+link_identity() { stat -c '%d:%i' "$1"; }
+shared_links_snapshot() { # <dir> → 条目类型/链接文本/自身身份（find 失败返回非 0）
+  local dir="$1"
+  [ -d "$dir" ] || return 1
+  find "$dir" -mindepth 1 -printf '%P\t%y\t%l\t%D:%i\n' | LC_ALL=C sort
+}
+recover_created_link() { # <bundle> <recorded-text> <recorded-target> <recorded-identity> <receipt-confirmed 1|0>
+  local b="$1" text="$2" target="$3" id="$4" confirmed="${5:-0}" cur curtext curtarget curid
+  [ "$confirmed" = "1" ] || return 1
+  [ -n "$text" ] && [ -n "$target" ] && [ -n "$id" ] || return 1
+  [ -L "$b" ] || return 1
+  curtext="$(readlink "$b")" || return 1
+  [ "$curtext" = "$text" ] || return 1
+  curtarget="$(readlink -f "$b")" || return 1
+  [ "$curtarget" = "$target" ] || return 1
+  curid="$(link_identity "$b")" || return 1
+  [ "$curid" = "$id" ] || return 1
+  unlink "$b"
+}
 # 各组共享的工具输出文件（单独 --select 某组时它们不存在，负向对照就自然判红）。
 UP_PRINT_OLD=''; UP_NOMIGRATE=''; UP_REAL=''; UP_CONT=''; UP_FRESH=''; UP_MISMATCH=''; UP_NOREC=''
 CONFIG_LIST=''; DISPATCH=''; VERSION=''; ROLLBACK_LIST=''; ORIG_SHA=''
@@ -88,9 +133,13 @@ CONFIG_LIST=''; DISPATCH=''; VERSION=''; ROLLBACK_LIST=''; ORIG_SHA=''
 # ── ① 文档面：§6 必须承诺的每一步（删一步 → 这里红）──────────────────────────────────────────
 # 每条对应任务书「升级配方」里的一步；值取 §6 里逐字出现的片段（改动 §6 的措辞时同步这里）。
 DOC_LITERALS=(
-  'npm i -g teamsmith@'          # 1 工具升级：npm 包路线
-  'install.sh'                   # 1 刷新共享软链
-  'readlink -f'                  # 1 验证技能来源
+  'npm i -g teamsmith@'          # 1 同路径包升级：npm 包路线
+  'team install'                 # 1 首次共享发现：整包链接
+  'first-time shared discovery'  # 1 首次采用与同路径升级分开
+  'same-path'                    # 1 同路径升级不需要第二次 team install
+  'teamsmith.bundle'             # 1 实际用户级整包链接
+  'inventory'                    # 1 逐名核对包清单与实际页面
+  'readlink -f'                  # 1 验证链接目标
   'team version'                 # 1 版本自检
   'cp .pi/team/config.sh'        # 2 迁移前先备份
   'team up --print'              # 2 只看不写
@@ -112,6 +161,11 @@ DOC_LITERALS=(
   'bracketed placeholder'        # 2（F1）占位符路线的形态（文档侧的字面，工具侧判据与语言无关）
   'whichever of the two command forms'   # 2（F3）`--no-migrate` 那句也把两种形态写出来，不是无条件承诺推导命令
   'team pulse up'                # 4（F2）巡检窗口由 pulse up 建立，不是 team up 重建
+  'stat -c'                      # 6 恢复：记录/重核链接自身身份（不跟随目标）
+  'creation receipt'             # 6 恢复：只撤回本次确认且仍匹配的创建（缺凭证保留他处同源新增）
+  'vacant names'                 # 6 恢复：原条目只回填空位
+  'baseline plus external changes'   # 6 恢复：对基线+外部变更复核发现
+  'Package bytes must not revert'    # 6 恢复：撤链接不回滚包字节
 )
 doc_coverage_check() { # <file> → 0 = §6 里每一步都在
   local t lit; t="$(section6_of "$1")"
@@ -126,6 +180,7 @@ doc_missing() { # <file> → 逐行打印 §6 缺的片段
 # 同一条承诺的条件形态由 DOC_LITERALS 的 `whichever of the two command forms` 正向钉住，这里是反向。
 DOC_FORBIDDEN=(
   'manual command derived'       # F3 旧句子：prints the manual command derived from *your* configuration
+  '$(npm root -g)/teamsmith/install.sh'   # 旧升级链：npm 后直接串安装脚本（已被 team install 取代）
 )
 doc_forbidden_check() { # <file> → 0 = §6 里一个禁列短语都不出现
   local t ph; t="$(section6_of "$1")"
@@ -163,6 +218,13 @@ run() { # <dir> -- <team args…>：真 CLI、干净环境、私有 PATH（私�
 }
 capture() { printf '%s\n' "$OUT" > "$1"; }
 cmd_line() { grep -F '完整命令：' "$1" | head -1; }
+private_run_home() { # <log> <cwd> <home> <private-command...>：私有 HOME/PATH，只接受已核实命令；返回原 rc
+  local log="$1" cwd="$2" home="$3"; shift 3
+  local rc=0
+  ( cd "$cwd" && "${CLEAN_ENV[@]}" HOME="$home" PATH="$BIN:$TOOL:$PATH" "$@" ) >>"$log" 2>&1 || rc=$?
+  return "$rc"
+}
+private_run() { local log="$1" cwd="$2"; shift 2; private_run_home "$log" "$cwd" "$HOME" "$@"; }
 
 # ── ① 文档面 ────────────────────────────────────────────────────────────────────────────
 if has doc; then
@@ -177,20 +239,36 @@ if has doc; then
     printf '  §6 命中的禁列短语：\n'
     doc_forbidden_hits "$DOC" | sed 's/^/    /'
   fi
+  check doc-legacy-uninstall-scope legacy_uninstall_scope_check
 fi
 
 # ── ③ 现场：0.1.x 形状的临时项目 ─────────────────────────────────────────────────────────
 R="$TMP/repo"; BIN="$TMP/bin"
 if has walk || has identity || has rollback; then
+  set -e
+  trap 'printf "FAIL setup: upgrade-recipe preparation failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
   mkdir -p "$R/.pi/team" "$R/docs/team/tasks" "$R/docs/team/reports" "$R/docs/team/threads" \
            "$R/docs/team/inbox" "$R/docs/team/reviews" "$BIN"
   ( cd "$R" && git init -q -b main && git config user.name fixture && git config user.email fixture@example.invalid \
       && printf '# upgrade recipe fixture\n' > README.md && git add -A && git commit -qm fixture ) >/dev/null 2>&1
 
-  # 工具升级那一步用夹具桩：假 npm（记 argv、答 root -g）+ 包内 install.sh（记运行），
-  # 再加一条 ~/.agents/skills/teamsmith → 包内技能的软链，配方第 1 步的 readlink 验证才有对象。
-  NPMROOT="$R/npmroot"; TOOL="$R/toolbin"
-  mkdir -p "$TOOL" "$NPMROOT/teamsmith/skills/teamsmith" "$HOME/.agents/skills"
+  # 工具升级那一步用夹具桩：假 npm（记 argv、答 root -g），以及装了完整 teamsmith skills 的私有包树；
+  # 旧的直接入口 ~/.agents/skills/teamsmith 指向外部目录，验证首次共享发现只新增 bundle 链接。
+  NPMROOT="$TMP/npmroot"; TOOL="$R/toolbin"
+  mkdir -p "$TOOL" "$NPMROOT/teamsmith/skills" "$HOME/.agents/skills" "$R/old-direct-teamsmith"
+  printf 'old direct\n' > "$R/old-direct-teamsmith/SKILL.md"
+  ln -sfn "$R/old-direct-teamsmith" "$HOME/.agents/skills/teamsmith"
+  printf '{"name":"teamsmith","version":"0.2.0"}\n' > "$NPMROOT/teamsmith/package.json"
+  for _s in teamsmith-worker teamsmith-config teamsmith-init handover; do
+    mkdir -p "$NPMROOT/teamsmith/skills/$_s"
+    printf -- '---\nname: %s\ndescription: upgrade recipe fixture skill %s\n---\n# %s\n' "$_s" "$_s" "$_s" > "$NPMROOT/teamsmith/skills/$_s/SKILL.md"
+  done
+  cp -a "$TREE/skills/teamsmith" "$NPMROOT/teamsmith/skills/teamsmith"
+  cp -a "$TREE/bin" "$NPMROOT/teamsmith/bin"
+  cp -a "$TREE/install.sh" "$NPMROOT/teamsmith/install.sh"
+  [ -f "$NPMROOT/teamsmith/skills/teamsmith/scripts/replies.mjs" ] || stop_setup "私有包缺 scripts/replies.mjs"
+  [ -f "$NPMROOT/teamsmith/bin/team.mjs" ] && [ -f "$NPMROOT/teamsmith/install.sh" ] \
+    || stop_setup "私有包缺 bin/team.mjs 或 install.sh"
   cat > "$TOOL/npm" <<EOF
 #!/usr/bin/env bash
 printf '%s\n' "\$*" >> "$R/npm-args.log"
@@ -198,13 +276,14 @@ if [ "\${1:-}" = root ] && [ "\${2:-}" = -g ]; then printf '%s\n' "$NPMROOT"; ex
 exit 0
 EOF
   chmod +x "$TOOL/npm"
-  cat > "$NPMROOT/teamsmith/install.sh" <<EOF
+  cat > "$TOOL/team" <<EOF
 #!/usr/bin/env bash
-printf 'install.sh %s\n' "\$*" >> "$R/install-ran.log"
-exit 0
+exec bash "$NPMROOT/teamsmith/skills/teamsmith/scripts/team" "\$@"
 EOF
-  chmod +x "$NPMROOT/teamsmith/install.sh"
-  ln -sfn "$NPMROOT/teamsmith/skills/teamsmith" "$HOME/.agents/skills/teamsmith"
+  chmod +x "$TOOL/team"
+  [ -x "$TOOL/npm" ] && [ -x "$TOOL/team" ] || stop_setup "私有 npm/team 包装器不可执行"
+  grep -qF "$R/npm-args.log" "$TOOL/npm" || stop_setup "私有 npm 包装器内容不对"
+  grep -qF "$NPMROOT/teamsmith/skills/teamsmith/scripts/team" "$TOOL/team" || stop_setup "私有 team 包装器内容不对"
 
   # pi 桩（doctor 的 pi 检查看 PATH）；假 openspec + 假 settings（必需依赖的确定性夹具）。
   cat > "$BIN/pi" <<'EOF'
@@ -216,6 +295,7 @@ esac
 exit 0
 EOF
   chmod +x "$BIN/pi"
+  [ -x "$BIN/pi" ] || stop_setup "私有 pi 桩不可执行"
   mkdir -p "$R/deps/npm/node_modules/@cortexkit/pi-magic-context" "$R/openspec"
   printf '{"packages":["npm:@cortexkit/pi-magic-context"]}\n' > "$R/deps/settings.json"
   printf '{"name":"@cortexkit/pi-magic-context","version":"9.9.9"}\n' \
@@ -233,6 +313,24 @@ printf '%s\n' "\$@" >> "$R/pi-argv.log"
 sleep 180
 EOF
   chmod +x "$R/recording-pi"
+
+  # 私有终端（tmux 存在时）：任何后续 team 调用（版本自检与升级演练）只看到本轮 socket。
+  REAL_TMUX=""
+  LIVE_SOCKET=""
+  if command -v tmux >/dev/null 2>&1; then
+    REAL_TMUX="$(command -v tmux)"
+    [ -x "$REAL_TMUX" ] || stop_setup "找到的 tmux 不可执行：$REAL_TMUX"
+    LIVE_SOCKET="recipe-${BASHPID}-${RANDOM}"
+    TMUX_TMPDIR="$(tmp_root_socket_dir tmux "tmux-$(id -u)/default")" || TMUX_TMPDIR="$TMP/tmux"
+    export TMUX_TMPDIR
+    mkdir -p "$TMUX_TMPDIR"
+    printf '#!/usr/bin/env bash\nexec %q -L %q "$@"\n' "$REAL_TMUX" "$LIVE_SOCKET" > "$BIN/tmux"
+    chmod +x "$BIN/tmux"
+    [ -x "$BIN/tmux" ] || stop_setup "私有 tmux 包装器不可执行"
+    [ "$(PATH="$BIN:$PATH" command -v tmux)" = "$BIN/tmux" ] || stop_setup "私有 tmux 包装器未排在最前"
+    ( PATH="$BIN:$PATH"; tmux_iso_require recipe launch --tmpdir "$TMUX_TMPDIR" --sock-name "$LIVE_SOCKET" --own-root "$TMP" --own-root "$TMUX_TMPDIR" ) \
+      || stop_setup "私有 tmux 终端隔离前置未通过"
+  fi
 
   # 0.1.x 形状的配置：退休键 TEAM_AGENT_MODELS / TEAM_DEFAULT_MODEL，没有 TEAM_CONFIG_VERSION。
   cat > "$R/.pi/team/config.sh" <<EOF
@@ -272,19 +370,159 @@ fixture only
 EOF
   mkdir -p "$R/.worktrees"
   ( cd "$R" && git worktree add -qb task/H1-fixture .worktrees/dev ) >/dev/null 2>&1
+  export PATH="$BIN:$TOOL:$PATH"
+  trap - ERR
+  set +e
 fi
 
 if has walk; then
   ORIG_SHA="$(sha "$R/.pi/team/config.sh")"
+  if ! base_shared="$(shared_links_snapshot "$HOME/.agents/skills")"; then fail tool-upgrade-shared-baseline-read; exit 1; fi
+  check tool-upgrade-shared-baseline test -n "$base_shared"
 
-  # 配方第 1 步（逐字照 §6 的代码块跑；npm 与 install.sh 是上面的桩）。
-  ( export PATH="$TOOL:$PATH" HOME="$HOME"
-    npm i -g teamsmith@0.2.0 --registry https://registry.npmjs.org
-    bash "$(npm root -g)/teamsmith/install.sh" ) >/dev/null 2>&1
+  # 配方第 1 步（npm 升级包 + 首次共享发现：运行已核实的私有安装包）。
+  : > "$R/step1-first-adoption.log" || stop_setup "无法写第一步日志"
+  private_run "$R/step1-first-adoption.log" "$R" "$TOOL/npm" i -g teamsmith@0.2.0 --registry https://registry.npmjs.org \
+    || { fail tool-upgrade-npm-command; exit 1; }
+  private_run "$R/step1-first-adoption.log" "$R" "$TOOL/team" install \
+    || { fail tool-upgrade-install-command; exit 1; }
   check tool-upgrade-npm grep -qF -- 'i -g teamsmith@0.2.0 --registry https://registry.npmjs.org' "$R/npm-args.log"
-  check tool-upgrade-installer test -f "$R/install-ran.log"
-  check tool-upgrade-link eq "$(readlink -f "$HOME/.agents/skills/teamsmith")" \
-    "$NPMROOT/teamsmith/skills/teamsmith"
+  check tool-upgrade-link-line grep -qF -- '  link  ' "$R/step1-first-adoption.log"
+  check tool-upgrade-bundle-target eq "$(readlink -f "$HOME/.agents/skills/teamsmith.bundle")" \
+    "$(readlink -f "$NPMROOT/teamsmith/skills")"
+  check tool-upgrade-inventory inventory_matches_bundle "$NPMROOT/teamsmith" "$HOME/.agents/skills/teamsmith.bundle"
+  check tool-upgrade-old-direct-preserved eq "$(readlink "$HOME/.agents/skills/teamsmith")" "$R/old-direct-teamsmith"
+  bundle="$HOME/.agents/skills/teamsmith.bundle"
+  receipt_text="$(readlink "$bundle")" || stop_setup "创建回执读不到链接文本"
+  receipt_target="$(readlink -f "$bundle")" || stop_setup "创建回执读不到解析目标"
+  receipt_id="$(link_identity "$bundle")" || stop_setup "创建回执读不到链接身份"
+  check tool-upgrade-receipt bash -c '[ -n "$1" ] && [ -n "$2" ] && [ -n "$3" ]' _ "$receipt_text" "$receipt_target" "$receipt_id"
+  check tool-upgrade-receipt-target eq "$receipt_target" "$(readlink -f "$NPMROOT/teamsmith/skills")"
+  receipt_confirmed=0
+  if grep -qF -- '  link  ' "$R/step1-first-adoption.log" \
+     && grep -qF -- "$bundle" "$R/step1-first-adoption.log" \
+     && grep -qF -- "$(readlink -f "$NPMROOT/teamsmith/skills")" "$R/step1-first-adoption.log" \
+     && [ "$receipt_target" = "$(readlink -f "$NPMROOT/teamsmith/skills")" ]; then
+    receipt_confirmed=1
+  fi
+  check tool-upgrade-receipt-confirmed eq "$receipt_confirmed" 1
+
+  # 同路径升级：包内页面更新沿既有链接直接可见；重跑 team install 只 skip，链接身份不变。
+  printf 'same-path update\n' >> "$NPMROOT/teamsmith/skills/handover/SKILL.md" || stop_setup "无法追加同路径更新样本"
+  check tool-upgrade-same-path grep -qF -- 'same-path update' "$HOME/.agents/skills/teamsmith.bundle/handover/SKILL.md"
+  : > "$R/step1-rerun.log" || stop_setup "无法写重跑日志"
+  private_run "$R/step1-rerun.log" "$R" "$TOOL/team" install \
+    || { fail tool-upgrade-rerun-command; exit 1; }
+  check tool-upgrade-rerun-skip grep -qF -- '  skip  ' "$R/step1-rerun.log"
+  check tool-upgrade-rerun-link-identity eq "$(link_identity "$bundle")" "$receipt_id"
+  check tool-upgrade-rerun-link-text eq "$(readlink "$bundle")" "$receipt_text"
+
+  # 同一 outside-Git 包 + 配置好的项目 + 共享目录里的异源 handover：version --check 只报来源目录、
+  # 磁盘版本与会话结果，不推断 copy 安装也不给 install.sh 建议；不改变任何共享链接。
+  mkdir -p "$TMP/foreign-handover" || stop_setup "无法建异源 handover 目录"
+  printf -- '---\nname: handover\ndescription: foreign handover fixture\n---\n# foreign\n' > "$TMP/foreign-handover/SKILL.md" \
+    || stop_setup "无法写异源 handover 页面"
+  ln -s "$TMP/foreign-handover" "$HOME/.agents/skills/handover" || stop_setup "无法放异源 handover 链接"
+  check tool-versioncheck-foreign-handover bash -c '[ -L "$1" ] && [ "$(readlink "$1")" = "$2" ] && [ -f "$2/SKILL.md" ]' _ \
+    "$HOME/.agents/skills/handover" "$TMP/foreign-handover"
+  if ! shared_before="$(shared_links_snapshot "$HOME/.agents/skills")"; then fail tool-versioncheck-shared-baseline-read; exit 1; fi
+  check tool-versioncheck-shared-baseline test -n "$shared_before"
+  check tool-versioncheck-foreign-handover-row bash -c 'printf "%s\n" "$1" | grep -qF "$(printf "handover\tl\t%s\t" "$2")"' _ \
+    "$shared_before" "$TMP/foreign-handover"
+  TOOL_VERSION="$(sed -n 's/^TEAM_VERSION="\([^"]*\)".*/\1/p' "$TREE/skills/teamsmith/scripts/lib/common.sh" | head -1)" \
+    || stop_setup "读不到被测树 TEAM_VERSION"
+  [ -n "$TOOL_VERSION" ] || stop_setup "被测树 TEAM_VERSION 为空"
+  : > "$R/step1-version-check.log" || stop_setup "无法写版本自检日志"
+  vcheck_rc=0
+  private_run "$R/step1-version-check.log" "$R" "$TOOL/team" version --check || vcheck_rc=$?
+  check tool-versioncheck-rc eq "$vcheck_rc" 0
+  [ "$vcheck_rc" -eq 0 ] || { fail tool-versioncheck-command; exit 1; }
+  check tool-versioncheck-source-dir grep -qF -- 'skill 目录' "$R/step1-version-check.log"
+  check tool-versioncheck-source-path bash -c 'grep -qF -- "$2" "$1"' _ "$R/step1-version-check.log" "$(readlink -f "$NPMROOT/teamsmith/skills/teamsmith")"
+  check tool-versioncheck-disk grep -qF -- '磁盘代码' "$R/step1-version-check.log"
+  check tool-versioncheck-disk-value bash -c 'grep -qF -- "$2" "$1"' _ "$R/step1-version-check.log" "$TOOL_VERSION"
+  check tool-versioncheck-session bash -c 'grep -qF -- "一致：磁盘 skill $2" "$1"' _ "$R/step1-version-check.log" "$TOOL_VERSION"
+  check tool-versioncheck-no-pm grep -qF -- '没有 PM 在跑' "$R/step1-version-check.log"
+  check tool-versioncheck-no-copy-label bash -c '! grep -qiE "安装方式|copy|install\.sh" "$1"' _ "$R/step1-version-check.log"
+  check tool-versioncheck-no-git-repo bash -c '! grep -qF -- "skill 仓库" "$1"' _ "$R/step1-version-check.log"
+  if ! shared_after="$(shared_links_snapshot "$HOME/.agents/skills")"; then fail tool-versioncheck-links-read; exit 1; fi
+  check tool-versioncheck-links-unchanged eq "$shared_after" "$shared_before"
+
+  # C1 恢复演练：只撤本次确认且仍匹配（链接文本 + 解析目标 + 链接自身身份）的原链接。
+  # 无凭证：保留现有链接。
+  if recover_created_link "$bundle" "" "" "" 0; then
+    fail tool-recovery-no-receipt-preserved
+  else
+    pass tool-recovery-no-receipt-preserved
+  fi
+  check tool-recovery-no-receipt-remains test -L "$bundle"
+  # 三项完整但本次创建未经确认：同样保留。
+  if recover_created_link "$bundle" "$receipt_text" "$receipt_target" "$receipt_id" 0; then
+    fail tool-recovery-unconfirmed-preserved
+  else
+    pass tool-recovery-unconfirmed-preserved
+  fi
+  check tool-recovery-unconfirmed-remains bash -c '[ -L "$1" ] && [ "$(stat -c "%d:%i" "$1")" = "$2" ]' _ "$bundle" "$receipt_id"
+  # 同源替换：另一终端移走 L1、就地建同文本 L2；旧回执的身份不匹配 L2，必须保留 L2。
+  moved_l1="$R/bundle-L1-moved"
+  mv "$bundle" "$moved_l1" || stop_setup "无法移走原链接"
+  ln -s "$receipt_text" "$bundle" || stop_setup "无法建同文本替换链接"
+  replacement_sample="$(link_identity "$bundle")" || stop_setup "读不到替换链接身份"
+  check tool-recovery-replacement-distinct bash -c '[ "$1" != "$2" ]' _ "$replacement_sample" "$receipt_id"
+  if recover_created_link "$bundle" "$receipt_text" "$receipt_target" "$receipt_id" 1; then
+    fail tool-recovery-same-source-replacement-preserved
+  else
+    pass tool-recovery-same-source-replacement-preserved
+  fi
+  check tool-recovery-same-source-replacement-remains bash -c '[ -L "$1" ] && [ "$(stat -c "%d:%i" "$1")" = "$2" ]' _ "$bundle" "$replacement_sample"
+  rm "$bundle" || stop_setup "无法清理替换链接"
+  mv "$moved_l1" "$bundle" || stop_setup "无法还原原链接"
+  # 改指：文本/目标变化必须保留。
+  moved_l1="$R/bundle-L1-moved-2"
+  mv "$bundle" "$moved_l1" || stop_setup "无法第二次移走原链接"
+  redirected_target="$receipt_target/teamsmith-config"
+  ln -s "$redirected_target" "$bundle" || stop_setup "无法建改指链接"
+  redirected_sample="$(link_identity "$bundle")" || stop_setup "读不到改指链接身份"
+  if recover_created_link "$bundle" "$receipt_text" "$receipt_target" "$receipt_id" 1; then
+    fail tool-recovery-redirect-preserved
+  else
+    pass tool-recovery-redirect-preserved
+  fi
+  check tool-recovery-redirect-remains bash -c '[ -L "$1" ] && [ "$(readlink "$1")" = "$2" ] && [ "$(stat -c "%d:%i" "$1")" = "$3" ]' _ \
+    "$bundle" "$redirected_target" "$redirected_sample"
+  rm "$bundle" || stop_setup "无法清理改指链接"
+  mv "$moved_l1" "$bundle" || stop_setup "无法还原原链接"
+  # 晚失败：父目录无法创建时报告无新增；不执行撤回，实际失败的目录保持不变。
+  late_home="$TMP/late-home"; mkdir -p "$late_home" || stop_setup "无法建晚失败 HOME"
+  printf 'blocked\n' > "$late_home/.agents" || stop_setup "无法放晚失败障碍"
+  late_before="$(find "$late_home" -mindepth 1 -printf '%P\t%y\t%s\t%l\n' | LC_ALL=C sort)" || stop_setup "无法读取晚失败目录基线"
+  : > "$R/recovery-late.log" || stop_setup "无法写晚失败日志"
+  late_rc=0
+  private_run_home "$R/recovery-late.log" "$R" "$late_home" "$TOOL/team" install || late_rc=$?
+  check tool-recovery-late-failure-nonzero bash -c '[ "$1" != 0 ]' _ "$late_rc"
+  check tool-recovery-late-failure-message grep -qF -- 'failed to create parent directory' "$R/recovery-late.log"
+  check tool-recovery-late-failure-no-link bash -c '! grep -qF "  link  " "$1"' _ "$R/recovery-late.log"
+  check tool-recovery-late-failure-no-target bash -c '[ ! -e "$1" ] && [ ! -L "$1" ]' _ "$late_home/.agents/skills/teamsmith.bundle"
+  check tool-recovery-late-obstacle bash -c '[ -f "$1" ] && [ ! -L "$1" ] && [ "$(cat "$1")" = blocked ]' _ "$late_home/.agents"
+  late_after="$(find "$late_home" -mindepth 1 -printf '%P\t%y\t%s\t%l\n' | LC_ALL=C sort)" || stop_setup "无法读取晚失败目录结果"
+  check tool-recovery-late-baseline-unchanged eq "$late_after" "$late_before"
+  # 确认归属本次且三项仍匹配：只撤这一条，然后按基线+已知外部变更复查。
+  if recover_created_link "$bundle" "$receipt_text" "$receipt_target" "$receipt_id" "$receipt_confirmed"; then
+    pass tool-recovery-created-unlinked
+  else
+    fail tool-recovery-created-unlinked
+  fi
+  check tool-recovery-created-removed bash -c '[ ! -e "$1" ] && [ ! -L "$1" ]' _ "$bundle"
+  if ! final_shared="$(shared_links_snapshot "$HOME/.agents/skills")"; then fail tool-recovery-final-read; exit 1; fi
+  handover_row="$(printf '%s\n' "$shared_before" | awk -F'\t' '$1 == "handover"')" || { fail tool-recovery-expected-read; exit 1; }
+  [ -n "$handover_row" ] || { fail tool-recovery-expected-read; exit 1; }
+  if ! expected_after_recovery="$( { printf '%s\n' "$base_shared"; printf '%s\n' "$handover_row"; } | awk -F'\t' '$1 != "teamsmith.bundle"' | LC_ALL=C sort)"; then
+    fail tool-recovery-expected-read; exit 1
+  fi
+  check tool-recovery-baseline-plus-external eq "$final_shared" "$expected_after_recovery"
+  check tool-recovery-old-direct-still-there eq "$(readlink "$HOME/.agents/skills/teamsmith")" "$R/old-direct-teamsmith"
+  check tool-recovery-external-handover-still-there eq "$(readlink "$HOME/.agents/skills/handover")" "$TMP/foreign-handover"
+  check tool-recovery-same-path-update-intact grep -qF -- 'same-path update' "$NPMROOT/teamsmith/skills/handover/SKILL.md"
 
   # 迁移前的写路径被拒（形状不明时不许写），配置一个字节都不动。
   run "$R" -- config set TEAM_MONITOR_REFRESH 5
@@ -342,14 +580,7 @@ if has walk; then
   # 配方第 2 步：先备份配置，再让第一次 team up 自己迁移（私有 tmux + 假 PM，绝不碰共享 server）。
   cp -p "$R/.pi/team/config.sh" "$R/.pi/team/config.sh.pre-upgrade"
   check backup-copy eq "$(sha "$R/.pi/team/config.sh.pre-upgrade")" "$ORIG_SHA"
-  if command -v tmux >/dev/null 2>&1; then
-    LIVE_SOCKET="recipe-${BASHPID}-${RANDOM}"
-    # P309：socket 基址要短（见 tmp-root.sh 的 tmp_root_socket_dir）；放不下才退回临时根下
-    TMUX_TMPDIR="$(tmp_root_socket_dir tmux "tmux-$(id -u)/default")" || TMUX_TMPDIR="$TMP/tmux"
-    export TMUX_TMPDIR; mkdir -p "$TMUX_TMPDIR"
-    REAL_TMUX="$(command -v tmux)"
-    printf '#!/usr/bin/env bash\nexec %q -L %q "$@"\n' "$REAL_TMUX" "$LIVE_SOCKET" > "$BIN/tmux"
-    chmod +x "$BIN/tmux"
+  if [ -n "${REAL_TMUX:-}" ] && [ -x "$BIN/tmux" ]; then
     export PATH="$BIN:$PATH"
     tmux_iso_require recipe launch --tmpdir "$TMUX_TMPDIR" --sock-name "$LIVE_SOCKET" --own-root "$TMP" --own-root "$TMUX_TMPDIR"
     run "$R" -- up
@@ -506,6 +737,15 @@ if has selftest; then
   check selftest-red-f1f2-names-pulse contains "$F1F2_MISSING" 'team pulse up'
   cp "$DOC" "$SB/migration.md"
   check selftest-restored-3 doc_coverage_check "$SB/migration.md"
+
+  # 新增的首次共享发现与 bundle/清单承诺也必须能红。
+  sed -i '/team install/d; /teamsmith\.bundle/d' "$SB/migration.md"
+  NEW_MISSING="$(doc_missing "$SB/migration.md")"
+  check selftest-red-new-adoption not doc_coverage_check "$SB/migration.md"
+  check selftest-red-new-adoption-bundle contains "$NEW_MISSING" 'teamsmith.bundle'
+  check selftest-red-new-adoption-install contains "$NEW_MISSING" 'team install'
+  cp "$DOC" "$SB/migration.md"
+  check selftest-restored-new-adoption doc_coverage_check "$SB/migration.md"
 
   # F3（V40 第二轮）：把 §6 里 `--no-migrate` 那句换回旧的无条件承诺（“推导出来的命令”）→ 文档面必须
   # 两侧都红：正向 needle 丢失（doc_missing 点名它）+ 禁列短语命中（doc_forbidden_hits 点名它）。

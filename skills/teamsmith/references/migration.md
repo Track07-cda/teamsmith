@@ -301,25 +301,99 @@ This moves a project set up with teamsmith 0.1.x onto 0.2.0 or later. §1 still 
 **tool installation** (step 1), this project's **model policy** (step 2), the PM's **launch identity** (step 3),
 the **sessions** (step 4), and the way you **prove** (step 5) and **roll back** (step 6) the result.
 
-Run every command from the project's main checkout, and replace `<v>` with the version you are moving to (for
-example `0.2.0`).
+Run project commands from the project's main checkout and replace `<v>` with the version you are moving to (for
+example `0.2.0`); `team install` works from any directory.
 
-### Step 1 — upgrade the tool itself (npm, not a checkout)
+### Step 1 — upgrade the tool and the shared Skill link
 
-Since 0.2.0 the installed skill is a copy of the npm package `teamsmith`: `~/.agents/skills/teamsmith` is a
-symlink into `$(npm root -g)/teamsmith/skills/teamsmith`. There is no checkout to `git pull`; the upgrade is the
-package plus the installer that refreshes the shared links:
+First decide which discovery route is already in use. If Pi already offers the Teamsmith pages you need — from a
+Pi package, from project pages and a user package together, or from the user-level package — nothing further is
+needed: no CLI, no shared link, no settings edit and no project refresh. A package at user level is visible in
+every project; a project-level package only in that project. Check the selected file and source per name rather
+than counting names.
 
-```bash
-npm i -g teamsmith@<v> --registry https://registry.npmjs.org
-bash "$(npm root -g)/teamsmith/install.sh"     # idempotent: refresh the shared skill links
-team version                                   # the version the CLI reports now
-readlink -f ~/.agents/skills/teamsmith         # must resolve under $(npm root -g)/teamsmith/skills/teamsmith
-```
+Two CLI operations are separate:
 
-`install.sh` is safe to re-run and installs the canonical directories only. If `readlink -f` still points at an
-old checkout, this machine has a second skill source — fix that link (or re-run `install.sh` into the target you
-want) before going on, or later reads will mix two versions.
+- **Upgrade the package at the same path (same-path upgrade).** Install the newer version with npm:
+
+  ```bash
+  npm i -g teamsmith@<v> --registry https://registry.npmjs.org
+  team version
+  ```
+
+  If a shared link already points to this package's `skills/` directory, its target stays valid: reload Pi and the
+  changed page contents and newly bundled Skill names become visible without running `team install` again. Check
+  the resolved tree (`readlink -f ~/.agents/skills/teamsmith.bundle`), then compare each selected page's path and
+  actual file with the package inventory. A different npm prefix, a stale copy or a broken target is not a
+  same-path upgrade; handle it explicitly with the checks and recovery below.
+- **Adopt user-level discovery for the first time.** From a stable npm CLI (not `npx`), identify the CLI you are
+  about to invoke (`type -a team`, the resolved executable, and `team paths` inside a project when in doubt). Then
+  run this once from any directory; no project is required:
+
+  ```bash
+  team install
+  readlink -f ~/.agents/skills/teamsmith.bundle
+  ```
+
+  This is for first-time shared discovery. The command creates one link:
+  `~/.agents/skills/teamsmith.bundle` → the invoked package's whole `skills/` directory, including the independent
+  `handover` Skill and future bundled names. It reports one creation (or a skip when a link already resolves to
+  that directory) and refuses any other occupant of that name without replacing it. Its source check refuses a
+  missing, misnamed or redirected declared page (including `handover`), a redirected `skills/` tree and an
+  incomplete package before creating the destination. It never changes the shared parent or old direct entries.
+
+  After installing, compare the package inventory with the link: every declared Skill directory and `SKILL.md`
+  must be reachable through `~/.agents/skills/teamsmith.bundle`, the link target must equal the invoked package's
+  `skills/`, and Pi selections must be checked per name (see the discovery notes below). `team version --check`
+  reports the source directory, disk version and session assessment; it does not infer a copy install from the
+  absence of Git and does not require `install.sh`.
+
+- **Older clients' already-issued advice stays distinct.** An older CLI may still print an upgrade notice that
+  chains the legacy `install.sh` after the npm command, or a version check that calls a non-Git install a copy
+  needing that script. Do not blindly run that chain and do not assume an older target has `team install`; check
+  `team help install` first. The legacy installer (`install.sh`) is name-based: it replaces same-name links in its
+  target, and `install.sh --uninstall` removes same-name links, real directories and the old `pi-team` alias
+  regardless of who created them. Never use it to undo `team install`.
+
+#### Recovery and the creation receipt
+
+Record the baseline before installing or recovering: the entries under `~/.agents/skills` with their link
+texts, link identities (`stat -c '%d:%i'` on the entry itself, without following it) and modes, Pi settings,
+project resources and the per-name selections from Pi. A before/after difference is not proof of ownership.
+
+- **Created by this invocation.** Keep the creation receipt (the command output, the recorded source, the
+  destination's link text, its resolved target and its link identity) until you no longer need this path. Undo
+  only a creation this invocation confirmed and whose link still exists with the same link text (`readlink`),
+  resolved target (`readlink -f`) and link identity (`stat -c '%d:%i'` on the link itself): compare all three
+  with the receipt, then `unlink` only that destination entry. If any of them differs, if another terminal may
+  have replaced it, or if ownership continuity is uncertain, preserve the entry and report its target instead
+  of unlinking. Restore moved originals only to vacant names and `rmdir` only confirmed new empty parent
+  directories; never remove the shared parent while other entries live there.
+- **Skipped.** A link that already resolved to the same directory contributed no creation; leave it untouched.
+- **Late failure or interrupted creation.** If the command failed before linking (an obstacle appeared, `ln`
+  returned nonzero, or the parent could not be created), it reports no addition; do not unlink anything and
+  inspect the destination and parents instead.
+- **Lost creation receipt.** Without a confirmed creation receipt, preserve a matching link another terminal
+  added; do not infer ownership from the baseline or from identical text and target.
+- **Redirected or changed entry.** If the link text, resolved target or link identity changed after creation
+  (for example another terminal removed the link and created an identical same-source link), preserve it and
+  report the target instead of unlinking.
+
+Removing a link cannot revert package bytes or Pi declarations. Package bytes must not revert; downgrade only
+through a separately authorized package operation, and re-linking cannot recreate a page missing from the package.
+After any recovery, reload Pi and re-check discovery against the original baseline plus external changes.
+
+#### Discovery is not a promise to win a name
+
+Pi ordinary discovery scans the user's `~/.agents/skills` recursively, follows working directory links and skips
+failed link stats, hidden names and `node_modules`; an unignored `SKILL.md` stops descent at that directory.
+`.gitignore`, `.ignore`, `.fdignore`, path overrides and disabled Skills can suppress resources; project discovery
+also depends on project trust. Enabled distinct files normally compete in the order project explicit, project
+automatic, user explicit, user automatic, package; within one automatic directory Pi uses traversal order, not
+version. A hand-maintained `handover` or an older direct link can still win, and a new nested path can change the
+winner without editing the old file; the same actual file is deduplicated. A dangling old direct link supplies
+nothing and does not prevent a valid nested page from being discovered, while a broken bundle link loses all of
+its contributions. Inspect the actual file and origin per name, not just names, link count or launch arguments.
 
 ### Step 2 — per project: back up the configuration, then let the first `team up` migrate it
 

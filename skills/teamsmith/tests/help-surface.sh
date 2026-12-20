@@ -129,6 +129,8 @@ skip()    { printf '  \033[33mSKIP\033[0m %s\n' "$1"; SKIP=$((SKIP + 1)); }
 # ---------------------------------------------------------------- owned scratch root
 tmp="$(team_tmp_root)/.teamsmith-help-surface.$$"
 rm -rf "$tmp"; mkdir -p "$tmp/logs" "$tmp/fx"
+# P577：所有探针使用独立 HOME；任何用户级链接都只落在本轮私有根里，绝不指向真实安装。
+export HOME="$tmp/home"; mkdir -p "$HOME"
 cleanup() {
   [ "${BASHPID:-$$}" = "$$" ] || return 0
   # any pane command the shim really ran is killed with the fixture
@@ -341,7 +343,7 @@ fp_face() { # <dir> <face> → a fingerprint of that face
           fp_dir "$_wt"
         done < <(git -C "$d" worktree list --porcelain 2>/dev/null | awk '/^worktree /{print substr($0,10)}')
       } | sha256sum | cut -c1-16 ;;
-    skills)   fp_dir "$d/.pi/skills" ;;
+    skills)   { fp_dir "$d/.pi/skills"; printf 'shared\n'; fp_dir "$HOME/.agents/skills"; } | sha256sum | cut -c1-16 ;;
     meetings) fp_dir "${TEAM_MEETINGS_DIR:-$tmp/meetings}" ;;
     *) printf 'unknown\n' ;;
   esac
@@ -434,6 +436,7 @@ probe_recipe() {
     help)         printf 'repo|help\n' ;;
     bootstrap)    printf 'repo|bootstrap --agents dev --task-models code=provider/model-fast --pm-model provider/model-strong --pm-window pm\n' ;;
     init)         printf 'repo|init --session PROBE --agents dev --vcs local --gates true --docs docs/team --task-models code=provider/model-fast --pm-model provider/model-strong --pm-window pm\n' ;;
+    install)      printf 'repo|install\n' ;;
     doctor)       printf 'proj|doctor\n' ;;
     roster)       printf 'proj|roster\n' ;;
     status)       printf 'proj|status\n' ;;
@@ -729,18 +732,21 @@ check_coverage() {
     fi
   done
   [ "$drift" = "0" ] && ok "每个命令页打印的用法行与清单逐条相同（${#MG_ORDER[@]} 个命令 × 全部用法片段）"
-  # every group page prints exactly its group's usage lines, in the manifest's order
-  local gdrift=0
+  # every group page prints exactly its group's usage lines, in the manifest's order (both languages)
+  local gdrift=0 glang
   for g in "${MG_GROUPS[@]}"; do
-    local pg="$tmp/pages/en/group--$g.txt" want got
-    want="$(manifest_group_commands "$g" | while read -r c2; do manifest_fragments "$c2" | head -1; done)"
-    got="$(usage_entries "$pg")"
-    if [ "$want" != "$got" ]; then
-      finding "组页 $g 与清单不一致（$(diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") | grep '^[<>]' | head -2 | paste -sd ' ' -)）"
-      gdrift=1
-    fi
+    for glang in en zh; do
+      local pg="$tmp/pages/$glang/group--$g.txt" want got
+      if [ ! -f "$pg" ]; then finding "组页 $glang/$g 没有渲染出来"; gdrift=1; continue; fi
+      want="$(manifest_group_commands "$g" | while read -r c2; do manifest_fragments "$c2" | head -1; done)"
+      got="$(usage_entries "$pg")"
+      if [ "$want" != "$got" ]; then
+        finding "组页 $glang/$g 与清单不一致（$(diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") | grep '^[<>]' | head -2 | paste -sd ' ' -)）"
+        gdrift=1
+      fi
+    done
   done
-  [ "$gdrift" = "0" ] && ok "每个组页打印的用法行与清单逐条相同（${#MG_GROUPS[@]} 个组）"
+  [ "$gdrift" = "0" ] && ok "每个组页打印的用法行与清单逐条相同（${#MG_GROUPS[@]} 个组 × 2 语言）"
   # aliases reach their primary with an alias line
   local aw=0
   for c in "${MG_ORDER[@]}"; do
@@ -813,6 +819,12 @@ check_coverage() {
       || { finding "命令 $c 不可达：组页 $g 没有列出它"; reach=1; }
   done
   [ "$reach" = "0" ] && ok "每个命令都能从菜单经组页在三级内到达（${#MG_ORDER[@]} 个命令）"
+  local rzh=0
+  for g in "${MG_GROUPS[@]}"; do
+    [ -f "$tmp/pages/zh/group--$g.txt" ] || { finding "中文组页 $g 不存在"; rzh=1; continue; }
+    page_text zh group "$g" | grep -q "^  " || { finding "中文组页 $g 没有命令"; rzh=1; }
+  done
+  [ "$rzh" = "0" ] && ok "中文每个组页都列出命令（含 start）"
 
   # G4 · an undeclared `{…}` token must fail the render instead of being printed (scratch copy)
   local g4="$tmp/g4-guard"
@@ -856,12 +868,12 @@ check_lang() {
   if printf '%s' "$en" | has_cjk; then finding "缺省语言不是英文（菜单里有 CJK 字符）"; else ok "缺省语言是英文"; fi
   if printf '%s' "$zh" | has_cjk; then ok "TEAM_LANG=zh 切到中文"; else finding "TEAM_LANG=zh 没有切到中文"; fi
   # the structure is byte-identical between the languages: the usage lines must be
-  local same=1
+  local same=0
   for c in "${MG_ORDER[@]}"; do
     diff -q <(page en help "$c" | grep -E '^  [^ ]') <(page zh help "$c" | grep -E '^  [^ ]') >/dev/null 2>&1 || {
       finding "命令 $c 的用法行在两种语言下不相同"; same=1; }
   done
-  [ "$same" = "1" ] && ok "命令路径、旗标与用法片段在两种语言下逐字节相同"
+  [ "$same" = "0" ] && ok "命令路径、旗标与用法片段在两种语言下逐字节相同"
   # invalid value: one warning naming it, English surface, status unchanged
   local warn out rc
   out="$( cd "$tmp" && TEAM_LANG=fr bash "$team" help 2>"$tmp/hs-warn.txt" )"; rc=$?
@@ -1040,7 +1052,9 @@ run_probe() { # <cmd> → ok/finding
   probe_prepare_extra "$cmd" "$d"
   mkdir -p "$tmp/probe-tmp/$cmd"
   local eff="${MG_EFFECT[$cmd]}" faces="${MG_FACES[$cmd]}" before after i face changed missing
+  local first_out="" second_out="" install_project_before=""
   before="$(fp_all "$d")"
+  if [ "$cmd" = install ]; then install_project_before="$(fp_dir "$d")"; fi
 
   if [ "$cmd" = perf ]; then
     # The copied CLI resolves its own sibling target; never run the measurement in this fixture.
@@ -1134,6 +1148,7 @@ PERF_RECORDER
 
   env_run "$d" $argv >/dev/null 2>&1
   local rc="$HS_RC"
+  first_out="$HS_OUT"
   printf '%s\n' "$HS_OUT" > "$tmp/logs/p-$cmd.out"
   after="$(fp_all "$d")"
   changed=""
@@ -1183,6 +1198,7 @@ PERF_RECORDER
       sleep 1.1
       env_run "$d" $argv >/dev/null 2>&1
       rc2="$HS_RC"
+      second_out="$HS_OUT"
       again="$(fp_all "$d")"
       # O1（V46）：第二次跑的退出码也要判 ——「第二次失败、不写盘」若只看字节会被当成幂等（假绿）。
       # 判据是「与第一次一致」而不是「必须为 0」：夹具里 gh/gl/pr 这类命令在没有远端时本来就以非零
@@ -1206,7 +1222,109 @@ PERF_RECORDER
       [ "$before" = "$back" ] && ok "claims: $cmd 的撤销命令 `team $undo_cmd` 把状态放回去了" \
         || finding "claims: $cmd 声明 undo-by-$undo_cmd，但跑完之后状态没有复原" ;;
   esac
+  if [ "$cmd" = install ]; then
+    local bundle="$HOME/.agents/skills/teamsmith.bundle" got_bundle="absent" project_after
+    if [ -L "$bundle" ]; then got_bundle="$(readlink -f "$bundle")"; fi
+    project_after="$(fp_dir "$d")"
+    if [ "$(ls -1A "$HOME/.agents/skills" 2>/dev/null | tr '\n' ' ')" = "teamsmith.bundle " ] \
+       && [ "$got_bundle" = "$(readlink -f "$tree/skills")" ]; then
+      ok "claims: install 写入唯一的 teamsmith.bundle 链接并指向所调用包的整包 skills/"
+    else
+      finding "claims: install 没建出唯一的整包链接（bundle=$got_bundle）"
+    fi
+    if printf '%s' "$first_out" | grep -qF '  link  ' \
+       && printf '%s' "$first_out" | grep -qF "$bundle" \
+       && printf '%s' "$first_out" | grep -qF "$tree/skills"; then
+      ok "claims: install 报告一则 link 结果并点名目标与源"
+    else
+      finding "claims: install 的输出没报告 link 结果与目标/源"
+    fi
+    if [ "$rc" = 0 ] && [ "$rc2" = 0 ]; then
+      ok "claims: install 两次调用都 rc=0"
+    else
+      finding "claims: install 的两次调用退出码不是都 0（rc=$rc → $rc2）"
+    fi
+    if printf '%s' "$second_out" | grep -qF '  skip  '; then
+      ok "claims: install 重跑报 skip"
+    else
+      finding "claims: install 重跑没有报 skip"
+    fi
+    if [ "$install_project_before" = "$project_after" ]; then
+      ok "claims: install 不改动调用项目"
+    else
+      finding "claims: install 改动了调用项目（$(basename "$d") 指纹变了）"
+    fi
+  fi
   return 0
+}
+
+check_install_surface() {
+  # P577：帮助页（两种语言 × 三入口同页、退出 0、帮助前后不写）；安装成功断言已并入 run_probe install 的
+  # 同一对真实调用（唯一目标、两次 rc=0、创建/跳过、项目不变）；这里只保留拒绝选项的完整比较。
+  local lang out1 out2 out3 rc1 rc2 rc3 d home help_home before after target
+  local home_before home_after target_before target_after
+  local hs_env0="${HS_ENV:-}" hs_stdin0="${HS_STDIN:-}"
+  d="$(new_repo p-install-surface)"
+  help_home="$tmp/install-help-home"; rm -rf "$help_home"; mkdir -p "$help_home"
+  before="$(fp_dir "$d")"; home_before="$(fp_dir "$help_home")"
+  for lang in en zh; do
+    HS_ENV="TEAM_LANG=$lang HOME=$help_home"; HS_STDIN=/dev/null
+    env_run "$d" help install; out1="$HS_OUT"; rc1="$HS_RC"
+    env_run "$d" install --help; out2="$HS_OUT"; rc2="$HS_RC"
+    env_run "$d" install -h; out3="$HS_OUT"; rc3="$HS_RC"
+    if [ "$rc1" = 0 ] && [ "$rc2" = 0 ] && [ "$rc3" = 0 ]; then
+      ok "claims: install $lang 三种帮助入口都 exit 0"
+    else
+      finding "claims: install $lang 帮助入口退出码不对（help=$rc1 --help=$rc2 -h=$rc3）"
+    fi
+    if [ "$out1" = "$out2" ] && [ "$out1" = "$out3" ]; then
+      ok "claims: install $lang 三种帮助入口逐字节同页"
+    else
+      finding "claims: install $lang 三种帮助入口不同页"
+    fi
+    local want_word=独立
+    [ "$lang" = en ] && want_word=independent
+    if printf '%s' "$out1" | grep -qF 'teamsmith.bundle' \
+       && printf '%s' "$out1" | grep -qF 'skills/' \
+       && printf '%s' "$out1" | grep -qF 'handover' \
+       && printf '%s' "$out1" | grep -qiF -- "$want_word"; then
+      ok "claims: install $lang 页点名用户级整包链接、skills/ 与独立 handover"
+    else
+      finding "claims: install $lang 页缺用户级整包链接、skills/ 或独立 handover"
+    fi
+  done
+  after="$(fp_dir "$d")"; home_after="$(fp_dir "$help_home")"
+  if [ "$before" = "$after" ] && [ "$home_before" = "$home_after" ]; then
+    ok "claims: install 帮助路径两种语言三入口前后不写项目也不写 HOME"
+  else
+    finding "claims: install 帮助路径写了项目或 HOME"
+  fi
+  # 不支持参数：只保留这一处完整的项目/HOME/目标比较。
+  home="$tmp/install-refusal-home"; rm -rf "$home"; mkdir -p "$home"
+  target="$tmp/install-target"; rm -rf "$target"
+  before="$(fp_dir "$d")"; home_before="$(fp_dir "$home")"; target_before="$(fp_dir "$target")"
+  for flag in --target --copy --uninstall --force; do
+    HS_ENV="HOME=$home"; HS_STDIN=/dev/null
+    if [ "$flag" = "--target" ]; then
+      env_run "$d" install --target "$target"
+    else
+      env_run "$d" install "$flag"
+    fi
+    rc="$HS_RC"; out="$HS_OUT"
+    if [ "$rc" = 2 ] && printf '%s' "$out" | grep -qF -- "$flag" \
+       && [ ! -e "$home/.agents" ] && [ ! -e "$target" ]; then
+      ok "claims: install $flag 被拒绝（exit 2）、无写入"
+    else
+      finding "claims: install $flag 的拒绝形态不对（rc=$rc）"
+    fi
+  done
+  after="$(fp_dir "$d")"; home_after="$(fp_dir "$home")"; target_after="$(fp_dir "$target")"
+  if [ "$before" = "$after" ] && [ "$home_before" = "$home_after" ] && [ "$target_before" = "$target_after" ]; then
+    ok "claims: 不支持的 install 参数没有改动项目、HOME 与目标"
+  else
+    finding "claims: 不支持的 install 参数改动了项目、HOME 或目标"
+  fi
+  HS_ENV="$hs_env0"; HS_STDIN="$hs_stdin0"
 }
 
 check_claims() {
@@ -1215,12 +1333,14 @@ check_claims() {
   local c
   if [ -n "${TEAM_HELP_SURFACE_ONLY:-}" ]; then
     for c in ${TEAM_HELP_SURFACE_ONLY}; do run_probe "$c"; done
+    case " ${TEAM_HELP_SURFACE_ONLY} " in *" install "*) check_install_surface ;; esac
     case " ${TEAM_HELP_SURFACE_ONLY} " in *" say "*) check_say_flag_retired ;; esac
     return 0
   fi
   for c in "${MG_ORDER[@]}"; do
     run_probe "$c"
   done
+  check_install_surface
   check_say_flag_retired
   return 0
 }
@@ -1340,28 +1460,28 @@ check_invariants() {
 }
 
 # ---------------------------------------------------------------- route
-check_route_command() { # <command> — three current renders, one canonical file for both comparisons
-  local c="$1" canonical_rc long_rc short_rc failed=0
-  local canonical="$tmp/route-canonical.txt" long="$tmp/route-long.txt" short="$tmp/route-short.txt"
-  page en help "$c" >"$canonical"; canonical_rc=$?
-  page en "$c" --help >"$long"; long_rc=$?
-  page en "$c" -h >"$short"; short_rc=$?
-
+check_route_command() { # <command> [lang] — three current renders, one canonical file per invocation
+  local c="$1" lang="${2:-en}" canonical_rc long_rc short_rc failed=0
+  local canonical long short
+  canonical="$tmp/route-canonical-$lang.txt" long="$tmp/route-long-$lang.txt" short="$tmp/route-short-$lang.txt"
+  page "$lang" help "$c" >"$canonical"; canonical_rc=$?
+  page "$lang" "$c" --help >"$long"; long_rc=$?
+  page "$lang" "$c" -h >"$short"; short_rc=$?
   if [ "$canonical_rc" -ne 0 ]; then
-    finding "route: $c 的 help $c 入口失败（rc=$canonical_rc）"; failed=1
+    finding "route: $lang $c 的 help $c 入口失败（rc=$canonical_rc）"; failed=1
   fi
   if [ "$long_rc" -ne 0 ]; then
-    finding "route: $c 的 --help 入口失败（rc=$long_rc）"; failed=1
+    finding "route: $lang $c 的 --help 入口失败（rc=$long_rc）"; failed=1
   fi
   if [ "$short_rc" -ne 0 ]; then
-    finding "route: $c 的 -h 入口失败（rc=$short_rc）"; failed=1
+    finding "route: $lang $c 的 -h 入口失败（rc=$short_rc）"; failed=1
   fi
   # A failed entry's bytes are not a page: compare only pairs that both rendered successfully.
   if [ "$canonical_rc" -eq 0 ] && [ "$long_rc" -eq 0 ] && ! cmp -s "$canonical" "$long"; then
-    finding "route: $c 的两条入口不逐字节相同（--help）"; failed=1
+    finding "route: $lang $c 的两条入口不逐字节相同（--help）"; failed=1
   fi
   if [ "$canonical_rc" -eq 0 ] && [ "$short_rc" -eq 0 ] && ! cmp -s "$canonical" "$short"; then
-    finding "route: $c 的 -h 入口与 help 页不同"; failed=1
+    finding "route: $lang $c 的 -h 入口与 help 页不同"; failed=1
   fi
   return "$failed"
 }
@@ -1371,17 +1491,30 @@ check_route() {
   local rc
   page en help >/dev/null; [ $? = 0 ] && ok "team help 是菜单（rc=0）"
   ( cd "$tmp" && bash "$team" >/dev/null 2>&1 ); [ $? = 0 ] && ok "team（无参）是菜单（rc=0）"
-  local g
+  local g gl out rc pg
   for g in "${MG_GROUPS[@]}"; do
-    local out; out="$(page en help "$g")"
-    printf '%s\n' "$out" | grep -q "^  " || { finding "route: 组页 $g 没有命令"; continue; }
+    for gl in en zh; do
+      pg="$tmp/pages/$gl/group--$g.txt"
+      if [ -f "$pg" ]; then
+        out="$(page_text "$gl" group "$g")"
+      else
+        out="$(page "$gl" help "$g")"; rc=$?
+        if [ "$rc" -ne 0 ]; then
+          finding "route: $gl 组页 $g 渲染失败（rc=$rc）"
+          continue
+        fi
+      fi
+      printf '%s\n' "$out" | grep -q "^  " || { finding "route: $gl 组页 $g 没有命令"; continue; }
+    done
   done
-  ok "每个分组页都列出命令"
-  local c same=0
+  ok "每个分组页（两种语言，含 start）都列出命令"
+  local c same=0 zsame=0
   for c in "${MG_ORDER[@]}"; do
     if ! check_route_command "$c"; then same=1; fi
   done
+  if ! check_route_command install zh; then zsame=1; fi
   [ "$same" = "0" ] && ok "team help <命令> 与 team <命令> --help/-h 逐字节相同（${#MG_ORDER[@]} 个命令）"
+  [ "$zsame" = "0" ] && ok "install 的中文三入口逐字节相同"
   # a page never falls back to the menu
   local dpage; dpage="$(page en dispatch --help)"
   case "$dpage" in
@@ -1403,12 +1536,25 @@ check_route() {
   after="$(fp_all "$d")"
   [ "$before" = "$after" ] && ok "未知 token：exit 2、点名 token、指回 team help，且不写状态" \
     || finding "route: 未知 token 的拒绝写了状态"
-  # a name the dispatcher accepts is never refused this way
-  local nope=0 c2
+  # a name the dispatcher accepts is never refused this way (English generic; Chinese install/start)
+  local nope=0 c2 hlang help_before help_after
+  help_before="$(fp_all "$d")"
   for c2 in "${MG_ORDER[@]}"; do
     env_run "$d" "$c2" --help
     [ "$HS_RC" = "0" ] || { finding "route: 已知命令 $c2 的 --help 退出码是 $HS_RC"; nope=1; }
   done
+  HS_ENV="TEAM_LANG=zh"; HS_STDIN=/dev/null
+  env_run "$d" help start
+  [ "$HS_RC" = "0" ] || { finding "route: 已知组 zh start 的 help start 退出码是 $HS_RC"; nope=1; }
+  for c2 in install; do
+    env_run "$d" help "$c2"
+    [ "$HS_RC" = "0" ] || { finding "route: 已知命令 zh $c2 的 help $c2 退出码是 $HS_RC"; nope=1; }
+    env_run "$d" "$c2" --help
+    [ "$HS_RC" = "0" ] || { finding "route: 已知命令 zh $c2 的 --help 退出码是 $HS_RC"; nope=1; }
+    env_run "$d" "$c2" -h
+    [ "$HS_RC" = "0" ] || { finding "route: 已知命令 zh $c2 的 -h 退出码是 $HS_RC"; nope=1; }
+  done
+  HS_ENV=""; HS_STDIN=/dev/null
   for c2 in "${MG_ORDER[@]}"; do
     for a in ${MG_ALIASES[$c2]}; do
       [ "$a" = "-" ] && continue
@@ -1416,7 +1562,10 @@ check_route() {
       [ "$HS_RC" = "0" ] || { finding "route: 别名 $a 被拒绝（rc=$HS_RC）"; nope=1; }
     done
   done
-  [ "$nope" = "0" ] && ok "dispatcher 接受的每个名字（含别名）都不会被当成未知 token"
+  HS_ENV=""; HS_STDIN=/dev/null
+  help_after="$(fp_all "$d")"
+  [ "$help_before" = "$help_after" ] || { finding "route: 已知帮助入口写了项目状态"; nope=1; }
+  [ "$nope" = "0" ] && ok "dispatcher 接受的每个名字（含别名）都不会被当成未知 token；英文通用与中文 install/start 三入口 exit 0 且不写"
   # a known parent with an unknown subcommand: the page plus a refusal naming the sub
   env_run "$d" config frobnicate --help
   if [ "$HS_RC" = "2" ] && printf '%s' "$HS_OUT" | grep -q 'frobnicate'; then
@@ -1424,16 +1573,21 @@ check_route() {
   else
     finding "route: 未知子命令的形态不对（rc=$HS_RC）"
   fi
-  # no project: every help entry works and writes nothing
+  # no project: every help entry works and writes nothing; English generic + Chinese start/install
   local nd="$tmp/no-project"; rm -rf "$nd"; mkdir -p "$nd"
-  local w=0
-  for spec in "help" "help dispatch" "dispatch --help" "help seats"; do
-    ( cd "$nd" && env -u TMUX -u TMUX_PANE PATH="$SHIM:$PATH" TEAM_PI_BIN="$SHIM/fakeagent" \
+  local w=0 hlang spec
+  for spec in "help" "help start" "help dispatch" "dispatch --help" "help seats" "help install" "install --help" "install -h"; do
+    ( cd "$nd" && env -u TMUX -u TMUX_PANE TEAM_LANG=en PATH="$SHIM:$PATH" TEAM_PI_BIN="$SHIM/fakeagent" \
         ${TIMEOUT_BIN:+"$TIMEOUT_BIN" "$timeout_sec"} bash "$team" $spec </dev/null >/dev/null 2>&1 )
-    [ "$?" = "0" ] || { finding "route: 无项目目录时 team $spec 失败"; w=1; }
+    [ "$?" = "0" ] || { finding "route: 无项目目录时 en team $spec 失败"; w=1; }
+  done
+  for spec in "help start" "help install" "install --help" "install -h"; do
+    ( cd "$nd" && env -u TMUX -u TMUX_PANE TEAM_LANG=zh PATH="$SHIM:$PATH" TEAM_PI_BIN="$SHIM/fakeagent" \
+        ${TIMEOUT_BIN:+"$TIMEOUT_BIN" "$timeout_sec"} bash "$team" $spec </dev/null >/dev/null 2>&1 )
+    [ "$?" = "0" ] || { finding "route: 无项目目录时 zh team $spec 失败"; w=1; }
   done
   [ "$(find "$nd" -mindepth 1 | wc -l)" = "0" ] || { finding "route: 帮助路径在无项目目录里写了文件"; w=1; }
-  [ "$w" = "0" ] && ok "帮助路径不需要项目：无 git、无契约的目录里四个入口都 exit 0 且不写文件"
+  [ "$w" = "0" ] && ok "帮助路径不需要项目：无 git、无契约的目录里英文通用与中文 start/install 入口都 exit 0 且不写文件"
   # requesting help never runs the helped command
   local lb; lb="$(cat "$tmp/tmux-calls.log" "$tmp/launch.log" 2>/dev/null | wc -l)"
   page en help dispatch >/dev/null
