@@ -1,0 +1,20 @@
+---
+id: P579
+title: 修复新项目首次显式新开 PM 时关键回复漏存与提醒工具缺失
+agent: dev-bob
+deps: -
+category: code
+phase: apply
+change: -
+specs: pm-lifecycle#Key reply capture loads only into a positively identified PM
+deltas: -
+branch: task/P579-first-pm-session-capture
+---
+
+D311 接手实测暴露的既有行为缺陷，限恢复已批准的 PM 能力，不新增功能。先读 AGENTS、本人线程、OWNERSHIP、本条规格、key-replies 的 Complete control lines 及 A marked source、agent-self-reminder 的 PM tool availability、reviews/V253.md；只读 git show 98b977b1:docs/team/reports/V253-verify.md 的 20:08 至末节。组合版 004db741 与本基线的相关扩展和身份判定文件应相同，先核实。只在本人新任务树操作，不读现用项目数据。
+
+真实 Pi 1.10.0 同配置、受控答复：首次显式 --fresh-pm 没有会话父目录时，session_start 相邻复核 resolvePMIdentity 因缺 sessions 失败；首请求前目录、文件和身份已正常但回复未登记、107 字节原答复标记残留、无保存，首请求 tools 也无 team_remind。仅预置空目录的显式启动和没有目录的默认 -c 两例均在文件尚不存在时成功登记、首请求有该工具、1 号原文 80 字节。观察不是原调用异常栈。原三组均保留，不得靠更改启动方式、预建目录或等到下一轮回避。
+
+仅改 skills/teamsmith/scripts/reply-capture.mjs 内共用的首次持久会话路径判断及必要局部辅助和本人报告。优先最小、只读、通用的修正，核清两个调用方及其它消费者。不得全局放宽 safeDirectory、引入固定等待、伪造或写入 Pi 的会话目录、忽略所有 ENOENT 或向未证实 PM 授权。保持对非持久、非规范、已有符号链接或非目录、文件类型和归属异常、错误项目或进程、配置/状态不符的拒绝，尤其说明如何避免在已激活后目录丢失时仍放行。保留既有身份再核、所有权、写入、重载和生命周期语义；若单文件不能安全实现先报告边界与最小增量，不擅改别处。复用 V253 留存的三组及现有反例，勿加新检查套件或产品测试分支。
+
+本轮仅静态阅读和开发。命令：git diff --check、git diff --cached --check、/usr/local/bin/node --check skills/teamsmith/scripts/reply-capture.mjs。不能运行产品、行为测试、Pi、模型、容器、联网或操作终端，不触及用户安装、配置、提醒、真实会话和其它检出。实现和 docs/team/reports/P579-dev-bob.md 分步提交，含 P579 与 Agent: dev-bob；报告列影响和未验证边界、错误与反例、真实命令及退出码，不附真实身份或私人路径。仅本地分支，不推不合；非作者独立核验另派。
