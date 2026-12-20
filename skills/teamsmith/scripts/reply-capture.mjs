@@ -593,8 +593,36 @@ export function tmuxEvidence(socket, pane) {
   return { socket: realpathSync(fields[0]), serverPid: Number(fields[1]), pane: fields[2], panePid: Number(fields[3]), session: fields[4], window: fields[5], cwd: realpathSync(fields[6]) }
 }
 
+/** Session path proof. Missing parents are accepted only when the first-registration caller explicitly
+ * passes allowMissingSessionDirectory; every other caller keeps the strict existing-directory rule. */
+function sessionFileFor(context, allowMissingSessionDirectory) {
+  if (!context.sessionId || !context.sessionFile || !isAbsolute(context.sessionFile)) throw new Error('no persistent session identity')
+  const directory = dirname(context.sessionFile)
+  if (allowMissingSessionDirectory) {
+    // Reuse safeDirectory on the nearest existing ancestor; a symlink or non-directory at any
+    // existing component still fails that shared rule, and nothing is created.
+    let existing = directory
+    for (;;) {
+      try { safeDirectory(existing); break } catch (e) {
+        if (e.code !== 'ENOENT') throw e
+        const parent = dirname(existing)
+        if (parent === existing) throw e
+        existing = parent
+      }
+    }
+  } else {
+    safeDirectory(directory)
+  }
+  const sessionFile = join(directory, basename(context.sessionFile))
+  if (sessionFile !== context.sessionFile) throw new Error('noncanonical session path')
+  try { const fd = regular(sessionFile, C.O_RDONLY); closeSync(fd) } catch (e) {
+    if (e.code !== 'ENOENT') throw e // Pi may name its persistent file before the first append.
+  }
+  return sessionFile
+}
+
 /** Only a directed builtin PM with current local process/pane/launch evidence can own capture. */
-export function resolvePMIdentity(context, env = process.env) {
+export function resolvePMIdentity(context, env = process.env, { allowMissingSessionDirectory = false } = {}) {
   const cwd = realpathSync(context.cwd), actualCwd = realpathSync(process.cwd())
   if (cwd !== actualCwd) throw new Error('context/process cwd mismatch')
   const root = realpathSync(command('git', ['-C', cwd, 'rev-parse', '--show-toplevel']))
@@ -606,12 +634,7 @@ export function resolvePMIdentity(context, env = process.env) {
   const state = safeDirectory(env.TEAM_STATE_DIR), config = resolve(env.TEAM_CONFIG_FILE)
   if (config !== env.TEAM_CONFIG_FILE || realpathSync(config) !== config) throw new Error('noncanonical PM config')
   readRegular(config) // The path, type and owner remain capture boundaries; its contents do not.
-  if (!context.sessionId || !context.sessionFile || !isAbsolute(context.sessionFile)) throw new Error('no persistent session identity')
-  const sessionFile = join(safeDirectory(dirname(context.sessionFile)), basename(context.sessionFile))
-  if (sessionFile !== context.sessionFile) throw new Error('noncanonical session path')
-  try { const fd = regular(sessionFile, C.O_RDONLY); closeSync(fd) } catch (e) {
-    if (e.code !== 'ENOENT') throw e // Pi may name its persistent file before the first append.
-  }
+  const sessionFile = sessionFileFor(context, allowMissingSessionDirectory)
   const [socketPath, serverPid] = (env.TMUX ?? '').split(',')
   if (!socketPath || !env.TMUX_PANE) throw new Error('no actual tmux pane')
   const tmux = tmuxEvidence(realpathSync(socketPath), env.TMUX_PANE)

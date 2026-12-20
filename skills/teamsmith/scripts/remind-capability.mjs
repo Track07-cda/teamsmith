@@ -79,8 +79,8 @@ function launchRecord(identity, required = false) {
 }
 
 /** Current directed PM proof plus the late-published launch nonce (which may be absent at session_start). */
-export function resolveRemindIdentity(context, env = process.env, { requireLaunch = false, checkConfiguration = true } = {}) {
-  const identity = resolvePMIdentity(context, env)
+export function resolveRemindIdentity(context, env = process.env, { requireLaunch = false, checkConfiguration = true, allowMissingSessionDirectory = false } = {}) {
+  const identity = resolvePMIdentity(context, env, { allowMissingSessionDirectory })
   if (checkConfiguration) verifyConfiguration(identity)
   const launch = launchRecord(identity, requireLaunch)
   return { ...identity, launchNonce: launch.nonce, launchTime: launch.time }

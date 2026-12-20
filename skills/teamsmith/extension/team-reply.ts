@@ -1,7 +1,7 @@
 /** PM-only, explicit live-message capture. No tools, provider hooks, history import, or automatic selection. */
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { createHash, randomUUID } from 'node:crypto'
-import { appendFileSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
@@ -60,11 +60,11 @@ export default async function (pi: ExtensionAPI) {
       return { ...registration, status, reason, extension: entry, fingerprint, at: new Date().toISOString() }
     })
   }
-  pi.on('session_start', (_event, ctx) => {
+  pi.on('session_start', (event, ctx) => {
     active = false
     engine = undefined
     let identity: any
-    try { identity = capture.resolvePMIdentity(context(ctx)) }
+    try { identity = capture.resolvePMIdentity(context(ctx), process.env, { allowMissingSessionDirectory: event?.reason === 'startup' }) }
     catch {
       return // Unproven contexts stay disabled; doctor/runtime evidence explains the absent registration.
     }
@@ -90,7 +90,9 @@ export default async function (pi: ExtensionAPI) {
       writer: (record: any) => capture.runReplyWriter({ team: join(skill, 'scripts/team'), identity, env: { ...process.env } }, record) })
     try { runtime('ready') }
     catch (e: any) { diagnostic({ reason: `runtime:${e.code ?? e.name}`, entryId: '', path: join(identity.state, 'reply-capture/runtime.json') }) }
-    engine.recover(view(ctx))
+    // A first startup can resolve before Pi creates the session directory. Do not recover old sources
+    // under that provisional identity; existing sessions (directory present) recover normally.
+    if (existsSync(dirname(identity.sessionFile))) engine.recover(view(ctx))
   })
   pi.on('before_agent_start', (_event, ctx) => { if (current()) engine.before(view(ctx)) })
   pi.on('message_start', (event, ctx) => { if (current()) engine.start(event.message, view(ctx)) })

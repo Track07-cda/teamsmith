@@ -1,7 +1,7 @@
 /** Directed PM-only team_remind tool. Ordinary Pi and workers never receive an active tool. */
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { createHash, randomUUID } from 'node:crypto'
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -35,7 +35,13 @@ export default async function (pi: ExtensionAPI) {
   let expected: any = null
   let generation = randomUUID()
   let heartbeat: ReturnType<typeof setInterval> | null = null
+  let startupRefreshPending = false
   const stopHeartbeat = () => { if (heartbeat) { clearInterval(heartbeat); heartbeat = null } }
+  const startHeartbeat = (ctx: ExtensionContext) => {
+    if (heartbeat) return
+    heartbeat = setInterval(() => refresh(ctx), 5000)
+    heartbeat.unref()
+  }
   const removeFromModel = () => {
     if (typeof (pi as any).getActiveTools === 'function' && typeof (pi as any).setActiveTools === 'function') {
       ;(pi as any).setActiveTools((pi as any).getActiveTools().filter((name: string) => name !== 'team_remind'))
@@ -44,6 +50,7 @@ export default async function (pi: ExtensionAPI) {
   const hide = (reason = 'session or PM identity changed') => {
     const previous = expected
     active = false
+    startupRefreshPending = false
     stopHeartbeat()
     pi.registerTool({ ...definition('hidden'), defaultActive: false } as any)
     removeFromModel()
@@ -59,9 +66,9 @@ export default async function (pi: ExtensionAPI) {
     capability.publishRemindCapability(expected, { generation, extensionVersion, status, exposure, reason })
   }
 
-  const activate = (ctx: ExtensionContext): boolean => {
+  const activate = (ctx: ExtensionContext, { allowMissingSessionDirectory = false }: { allowMissingSessionDirectory?: boolean } = {}): boolean => {
     let candidate: any
-    try { candidate = capability.resolveRemindIdentity(context(ctx), process.env) }
+    try { candidate = capability.resolveRemindIdentity(context(ctx), process.env, { allowMissingSessionDirectory }) }
     catch (e: any) {
       try {
         // A valid current PM with invalid generated config gets an explicit load error. This bypasses
@@ -77,16 +84,18 @@ export default async function (pi: ExtensionAPI) {
       return false
     }
     expected = candidate
+    const deferHeartbeat = allowMissingSessionDirectory && !existsSync(dirname(candidate.sessionFile))
     try {
       pi.registerTool(definition('direct') as any)
       publish('registered', 'direct')
       active = true
       stopHeartbeat()
-      heartbeat = setInterval(() => refresh(ctx), 5000)
-      heartbeat.unref()
+      startupRefreshPending = deferHeartbeat
+      if (!deferHeartbeat) startHeartbeat(ctx)
       return true
     } catch (e: any) {
       active = false
+      startupRefreshPending = false
       stopHeartbeat()
       pi.registerTool({ ...definition('hidden'), defaultActive: false } as any)
       removeFromModel()
@@ -103,6 +112,8 @@ export default async function (pi: ExtensionAPI) {
       if (expected.launchNonce === null && current.launchNonce !== null) expected = current
       if (!capability.sameRemindIdentity(expected, current)) { hide('PM project/process/tmux/session/launch identity changed'); return false }
       publish('registered', 'direct')
+      startupRefreshPending = false
+      startHeartbeat(ctx)
       return true
     } catch {
       hide('PM identity could not be revalidated')
@@ -123,6 +134,8 @@ export default async function (pi: ExtensionAPI) {
       hide()
       throw new Error(`team_remind: capability evidence could not be refreshed; refused before Reminder-state access: ${e.message}`)
     }
+    startupRefreshPending = false
+    startHeartbeat(ctx)
     return expected
   }
 
@@ -164,20 +177,28 @@ export default async function (pi: ExtensionAPI) {
 
   // A discovered/global copy starts unreachable. Only session_start can prove a directed PM and activate it.
   pi.registerTool({ ...definition('hidden'), defaultActive: false } as any)
-  pi.on('session_start', (_event, ctx) => {
+  pi.on('session_start', (event, ctx) => {
     hide('session reloaded or replaced')
     expected = null
     generation = randomUUID()
     hide()
-    activate(ctx)
+    activate(ctx, { allowMissingSessionDirectory: event?.reason === 'startup' })
   })
   for (const event of ['session_before_switch', 'session_before_fork'] as const) {
     pi.on(event, () => { if (expected) hide(event === 'session_before_fork' ? 'session forked' : 'session switched') })
   }
   pi.on('before_agent_start', (_event, ctx) => { if (!active) activate(ctx) })
+  pi.on('agent_settled', (_event, ctx) => {
+    if (!startupRefreshPending || !active || !expected) return
+    // A pure custom opening can settle before any user/assistant message persists a session
+    // directory. Missing while pending means not established yet, not a confirmed directory lost.
+    if (!existsSync(dirname(expected.sessionFile))) return
+    refresh(ctx)
+  })
   pi.on('session_shutdown', () => {
     stopHeartbeat()
     active = false
+    startupRefreshPending = false
     if (expected) {
       try { capability.removeRemindCapability(expected, generation) }
       catch (e: any) {
