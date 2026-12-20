@@ -11,6 +11,8 @@ deltas: -
 branch: task/P576-recommend-magic-context-apply
 ---
 
+12-20 18:27 UTC · 2.1 接手指引返修。读 git show 2a76bb6d:docs/team/reports/V253-verify.md 与 70fd3a3d 对照，核 design §3。原 98d409d3 之后只改接手指引：SKILL.md、PM 模板、memory 参考与 seed、workflows.md 的两处同类提示、common.sh 缺模板的开场文本及本人报告。统一先只读查看、核指针原文、按实际收件箱分别确认，不能暗示按发送者或单条确认，不要求一概全箱标读；未处理完不确认该箱。确认时输出也须检查后来消息，指针要读原文。保留 --detail 只读与分离确认，不承诺原命令能只确认上一次查看的内容。用简洁同义用语，不新增指令、配置或行为。收件实现由 P578 独立负责，勿碰。核相关现有断言有无矛盾，有则列证据，不顺手改测试。原静态限制不变：仅静读与 git diff --check、git diff --cached --check、bash -n skills/teamsmith/scripts/lib/common.sh，禁止测试、启动、真实收件或配置操作。小步提交并更新报告。
+
 10:42 UTC · 第三轮只改 15a3e0fb 的 smoke.sh:9032、9037 两行和本人报告。见 git show 003055fe:docs/team/reports/V253-verify.md 末节。最终恢复复制失败或比较失败，已有断言记错后，以 exit 1 代替这两处 P576_CFG_OK=0；其余不动。原静态命令限制不变，严禁执行测试。报告给出两行实际差异和未运行范围。
 
 10:35 UTC · V253 二轮仅剩测试：读 git show 265cfa4f:docs/team/reports/V253-verify.md 第二轮。只改 tests/smoke.sh 相关段及本人报告。用原有失败路径替换四态样例的只记错继续：先确认原件与成功备份一致，备份/逐态复制/改写/恢复或核对失败立即记录并停止依赖该样例的后续操作，不能让半份文件成为原件；不吞错误，不新建测试段。把 3084 普通重入命令的成功纳入原幂等判断。保持原静态检查限制，产品、指引、OpenSpec 和其他段不动。独立验收时另清外层覆盖。
