@@ -5,7 +5,7 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `skills/teamsmith/scripts/{reply-capture,remind-capability}.mjs`、`skills/teamsmith/extension/{team-reply,team-remind}.ts` 首次登记与共用会话路径判断、`docs/team/reports/P579-dev-bob.md` | agent:dev-bob（仅 P579） | 修正首次启动时两项 PM 能力缺失，不改通用目录校验与启动方式 |
+| `skills/teamsmith/scripts/{reply-capture,remind-capability}.mjs`、`skills/teamsmith/extension/{team-reply,team-remind}.ts` 首次登记与共用会话路径判断、`docs/team/reports/P579-dev-bob.md` | PM（P579 已验收） | 首次启动登记修正已合入，临时写权收回 |
 | `skills/teamsmith/scripts/lib/cmd-status.sh` 收件读取与确认、`docs/team/reports/P578-dev-bob.md` | PM（P578 已验收） | 未显示新消息的已读问题已解决，临时写权收回 |
 | `docs/team/reports/P571-dev.md` | PM（P571 已接受） | 全局来源静态调查，ffe90cc4 |
 | `docs/team/reports/{P575-dev,P577-dev}.md` | PM（P575、P577 已接受） | 整包方案 9010b57b，合入 8e4f09ff，开发临时写权结束 |
