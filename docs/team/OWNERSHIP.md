@@ -7,8 +7,8 @@
 |---|---|---|
 | `skills/teamsmith/scripts/lib/cmd-status.sh` 收件读取与确认、`docs/team/reports/P578-dev-bob.md` | agent:dev-bob（仅 P578） | 修正 V253 实证未显示新消息丢失未读提示，不改配置、规格、指引及其他功能 |
 | `docs/team/reports/P571-dev.md` | PM（P571 已接受） | 全局来源静态调查，ffe90cc4 |
-| `docs/team/reports/P575-dev.md`、`openspec/changes/install-global-skills/**`（下行进度除外） | PM（P575 已接受） | 整包提案 9010b57b |
-| `README.md` 安装/旧卸载；`skills/teamsmith/` 下 `scripts/team`、`scripts/lib/cmd-{init,watch,update}.sh`、`scripts/strings/{commands,help.en,help.zh}.tsv`、`references/migration.md` §6 安装升级、`tests/{install-shape,help-surface,upgrade-recipe,task-model-routing}.sh`；`openspec/changes/install-global-skills/tasks.md` 本人完成项及 `docs/team/reports/P577-dev.md` | agent:dev（仅 P577） | 整包安装；不改 P576 的记忆、依赖和首次检查 |
+| `docs/team/reports/{P575-dev,P577-dev}.md` | PM（P575、P577 已接受） | 整包方案 9010b57b，合入 8e4f09ff，开发临时写权结束 |
+| `openspec/changes/install-global-skills/**` 及对应日期目录、`openspec/specs/init-skill/spec.md` 五条目标要求、`docs/team/reports/A32-dev3.md` | agent:dev3（仅 A32） | D312 仅定稿已验全局安装方案 |
 | `docs/team/reports/P572-dev2.md`、`openspec/changes/recommend-magic-context/**`（下行进度除外） | PM（P572 已接受） | 定稿 527f8943 |
 | `README.md`；`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`；`skills/teamsmith/` 下 `SKILL.md`、`scripts/lib/{common,cmd-project}.sh`、`templates/{config.sh,pm-prompt.md,memory-seed.md}.tmpl`、`references/{config,migration,memory,troubleshooting}.md`、`tests/smoke.sh`；`openspec/changes/recommend-magic-context/tasks.md` 已完成项及 `docs/team/reports/P576-dev2.md` | agent:dev2（仅 P576） | 仅已审记忆、诊断及初次设置相关段，含 references/workflows.md 的接手收件顺序，2.2 另验 |
 | `docs/team/reports/P573-dev3.md`、`docs/team/reports/P574-dev-bob.md` | PM（探索已接受） | 763265c2、bf838beb，交叉审阅另交报告 |
@@ -16,7 +16,7 @@
 | `docs/team/reports/V248-dev-bob.md` | PM（V248 已接受） | 6d2b54bb，方案复审，不授权实施 |
 | `docs/team/reports/V251-dev-bob.md` | PM（V251 已接受） | ba8fd7a9，D311 定稿与规格核对 |
 | `docs/team/reports/V249-dev3.md` | PM（V249 已接受） | 0ac87364，旧逐名方案审阅 |
-| `docs/team/reports/V254-dev3.md` | agent:dev3（仅 V254） | P577 独立审查与验收，不改候选 |
+| `docs/team/reports/V254-dev3.md` | PM（V254 已接受） | 1d169d65，实际合入版复核 |
 | `docs/team/reports/V253-verify.md` | agent:verify（仅 V253） | P576 独立审查与验收，不改候选 |
 | `docs/team/reports/V252-dev3.md` | PM（V252 已接受） | e19e8031，整包方案和升级发现 |
 | `docs/team/reports/V250-verify.md` | PM（V250 已接受） | 2be609e6，维护范围静态核对 |
