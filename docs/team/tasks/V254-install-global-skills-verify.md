@@ -72,3 +72,5 @@ branch: task/V254-install-global-skills-verify
 12-20 18:47 UTC · 首次补验 rc=1 已留证，不重试。提交失败报告后只静态核首个依赖 Git 的调用及旧版隔离材料差异；只修私有验收环境，参考 dev3.4NH6Pf/kit/inside.sh 的一次性独立 Git 元数据准备和 tree 核对。新根、独立空元数据，源码保持只读，不挂真实 .git，不改前次原件、不改产品或验收命令。只准备，列新材料、摘要、隔离方式及前后差异，不执行容器或测试。
 
 12-20 18:49 UTC · 接受 653c62ea 失败记录和 528c474d 修订。V253 identity 已结束。仅在本人工作树、新 D=dev3-notice-git.z32ITP，核清单 0b7ee479…、只读源码、空白 Git 挂载位置及独立空 index、空间和隔离后，team_bg_run 一次 bash "$D/launch.sh" identity 并结束回合。只在新空 index 建独立无远端的临时 Git 库，核 4493 份文件、树与干净状态，保留原件后停报。异常不重试，未授权执行 updatecheck。
+
+12-20 18:51 UTC · 接受 6a0121c6，V253 仅 identity 已结束。本人原工作树 dev3-notice-git.z32ITP，核 0b7ee479…、三份回执、独立 Git 树和新空输出，源码与独立 Git 元数据一并只读。仅 team_bg_run 一次 bash "$D/launch.sh" updatecheck 后结束回合，严格沿用 18:46 的逐行核对、禁止执行提示及首错停要求，留原件。无其它测试。
