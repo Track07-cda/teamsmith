@@ -11,6 +11,8 @@ deltas: -
 branch: task/P577-install-global-skills-apply
 ---
 
+12-20 18:41 UTC · 合入前 PM 按 init-skill 的 pastable upgrade command 退修。见主检出 reviews/P577.md 18:41。仅改 skills/teamsmith/scripts/lib/cmd-watch.sh 的升级提示一行及同目录上两级 tests/task-model-routing.sh 现有 updatecheck 断言和本人报告。保持一行、本地/线上版本、无自动安装和首次可选 team install，简短可读；把 npm 升级命令单独放在行尾，从 npm i -g 到行尾应能直接复制，准确止于原 registry URL。不得串联执行命令、添加旧脚本或改变版本查询/缓存/运行逻辑。替换逐字复刻整句的测试，单独断言完整命令后缀及必要信息，保留首次、缓存、无写入与旧脚本等原覆盖；不得执行、eval 或联网尝试提示内容。仅静态 git diff --check、git diff --cached --check、两文件逐一 bash -n，分步提交，原禁令不变。无需重复实际安装或其它测试。
+
 10:51 UTC · 三轮 8c7ae109。只改 tests/{task-model-routing,help-surface,install-shape}.sh 对应三处及本人报告；git show 8c7ae109:docs/team/reports/V254-dev3.md 读第三轮。保留正确升级行与完整输出的无旧脚本/无重复建议对照，去掉误杀正常文案的宽匹配；route 单选只补所需分组页，复用已预生成页面且保留真实失败；创建障碍后、调用真实 ln 前用原 race-done 记录对象身份，安装返回后比，不以移动后比较代替。替换而不叠加，不再调整其他测试、产品或说明。原静态检查限制不变，不实测、不编译测试片段。
 
 10:43 UTC · 第二轮 276e14cd。先读 git show 276e14cd:docs/team/reports/V254-dev3.md 的第二轮与主检出 reviews/V254.md。只改本人四个测试文件及报告，产品和说明不再改。优先收口 updatecheck 的准备失败路径（含超时替身、终端及 pi 实际选择）；纠正三处确定误判。其余按第二轮逐项最小修正：恢复归属和真实基线、反例定因、原安装链接、帮助和完整提示。取消所有主命令额外两轮，保留原覆盖；不加通用黑名单或第二套包。需要真实完整安装包的操作、同源坏源和真正项目副本等可按报告留给非作者一次独立实测，明确缺口，不把模拟内容称实包。原静态命令限制不变，禁止运行或编译测试，不碰用户环境。分步提交。
