@@ -3,7 +3,8 @@
 
 team_inbox_file() { printf '%s\n' "$(team_inbox_dir)/$1.md"; }
 
-team_inbox_total() { local f; f="$(team_inbox_file "$1")"; [ -f "$f" ] && wc -l < "$f" | tr -d ' ' || printf '0'; }
+# 缺文件回 0；文件存在时读/数失败非零（不再用 `|| printf 0` 把失败说成空箱）。
+team_inbox_total() { local f; f="$(team_inbox_file "$1")"; if [ -f "$f" ]; then wc -l < "$f" | tr -d ' '; else printf '0'; fi; }
 
 # ---------------------------------------------------------------- 收件箱的已读基线（P241/B3）
 # 基线是**席位自己的记账**，不是派单身份，所以它住在 sidecar `state/<seat>.inbox`：写进
@@ -44,33 +45,55 @@ team_inbox_line_is_record() { # <文件席位> <行> → 0 = 该席位自己的�
   [ "$ag" = "$seat" ]
 }
 
-# 未 ack 的**原始**行（不筛记录）：ack 基线记的是行数，所以必须按行取完再筛。
-team_inbox_raw_since() { # <agent> → 未 ack 的行
-  local f start total
-  f="$(team_inbox_file "$1")"
-  [ -f "$f" ] || return 0
+# 文件被截短/重建（acked > total）时 ack 基线失效：把剩下的行当未读重新展示一次。
+# 不这样，一条新消息会因为旧的 ack 计数比文件行数大而**永远看不见**（F26 的 live 现场）。
+# 生效起点只在这里算一次：原始区间、未读计数、收件读取与确认共用这一处。
+team_inbox_start() { # <agent> <total> → 生效的已读起点
+  local start
   start="$(team_inbox_acked "$1")"
   case "$start" in ''|*[!0-9]*) start=0 ;; esac
-  total="$(team_inbox_total "$1")"
-  [ "$start" -gt "$total" ] && start=0          # 与 team_inbox_new 的失效基线保持一致
-  [ "$start" -gt 0 ] && tail -n +"$((start + 1))" "$f" || cat "$f"
+  [ "$start" -gt "$2" ] && start=0
+  printf '%s\n' "$start"
 }
 
-team_inbox_since() { # <agent> → 未 ack 的行（不含该席位自己的 auto 记录）
+# 未 ack 的**原始**行（不筛记录）：ack 基线记的是行数，所以必须按行取完再筛。
+# 起点与上界一起固定本次读取区间；短读、无换行残行或读取失败一律非零，调用方不得据此确认。
+team_inbox_raw_range() { # <文件> <起点> <总行数> → 起点之后的完整行；短读非零
+  local f="$1" start="$2" total="$3" want
+  want=$((total - start))
+  [ "$want" -gt 0 ] || return 0
+  { sed -n "$((start + 1)),${total}p" "$f" && printf '\001\002'; } \
+    | awk -v want="$want" '{ if (NR > 1) print prev; prev = $0 } END { if (prev != "\001\002" || NR - 1 != want) exit 1 }'
+}
+
+team_inbox_raw_since() { # <agent> [<start> <total>] → 未 ack 的行
+  local f start total
+  f="$(team_inbox_file "$1")"
+  if [ "$#" -ge 3 ]; then
+    team_inbox_raw_range "$f" "$2" "$3"
+    return
+  fi
+  [ -f "$f" ] || return 0
+  total="$(team_inbox_total "$1")"
+  start="$(team_inbox_start "$1" "$total")"
+  team_inbox_raw_range "$f" "$start" "$total"
+}
+
+team_inbox_filter() { # <席位> → 从 stdin 滤掉该席位自己的 auto 记录
   local seat="$1" line
-  team_inbox_raw_since "$seat" | while IFS= read -r line; do
+  while IFS= read -r line; do
     team_inbox_line_is_record "$seat" "$line" && continue
     printf '%s\n' "$line"
   done
 }
 
+team_inbox_since() { # <agent> [<start> <total>] → 未 ack 的行（不含该席位自己的 auto 记录）
+  local seat="$1"
+  team_inbox_raw_since "$@" | team_inbox_filter "$seat"
+}
+
 team_inbox_new() { # <agent> → 未 ack 的**流量**行数（记录不计数：一次交付让待办 +1 而不是 +2）
-  local total acked n
-  total="$(team_inbox_total "$1")"; acked="$(team_inbox_acked "$1")"
-  # 文件被截短/重建（acked > total）时 ack 基线失效：把剩下的行当未读重新展示一次。
-  # 不这样，一条新消息会因为旧的 ack 计数比文件行数大而**永远看不见**（F26 的 live 现场）。
-  case "$acked" in ''|*[!0-9]*) acked=0 ;; esac
-  [ "$acked" -gt "$total" ] && acked=0
+  local n
   n="$(team_inbox_since "$1" | wc -l | tr -d ' ')"
   case "$n" in ''|*[!0-9]*) n=0 ;; esac
   printf '%s\n' "$n"
@@ -1280,26 +1303,31 @@ team_cmd_inbox() {
   if [ "$detail" = 1 ] && [ "$ack" = 1 ]; then team_usage_die "inbox: --detail 与 --ack 不同用（--detail 只读）"; fi
   local targets=()
   if [ -n "$agent" ]; then targets=("$agent"); else mapfile -t targets < <(team_inbox_recipients); fi
-  local a n f label rc=0
+  local a n f label rc=0 total start shown
   for a in "${targets[@]}"; do
     if [ "$detail" = 1 ]; then
       team_inbox_detail "$a" || rc=1
       continue
     fi
     f="$(team_inbox_file "$a")"
-    n="$(team_inbox_new "$a")"
+    [ -f "$f" ] || continue
+    # 上界与打印内容来自同一次有界读取：区间在打印前固定，打印后不重数；短读/输出失败在确认前非零退出。
+    total="$(team_inbox_total "$a")"
     label=""; [ "$a" = "pm" ] && label="（PM 自己的收件箱）"
     if [ "$all" = "1" ]; then
-      [ -f "$f" ] || continue
-      printf '%s === %s%s（全部 %s 行）%s\n' "$C_BOLD" "$a" "$label" "$(team_inbox_total "$a")" "$C_RESET"
-      sed 's/^/  /' "$f"
+      printf '%s === %s%s（全部 %s 行）%s\n' "$C_BOLD" "$a" "$label" "$total" "$C_RESET"
+      team_inbox_raw_since "$a" 0 "$total" | sed 's/^/  /'
     else
+      start="$(team_inbox_start "$a" "$total")"
+      shown="$(team_inbox_since "$a" "$start" "$total" && printf x)"
+      shown="${shown%x}"
+      n="$(printf '%s' "$shown" | wc -l | tr -d ' ')"
       [ "$n" -gt 0 ] || continue
       printf '%s === %s%s（新 %s 条）%s\n' "$C_BOLD" "$a" "$label" "$n" "$C_RESET"
-      team_inbox_since "$a" | sed 's/^/  /'
+      printf '%s' "$shown" | sed 's/^/  /'
     fi
     if [ "$ack" = "1" ]; then
-      team_inbox_ack_set "$a" "$(team_inbox_total "$a")"
+      team_inbox_ack_set "$a" "$total"
     fi
   done
   [ "$ack" = "1" ] && team_ok "已标记为已读（--ack）"
