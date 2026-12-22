@@ -11,6 +11,8 @@ deltas: -
 branch: task/P581-pi-maintenance-corrections
 ---
 
+08:13 UTC · PM 对 85ea9d81508b 源码复核退回，原任务原分支。只修 SKILL.md 原适配段里 “not a public extension point” 在 not a 后换行，smoke.sh:12694–12703,12820–12827 是逐字查整段，不会合并空白。写成自然短句，保留全套要求，顺手改同段 “all seven empty keeps” 的语法。另核 references/agent-adapters.md:265–273 两种接收方式实际重复同一个命令，第二个注释与命令不符；在原说明范围内删重复，保留可用的推荐方式与既有兼容说明，不新造示例。只静态复读原有检查，其余文件、测试、行为不改。补报告，按原定检查交付，上一版未实际跑产品测试，不声称已实测失败。
+
 先读 AGENTS.md、同源 worker 页、本人线程、OWNERSHIP 和本任务全部内容。仅在本人工作树及本任务分支。从 dev 的 D316 记录出发。按已审结论做有限文字修正。
 
 仅按现有规格作勘误。先读 D311、D316、P574、V247 后半及 V250，核现行 agent-adapters 的 The contract promises Pi; the launch and notify seam is an internal frozen seam、panel 的活动列和 verification 的验收排队条款。不要改运行逻辑。按下面三步分别提交，写清减掉什么、保留什么及依据。
