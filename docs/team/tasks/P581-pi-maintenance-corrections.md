@@ -6,14 +6,14 @@ deps: P574,V247,V250
 category: docs
 phase: apply
 change: -
-specs: agent-adapters#The contract promises Pi; the launch and notify seam is an internal frozen seam
+specs: agent-adapters#The adapter template contract is enforced, not guessed
 deltas: -
 branch: task/P581-pi-maintenance-corrections
 ---
 
 先读 AGENTS.md、同源 worker 页、本人线程、OWNERSHIP 和本任务全部内容。仅在本人工作树及本任务分支。从 dev 的 D316 记录出发。按已审结论做有限文字修正。
 
-仅按现有规格作勘误。先读 D311、D316、P574、V247 后半及 V250，核现行 agent-adapters、panel 的活动列和 verification 的验收排队条款。不要改运行逻辑。按下面三步分别提交，写清减掉什么、保留什么及依据。
+仅按现有规格作勘误。先读 D311、D316、P574、V247 后半及 V250，核现行 agent-adapters 的 The contract promises Pi; the launch and notify seam is an internal frozen seam、panel 的活动列和 verification 的验收排队条款。不要改运行逻辑。按下面三步分别提交，写清减掉什么、保留什么及依据。
 
 1. 仅 skills/teamsmith/SKILL.md 的适配说明及 references/agent-adapters.md：按 V247 保留七项旧设置、三张参数表、Pi 承诺与冻结边界、入口与能力差异，消除重复步骤。两段与当前解析矛盾的旧示例只作历史参考，别教用户照抄；不许诺自定义命令一定不是 Pi、通知模型必等于本次启动模型等。保留旧项目可用信息，不能改帮助或脚本。
 2. 按 V250 仅 SKILL.md 活动说明、references/{protocol,workflows,troubleshooting}.md 中活动和排队误述。对照实际初始化、交互和文本设置优先级，区分活动与巡检、记录与实际持锁；以正确详段为准删重，别改默认值、模板、协议其他内容、配置键或旧版本事实。注意 P576 另有未合入的 SKILL、workflows 等段，不带入、不动接手指示。
