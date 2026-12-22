@@ -5,11 +5,11 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `openspec/changes/optional-openspec/**`、`docs/team/reports/P580-dev3.md` | agent:dev3（仅 P580） | 仅普通流程方案，不动记忆提案或正式规格 |
+| `openspec/changes/optional-openspec/**`、`docs/team/reports/P580-dev3.md` | PM（P580 方案已接受） | a3defe3bafa7，未实施 |
 | `skills/teamsmith/{SKILL.md,references/{agent-adapters,protocol,workflows,troubleshooting}.md,tests/smoke.sh}`、`docs/team/reports/P581-dev-bob.md` | agent:dev-bob（仅 P581） | 仅 V247、V250 所指兼容、活动和排队说明及三处测试文字，排除 P576 段 |
 | `docs/team/reports/P582-dev.md` | PM（P582 探索已接受） | 0ee8f8aaa4af，未改工具行为 |
 | `docs/team/reports/P583-dev.md` | PM（P583 探索已接受） | 6144bf9cdce9，未运行实测 |
-| `docs/team/reports/V255-dev.md` | agent:dev（仅 V255） | P580 独立方案审阅，只读候选 |
+| `docs/team/reports/V255-dev.md` | PM（V255 已接受） | 025637b3e295，独立复审通过 |
 | `openspec/changes/isolate-agent-acceptance/**`、`docs/team/reports/P584-dev.md` | agent:dev（仅 P584） | 容器隔离与临时材料收尾，仅做方案 |
 | `docs/team/reports/V256-dev3.md` | agent:dev3（仅 V256） | P581 非作者审阅，不改候选 |
 | `skills/teamsmith/scripts/{reply-capture,remind-capability}.mjs`、`skills/teamsmith/extension/{team-reply,team-remind}.ts` 首次登记与共用会话路径判断、`docs/team/reports/P579-dev-bob.md` | PM（P579 已验收） | 首次启动登记修正已合入，临时写权收回 |
