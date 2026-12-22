@@ -5,6 +5,9 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
+| `openspec/changes/optional-openspec/**`、`docs/team/reports/P580-dev3.md` | agent:dev3（仅 P580） | 仅普通流程方案，不动记忆提案或正式规格 |
+| `skills/teamsmith/{SKILL.md,references/{agent-adapters,protocol,workflows,troubleshooting}.md,tests/smoke.sh}`、`docs/team/reports/P581-dev-bob.md` | agent:dev-bob（仅 P581） | 仅 V247、V250 所指兼容、活动和排队说明及三处测试文字，排除 P576 段 |
+| `docs/team/reports/P582-dev.md` | agent:dev（仅 P582） | 临时材料清理责任静态核查 |
 | `skills/teamsmith/scripts/{reply-capture,remind-capability}.mjs`、`skills/teamsmith/extension/{team-reply,team-remind}.ts` 首次登记与共用会话路径判断、`docs/team/reports/P579-dev-bob.md` | PM（P579 已验收） | 首次启动登记修正已合入，临时写权收回 |
 | `skills/teamsmith/scripts/lib/cmd-status.sh` 收件读取与确认、`docs/team/reports/P578-dev-bob.md` | PM（P578 已验收） | 未显示新消息的已读问题已解决，临时写权收回 |
 | `docs/team/reports/P571-dev.md` | PM（P571 已接受） | 全局来源静态调查，ffe90cc4 |

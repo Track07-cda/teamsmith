@@ -1,0 +1,24 @@
+---
+id: P581
+title: 精简 Pi 兼容说明并勘误测试文字与运行说明
+agent: dev-bob
+deps: P574,V247,V250
+category: docs
+phase: apply
+change: -
+specs: agent-adapters#The contract promises Pi; the launch and notify seam is an internal frozen seam
+deltas: -
+branch: task/P581-pi-maintenance-corrections
+---
+
+先读 AGENTS.md、同源 worker 页、本人线程、OWNERSHIP 和本任务全部内容。仅在本人工作树及本任务分支。从 dev 的 D316 记录出发。按已审结论做有限文字修正。
+
+仅按现有规格作勘误。先读 D311、D316、P574、V247 后半及 V250，核现行 agent-adapters、panel 的活动列和 verification 的验收排队条款。不要改运行逻辑。按下面三步分别提交，写清减掉什么、保留什么及依据。
+
+1. 仅 skills/teamsmith/SKILL.md 的适配说明及 references/agent-adapters.md：按 V247 保留七项旧设置、三张参数表、Pi 承诺与冻结边界、入口与能力差异，消除重复步骤。两段与当前解析矛盾的旧示例只作历史参考，别教用户照抄；不许诺自定义命令一定不是 Pi、通知模型必等于本次启动模型等。保留旧项目可用信息，不能改帮助或脚本。
+2. 按 V250 仅 SKILL.md 活动说明、references/{protocol,workflows,troubleshooting}.md 中活动和排队误述。对照实际初始化、交互和文本设置优先级，区分活动与巡检、记录与实际持锁；以正确详段为准删重，别改默认值、模板、协议其他内容、配置键或旧版本事实。注意 P576 另有未合入的 SKILL、workflows 等段，不带入、不动接手指示。
+3. 仅 tests/smoke.sh 原 6g、7b、12b-h0b 三处说明的六个反引号，依 V250 的原文定位，不动变量展开、判断、样本、排序、分组或输出过滤。不得新增检查或跳过。报告列实际行号、每处前后及非作者隔离补验范围。
+
+准许 git diff --check、bash -n skills/teamsmith/tests/smoke.sh 及源文件逐段核对，核 smoke.sh 仅三处各删除两个反引号。禁止运行产品、测试套件、容器和真实项目检查，非作者另在独立环境核原分组、原始错误及说明。只写上述路径及本人报告，不替 P576 改动或绕过现有断言。
+
+交 docs/team/reports/P581-dev-bob.md：结论、可定位证据、未验边界和下一步；不预填检查结果。仅本地静态阅读、上述指定命令、git diff --check、git diff --cached --check、范围和公开隐私检查；报告提交前后按项目约定核对 ledger-ban。禁止访问凭据、其他项目、其他工作树、实际会话、在用配置、网络或模型，不改环境，不合并推送。每步小提交，含 P581 与 Agent: dev-bob 尾注。异常保留证据，清理自己的临时物，通知 PM 后停。
