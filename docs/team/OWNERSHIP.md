@@ -10,6 +10,8 @@
 | `docs/team/reports/P582-dev.md` | PM（P582 探索已接受） | 0ee8f8aaa4af，未改工具行为 |
 | `docs/team/reports/P583-dev.md` | PM（P583 探索已接受） | 6144bf9cdce9，未运行实测 |
 | `docs/team/reports/V255-dev.md` | agent:dev（仅 V255） | P580 独立方案审阅，只读候选 |
+| `openspec/changes/isolate-agent-acceptance/**`、`docs/team/reports/P584-dev.md` | agent:dev（仅 P584） | 容器隔离与临时材料收尾，仅做方案 |
+| `docs/team/reports/V256-dev3.md` | agent:dev3（仅 V256） | P581 非作者审阅，不改候选 |
 | `skills/teamsmith/scripts/{reply-capture,remind-capability}.mjs`、`skills/teamsmith/extension/{team-reply,team-remind}.ts` 首次登记与共用会话路径判断、`docs/team/reports/P579-dev-bob.md` | PM（P579 已验收） | 首次启动登记修正已合入，临时写权收回 |
 | `skills/teamsmith/scripts/lib/cmd-status.sh` 收件读取与确认、`docs/team/reports/P578-dev-bob.md` | PM（P578 已验收） | 未显示新消息的已读问题已解决，临时写权收回 |
 | `docs/team/reports/P571-dev.md` | PM（P571 已接受） | 全局来源静态调查，ffe90cc4 |
