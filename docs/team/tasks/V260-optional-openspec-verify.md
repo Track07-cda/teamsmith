@@ -1,0 +1,20 @@
+---
+id: V260
+title: 独立验收首次选择普通流程与两轮交付
+agent: dev2
+deps: P580,V255
+category: verify
+phase: verify
+change: optional-openspec
+specs: memory-and-deps,init-skill,dispatch,verification,board-and-status,panel
+deltas: -
+branch: task/V260-optional-openspec-verify
+---
+
+只核 P585，不使用本人之前的 P576 工作替代本案，也不验 P576。先读 AGENTS、本人线程、OWNERSHIP、同源 worker 页、D226/295/311/316–318、P585 任务及 PM 审阅、提案审定与 V255。按 openspec-verify-change（缺页见 references/openspec.md）逐项读本案全部工件和相关正式规格。PM 指定 git worktree list 的只读 p585-review.6gQhpYJR，bc3250c4317b1dd2ec8df1e4b99ee0e714c3b933，树 1beeee4463bab6dbd4bda248608fd11a177a20ca，先核身份、独立、干净、无额外材料。按 c94a79a4c 基线核真实范围与全部差异，不以实施者自述为证。对 68cc214cb 原报告零冲突说法已退回，不得改动或合并其他分支。后续有报告纠正时核对实际差异，产品变动需 PM 重定候选。
+
+本轮只做独立静态审查与最小执行计划，不能据此勾 4.1、4.2 或声称合入许可。重点按 tasks 1–3 和设计反例逐项找实际反例：旧流程保护、初次与强制重建、显式文件及链接的路径/权限与初始化副作用，CLI/窗口/Pulse/恢复/review 的同项目来源和跨项目隔离，配置失败退出和继承值，正文与封闭头部、身份事务与新会话、同对象两轮验证。核实际读到的模板、占位引用、默认门槛、新旧示例、同一安装来源、面板源码和运行文件，检查有无不必要第二套实现。复核测试是否会实调非预期命令、操作别的窗口、准备失败仍通过、只证未执行、把未重启当续办、无关失败充当拒绝、以自造历史作证或漏掉原断言。每项结论给可定位行号、真实后果与最小核验方法，阻碍按严重性列出，审完同类一次交回。首批重要发现先提交报告，再继续范围内静审；勿只看首错就结束其余静读。
+
+仅本人工作树写 docs/team/reports/V260-dev2.md；除本人本次 /var/tmp 独有私有证据外不写别处。只准读取、比对、git diff --check c94a79a4c HEAD、逐个改过的 shell 执行 bash -n、OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" 的 status --change optional-openspec --json、instructions apply --change optional-openspec --json、validate optional-openspec --strict --no-interactive。保留命令/原件及 rc，位置私交 PM，核存后及时清理；PM 独立副本不动。长命令用 team_bg_run 后结束当轮，完成通知后收取。不得运行产品、生成器、面板、构建、套件、review、模型、会话或容器，不联网安装、不读凭据、不操作在用项目状态或其他工作树。禁止修改候选、规格、tests、配置，不合并推送；本地小提交含 V260 与 Agent: dev2 尾注，git diff --check、git diff --cached --check，报告提交前后按固定 ledger-ban。
+
+无阻碍才交 4.1 原生 review 最小两轮计划：逐一定位指定选择与自动前置、实改现有分组、漏项与风险、可重复构建、隔离及检查次数、用户数据与临时物、分开私存的原始证据。不要缩小已审范围或盲目扩成全量；4.2 另需专门授权，暂不执行或搭建。报告列完整性、正确性、一致性、风险、未验项与后续。结束后停，等 PM 核实。

@@ -14,6 +14,7 @@
 | `docs/team/reports/V255-dev.md` | PM（V255 已接受） | 025637b3e295，独立复审通过 |
 | `openspec/changes/isolate-agent-acceptance/**`（P586 进度除外）、`docs/team/reports/P584-dev.md` | PM（P584 方案已接受） | 4c6b5f93504e |
 | `docs/team/reports/V256-dev3.md` | agent:dev3（仅 V256） | P581 非作者审阅，不改候选 |
+| `docs/team/reports/V260-dev2.md` | agent:dev2（仅 V260） | 独立核 P585，不动 P576 和候选 |
 | `docs/team/reports/V259-verify.md` | agent:verify（仅 V259） | P586 非作者独立核验，不改候选或旧验收 |
 | `docs/team/reports/V258-dev.md` | agent:dev（仅 V258） | P581 两项测试准备问题的独立诊断，不替代 V256，不改候选 |
 | `docs/team/reports/V257-dev3.md` | PM（V257 已接受） | f18ae2ea9acc，独立审阅通过 |
