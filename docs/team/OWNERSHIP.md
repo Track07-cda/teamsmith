@@ -9,12 +9,12 @@
 | `openspec/changes/optional-openspec/**`（下行进度除外）、`docs/team/reports/P580-dev3.md` | PM（P580 方案已接受） | a3defe3bafa7 |
 | `openspec/changes/optional-openspec/tasks.md`、`docs/team/reports/P585-dev3.md`、README.md、`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`、`skills/teamsmith-worker/SKILL.md`、`skills/teamsmith/{SKILL.md,references/*.md,templates/*,scripts/team,scripts/lib/*.sh,scripts/strings/{commands,help.en,help.zh}.tsv,scripts/panel/{src/data.ts,src/main.tsx,panel.js,README.md},tests/*,tests/lib/model-policy.sh}` | agent:dev3（仅 P585，面板限配置来源参数传递及相应生成包与摘要，帮助限首次选择） | 仅已审 tasks 1–3 对应流程选择、来源、诊断、模板、任务、派单、恢复、两轮验收、面板读取与既有用例相关段。排除 P576 记忆、P581 勘误及测试身份/进程、P586 自主验收与清理；共用处按 D318 |
 | `openspec/changes/isolate-agent-acceptance/tasks.md`、`docs/team/reports/P586-dev.md`、`skills/teamsmith-worker/SKILL.md`、`skills/teamsmith/{SKILL.md,references/workflows.md,templates/pm-prompt.md.tmpl,scripts/lib/{common,cmd-agents}.sh}` 及有条件的 `references/agent-adapters.md` 括注 | agent:dev（仅 P586） | 仅自主验收、临时材料与提示文字。实际基线仍有括注才删；排除 P585 流程选择、P576 接手及 P581 其余内容 |
-| `skills/teamsmith/{SKILL.md,references/{agent-adapters,protocol,workflows,troubleshooting}.md,tests/smoke.sh}`、`docs/team/reports/P581-dev-bob.md` | agent:dev-bob（仅 P581） | 原 V247、V250 范围；D318 补第 2 组两个临时仓库及已证实的测试进程清理问题，排除 P576、P585、P586，先取证后改进程 |
+| `docs/team/reports/P581-dev-bob.md` | PM（P581 已接受） | b81e83c66 完成复核，说明及测试临时写权收回 |
 | `docs/team/reports/P582-dev.md` | PM（P582 探索已接受） | 0ee8f8aaa4af，未改工具行为 |
 | `docs/team/reports/P583-dev.md` | PM（P583 探索已接受） | 6144bf9cdce9，未运行实测 |
 | `docs/team/reports/V255-dev.md` | PM（V255 已接受） | 025637b3e295，独立复审通过 |
 | `openspec/changes/isolate-agent-acceptance/**`（P586 进度除外）、`docs/team/reports/P584-dev.md` | PM（P584 方案已接受） | 4c6b5f93504e |
-| `docs/team/reports/V256-dev3.md` | agent:dev3（仅 V256） | P581 非作者审阅，不改候选 |
+| `docs/team/reports/V256-dev3.md` | PM（V256 已接受） | 69419e973 专项验收及 6eec3c3bc 合入复核 |
 | `docs/team/reports/V260-dev2.md` | agent:dev2（仅 V260） | 独立核 P585，不动 P576 和候选 |
 | `docs/team/reports/V259-verify.md` | agent:verify（仅 V259） | P586 非作者独立核验，不改候选或旧验收 |
 | `docs/team/reports/V258-dev.md` | agent:dev（仅 V258） | P581 两项测试准备问题的独立诊断，不替代 V256，不改候选 |
