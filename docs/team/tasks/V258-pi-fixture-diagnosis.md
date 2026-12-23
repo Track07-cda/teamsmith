@@ -11,6 +11,8 @@ deltas: -
 branch: task/V258-pi-fixture-diagnosis
 ---
 
+06:20 UTC · 8d383eb7a 仅作为方案接受，先准备 A，不执行。允许本人新建 /var/tmp 私有目录，按报告准备 A 的自检、实际片段、观察与清理、启动命令及校验清单；宿主仅经 distrobox-host-exec 只读核原镜像 ID、工具路径及准备本人唯一私有目录。不得运行样本、启动容器、代替原判断或扩大观察范围。命令和文件由 PM 核准后再另令一次启动。保留两次原身份判断及结果，明确区别去掉全配置加载的对照和正式完整测试；每个关键观察失败即停，PID 1 有界控制，记录清理前后实际进程及原始 rc，不能只看容器消失。若子进程为容器 PID 1 收养，只处理已核准的本次进程，不准名称清理。禁止接触宿主其他进程或敏感信息。保留输入原件与摘要，私信 PM 路径，报告只记安全定位。B 六格方案待 A 交接后单独准备，不并跑、不重试。仍不执行 V256。
+
 PM 指定只读独立检出为 git worktree list 中 p581-diagnosis.J5rOEnOB，提交 79fc3b8d89f3922f41034c2f348d364e7b298979，树 b178a982c7aceaca0743fda109a224375c49241d，先核干净、无额外内容及身份；另读 git show 1b0b75f60:docs/team/reports/P581-dev-bob.md 的 239 行起。第 32 组不在本单。
 
 本单只诊断 P581，不替代原验证者 V256。先读 AGENTS、本人线程、OWNERSHIP、D317–318、reviews/V256.md、git show b22e42cb871a:docs/team/reports/V256-dev3.md 第 192 行起和 P581 的提交。用 git show 对照 12f587f06 与 79fc3b8d89f3922f41034c2f348d364e7b298979 的 tests/smoke.sh 和 scripts/lib/common.sh（均在 skills/teamsmith 下）。只读 PM 指定的独立检出，未指定先停。仅写本人 docs/team/reports/V258-dev.md 与本次独有磁盘临时材料，禁止改产品、测试、正式评审记录或原件，禁止在宿主机或工作树执行测试。提交前后按项目固定 ledger-ban，git diff --check 与 git diff --cached --check；小提交含 V258、Agent: dev，禁止合并、推送。
