@@ -1,0 +1,18 @@
+---
+id: V259
+title: 独立核对容器验收和临时清理指引及实际开场
+agent: verify
+deps: P584,V257
+category: verify
+phase: verify
+change: isolate-agent-acceptance
+specs: verification,init-skill
+deltas: -
+branch: task/V259-acceptance-guidance-verify
+---
+
+PM 指定只读独立检出为 git worktree list 中 p586-review.2Wo9Djqq，提交 b6c6780ddfb1488e908fb2bbe57f950b422a4c70，树 08479655be2ee9a86154ef128cfd2c51792f3a9b，先核身份、完整干净和额外文件。按本单 PM 指定的候选及独立检出，非作者核对 P586。先读 AGENTS、本人线程、OWNERSHIP、同源 worker 页、D226/295/317–318、P586 任务书、提案审定、V257、完整方案及其中关联的正式规格。按 openspec-verify-change（缺页按 references/openspec.md），逐项核 tasks 1.1–3.1 及设计 §4 的四组反例，报告 docs/team/reports/V259-verify.md，含完整性、正确性、一致性、分级结论、实际证据及未验边界。本人工作树只写该报告，不改候选、规格、tasks、产品、测试、原始记录。分步提交 V259、Agent: verify，仅本地；报告提交前后固定 ledger-ban、git diff --check、git diff --cached --check。
+
+首步仅独立静态审查和后续准备。核独立检出基于 c94a79a4c 的范围、六处及有条件的第七处，逐项比对模板、备用提示、来源、缺页、恢复、现有审批和两轮交付条件，核实际路径/命令、在用副本与旧版本差异；不因文字出现即判行为成立。明确是否有矛盾、是否会使已有检查误报；反例要说明哪项事实改变判断。静态依据包括独立检出中 git diff --check c94a79a4c HEAD、bash -n skills/teamsmith/scripts/lib/common.sh、bash -n skills/teamsmith/scripts/lib/cmd-agents.sh；用 OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" 做 status --change isolate-agent-acceptance --json、instructions apply --change isolate-agent-acceptance --json、validate isolate-agent-acceptance --strict --no-interactive。保留真实输出；不要在此步勾 3.1 或宣称实际开场通过。
+
+若无阻碍，交最小可复核的原生 team review P586 计划，列出已有实际入口或等效受控生成办法、实际最小分组与前置、身份/临时数据/独立 Git 与断网、证据位置、原始记录不覆盖、收尾清理和两轮分别验证的方法，覆盖 tasks 2.2 及 3.1，不以匹配关键词、模拟输出或模型自述替代原文。项目全库校验依 D226。此步不实际运行 review、生成提示、测试套件、产品、模型、容器或真实会话，不安装联网，不访问凭据及当前项目运行数据，不重跑 V253/V256。后续实测与合入版复验须 PM 核材料后另发指令。长命令用 team_bg_run 后结束当轮，完成通知后收取。只用本人在 /var/tmp 新建的私有临时目录，原件地址单独交 PM，原件核存后及时清本人临时材料，PM 的检出由 PM 清。遇异常保留首次证据并停报，不重试、不扩范围。

@@ -11,6 +11,8 @@ deltas: -
 branch: task/V258-pi-fixture-diagnosis
 ---
 
+PM 指定只读独立检出为 git worktree list 中 p581-diagnosis.J5rOEnOB，提交 79fc3b8d89f3922f41034c2f348d364e7b298979，树 b178a982c7aceaca0743fda109a224375c49241d，先核干净、无额外内容及身份；另读 git show 1b0b75f60:docs/team/reports/P581-dev-bob.md 的 239 行起。第 32 组不在本单。
+
 本单只诊断 P581，不替代原验证者 V256。先读 AGENTS、本人线程、OWNERSHIP、D317–318、reviews/V256.md、git show b22e42cb871a:docs/team/reports/V256-dev3.md 第 192 行起和 P581 的提交。用 git show 对照 12f587f06 与 79fc3b8d89f3922f41034c2f348d364e7b298979 的 tests/smoke.sh 和 scripts/lib/common.sh（均在 skills/teamsmith 下）。只读 PM 指定的独立检出，未指定先停。仅写本人 docs/team/reports/V258-dev.md 与本次独有磁盘临时材料，禁止改产品、测试、正式评审记录或原件，禁止在宿主机或工作树执行测试。提交前后按项目固定 ledger-ban，git diff --check 与 git diff --cached --check；小提交含 V258、Agent: dev，禁止合并、推送。
 
 第一步只交一份最小离线对照设计和可核命令，PM 核准后才分步启动。仅准静态检查及本地准备，不启动容器或实测。准备以已缓存的相同镜像（V256 报告）为准，不安装、不联网、不访问凭据。仅经 distrobox-host-exec 使用宿主容器工具，私有进程、断网、只读根和必要的固定输入，全新私有测试身份与临时磁盘，无实际仓库/远端/用户配置/模型/宿主控制接口，实际容器内先自检，隔离不明即停。禁止重放整套、六组、其他 PM 窗口或接触真实进程。独立检出不直接挂入容器。
