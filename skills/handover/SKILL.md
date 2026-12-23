@@ -1,7 +1,7 @@
 ---
 name: handover
 description: Hand over a long-running session to a fresh one without losing the project — write a pointer-only HANDOVER.md (pointers, never copied specs), record the questions the user asked and never got answered and the side effects the agent caused, then stand the old session down so the document cannot go stale. Triggered by the user saying handover or 交接.
-license: MIT
+license: MITNC-1.0
 metadata:
   version: "0.1.0"
 ---

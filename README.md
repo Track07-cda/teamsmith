@@ -196,4 +196,4 @@ No forge dependency: the PM uses `git`/`gh`/`glab` directly, and cross-project c
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT + NO CLAUDE License (MITNC-1.0) — see [LICENSE](LICENSE). Section 2 excludes Anthropic, PBC, its affiliates, and persons or automated systems acting for them as defined there. Independent third-party licensees may use the Work with their own chosen tools or services for their own non-Anthropic purposes.
