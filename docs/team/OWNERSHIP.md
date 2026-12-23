@@ -5,12 +5,14 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `openspec/changes/optional-openspec/**`、`docs/team/reports/P580-dev3.md` | PM（P580 方案已接受） | a3defe3bafa7，未实施 |
-| `skills/teamsmith/{SKILL.md,references/{agent-adapters,protocol,workflows,troubleshooting}.md,tests/smoke.sh}`、`docs/team/reports/P581-dev-bob.md` | agent:dev-bob（仅 P581） | 仅 V247、V250 所指兼容、活动和排队说明及三处测试文字，排除 P576 段 |
+| `openspec/changes/optional-openspec/**`（下行进度除外）、`docs/team/reports/P580-dev3.md` | PM（P580 方案已接受） | a3defe3bafa7 |
+| `openspec/changes/optional-openspec/tasks.md`、`docs/team/reports/P585-dev3.md`、README.md、`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`、`skills/teamsmith-worker/SKILL.md`、`skills/teamsmith/{SKILL.md,references/*.md,templates/*,scripts/team,scripts/lib/*.sh,scripts/panel/src/data.ts,tests/*}` | agent:dev3（仅 P585） | 仅已审 tasks 1–3 对应流程选择、来源、诊断、模板、任务、派单、恢复、两轮验收、面板读取与既有用例相关段。排除 P576 记忆、P581 勘误及测试身份/进程、P586 自主验收与清理；共用处按 D318 |
+| `openspec/changes/isolate-agent-acceptance/tasks.md`、`docs/team/reports/P586-dev.md`、`skills/teamsmith-worker/SKILL.md`、`skills/teamsmith/{SKILL.md,references/workflows.md,templates/pm-prompt.md.tmpl,scripts/lib/{common,cmd-agents}.sh}` 及有条件的 `references/agent-adapters.md` 括注 | agent:dev（仅 P586） | 仅自主验收、临时材料与提示文字。实际基线仍有括注才删；排除 P585 流程选择、P576 接手及 P581 其余内容 |
+| `skills/teamsmith/{SKILL.md,references/{agent-adapters,protocol,workflows,troubleshooting}.md,tests/smoke.sh}`、`docs/team/reports/P581-dev-bob.md` | agent:dev-bob（仅 P581） | 原 V247、V250 范围；D318 补第 2 组两个临时仓库及已证实的测试进程清理问题，排除 P576、P585、P586，先取证后改进程 |
 | `docs/team/reports/P582-dev.md` | PM（P582 探索已接受） | 0ee8f8aaa4af，未改工具行为 |
 | `docs/team/reports/P583-dev.md` | PM（P583 探索已接受） | 6144bf9cdce9，未运行实测 |
 | `docs/team/reports/V255-dev.md` | PM（V255 已接受） | 025637b3e295，独立复审通过 |
-| `openspec/changes/isolate-agent-acceptance/**`、`docs/team/reports/P584-dev.md` | PM（P584 方案已接受） | 4c6b5f93504e，未实施 |
+| `openspec/changes/isolate-agent-acceptance/**`（P586 进度除外）、`docs/team/reports/P584-dev.md` | PM（P584 方案已接受） | 4c6b5f93504e |
 | `docs/team/reports/V256-dev3.md` | agent:dev3（仅 V256） | P581 非作者审阅，不改候选 |
 | `docs/team/reports/V257-dev3.md` | PM（V257 已接受） | f18ae2ea9acc，独立审阅通过 |
 | `skills/teamsmith/scripts/{reply-capture,remind-capability}.mjs`、`skills/teamsmith/extension/{team-reply,team-remind}.ts` 首次登记与共用会话路径判断、`docs/team/reports/P579-dev-bob.md` | PM（P579 已验收） | 首次启动登记修正已合入，临时写权收回 |
