@@ -476,15 +476,19 @@ bash <skill>/scripts/team pulse logs           # look at the monitor screen (a p
 bash <skill>/scripts/team pulse status         # window/period/standby/pending work/PM liveness/capacity
 bash <skill>/scripts/team pulse down           # close the window
 bash <skill>/scripts/team monitor --once       # one screenful by hand (only the current session's state)
-bash <skill>/scripts/team monitor --activity   # opt in to each agent's session activity stream (off by default)
+bash <skill>/scripts/team monitor --activity   # explicitly enable the session activity column (already on by default)
 bash <skill>/scripts/team pulse up --print                   # show which window/period it would use (without doing it)
 ```
 
 The monitor serves **the current tmux session only**: whether windows are running, what the task is, pending work and
 capacity.
-The activity column is part of the layout by default (`TEAM_MONITOR_ACTIVITY=1`, changed in v1.38.0); turn it off
-with `--no-activity` or `TEAM_MONITOR_ACTIVITY=0` when you want the older, narrower layout. It only ever reads live
-windows in **this** session, and the read is a bounded tail (64 KiB by default), so it stays cheap.
+The activity column has been displayed by default since v1.38.0; the new-project template's unexported
+`TEAM_MONITOR_ACTIVITY=0` does not itself reach the panel process. For text and JSON output, an explicit
+`--activity` / `--no-activity` wins, then exported `TEAM_MONITOR_ACTIVITY`, then the on-by-default fallback.
+The interactive console without an explicit flag uses `activity` in `state/panel.conf`
+(default on), so exporting `TEAM_MONITOR_ACTIVITY=0` alone does not switch its column off; `--no-activity` turns
+it off for one run in either mode. The column only ever reads live windows in **this** session, and the read is a
+bounded tail (64 KiB by default).
 
 ```
 band A  teamsmith pulse · <project>   <time>   patrol <N>s · standby on/off

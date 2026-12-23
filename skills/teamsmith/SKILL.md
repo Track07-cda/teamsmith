@@ -70,7 +70,7 @@ the upgrade recipe: [references/migration.md](references/migration.md) §§1b–
 | Wrap up | `team close <ID> [--keep-window]` (BOARD/state/window only, never git), `team teardown --agent a [--purge] [--register]` (explicit cleanup; `--register` removes the seat from the roster through the audited writer first) |
 | Bootstrap | `team bootstrap [--agents "dev verify"] [--task-models '<map>'] [--pm-model '<model>'] [--print]` (recommended; `--print` shows the models it will save or which inputs are missing, a valid policy is kept on re-entry, a legacy config is refused before any side effect and points at `team config upgrade-models`), `team init`, `team doctor` |
 | Patrol (pulse) | `team pulse up\|down\|restart\|status\|logs` (a `pulse` window in the same session runs the monitor + periodic patrol; single backend). Renamed from `watchdog` in v1.36.0: `team watchdog …`, `watchdog-status`, `install-watchdog`, `uninstall-watchdog` still work as aliases until v2.0.0 (they print a one-line deprecation notice first). `team watch [--once]` (foreground patrol) |
-| Monitor | `team monitor [--once] [--activity]` (**serves the current tmux session only**: who is running / tasks / pending / capacity; `--activity` adds per-agent activity streams, off by default), `team panel` reuses it. The TUI's own preferences live in `state/panel.conf` (language, page, activity, mouse, density, theme) — runtime state, not project config, and `--print`/`--json` never read it |
+| Monitor | `team monitor [--once] [--activity\|--no-activity]` (**serves the current tmux session only**: who is running / tasks / pending / capacity; the activity column is on by default and explicit flags override it, with the mode-specific precedence in `references/workflows.md` §I), `team panel` reuses it. The TUI's own preferences live in `state/panel.conf` (language, page, activity, mouse, density, theme) — runtime state, not project config, and `--print`/`--json` never read it |
 | Project settings | `team config list [--json]` / `team config set <KEY> <VALUE> [--dry-run] [--fingerprint <sha256>] [--actor <name>] [--allow-danger]` / `team config log [N]` / `team config set-task-model <category> <model>` / `team config upgrade-models --task-models '<map>' --pm-model '<model>' [--dry-run\|--yes]`: the only writer of `.pi/team/config.sh` (comment/order preserving, single-quote form, value validation, danger list, sha256 CAS, one audit line per attempt in `state/config.log`). Model policy is the task-category map plus the independent PM model; the retired seat front doors (`set-agent-model`, `add-agent --model`) refuse and point here. The console's project-settings view (settings overlay → `项目设置`) selects model and automatic-check operations, with `项目命令` / `Project commands` and read-only `模型记录` / `Model records` entries; full keys remain in the CLI and all edits still use these owning commands; see `references/config.md` §5; start at the `teamsmith-config` page for an existing project |
 | PM/agent lifecycle | `team up [--agents]` (recover the PM), `team resume` (PM's tool: continue stopped agents), `team standby on\|off` (see **PM standby** below) |
 | Cross-project meetings | `team meeting open/say/read/list/inbox/propose/agree/close` (PM-to-PM peer exchange: interface work, advice, problem reports; **not a command channel** — consensus needs both sides) |
@@ -274,27 +274,16 @@ state: protocol §8e; the boundary: protocol §8h.
 
 ## Agent adapters (Pi; the seam is internal and frozen)
 
-Pi is the promised worker. The four keys below are an **internal seam (frozen)**: reserved for a possible future
-non-Pi adapter, no compatibility promise, not a public extension point (the new-project questionnaire never asks
-about them). They stay writable so the seam can be maintained and diagnosed; to use another CLI set them in
-`.pi/team/config.sh` (**all empty = Pi behaviour byte-for-byte unchanged**):
+Pi is the only promised harness. Existing projects retain four worker settings and three PM settings in
+`.pi/team/config.sh`; with all seven empty, the built-in Pi behaviour stays byte-for-byte unchanged. These
+settings are an **internal seam (frozen)**, reserved for a possible future non-Pi adapter. They carry
+no compatibility promise, are not a public extension point, and are never part of the new-project questionnaire.
 
-| Key | Purpose | When empty |
-|---|---|---|
-| `TEAM_AGENT_CMD` | launch template for the agent CLI | built-in Pi command |
-| `TEAM_AGENT_NOTIFY_CMD` | how a worker tells the PM its turn ended (`{summary_file}` — the summary is data, never interpolated) | Pi notify extension (inbox + knock) |
-| `TEAM_AGENT_LOG_GLOB` | which logs `team monitor --activity` reads (`{agent}` = agent name) | Pi session files |
-| `TEAM_AGENT_BIN` | binary for the window-readiness wait and existence checks | first word of `TEAM_AGENT_CMD`, else `TEAM_PI_BIN` |
-
-- Template placeholders: `{cwd}` `{session_id}` `{model}` `{provider}` `{prompt_file}` `{prompt}` `{skill_dir}` `{notify_ext}` `{bg_ext}` `{extra_args}`;
-  an unknown `{...}` **fails the dispatch** with the supported list, and `team dispatch … --print` renders the command first.
-- team-bg: the team background lane (`team_bg_run` / `team_bg_wait` for long gates) is **not** an adapter feature —
-  the built-in Pi paths load `extension/team-bg.ts` with `-e`, and a custom Pi-shaped template opts in with
-  `{bg_ext}`; a CLI without a Pi extension API has no background lane (use a tmux window instead).
-- `team doctor` / `team paths` print the resolved adapter (`built-in (Pi)` or `custom: …`); only a *configured*
-  adapter whose binary cannot be resolved fails.
-- Contract, the frozen seam's placeholder tables, worked codex/opencode examples (seam documentation, not a support promise), a verification checklist and the intentionally unsupported list:
-  see [references/agent-adapters.md](references/agent-adapters.md).
+The reference page keeps the detailed launch, resume, notification and log distinctions, the parameter tables and
+the background-lane capability difference. A custom command follows the template path even when it starts Pi and
+does not automatically receive the built-in Pi extensions. The historical non-Pi examples there are seam records,
+not a support offer or current configuration recipes. See
+[references/agent-adapters.md](references/agent-adapters.md).
 
 ## Cross-project boundary (you may talk; you may not command)
 
@@ -346,7 +335,7 @@ about them). They stay writable so the seam can be maintained and diagnosed; to 
 | `references/protocol.md` | Why each rule exists (independent verification, wake-up loop, capacity floor, safety model) |
 | `references/config.md` | Config keys, on-disk layout, env overrides (env beats config) |
 | `references/memory.md` | What the PM's project memory is for, what belongs in it, what survives compaction/restart/`/reload`, and how to work without it |
-| `references/agent-adapters.md` | The internal seam (frozen) for launch and notify: the contract, placeholder tables, worked codex/opencode examples, a verification checklist |
+| `references/agent-adapters.md` | The internal seam (frozen) for launch and notify: the contract, parameter tables, historical codex/opencode records, a verification checklist |
 | `references/meeting.md` | Cross-project meetings: boundaries, shared area, commands, knocking, guards |
 | [`teamsmith-worker`](../teamsmith-worker/SKILL.md) | Worker entry for the current brief: phase selection, execution, evidence, report and the three turn endings; a seat is not its last task |
 | [`teamsmith-config`](../teamsmith-config/SKILL.md) | Existing-project settings entry: read, preview, apply authorized changes, then read back and check the audit; `references/config.md` is the sole key/command reference |
@@ -371,10 +360,6 @@ about them). They stay writable so the seam can be maintained and diagnosed; to 
 > Odd environments can downgrade the two tooling dependencies explicitly — `TEAM_REQUIRE_MAGIC_CONTEXT=0` /
 > `TEAM_REQUIRE_OPENSPEC=0` make `doctor` warn instead of failing; the keys, the spec dir and the CLI resolution
 > (`TEAM_OPENSPEC_BIN`, `TEAM_SPEC_DIR`) are in [references/config.md](references/config.md).
-> When only the *workers* move to another CLI: with `TEAM_AGENT_CMD` set, workers no longer need `pi`
-> (`team doctor` judges by the configured adapter) — but **the PM side still runs Pi** (`pi -c` restarts,
-> the PM prompt, `extension/team-bg.ts`), and the pulse only wakes the PM. See
-> [references/agent-adapters.md](references/agent-adapters.md).
 
 - **No forge dependency**: the skill never probes or calls `gh`/`glab`/`tea` and never reads tokens; opening a
   PR/MR is the PM's job via `git` plus `curl`/any CLI/web UI (`TEAM_VCS` is only a wording label).

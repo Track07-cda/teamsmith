@@ -4,8 +4,8 @@ teamsmith promises exactly one harness: **Pi**, at the version floor `README.md`
 enforces. The launch and notify seam documented here is an **internal seam (frozen)**: the built-in Pi paths are
 rendered by the same engine, the seam is reserved for a possible future non-Pi adapter, and teamsmith makes
 **no compatibility promise** about it — it is not a public extension point, and the new-project questionnaire
-never asks about it. It stays writable and diagnosable so a maintainer can work on it; the worked non-Pi
-examples below are **seam documentation, not a support offer**.
+never asks about it. It stays writable and diagnosable so a maintainer can work on it; the non-Pi
+examples below are **historical seam records, not a support offer or current configuration recipes**.
 
 Mechanically, the workflow does not depend on Pi: the PM owns *windows,
 worktrees, task briefs, reports, gates and the inbox contract*, and "how do I start this agent CLI"
@@ -14,8 +14,8 @@ empty by default, which keeps the Pi behaviour byte-for-byte identical.**
 
 | Key | Meaning | Empty (default) |
 |---|---|---|
-| `TEAM_AGENT_CMD` | launch template for the agent CLI | built-in Pi command: `TEAM_PI_BIN --provider P --model M -e <notify ext> -e <bg ext> -e <inbox-watch ext> --skill <skill dir> --session-id <sid>` |
-| `TEAM_AGENT_NOTIFY_CMD` | how a worker tells the PM its turn ended | the Pi notify extension (`extension/team-notify.ts` → `inbox/<agent>.md` + knock on the PM window) |
+| `TEAM_AGENT_CMD` | launch template for the agent CLI | built-in Pi path with notify/background/inbox-watch, the skill, selected identity and the prompt forwarded through the window script's `"$0"` |
+| `TEAM_AGENT_NOTIFY_CMD` | how a worker tells the PM its turn ended | built-in Pi: the Pi notify extension (`extension/team-notify.ts` → `inbox/<agent>.md` + knock on the PM window); custom template: no built-in extension or manual command is added |
 | `TEAM_AGENT_LOG_GLOB` | optional log/session files for `team monitor --activity` | Pi session discovery (`~/.pi/agent/sessions/**`) |
 | `TEAM_AGENT_BIN` | binary used for the window-readiness wait and existence checks | first word of `TEAM_AGENT_CMD`, else `TEAM_PI_BIN` |
 
@@ -30,12 +30,15 @@ teamsmith owns (identical for every adapter):
 - the tmux window (`<session>:<agent>`), `cd <worktree>`, a short wait until `TEAM_AGENT_BIN` is
   executable (the window shell's PATH is not ready at `new-window` time), the small banner, and
   `exec bash` once the CLI exits (so the window stays usable for `team say`);
-- the prompt: teamsmith composes it, writes it to
-  `$TEAM_MAIN_ROOT/.pi/team/state/prompt-<agent>-<ID>.md`, and passes the same text as the harness'
-  `argv[0]` — this is why the window command line stays short no matter how big the prompt is;
+- the prompt: on an actual dispatch teamsmith writes the briefing plus a trailing newline to
+  `$TEAM_MAIN_ROOT/.pi/team/state/prompt-<agent>-<ID>.md`. The window invokes Bash with the script and the
+  briefing as a separate argument, exposed inside that script as Bash's `$0`, not the process' `argv[0]`.
+  The built-in worker or a template using `{prompt}` forwards it to the CLI; `{prompt_file}` supplies the path
+  instead. A custom template using neither gets no automatic prompt argument. The briefing is not embedded in
+  the script text. A `dispatch --print` preview includes it on standard output but does not write that file;
 - the task/report/board/thread/inbox contract and every `team …` subcommand the worker is told to call;
-- liveness: "is this agent running" is answered from the pane's foreground process group, not from a
-  Pi-specific hook, so it works for any CLI (see `references/troubleshooting.md`).
+- liveness: "is this agent running" is answered from the pane's foreground process group rather than
+  assuming a Pi-specific hook (see `references/troubleshooting.md`).
 
 The adapter owns: how to start its CLI, how that CLI is told which model/prompt/session to use, and how
 the worker notifies the PM at turn end. The **team background lane is teamsmith's own** (§3a): the built-in Pi
@@ -49,20 +52,34 @@ describes its own with `TEAM_PM_CMD`, and an empty value means "the built-in Pi 
 
 | Key | Meaning | Empty (default) |
 |---|---|---|
-| `TEAM_PM_CMD` | launch template for the PM | built-in Pi command: `TEAM_PI_BIN --provider P --model M -e <bg ext> -e <inbox-watch ext> --skill <skill dir> -c @<state>/pm-prompt.md` |
-| `TEAM_PM_BIN` | binary used for the start-time existence check and for the liveness **identity** check | first word of `TEAM_PM_CMD`, else `TEAM_PI_BIN` |
-| `TEAM_PM_RESUME_ARGS` | arguments that continue the PM's previous session | on the Pi path the historical `-c` / `--session-id <id>`; on a custom CLI: **nothing — the restart does not continue the history** |
+| `TEAM_PM_CMD` | launch template for the PM | built-in Pi path with team-bg, inbox-watch, reply, remind, the skill and guarded continuity |
+| `TEAM_PM_BIN` | binary used for the built-in PM launch, the start-time existence check and the liveness **identity** check | first word of `TEAM_PM_CMD`, else `TEAM_PI_BIN` |
+| `TEAM_PM_RESUME_ARGS` | arguments that continue the PM's previous session | built-in Pi: selected by the continuity order below; custom template: no continuation argument when empty |
+
+A nonempty `TEAM_AGENT_CMD` or `TEAM_PM_CMD` selects template rendering even when the command starts Pi;
+the built-in extension, skill and briefing arguments are not added automatically. On the built-in PM path,
+`TEAM_PM_BIN` selects the actual executable as well as the checks. The worker-side `TEAM_AGENT_BIN` keeps its
+narrower readiness/checking role: with `TEAM_AGENT_CMD` empty, the built-in worker still launches `TEAM_PI_BIN`.
+
+On the built-in Pi PM path, an explicit `--fresh-pm` starts without continuity. Otherwise
+`TEAM_PM_SESSION_ID` takes precedence over nonempty `TEAM_PM_RESUME_ARGS`, with the historical `-c` as the
+fallback. An explicit fresh launch also renders `{resume_args}` empty on the custom path; a custom template
+has no automatic `-c` fallback.
 
 <!-- pm-side:begin -->
 PM placeholders — same engine, same rules as §3 (a blank or multi-line template, an unknown token and a
 malformed one such as `{ cwd }` all fail loudly, and the error names `TEAM_PM_CMD`):
 
 - `{cwd}` — the project's **main worktree** (the PM's working directory)
-- `{session_id}` — `TEAM_PM_SESSION_ID`, empty by default (only meaningful if your CLI has its own session ids)
+- `{session_id}` — the value of `TEAM_PM_SESSION_ID`, empty by default; the built-in Pi path uses that key as
+  its first continuity choice. A custom PM cannot use `{session_id}` directly: binding it to a session option
+  or leaving it unbound is rejected. Guarded continuation instead binds `{provider}` and `{model}` and consumes
+  `{resume_args}`
 - `{model}` — the model-name part of the independent `TEAM_PM_MODEL` (required; the PM has no worker fallback)
 - `{provider}` — the provider part
-- `{prompt_file}` — path of `state/pm-prompt.md`, the PM briefing (`team up --print` prints the same text)
-- `{prompt}` — `"$0"`: the briefing as a single argv token handed over by the window harness (keep the quotes)
+- `{prompt_file}` — path of `state/pm-prompt.md`, the PM briefing (written on an actual launch; see the preview distinction below)
+- `{prompt}` — literal `"$0"` in the window script: Bash sets it from a separate briefing argument, and only a
+  template using this placeholder forwards it to the CLI (keep the quotes)
 - `{skill_dir}` — the teamsmith skill directory
 - `{bg_ext}` — path of the team background-job extension (`extension/team-bg.ts`): the PM's lane for long gates
   (`team_bg_run` / `team_bg_wait`, see §3a). The built-in Pi command already passes it; a custom Pi-shaped PM
@@ -75,10 +92,17 @@ The worker placeholders `{notify_ext}` and `{summary}` are not part of the PM se
 template is rejected too. (The placeholder table in §3 is the worker list; this section is the PM list — the smoke
 suite keeps both in sync with the engine.)
 
-Launch contract, identical to the worker side: teamsmith writes the briefing to `state/pm-prompt.md`,
-`cd`s to the main worktree, records the pid that is about to become the agent in `state/pm.pid.spawn` and
-only then `exec`s the template. The briefing itself never lands on the command line: the window harness
-passes it as `argv[0]`, which is what `{prompt}` reads — use `{prompt_file}` when your CLI can read a file.
+On an actual PM launch teamsmith writes the briefing plus a trailing newline to `state/pm-prompt.md`, `cd`s to
+the main worktree, records the pid that is about to become the agent in `state/pm.pid.spawn` and only then
+`exec`s the template. The built-in Pi PM receives `@<prompt-file>`. For a custom PM the window harness reads
+the file and gives Bash the briefing as a separate argument called `$0` inside the script, not as the process'
+`argv[0]`; `{prompt}` forwards that value, while `{prompt_file}` supplies the path. A custom template using
+neither gets no automatic prompt argument, and its actual CLI argv depends on the template.
+
+`team up --print` does not start the PM or write the prompt file. A normal full preview prints the briefing and
+complete command; when migration is required it can return 0 after only the migration and identity preview,
+without either one. Entry guards can still perform their documented tmux queries and audit writes, so the
+limited promise is no PM start and no prompt-file write, not an absence of every other side effect.
 
 Two details of that harness matter when you write a template or debug one:
 
@@ -101,14 +125,14 @@ Two details of that harness matter when you write a template or debug one:
   are *worker* features: a worker tells the PM when its turn ended. For the PM that direction is inverted — the
   PM is the recipient. A non-Pi PM is started/restarted by `team up` and by the pulse's pending-work check
   (`watch --once`: unread inbox, reports to verify, blocked or stopped agents) and reads `team inbox` itself.
-  The PM **does** get the team background lane (`team-bg.ts`), because that is not notification: it is the PM's
-  own long-gate tool (§3a).
-- **No guaranteed session continuity.** With `TEAM_PM_RESUME_ARGS` empty, a restart begins a *fresh* session,
-  and the tool says so in plain words instead of implying a continuation. The handoff is the durable record —
+  The built-in Pi PM gets the team background lane (`team-bg.ts`); a custom PM gets it only when its template
+  loads `{bg_ext}`. This is separate from notification.
+- **No guaranteed session continuity on a custom path.** With `TEAM_PM_RESUME_ARGS` empty, teamsmith adds no
+  continuation argument and reports that history is not continued. The handoff is the durable record —
   `docs/team/**` (BOARD, DECISIONS, threads, reports) plus `team inbox` — and the briefing itself tells the new
-  PM to start with `team digest`. If your CLI supports continuing (`--continue`, `resume --last`,
-  `--session <id>`, …), put those arguments in `TEAM_PM_RESUME_ARGS` **and** reference `{resume_args}` in
-  `TEAM_PM_CMD`; `team up` then reports how the session is continued instead of warning. Putting arguments in
+  PM to start with `team digest`. If your CLI supports continuing, put its arguments in
+  `TEAM_PM_RESUME_ARGS` and reference `{resume_args}` in `TEAM_PM_CMD`; guarded continuation also requires
+  bound `{provider}` and `{model}` selectors, so resume arguments alone are insufficient. Putting arguments in
   the key without the placeholder is detected and reported as "the arguments are configured but not used".
 - **No model/CLI compatibility guarantee.** `{model}` comes from teamsmith's registry; a CLI that does not know
   that model fails inside the CLI, exactly like a worker adapter would.
@@ -144,11 +168,11 @@ One shell command line, run in the worktree. Placeholders (values are `%q`-quote
 | Placeholder | Expands to |
 |---|---|
 | `{cwd}` | the agent's worktree (absolute) |
-| `{session_id}` | teamsmith's session id `<TEAM_SESSION>-<agent>` (`--fresh` appends a timestamp) |
+| `{session_id}` | the selected worker session id: same-task continuation reuses the recorded SID; a different task or `--fresh` allocates a unique SID |
 | `{model}` | the **model-name** part of the agent's model (`provider/model` → `model`) |
 | `{provider}` | the provider part |
-| `{prompt_file}` | path of the prompt file — the most portable way to pass the prompt (`"$(cat {prompt_file})"`, or the CLI's own file/stdin flag) |
-| `{prompt}` | `"$0"`: the prompt as passed by the harness — keep the quotes, the value is inserted verbatim |
+| `{prompt_file}` | path of the prompt file — pass it through the CLI's own file/stdin flag; do not wrap it in shell command substitution |
+| `{prompt}` | literal `"$0"` in the window script: Bash sets it from the separate prompt argument, and only a template using this placeholder forwards it to the CLI |
 | `{skill_dir}` | teamsmith skill directory (for `bash {skill_dir}/scripts/team …`) |
 | `{notify_ext}` | path of the Pi notify extension (only useful for Pi-compatible CLIs) |
 | `{bg_ext}` | path of the team background-job extension (`extension/team-bg.ts`, §3a; only useful for Pi-compatible CLIs) |
@@ -158,10 +182,10 @@ Rules:
 
 - **Any brace-delimited token that is not exactly a supported placeholder aborts the dispatch** and prints the
   supported list plus the config key. That covers plain typos *and* near-misses that used to slip through
-  silently: whitespace inside the braces, a trailing space, doubled braces, stray quotes. JSON bodies
-  (`-d '{"a":1}'`), awk programs (`'{print $1}'`), shell variables (`${HOME}`) and brace expansion (`{a,b}`) are
-  not placeholders and stay untouched. `team dispatch … --print` renders the command for inspection, and the
-  smoke suite asserts a rendered command contains no leftover `{`.
+  silently: whitespace inside the braces, a trailing space, doubled braces, stray quotes. Quoted literal JSON
+  such as `-d '{"a":1}'` stays data. Shell variables, command substitutions, unquoted brace/pathname/tilde
+  expansion, shell escapes and shell operators are rejected by the current literal-argv validation; they are not
+  executed or guaranteed to pass through. `team dispatch … --print` renders the command for inspection.
 - An adapter template must be **non-blank** and **single-line**: a whitespace-only `TEAM_AGENT_CMD` is rejected
   instead of silently rendering `cd <worktree> &&` (a window that never starts an agent), and a newline is rejected
   because the second line would be executed as its own command by the window shell.
@@ -171,10 +195,12 @@ Rules:
 - The template's first word must be a **bare executable name** (no quotes): `TEAM_AGENT_BIN`, `team doctor` and the
   window-readiness wait resolve it with `command -v`, which cannot see `"my agent"`. If your CLI really has a space
   in its name, set `TEAM_AGENT_BIN` to its absolute path.
-- `{model}`/`{provider}` come from the dispatch's **selected launch identity** — the brief's task category
-  resolved through `TEAM_TASK_MODELS`, or an explicit `team dispatch --model` override — not from the CLI and not
-  from a per-seat key. Set the category mapping so `{model}` matches what the CLI really uses; that also keeps
-  `TEAM_MODEL_LIMITS` (model concurrency) meaningful.
+- `{model}`/`{provider}` come from the dispatch's **selected launch identity**. The initial selection uses the
+  brief's category through `TEAM_TASK_MODELS` or an explicit `team dispatch --model` override. A matching
+  same-task continuation without `--fresh` reuses the recorded model/provider and SID even if the mapping has
+  since changed; a different task allocates a new SID without requiring `--fresh`, and an explicit different
+  model on the same task requires `--fresh`. Set the category mapping so `{model}` matches what the CLI really
+  uses; that also keeps `TEAM_MODEL_LIMITS` (model concurrency) meaningful.
 - The rendered command is executed by `bash -lc` in the window; the usual quoting rules of your shell
   apply, and nothing is `eval`-ed twice.
 - **The first word is resolved, not guessed** (the same rule as the PM side, §2): the window shell is
@@ -240,8 +266,8 @@ extension, which is exactly the boundary: user sessions do not get it.
 
 ## 4. Notify: `TEAM_AGENT_NOTIFY_CMD`
 
-**A worker's summary text is data, never code.** The worker writes its one-line summary into a file and runs a
-fixed command; nothing the worker types is ever interpolated into a shell line.
+**A worker's summary text is data, never code.** For a manual notification, the worker writes its one-line
+summary into a file and runs a fixed command; nothing the worker types is ever interpolated into a shell line.
 
 Placeholders: `{summary_file}`, `{summary}`, `{agent}`, `{cwd}`, `{session_id}`, `{model}`, `{provider}`, `{skill_dir}`.
 
@@ -252,22 +278,22 @@ Placeholders: `{summary_file}`, `{summary}`, `{agent}`, `{cwd}`, `{session_id}`,
   existing templates keep working without turning a worker's summary into shell code. Tooling that calls the
   helper with an explicit summary string (the old five-argument call) gets it back `%q`-quoted as a single word —
   still never evaluated.
-- `{agent}` `{cwd}` `{session_id}` `{model}` `{provider}` `{skill_dir}` — the same values as in the launch
-  template, `%q`-quoted.
+- `{agent}` `{cwd}` `{session_id}` `{skill_dir}` — the corresponding dispatch values, `%q`-quoted.
+- `{model}` `{provider}` — `%q`-quoted notification values, not necessarily this launch's selected identity.
+  When no current value is available they are read from the recorded assignment and may be empty or belong to
+  the previous task; do not use them as proof of the model/provider this launch actually received.
 
-The two supported ways to receive the summary:
+The recommended way to receive the summary:
 
 ```sh
-# recommended: the CLI reads the file itself (no file read in the shell at all), and the sender is stated
+# the CLI reads the file itself (no file read in the shell at all), and the sender is stated
 # explicitly so a runtime directory that names no seat can never be mis-attributed
-TEAM_AGENT_NOTIFY_CMD='bash {skill_dir}/scripts/team notify pm --from {agent} --from-file {summary_file}'
-# also fine: teamsmith renders a quoted file read, the command shape stays yours
 TEAM_AGENT_NOTIFY_CMD='bash {skill_dir}/scripts/team notify pm --from {agent} --from-file {summary_file}'
 ```
 
-The rendered prompt section contains only teamsmith-owned paths plus that command, and instructs the worker:
-write your one-line summary into the file, then run **exactly this command, with no substitutions, no extra
-arguments and no quotes**.
+For a valid manual configuration, the rendered prompt section contains only teamsmith-owned paths plus that
+command, and instructs the worker: write your one-line summary into the file, then run **exactly this command,
+with no substitutions, no extra arguments and no quotes**.
 
 `team notify <agent> --from-file <path>` normalises the file to a single line (CR removed, newlines → spaces,
  trailing blanks stripped) so the inbox keeps one entry per line, and preserves every other byte — quotes,
@@ -300,10 +326,19 @@ line, no knock) and names `--from`; a worker's notification is never recorded as
 the durable inbox line, in the knock text and in the queued entry's `from:` field.
 
 Dispatch **warns but never blocks** when `TEAM_AGENT_NOTIFY_CMD` looks unusable (unknown placeholder, newline,
-whitespace-only, unexecutable first word) — that is the M3.0 contract. When that happens the prompt section is
-replaced by “the notify configuration is unusable; put your summary in the report instead”, so a worker never gets
-a half command to copy. If your CLI is the built-in Pi (empty `TEAM_AGENT_CMD`), the section says so: Pi's notify
-extension already reports the turn end, and the extra command is only run if the PM asked for it.
+whitespace-only, unexecutable first word) — that is the M3.0 contract. On a custom launch with that key set, an
+unusable template makes the prompt section say to put the summary in the report instead, so a worker never gets
+a half command to copy.
+
+Manual notification instructions are added only when **both** `TEAM_AGENT_CMD` and `TEAM_AGENT_NOTIFY_CMD` are
+nonempty. The built-in Pi launch already loads its notify extension; setting `TEAM_AGENT_NOTIFY_CMD` alone does
+not add a manual command to the worker's briefing, and its warning or command preview is not an instruction the
+worker received. A custom launch with the notify key empty gets neither the built-in extension nor a manual
+command from teamsmith; the report is the delivery evidence unless the template supplies its own notification.
+
+A custom launch command does not imply a non-Pi CLI: a Pi-shaped template can load `{notify_ext}` itself. If that
+extension and `TEAM_AGENT_NOTIFY_CMD` are both configured, automatic and manual notification can coexist and
+may duplicate a delivery; the two are not promised to be mutually exclusive.
 
 ### What counts as “the same briefing” (built-in Pi extension)
 
@@ -515,9 +550,13 @@ TEAM_AGENT_LOG_GLOB='~/.codex/sessions/**/*.jsonl'          # codex rollout file
 TEAM_AGENT_LOG_GLOB='~/.local/share/opencode/log/*.log'     # opencode rolling log
 ```
 
-Degradation is explicit: if nothing matches, or there are no Pi sessions and no glob, the block stays
-`⚫ no session` and says why; the team status panel above it is untouched. `--json` tags every block with
-`"source": "pi" | "log" | "none"`.
+Degradation is explicit. If no file matches (including a glob that yields only directories), the monitor next
+tries Pi session discovery: a worker needs its valid recorded worktree/SID and corresponding session file, while
+the PM uses the newest session in its own directory. Only when neither a usable log nor a Pi session is found
+does the block stay `⚫ no session`, with `"source": "none"`; an unmatched glob alone does not prove the Pi
+session is lost. If a newest log is selected but reading it fails, the block instead keeps `"source": "log"`,
+`"available": false` and the reason — it does not fall back to Pi. `--json` otherwise tags blocks with
+`"source": "pi" | "log"`, and the team status panel above them is untouched.
 
 ### Bounded reads and display safety (F2/F3, M3.3)
 
@@ -543,8 +582,7 @@ as data, not as text for your terminal:
   devices/sockets, a file deleted between glob and read (`ENOENT`), a symlink pointing at a directory, or
   content with NUL bytes (binary) render as `log unreadable` / `session unreadable` + a human-readable `reason`, with
   `"available": false`. FIFOs and devices are never `open`ed for reading (the old whole-file read could
-  block forever and freeze the pulse window). A glob that matches nothing, or one that matches a plain
-  directory, still degrades to `⚫ no session` exactly as before.
+  block forever and freeze the pulse window).
 
 How to change the window:
 
@@ -560,7 +598,12 @@ export TEAM_AGENT_LOG_TAIL_BYTES=262144
 
 The flag wins over the environment variable; the cap wins over both.
 
-## 6. Worked example: codex
+## 6. Historical record: codex (not a configuration recipe)
+
+This 2026-09-14 example is retained as historical evidence only. Its `"$(cat {prompt_file})"` command
+substitution is rejected by current literal-argv validation: do not copy it into a current configuration or
+relax that validation to run it. A current template must use the CLI's own file/stdin input or another literal
+form accepted by the validator.
 
 ```sh
 # .pi/team/config.sh
@@ -573,21 +616,24 @@ TEAM_TASK_MODELS="routine=openai/gpt-5.6-terra analysis=openai/gpt-5.6-terra"  #
 
 Notes:
 
-- `codex exec` is codex's non-interactive mode; `-s workspace-write` (or
-  `--dangerously-bypass-approvals-and-sandbox` inside a disposable container) is what lets the worker
-  write; `--json` / `-o <file>` give machine-readable output.
+- In the 2026-09-14 record, `codex exec` was codex's non-interactive mode, `-s workspace-write` allowed the
+  worker to write, and `--json` / `-o <file>` gave machine-readable output.
 - **Verified on this machine** (2026-09-14, `codex-cli 0.146.1`, `~/.bun/bin/codex`): the dispatch
   window ran codex, which created and committed `greeting-codex.txt` and wrote its report; its notify
   call landed in `docs/team/inbox/pm.md`. (The first run notified the *prompt-file path* instead of a
   summary — that was a teamsmith bug in how the prompt rendered the notify example; since M3.2 the prompt
   never contains worker text at all, the summary goes through `--from-file`.)
-- codex keeps its own sessions under `~/.codex/sessions/**`; teamsmith's `{session_id}` is *not* a codex
-  session id. `team resume` means "dispatch the same task again in the same worktree/window"; resuming a
-  codex conversation is a codex concern (`codex exec resume …`) and can be added to the template.
-- codex is not on the PATH in this environment (`~/.bun/bin/codex`); pinning `TEAM_AGENT_BIN` to the
-  absolute path is exactly what that key is for.
+- codex kept its own sessions under `~/.codex/sessions/**`; teamsmith's `{session_id}` is *not* a codex
+  session id. `team resume` means "dispatch the same task again in the same worktree/window". This historical
+  record does not provide a current codex continuation template.
+- codex was not on the PATH in that 2026-09-14 environment (`~/.bun/bin/codex`); pinning `TEAM_AGENT_BIN` to
+  the absolute path is what that key is for.
 
-## 7. Worked example: opencode
+## 7. Historical record: opencode (not a configuration recipe)
+
+This example is likewise retained only as a historical record. Its `"$(cat {prompt_file})"` command substitution
+is rejected by current literal-argv validation; do not copy it or treat the old successful run as a current
+compatibility promise.
 
 ```sh
 TEAM_AGENT_CMD='opencode run --model {provider}/{model} --dir {cwd} "$(cat {prompt_file})"'
@@ -602,20 +648,30 @@ window, opencode read the task brief, created and committed the file, wrote
 `docs/team/reports/T1.1-dev.md`, and ran the notify command — the PM inbox received the line. The M3.0
 report keeps the window command, the agent's output tail, the produced report and the inbox line.
 
-`opencode run` starts a fresh session per call; use `--continue` / `--session <id>` if you want it to
-continue (opencode's session ids are its own — see the note under codex).
+The historical `opencode run` command started a fresh session per call, and opencode's session ids were its own
+(see the note under codex). This record does not provide a current continuation template.
 
-## 8. Verifying a new adapter (checklist)
+## 8. Verifying a frozen-seam template (maintainer checklist)
 
 1. `team doctor` → the `agent adapter` line resolves the binary; `team paths` shows `agent_adapter`.
-2. `team dispatch <agent> <ID> <task> --print` → read the rendered command: no leftover `{`, and the
-   `prompt file` path it prints exists.
-3. Run that command by hand inside the worktree (auth, flags, cwd) before trusting tmux to do it.
-4. Real dispatch, then check: the window shows the CLI; the worker's writes land in the worktree; the
-   worker writes its summary file and the notify command lands in `docs/team/inbox/pm.md` (or the PM
-   window) with the summary byte-exact (`TEAM_AGENT_NOTIFY_CMD` with `{summary_file}`).
-5. `team monitor --once --activity` → the agent's block shows its Pi session or the configured log tail.
-6. Only then rely on it — gates, reports and `team review` work the same for every adapter.
+2. `team dispatch <agent> <ID> <task> --print` → read the rendered command and the briefing on standard output.
+   The preview writes no new prompt or summary file; its `prompt file` line is a planned path, not evidence
+   that the file exists or is current. A fresh preview SID is a non-reserved candidate and the actual launch
+   allocates a new one.
+3. Only an actual, authorized dispatch writes a fresh prompt file and starts the window harness. Inspect the
+   file and the delivery selected by the actual template: Bash's `$0` inside the script, a CLI argument only
+   when the built-in path or `{prompt}` forwards it, or a file path with `{prompt_file}`. Do not run the preview
+   command by hand in an ordinary shell, which has no harness-supplied `$0` and may see an old file.
+4. For that same actual dispatch, check the window and the worker's writes, then verify each notification path
+   independently. For a valid manual instruction in the worker's briefing, check that the target record carries
+   the normalized summary — CR removed, newlines folded and trailing blanks stripped, with any revision suffix
+   accounted for — rather than comparing the whole inbox line byte-for-byte with the file. For a template-loaded
+   Pi notify extension, check its automatic record too; when both paths exist, verify both, not one instead.
+5. `team monitor --json --activity` → inspect the corresponding window's raw `activity[]` entry (`source`,
+   `available`, `reason` and path), not its title or rendered events. This JSON entry point returns the raw
+   blocks without running the patrol: distinguish a readable selected log, Pi discovery after no log matches,
+   and a selected log whose read failed and remains an unavailable `log` result.
+6. Only then rely on it — gates, reports and `team review` keep the same teamsmith-side contract on the template path.
 
 ## 9. Intentionally unsupported
 

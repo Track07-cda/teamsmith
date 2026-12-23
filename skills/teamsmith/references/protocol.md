@@ -483,11 +483,11 @@ a human.
 ## 8c. The pulse's scope: it serves the current tmux session only
 
 - The pulse (`team monitor` in the `pulse` window) only answers questions about this session: who is running,
-  what task they are on, what is pending, how the capacity looks; it **never digs through another agent's session
-  content** (that is what the PM reads via `inbox`/reports/`digest`).
-- The session activity stream is opt-in: `team monitor --activity` (and it only lists live windows in this session).
-  It is off by default for a very practical reason: 6 agents ≈ ~9MB of JSONL read per render (measured 7MB→67MB RSS,
-  refreshed every 3s), and the noise covers up the state you actually needed to see.
+  what task they are on, what is pending, how the capacity looks. Its **patrol** never digs through another agent's
+  session content (that is what the PM reads via `inbox`/reports/`digest`).
+- The activity column is display data, not the patrol or a work-status reading. It is on by default, covers only
+  live windows in this session and reads bounded tails; with it off, the activity display reads no session or log
+  file. Explicit flags and the mode-specific preference order are defined in `references/workflows.md` §I.
 - The visible page's data refreshes every 3s by default (`TEAM_MONITOR_REFRESH`); the patrol beat is separate and stays `TEAM_PULSE_INTERVAL` (900s by default).
 - **Pending counts** include unread notifications and meetings, reports awaiting verification, blocked rows and
   stopped seats with unfinished work. `TEAM_PULSE_PENDING_BOARD=1` includes the existing `todo/wip/review` counts
@@ -825,19 +825,13 @@ created (or `flock` is absent) the suite prints `注意：锁文件 … 建不�
 *queue overrun* is loud (a one-line `排队超限` naming the holder in `<companion>.holder`, exit 2), and a genuine
 red is exit 1 with no queue wording (P66/P100's F1).
 
-**A nested run does not queue on the gate lock, and it must prove its ancestor.** The lock serialises
-**top-level** runs only. A run started inside a run that holds the lock — *proved* by walking the process
-ancestry to a pid recorded in `<companion>.holder` / `<companion>.runs/<pid>.run` and matching that process's
-start time, never by the inherited `SMOKE_LOCK_WRAPPED` marker (a fixture can clear it, and a nested run carrying
-it used to overwrite and delete the real holder's record) — does not queue: queueing there hands the machine's one
-shared resource to a fixture and deadlocks the run against its own ancestor. It registers itself in
-`<companion>.runs/<pid>.run` instead, so a waiter can attribute what it is waiting for. A run that cannot prove a
-live ancestor holding the lock (including on a host without `/proc`) is treated as top-level and queues exactly
-as before, so skipping the queue is never unconditional. The claim that a run is "the one that holds the lock"
-must be backed by the locking process's own `/proc` — its descriptor pointing at the companion, with the identity
-the run was handed — or by a live record naming it: environment variables alone name nobody. The claimant must
-also be a **strict** ancestor of the claiming suite (a section-selected run adds one more process layer, so the
-locker is the grandparent there and the parent in the direct case, and both are covered). The holder record names its kind (`top`/`nested`), its
+**A nested run whose strict live ancestor is proved to hold the same gate lock does not queue on it.** Same-resource reuse,
+a different held resource and the no-proof fallback follow **Proved reuse is by role, identity and a really locked
+descriptor** below. A live record can describe the holder and its heartbeat, but never replaces proof of the actual
+locked descriptor; inherited environment markers alone prove nothing. A proved same-resource nested run registers
+itself in `<companion>.runs/<pid>.run` so a waiter can attribute the wait, while an unproved entry is top-level and
+queues as before. This prevents a fixture from deadlocking the run against its own ancestor without making queue
+skipping unconditional. The holder record names its kind (`top`/`nested`), its
 seat and its worktree (derived from the runtime directory by the same rule as `team notify`'s sender, never from
 a tmux window name; unresolvable fields are written `?`, not guessed), its start time, and the `expected` /
 `bound` pair (the section table's Σband / Σbudget over the sections that run will execute — since P316 retired

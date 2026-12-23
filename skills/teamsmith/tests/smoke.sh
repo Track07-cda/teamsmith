@@ -1858,6 +1858,12 @@ smoke_tmp_sweep() { # 收尾：**干净跑**（没出过事）就把哨兵的兄
 # （实测风险：12b-i 的并发排水夹具就是裸 `wait`）——那本是一个真 bug，这一层让它不再能咬人。
 ( smoke_tmp_tripwire & )
 
+# P581/6i：本次资源所有权必须在任何可能的 EXIT 之前初始化，拒绝继承值。
+PM_ID_FIFO=""
+PM_ID_FIFO_OWNED=0
+PM_ID_FD=""
+PM_ID_FD_OPEN=0
+
 cleanup() {
   smoke_tmp_tripwire_stop    # 先收哨兵：下面的临时根回收是**合法**删除，不许被当成事故
   section_guard_stop_watchdog  # P70：收看门狗（trip 现场在 $TMP 之外，回收带不走）
@@ -1911,6 +1917,24 @@ cleanup() {
   if [ -n "${TMP:-}" ]; then
     [ "${SMOKE_TMP_USAGE_ENDED:-0}" = "1" ] || smoke_tmp_usage end
     tmp_root_reap_all
+  fi
+  # P581/6i：仅本轮确已取得的资源；进程由上面的 PID+启动时刻登记回收，这里只收 FD/FIFO。
+  # 不改变原退出状态；关闭或删除失败必须可见，--keep 也不留下本次管道。
+  if [ "${PM_ID_FD_OPEN:-0}" = "1" ] && [ -n "${PM_ID_FD:-}" ]; then
+    if exec {PM_ID_FD}>&-; then
+      PM_ID_FD_OPEN=0
+      PM_ID_FD=""
+    else
+      printf '6i 模拟 PM：EXIT 关闭 FIFO 描述符失败（fd=%s）\n' "$PM_ID_FD" >&2
+    fi
+  fi
+  if [ "${PM_ID_FIFO_OWNED:-0}" = "1" ] && [ -n "${PM_ID_FIFO:-}" ]; then
+    if rm -f -- "$PM_ID_FIFO"; then
+      PM_ID_FIFO_OWNED=0
+      PM_ID_FIFO=""
+    else
+      printf '6i 模拟 PM：EXIT 删除 FIFO 失败（%s）\n' "$PM_ID_FIFO" >&2
+    fi
   fi
   smoke_tmp_sweep
 }
@@ -3241,9 +3265,13 @@ else
 fi
 
 # ③ 安全守卫：继承的环境不能改变「根 / 配置 / session」；空目标必须被拒
-FAKE_ROOT="$TMP/foreign"; mkdir -p "$FAKE_ROOT/.pi/team"   # 造一个"别的项目"（真 git 仓库，最贴近现实）
-( cd "$FAKE_ROOT" && git init -q -b main && git commit -q --allow-empty -m x )
-printf 'TEAM_PROJECT="foreign"\nTEAM_SESSION="foreign-session"\nTEAM_AGENTS="intruder"\n' > "$FAKE_ROOT/.pi/team/config.sh"
+FAKE_ROOT="$TMP/foreign"   # 造一个"别的项目"（真 git 仓库，最贴近现实）
+mkdir -p "$FAKE_ROOT/.pi/team" || { bad "测试仓库 $FAKE_ROOT 目录准备失败，停止后续依赖步骤"; exit 1; }
+( cd "$FAKE_ROOT" && git init -q -b main \
+  && git -c user.name=smoke -c user.email=smoke@teamsmith commit -q --allow-empty -m x ) \
+  || { bad "测试仓库 $FAKE_ROOT 建库或首次空提交失败，停止后续依赖步骤"; exit 1; }
+printf 'TEAM_PROJECT="foreign"\nTEAM_SESSION="foreign-session"\nTEAM_AGENTS="intruder"\n' > "$FAKE_ROOT/.pi/team/config.sh" \
+  || { bad "测试仓库 $FAKE_ROOT 配置写入失败，停止后续依赖步骤"; exit 1; }
 ( cd "$REPO" && TEAM_ROOT="$FAKE_ROOT" $TEAM paths ) >"$TMP/paths-inherit.log" 2>&1 || true
 assert_has "$TMP/paths-inherit.log" "\"main_root\": \"$REPO\"" "继承的 TEAM_ROOT 不生效：根仍取 cwd 的仓库"
 ( cd "$REPO" && TEAM_ROOT="$FAKE_ROOT" $TEAM up ) >"$TMP/guard-foreign-up.log" 2>&1; RC3=$?
@@ -3268,7 +3296,11 @@ assert_not_file "$TMP/tmux-shim.log" "空目标探针没有到达 tmux（拒绝�
 assert_eq "纯空白目标的 send_text 被拒（退出码 1）" "$RCW" "1"
 assert_not_file "$TMP/tmux-shim.log" "纯空白目标的探针也没有到达 tmux"
 # 探测守卫：在「别的项目」的 tmux pane 里 bootstrap，不许把对方的 session 当成自己的
-PROBE="$TMP/probe-repo"; mkdir -p "$PROBE"; ( cd "$PROBE" && git init -q -b main && git commit -q --allow-empty -m x )
+PROBE="$TMP/probe-repo"
+mkdir -p "$PROBE" || { bad "测试仓库 $PROBE 目录准备失败，停止后续依赖步骤"; exit 1; }
+( cd "$PROBE" && git init -q -b main \
+  && git -c user.name=smoke -c user.email=smoke@teamsmith commit -q --allow-empty -m x ) \
+  || { bad "测试仓库 $PROBE 建库或首次空提交失败，停止后续依赖步骤"; exit 1; }
 ( cd "$PROBE" && $TEAM bootstrap --agents dev --no-watchdog --print ) >"$TMP/boot-probe.log" 2>&1 || true
 if [ "${HAVE_TMUX:-0}" = "1" ] && [ -n "${TMUX:-}" ]; then
   assert_has "$TMP/boot-probe.log" "不属于本项目" "探测守卫：不认别的项目的 tmux session"
@@ -4805,7 +4837,7 @@ elif [ "$HAVE_TMUX" = "1" ]; then
 #!/usr/bin/env bash
 # 假的「非 Pi」agent：证明 adapter 在完全没有 Pi 的环境里能跑完一条完整回路
 set -uo pipefail
-# F5 起模板用 `--session-id {session_id}` 消费身份占位符（裸 {session_id} 不算绑定），
+# F5 起模板用 --session-id {session_id} 消费身份占位符（裸 {session_id} 不算绑定），
 # 所以这里按同名选项取 sid，选项后面才是 {cwd} {prompt_file} {skill_dir}。
 sid=""
 while [ \$# -gt 0 ]; do
@@ -5309,14 +5341,54 @@ assert_eq "没配 BIN 时取模板首词" "$(pm_probe 'team_pm_bin_path' "TEAM_P
 assert_eq "两个新键都空 → 还是 TEAM_PI_BIN" "$(pm_probe 'team_pm_bin_path' "TEAM_PI_BIN=$FAKE/pi")" "$FAKE/pi"
 assert_eq "PM CLI 名（文案用）" "$(pm_probe 'team_pm_cli_name' "TEAM_PI_BIN=$FAKE/pi" "TEAM_PM_BIN=$FAKE/fake-pm-name")" "fake-pm-name"
 assert_eq "默认 CLI 名仍是 pi" "$(pm_probe 'team_pm_cli_name' "TEAM_PI_BIN=$FAKE/pi")" "pi"
-printf '#!/bin/sh\nsleep 300\n' > "$FAKE/fake-pm-name"; chmod +x "$FAKE/fake-pm-name"
-"$FAKE/fake-pm-name" --manual-pm & PM_IDP=$!
+# Bash 内建 read 在私有 FIFO 上有界等待：没有 sleep 子进程，argv 仍含脚本名。
+printf '#!/usr/bin/env bash\nIFS= read -r -t 300\n' > "$FAKE/fake-pm-name" && chmod +x "$FAKE/fake-pm-name" \
+  || { bad "6i 模拟 PM 脚本准备失败"; exit 1; }
+PM_ID_FIFO="$TMP/fake-pm-name.fifo"
+mkfifo "$PM_ID_FIFO" || { bad "6i 模拟 PM FIFO 准备失败"; exit 1; }
+PM_ID_FIFO_OWNED=1
+exec {PM_ID_FD}<>"$PM_ID_FIFO" || { bad "6i 模拟 PM FIFO 打开失败"; exit 1; }
+PM_ID_FD_OPEN=1
+"$FAKE/fake-pm-name" --manual-pm <&"$PM_ID_FD" & PM_IDP=$!
+if ! tmp_root_track_pid "$PM_IDP" "6i-fake-pm-name"; then
+  # 登记失败时仍只处理本次 PID；不使用按名称或进程组的清理。
+  if kill "$PM_IDP"; then
+    wait "$PM_IDP"
+    PM_ID_TRACK_WAIT=$?
+    [ "$PM_ID_TRACK_WAIT" -eq 143 ] || printf '6i 模拟 PM 登记失败后的 wait 状态非预期（%s）\n' "$PM_ID_TRACK_WAIT" >&2
+  else
+    printf '6i 模拟 PM 登记失败后定向收回失败（pid=%s）\n' "$PM_IDP" >&2
+  fi
+  if kill -0 "$PM_IDP" 2>/dev/null; then
+    printf '6i 模拟 PM 登记失败后仍存活（pid=%s）\n' "$PM_IDP" >&2
+  fi
+  bad "6i 模拟 PM 进程登记失败"
+  exit 1
+fi
 sleep 0.5
+if ! kill -0 "$PM_IDP" 2>/dev/null; then
+  bad "6i 模拟 PM 在身份检查前意外退出"
+  exit 1
+fi
 assert_eq "身份：命令行里有配置的 PM CLI 就算（哪怕不叫 pi）" \
   "$(pm_probe "team_proc_is_pm_bin $PM_IDP && echo yes || echo no" 'TEAM_PI_BIN=/definitely-not-pi' "TEAM_PM_BIN=$FAKE/fake-pm-name")" "yes"
 assert_eq "身份：没配这个 CLI 就不算（同一个 pid）" \
   "$(pm_probe "team_proc_is_pm_bin $PM_IDP && echo yes || echo no" 'TEAM_PI_BIN=/definitely-not-pi' "TEAM_PM_BIN=$FAKE/pi")" "no"
-kill "$PM_IDP" 2>/dev/null || true
+kill "$PM_IDP" || { bad "6i 模拟 PM 定向收回失败（pid=$PM_IDP）"; exit 1; }
+wait "$PM_IDP"
+PM_ID_WAIT=$?
+[ "$PM_ID_WAIT" -eq 143 ] || { bad "6i 模拟 PM 退出状态非预期（$PM_ID_WAIT，期望 143）"; exit 1; }
+# kill -0 失败才是此处要求的已退出终态；若仍存活则明确失败，不掩盖残留。
+if kill -0 "$PM_IDP" 2>/dev/null; then
+  bad "6i 模拟 PM wait 后仍存活（pid=$PM_IDP）"
+  exit 1
+fi
+exec {PM_ID_FD}>&- || { bad "6i 模拟 PM FIFO 关闭失败"; exit 1; }
+PM_ID_FD_OPEN=0
+PM_ID_FD=""
+rm -f "$PM_ID_FIFO" || { bad "6i 模拟 PM FIFO 清理失败"; exit 1; }
+PM_ID_FIFO_OWNED=0
+PM_ID_FIFO=""
 # 配了不可解析的 PM CLI：启动前就说清楚（不是拉一个空窗口再说“看不到 agent 进程”）
 if pm_probe 'team_pm_check_bin' "TEAM_PI_BIN=$FAKE/pi" 'TEAM_PM_CMD=nosuchcli {prompt}' >"$TMP/pm-adapter-nobin.log" 2>&1; then
   bad "不可解析的 PM CLI 应当在启动前被拒"
@@ -6454,7 +6526,7 @@ PY
   ( cd "$M31R" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_SKILL_DIR -u TEAM_PROJECT -u TEAM_SESSION \
       bash "$M31_MUT/scripts/team" digest ) >"$TMP/m31-wt-mut.log" 2>&1
   assert_has "$TMP/m31-wt-mut.log" "docs/team/reviews/T9main.md" "M31-WT 突变：主检出记录照旧点名（mutant 只摘了工作树腿）"
-  assert_eq "M31-WT 突变：工作树腿摘掉后 `dev: ` 行一条不剩（本段的红线就在这条腿上）" \
+  assert_eq "M31-WT 突变：工作树腿摘掉后 dev:  行一条不剩（本段的红线就在这条腿上）" \
     "$(grep -c '^    · dev: ' "$TMP/m31-wt-mut.log")" "0"
   rm -f "$M31R/docs/team/reviews/T9main.md"
 else
@@ -10206,7 +10278,7 @@ assert_has_echo "$M45_D" "geometry=[1 8]" "M45 对抗帧①：几何仍然找得
 M45_E="$(m45_probe "$M45_F/draft-top.txt" 3)"
 assert_not_echo "$M45_E" "geometry=[]" "M45 对抗帧②：跳过横幅后一个框都找不出来时退回保守行为（绝不退成 NONE → 守卫失效）"
 assert_has_echo "$M45_E" "box_nows=[UpdateAvailableNewversion1.0.0isavailable.RunpiupdateChangelog:https://x────────────────────────────────────────]" \
-  "M45 对抗帧②：内容仍然读作框内容（BUSY）——被误标的块喂退了保守分支，没有白打字；P67 起边框邻行\n     （` Changelog: https://x`，非状态行形状）也是内容，所以期望串按帧的真实内容加长了这一段；P80：下边框改取最低合格候选后几何 [1 5]→[1 7]，框自带的上边框那一行（40 个 ─）现在也落在框内算内容，期望串据此再加这一段（更强，不是放宽）"
+  "M45 对抗帧②：内容仍然读作框内容（BUSY）——被误标的块喂退了保守分支，没有白打字；P67 起边框邻行\n     （ Changelog: https://x，非状态行形状）也是内容，所以期望串按帧的真实内容加长了这一段；P80：下边框改取最低合格候选后几何 [1 5]→[1 7]，框自带的上边框那一行（40 个 ─）现在也落在框内算内容，期望串据此再加这一段（更强，不是放宽）"
 # 对照：没有横幅的普通框 —— 判据一个字都没变
 { m45_rule 40; printf '\n'; printf ' half sentence\n'; printf ' fake-pi  Fake Pi  max\n'; m45_rule 40; printf ' footer\n'; } > "$M45_F/no-banner.txt"
 M45_F0="$(m45_probe "$M45_F/no-banner.txt" 2)"
