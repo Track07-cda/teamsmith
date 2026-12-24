@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-24 22:40 UTC · 8e6a7e1cd 离线复核接受。4.1 仅原 dev2 在 22:34 同一 B 单次显式接手 V1，N、APPROVED、检出、输入及限制不变。独立新空回执 O，复核原人、原任务与分支、受验 T1 ee5f7f6f7、V1 fc4d06eb0、原 SID 与损坏记录、余量、环境和原件后 team_bg_run 一次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/run.py" B fresh "$O" /var/tmp/v260-proof.cSPQiPwg e18faba8a5f4edb3e8601f1735c179278cbafac93732e8d522e6222e52e00598 /var/tmp/v260-proof.MaONWEcG 4e581541ec3ff52e331641e9d9f9a5386ceab2d103a8a07450551daecceb833a </dev/null。仅脚本所列原 B 身份与末态重核、一次 dispatch verify V1 原任务书 --fresh；新 SID/nonce/接收 PID、同人同模型参数同对象，核唯一新增启动与完整读件、原两次收件不变、无误写；核身份后只停本次 verify 窗一次，保留原 pm 空窗。首异停留证，不重试、不修现场，不复跑普通恢复，不触及 A，不启真实 Pi 或模型、历史对照、review、合并或额外清理。交独立记录后停。
+
 12-24 22:37 UTC · d2469eb58，B first 527 件及清单已核存。仅原 dev2 在原工作树离线读取 471860244 已存原件，按 run.py 分清 V-stopped 等窗口文本和 V-post、damaged、refused、last 快照，补完损坏前后实差及拒绝前后全量比较，核 sid_bytes、模式、人员、受验对象、原任务/提交和窗口、进程及无新派单。提交结论和原件定位即停；异常保留，不改原件、不再取件、不访问宿主或实例、不运行产品、恢复、--fresh、历史或清理。
 
 12-24 22:34 UTC · 3e6d34270 与 7b9d4a1d0 已核存。4.1 仅原 dev2 单次 B first，N、APPROVED、独立检出与输入沿用 22:28，仅认 B f30f47f94a8f804d759ae96aa65ce462342f004d4cbcba1b52c54c7dd5c7d301、宿主根 471857407、回执 61:471857068:700。按原 READ.md 复核环境、容量、身份、材料及全新私有回执 O 后 team_bg_run 一次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/run.py" B first "$O" /var/tmp/v260-proof.cSPQiPwg e18faba8a5f4edb3e8601f1735c179278cbafac93732e8d522e6222e52e00598 </dev/null。pre 一致后仅 B 直接 bootstrap brief 双人 --no-pulse 一次预览/实写；按 22:28 同等范围准备本例任务和样品，两次派单实收、确认原身份后各停对应测试窗一次。V1 停妥且原件已外存后只删 B 测试项目 verify.env 唯一 sid= 行，保留 sid_bytes 和其余内容、模式；普通 resume --agent verify 一次，应 rc1 且明确 incomplete sid 和 --fresh，无新派单、收件、提示、窗口或任务改动。到此停，交原件与报告。首异停不重试，不恢复坏件，不准 --fresh、另建实例、触及 A、模型、历史执行、review、合并或额外清理。
