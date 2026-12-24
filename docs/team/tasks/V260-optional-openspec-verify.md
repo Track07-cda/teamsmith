@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-24 22:37 UTC · d2469eb58，B first 527 件及清单已核存。仅原 dev2 在原工作树离线读取 471860244 已存原件，按 run.py 分清 V-stopped 等窗口文本和 V-post、damaged、refused、last 快照，补完损坏前后实差及拒绝前后全量比较，核 sid_bytes、模式、人员、受验对象、原任务/提交和窗口、进程及无新派单。提交结论和原件定位即停；异常保留，不改原件、不再取件、不访问宿主或实例、不运行产品、恢复、--fresh、历史或清理。
+
 12-24 22:34 UTC · 3e6d34270 与 7b9d4a1d0 已核存。4.1 仅原 dev2 单次 B first，N、APPROVED、独立检出与输入沿用 22:28，仅认 B f30f47f94a8f804d759ae96aa65ce462342f004d4cbcba1b52c54c7dd5c7d301、宿主根 471857407、回执 61:471857068:700。按原 READ.md 复核环境、容量、身份、材料及全新私有回执 O 后 team_bg_run 一次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/run.py" B first "$O" /var/tmp/v260-proof.cSPQiPwg e18faba8a5f4edb3e8601f1735c179278cbafac93732e8d522e6222e52e00598 </dev/null。pre 一致后仅 B 直接 bootstrap brief 双人 --no-pulse 一次预览/实写；按 22:28 同等范围准备本例任务和样品，两次派单实收、确认原身份后各停对应测试窗一次。V1 停妥且原件已外存后只删 B 测试项目 verify.env 唯一 sid= 行，保留 sid_bytes 和其余内容、模式；普通 resume --agent verify 一次，应 rc1 且明确 incomplete sid 和 --fresh，无新派单、收件、提示、窗口或任务改动。到此停，交原件与报告。首异停不重试，不恢复坏件，不准 --fresh、另建实例、触及 A、模型、历史执行、review、合并或额外清理。
 
 12-24 22:31 UTC · b07a6eaaa A first 接受，原 A 与全部原件保留。原 dev2 仅准用 22:28 同一 N、APPROVED、独立检出与输入按 22:16 同等边界新建 B 断网环境并检查一次。复核身份、材料、容量和清洁环境后，原工作树新建独立空回执 O，team_bg_run 单次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" B "$O" </dev/null。不得复用 A，保持真实登录窗口，核 30 项与 4 处实际遮蔽，保留工具输出，按脚本仅清本次私有检查窗口、文件和已退同一通信文件；首异停报，不补跑。交原件和报告，不运行 B first、接手、产品、模型或历史对照，不清其它现场。另仅离线修正历史 contrast.py:80：新旧 common.sh 的 bt_writable 和 team_board_add_locked 相同，board.seed 首次新增正常补第七栏。按实际表头核精确七栏、原六值和合法 UTC，跨实例分别留时间，导入及预览前后仍逐字节一致，拒绝缺列、多列和错位；不改 seed 或产品，不执行历史脚本。交新摘要和最小差异。
