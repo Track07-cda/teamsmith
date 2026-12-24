@@ -15,7 +15,7 @@
 
 ## 3. 独立核对
 
-- [ ] 3.1 非实施者按既有独立检出和项目检查要求，核固定候选及实际合并版本，逐场景对照上述文字、实际来源和可见开场，留两轮原始依据。静态检查包括 `openspec validate isolate-agent-acceptance --strict`、`git diff --check`、`bash -n skills/teamsmith/scripts/lib/common.sh`、`bash -n skills/teamsmith/scripts/lib/cmd-agents.sh`。核六个文件仅有约定文字差异；适配文档验收看绕过审批建议是否消失，不要求产生差异，倒序时若有差异仅限上述括注。核关键反例能否被识别，未经观察的入口或行为标未验。语法、关键词、受控输出均不代替独立走读或其他任务的实测。
+- [x] 3.1 非实施者按既有独立检出和项目检查要求，核固定候选及实际合并版本，逐场景对照上述文字、实际来源和可见开场，留两轮原始依据。静态检查包括 `openspec validate isolate-agent-acceptance --strict`、`git diff --check`、`bash -n skills/teamsmith/scripts/lib/common.sh`、`bash -n skills/teamsmith/scripts/lib/cmd-agents.sh`。核六个文件仅有约定文字差异；适配文档验收看绕过审批建议是否消失，不要求产生差异，倒序时若有差异仅限上述括注。核关键反例能否被识别，未经观察的入口或行为标未验。语法、关键词、受控输出均不代替独立走读或其他任务的实测。
 
 ## Workflow follow-up
 
