@@ -6,8 +6,7 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | docs/team/reports/P588-dev-bob.md、docs/team/reports/V262-dev2.md | PM（D322 已完成） | c969654d3 原 MIT 恢复已复核；撤回许可临时写权 |
-| docs/team/reports/V263-dev2.md | agent:dev2（仅 V263） | 只读独立核对 P589 报告，V260 暂停 |
-| docs/team/reports/P589-dev.md | agent:dev（仅 P589） | 只读配置迁移调查 |
+| docs/team/reports/P589-dev.md、docs/team/reports/V263-dev2.md | PM（D322 调查已完成） | 只读调查及独立复核，不含实施 |
 | docs/team/reports/P587-dev.md、docs/team/reports/V261-dev2.md | PM（D319 已完成） | 0260364b2 合入版已复核；撤回许可变更临时写权 |
 | `openspec/changes/optional-openspec/**`（下行进度除外）、`docs/team/reports/P580-dev3.md` | PM（P580 方案已接受） | a3defe3bafa7 |
 | `openspec/changes/optional-openspec/tasks.md`、`docs/team/reports/P585-dev3.md`、README.md、`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`、`skills/teamsmith-worker/SKILL.md`、`skills/teamsmith/{SKILL.md,references/*.md,templates/*,scripts/team,scripts/lib/*.sh,scripts/strings/{commands,help.en,help.zh}.tsv,scripts/panel/{src/data.ts,src/main.tsx,panel.js,README.md},tests/*,tests/lib/model-policy.sh}` | agent:dev3（仅 P585，面板限配置来源参数传递及相应生成包与摘要，帮助限首次选择） | 仅已审 tasks 1–3 对应流程选择、来源、诊断、模板、任务、派单、恢复、两轮验收、面板读取与既有用例相关段。排除 P576 记忆、P581 勘误及测试身份/进程、P586 自主验收与清理；共用处按 D318 |
