@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-24 22:43 UTC · 16f829aa7 新会话接手接受，A/B 和全部原件保留。4.1 仅原 dev2 做一次 G 断网空闲检查。N=/var/tmp/v260-onx-board.XcJWTziE（61:471855768:700），APPROVED=ba5e8890ed596c7ee9e1d231a15f4218fbb23a0cdd3d9d18c5c68c1a2ec10786；原检出 471797275、原输入 471812538，按 READ.md 及 22:31 相同隔离和证据边界，先复核身份、清洁环境、容量及材料。原工作树新建私有空回执 O，team_bg_run 单次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" G "$O" </dev/null。原缓存镜像，宿主仅经 distrobox-host-exec，独立新根、新实例；/work 只含 5ed9bb6c7 的 32 件与 legacy.cfg、board.seed。核无真实项目、凭据、外网、宿主入口及可用的被禁工具，查五处挂载和登录 30 项、与 A/B 隔离，仅按脚本收尾同一私有工具检查窗、输出和已退通信文件。异常即停交原件，不重试、不执行新旧产品或 contrast.py、不建 O/N/X、不启动模型、不动 A/B 或另做清理。
+
 12-24 22:40 UTC · 8e6a7e1cd 离线复核接受。4.1 仅原 dev2 在 22:34 同一 B 单次显式接手 V1，N、APPROVED、检出、输入及限制不变。独立新空回执 O，复核原人、原任务与分支、受验 T1 ee5f7f6f7、V1 fc4d06eb0、原 SID 与损坏记录、余量、环境和原件后 team_bg_run 一次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/run.py" B fresh "$O" /var/tmp/v260-proof.cSPQiPwg e18faba8a5f4edb3e8601f1735c179278cbafac93732e8d522e6222e52e00598 /var/tmp/v260-proof.MaONWEcG 4e581541ec3ff52e331641e9d9f9a5386ceab2d103a8a07450551daecceb833a </dev/null。仅脚本所列原 B 身份与末态重核、一次 dispatch verify V1 原任务书 --fresh；新 SID/nonce/接收 PID、同人同模型参数同对象，核唯一新增启动与完整读件、原两次收件不变、无误写；核身份后只停本次 verify 窗一次，保留原 pm 空窗。首异停留证，不重试、不修现场，不复跑普通恢复，不触及 A，不启真实 Pi 或模型、历史对照、review、合并或额外清理。交独立记录后停。
 
 12-24 22:37 UTC · d2469eb58，B first 527 件及清单已核存。仅原 dev2 在原工作树离线读取 471860244 已存原件，按 run.py 分清 V-stopped 等窗口文本和 V-post、damaged、refused、last 快照，补完损坏前后实差及拒绝前后全量比较，核 sid_bytes、模式、人员、受验对象、原任务/提交和窗口、进程及无新派单。提交结论和原件定位即停；异常保留，不改原件、不再取件、不访问宿主或实例、不运行产品、恢复、--fresh、历史或清理。
