@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-24 23:34 UTC · 核 7a8771305。4.1 原 dev2 按 23:31 限一次非产品对照，H=/var/tmp/v260-w-compare.7CrhqyJT 61:471937349:700，H_SHA=21d17ae539adeb01f2f3848ee04140188b22c633261f440c9452af119d3caafc。核报告所列两个程序身份与摘要、本人原席位干净、容量、清洁环境、原独立检出、W、I、471935347 和完整 CID，R 全新私有空根，team_bg_run 一次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" V260_COMPARE="$H_SHA" /usr/bin/python3 -I -B -S "$H/take.py" "$R" </dev/null。仅原 W 的 /e/lock-observation 一个新空目录，一名持有者、一名限时原生等待者，核同一份原始记录的旧筛选与实际持锁标识、两次等待和释放，前后清单及进程。异常仅关本次 fd、限时回收，不发信号。保留目录与原件，首异或成功均停交证。禁产品启动、重试、额外访问、旧六例操作、清理、模型与合并。
+
 12-24 23:31 UTC · 4.1 原 dev2 交完只读末态报告后，仅本地备 35374e502 末节的一持一等对照。基线为原 W 及 471935347 e30543bbdc146f57c7857a06eb0be43daa035db7e25b3c58a8d67b7e6927471a 的 last，另建本人私有材料目录。复用现有只读身份和前后核对；仅设计在同一 /e 新建一处独立空目录，先保存指定 fdinfo 与内核锁原件再筛选，核实际锁标识、目录和进程归属，显示旧筛选在同一原件上的结果；父方唯一持有者，子方只原生有时限 flock，核两次真实等待并自然退出，异常关闭本次持锁 fd，不发信号。保留目录，核其它内容未变。最少代码、独立摘要、静态复核后交审。此轮不访问宿主或实例，不实际加锁，不执行脚本、产品、重试、模型、清理或合并。
 
 12-24 23:29 UTC · 4.1 原 dev2，交完备料报告后仅一次只读末态核对。J=/var/tmp/v260-w-read.Urloj5Oc 61:471932380:700，V260_READ=5dd634b4fdd2dbbf248b97bc73bb4ea8ab808d3932dafe7a5097fdde435f5ff8，state.py 471933216:600 SHA256 967b2081a0504379184dfd8ee3c1fe493155c8da44b19743ccf878d813e4aff4。按 23:23/25/26 原条件核本人干净席位、容量、清洁环境、独立检出、J/E/W/I/one/race 各原件，只限 I 全 CID 的同一 W。新私有空根 R，team_bg_run 一次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" V260_READ="$V260_READ" /usr/bin/python3 -I -B -S "$J/state.py" "$R" </dev/null。仅按已审脚本经 distrobox-host-exec 做 after 只读盘点及 tree 读取，核目标目录、各次文件差异、abort 原文、实例与进程。首异即停，不重试；成功亦停留证。不得新建测试目录、加锁、发信号、重试业务、执行独立对照、操作旧六例、清理或合并。
