@@ -1,6 +1,10 @@
 # P580 · 新项目普通任务流程
 
-time: 2026-12-22T08:53Z · reviewer: pm · verdict: **ACCEPTED**
+time: 2026-12-24T12:34Z · reviewer: pm · verdict: **REVIEW REQUIRED**
+
+D323 变更配置存放方式，原方案中 Bash 流程字段及其比较方法不再适用。P590 先按项目共用 JSON 修订，非作者独立审阅后重新裁定。P585 与 V260 暂停；保留原记录和其他范围，不得据下列旧结论继续实施。
+
+## 原版 P580（2026-12-22T08:53Z，已被 D323 部分取代）
 
 仅接受 [P580 方案](../../openspec/changes/optional-openspec/proposal.md) a3defe3bafa7，已核对 [V255 两轮独立审阅](../reports/V255-dev.md) 025637b3e295、十份工件及六项能力的修订范围。未实施，不授权改变在用项目、调用模型、发布或降低独立验收标准。
 
