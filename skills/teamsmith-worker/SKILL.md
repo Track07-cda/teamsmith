@@ -1,7 +1,7 @@
 ---
 name: teamsmith-worker
 description: teamsmith-worker carries out and reports the current brief for a worker seat in a teamsmith project — read the invoking source's worker page, follow the present brief's task and phase, and leave the evidence and handover on disk. Use when dispatched on a task or resuming a stopped worker assignment; not for the PM daily loop, existing-project settings or first setup.
-license: MITNC-1.0
+license: MIT
 metadata:
   version: "0.5.1"
 ---
