@@ -11,6 +11,8 @@ deltas: -
 branch: task/P585-optional-openspec-apply
 ---
 
+12-24 16:51 UTC · 续 16:48，V260 761b33bfb。仅 smoke.sh 既有身份清理处去掉启动测试的项目窗口带来的六项 TEAM_LAUNCH_CFG_*，使单选 13 在首次调用扩展前使用临时项目；核查同类入口，保留样例后续显式传入的冲突、原断言和产品拒绝行为。仅测试和本人报告，静态交付，不实测。
+
 12-24 16:48 UTC · V260 7a041f053，继续原两测试入口收尾，不改产品。smoke.sh 与 team-inbox-watch-harness.mjs 首次 Git 调用前，沿两者已有调用环境清理去掉继承的 GIT_DIR、GIT_COMMON_DIR、GIT_WORK_TREE，防准备阶段在另一库 config/add/commit 或建工作树。harness:184 的 git init 不得忽略错误，失败退出且保留既有清理；两份合成库就绪后 v3 故意设置的冲突与三份对照照旧，不新建样例。报告纠正 d606a1657 实际两文件 +52/-155 净减 103，外库树比较是 .pi/team，未运行只说明预期。静态交付限制不变，不执行产品/样例/构建/模型，不在真实仓库试。独立验证者继续其余静审。
 
 12-24 16:39 UTC · 依据 design:40,100–102 与 873f777a1、37a465058，批准修正原项目识别范围内继承另一仓库定位的错误，仅 common.sh 的 team_identity_resolve 首次查询之前（scripts/team、draft-send.sh、tmp-hygiene.sh 的共同入口），扩展 config-source.ts 和 team-notify.ts 的 Git 调用，以及原有身份/收发样例和本人报告。Shell 在本次工具进程入口一次性去掉继承的 GIT_DIR、GIT_COMMON_DIR、GIT_WORK_TREE，参 tmp-hygiene.sh:108；不得改调用者、通用 Git 命令、手动加载库的顶层环境或用户配置，不逐行改写 rev-parse，不在选完配置后恢复旧定位。TS 两处只给 git 子进程共用去掉同三项的环境副本，不能改 Pi 的 process.env、其他工具或外部命令；team-notify 的 Git 取任务信息也不能转去别库。非 Git 的合法外置单件、标准链接工作树、--root 和 --config 语义不变。保留根目录无定位覆盖的对照，在既有样例复用两个真实独立测试库构造继承冲突，核实际目录和显式指定根、来源归属、登记与投递、外库配置未执行且无误写；复用断言，不加组。先独立交产品小改再改样例。不得使用 env ... command git（command 是 shell 内建）。沿用静态交付限制，不运行产品、样例、构建或模型。
