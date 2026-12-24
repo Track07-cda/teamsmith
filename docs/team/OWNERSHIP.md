@@ -6,6 +6,7 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | docs/team/reports/P588-dev-bob.md、docs/team/reports/V262-dev2.md | PM（D322 已完成） | c969654d3 原 MIT 恢复已复核；撤回许可临时写权 |
+| docs/team/reports/V264-dev2.md | agent:dev2（仅 V264） | D323 非作者方案审阅，不恢复 V260 |
 | docs/team/reports/P589-dev.md、docs/team/reports/V263-dev2.md | PM（D322 调查已完成） | 只读调查及独立复核，不含实施 |
 | docs/team/reports/P587-dev.md、docs/team/reports/V261-dev2.md | PM（D319 已完成） | 0260364b2 合入版已复核；撤回许可变更临时写权 |
 | `openspec/changes/optional-openspec/**`、`docs/team/reports/P590-dev.md` | agent:dev（仅 P590） | D323 仅修订原方案，含 tasks.md；下行 P585 的实施及进度写入暂停 |
