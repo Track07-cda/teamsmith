@@ -5,8 +5,8 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| LICENSE、README.md、package.json、skills/{handover,teamsmith,teamsmith-init,teamsmith-config,teamsmith-worker}/SKILL.md 仅许可、docs/team/reports/P588-dev-bob.md | agent:dev-bob（仅 P588） | D322；仅还原原许可，其他任务不得改许可 |
-| docs/team/reports/V262-dev2.md | agent:dev2（仅 V262） | 独立复核恢复原 MIT 的八文件及分发包，V260 暂停 |
+| docs/team/reports/P588-dev-bob.md、docs/team/reports/V262-dev2.md | PM（D322 已完成） | c969654d3 原 MIT 恢复已复核；撤回许可临时写权 |
+| docs/team/reports/V263-dev2.md | agent:dev2（仅 V263） | 只读独立核对 P589 报告，V260 暂停 |
 | docs/team/reports/P589-dev.md | agent:dev（仅 P589） | 只读配置迁移调查 |
 | docs/team/reports/P587-dev.md、docs/team/reports/V261-dev2.md | PM（D319 已完成） | 0260364b2 合入版已复核；撤回许可变更临时写权 |
 | `openspec/changes/optional-openspec/**`（下行进度除外）、`docs/team/reports/P580-dev3.md` | PM（P580 方案已接受） | a3defe3bafa7 |
