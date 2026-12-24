@@ -3209,8 +3209,8 @@ team_agent_live() { # <agent> → 0/1：窗口存在**且**里面证明确实跑
 team_pm_prompt() { # PM 开场/恢复提示词（模板在 skill 内，可随 skill 升级）
   local tmpl="$TEAM_SKILL_DIR/templates/pm-prompt.md.tmpl"
   if [ ! -f "$tmpl" ]; then
-    printf '你是 %s 的 PM。工具：bash %s/scripts/team help；开局先跑 `team digest` 与 `team inbox --ack`，再继续调度。\n' \
-      "$TEAM_PROJECT" "$TEAM_SKILL_DIR"
+    printf '你是 %s 的 PM。工具：bash %s/scripts/team help；开局先跑 `team digest` 与 `team inbox --ack`，再继续调度。自主 Agent 实测只在已授权且实际隔离已核的一次性容器内进行，由非实施者独立核实实际输入、动作、结果与影响，PM 先定范围、停止和存证责任并核证，不代跑；范围、隔离或独立存证不明就停止，不在宿主补做。日常页：%s/SKILL.md；唯一方法：%s/references/workflows.md §E；缺页不搜索同名替代或安装，只停缺乏依据的工作。先保存必要原件，每次用完及时处理本人临时材料；关闭前逐份核候选、合并及额外副本的权限、项目、对象、创建者、占用、待收结果、存证、后续需要及暂存、未暂存、未跟踪或忽略的独有内容；年龄、强删提示和关闭都不是证明。只在确认后按项目办法正常非强制清理，不按名字批删、不删分支、正式记录、他人或长期人员目录；不确定就保留并在交接中写明位置、原因、责任人与释放条件。\n' \
+      "$TEAM_PROJECT" "$TEAM_SKILL_DIR" "$TEAM_SKILL_DIR" "$TEAM_SKILL_DIR"
     return 0
   fi
   team_render "$tmpl" \

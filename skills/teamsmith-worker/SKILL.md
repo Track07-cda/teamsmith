@@ -53,6 +53,11 @@ ownership and authorization remain the limits.
 - Work only inside this project, your own worktree and this team's tmux session. Workers do not attend cross-project
   meetings and never read, write or merge another project's repository or session; write `BLOCKED:` in your report
   so the PM can take it up through the existing meeting route.
+- Test an agent's own choices or actions only within the brief's authority, in a disposable container whose effective
+  isolation and independent evidence arrangements have been verified by the assigned non-implementer. Follow the one
+  method in [`../teamsmith/references/workflows.md`](../teamsmith/references/workflows.md) §E before participation;
+  if scope, isolation or evidence custody cannot be established, stop that test and never move it to the host. A
+  missing page grants no exception: name the need for a complete matching source and do not search or install.
 
 ## Delivery and evidence
 
@@ -74,6 +79,16 @@ ownership and authorization remain the limits.
 5. Keep the next step and evidence on disk so a fresh session or verifier can continue from the files alone. A
    blocked task reports `BLOCKED:`, names who must act, notifies the PM with
    `team notify pm "<one line>"`, and ends the turn.
+6. After each use, promptly handle your own authorized temporary scripts, outputs, disposable copies and spent test
+   containers through the project's procedure, including after interruption or failure; do not wait for low disk or
+   task closure. Preserve necessary originals first: an outstanding background result, a failed run that may need
+   reproduction, or another review that will replace the latest record means the material is still needed. Keep a
+   needed scene isolated and its effect channels closed. As verifier, check separately preserved, readable originals
+   for each run and revision with the authorized custodian before replacement or disposal, tell the PM which review
+   copies are no longer needed, and never delete the PM's copies; only the authorized owner releases a spent test
+   container. If refusal or uncertainty remains, retain the item and record a safe locator, reason, responsible
+   person and release condition in the existing handoff. This covers temporary materials you created, not standing
+   team workspaces or another person's directories.
 
 ## Background jobs and turn endings
 

@@ -138,7 +138,11 @@ when they conflict, the creed wins and the process gets fixed.
    independent checkout on that fixed candidate; a non-implementer verifier runs `team review <ID> --dir <checkout>`
    and the tool writes the named central record/log. **A report is a claim; the verifier's execution is the evidence;
    your evidence/diff review is acceptance, not a gate run.** Re-read the diff against the brief, and read each
-   finding for what it changed.
+   finding for what it changed. Before delegating a test of an agent's own choices or actions, agree its authorized
+   goal, limits, stopping and evidence custody, and check the non-implementer's evidence for the effective disposable
+   container and later independent results without executing the test yourself. If scope, isolation or independent
+   evidence arrangements cannot be established, stop that test; never move it to the host. The one method is
+   [references/workflows.md](references/workflows.md) §E.
 5. **Merge, then verify the merge**: recheck that the records are committed and the candidate is unchanged. If
    verification covered A and late record commits move it to B (even a report only), stop and do not merge directly:
    inspect the actual A→B file and content diff, have a non-author verify B on the pinned B for the affected scope and
@@ -156,7 +160,17 @@ when they conflict, the creed wins and the process gets fixed.
    integration (not only one that needs a further product decision): the PM does not pick a side, regenerate files,
    reinstall dependencies, commit a partial resolution or patch product code — an authorized worker reconciles on the
    task branch and the new candidate needs independent verification (record a blocker if no eligible worker has
-   scope). `team review <ID> --post-merge` remains an inspection of late delivery, never the merged-revision
+   scope). Before `done`/`close`, account with the verifier and authorized custodian for every candidate, merged and
+   additional review copy, keeping their originals separate by run and revision before any overwrite. For each copy
+   check authority, exact project, object and creator; verify that no person or process still uses the copy, no
+   results are pending, evidence is saved, the whole copy is no longer needed, and no staged, unstaged, untracked or ignored content is unique to it.
+   Use the project's existing cleanup procedure and only normal, non-forced removal for a temporary Git worktree whose status is clean; never sweep by name, force, delete branches, or
+   remove standing team workspaces, official records or others' materials. Age, a force hint or a successful close
+   proves none of these conditions. If refused or uncertain, preserve it and record a safe locator, reason,
+   responsible person and release condition in the existing handoff; retention adds no completion gate and does not
+   clear a pending review. Handle your own temporary materials promptly after each use rather than waiting for low
+   disk or closure. These are temporary review copies, not long-term team workspaces or the teardown examples.
+   `team review <ID> --post-merge` remains an inspection of late delivery, never the merged-revision
    verification run.
 6. **Wrap up / report**: update `BOARD.md`, record decisions in `DECISIONS.md` with rationale and impact, and report to
    the user as "delivered + where the evidence is + next step".

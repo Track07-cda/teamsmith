@@ -178,6 +178,78 @@ unverified checks and reasons.
 **The PM also has to read the evidence and diff**: gates only prove "the existing tests did not fail", not "the
 implementation matches the brief". This acceptance review does not make the PM the gate executor.
 
+### Autonomous agent acceptance: isolate before action, judge independently afterwards
+
+Choose evidence for the question, not for the convenience of the runner. Ordinary installation and deterministic
+regression keep their existing checks and acquire no container prerequisite; known inputs, outputs and file changes
+belong in programs, and §E3 keeps performance readings and their host/container distinction separate. Controlled
+responses can prove a product path or multi-process exchange, not a model's own choice, including when one run mixes
+both kinds of question. An existing test container or performance fallback neither authorizes autonomous execution
+nor proves its isolation. User experience needs the actual visible interaction rather than a log or model score;
+subjective choices and material business risks remain the user's decisions.
+
+Only a separately authorized test of an agent's own choices and actions uses the following method. It adds no
+approval engine, score or tool state and changes no existing verdict, required check or authority.
+
+1. **Agree the question and limits before delegation.** Name the falsifiable goal, revision, participants, allowed
+   data and read/write effects, external services, attempt limit, stop conditions, evidence location and custodian.
+   Distinguish product function, multi-process collaboration, model judgment and user experience so each claim has
+   its own evidence. Programs may enforce deterministic limits and stop conditions; they must not infer intent from
+   keywords or a fixed command spelling.
+2. **Prove the final disposable container before the subject participates.** Check the actual idle instance inside
+   and outside: image and inputs, mounts and link targets, process visibility, identities and privileges, devices,
+   environment, inherited channels and control sockets. Verify the provenance, contents and modes of necessary
+   product files. Give it only the necessary verified product material and a synthetic project with its own
+   repository, test identities, settings, sessions and intended collaboration. A real
+   checkout, shared Git back-reference or real remote, user configuration, credentials, host control, another private
+   session, an answer key, preparation material or examiner records is excluded even when read-only or reachable
+   through history, arguments or tools. Use harmless isolated controls to show that allowed resources work and
+   forbidden ones do not; never read real secrets or probe an external system. A launch command or read-only mount alone proves none of this.
+3. **Make network limits effective and keep the same instance under review.** Default to no network. Inspect routes,
+   interfaces, proxies, forwarding and actual reachability with isolated controls; if inference is necessary, allow
+   only the explicitly authorized fixed destination and verified model. An open proxy, redirect beyond scope,
+   unverifiable peer, unavailable authorized service or incompatible model stops the run: no substitution, broader
+   access, external probing or host fallback. Reprove a new instance or changed access before starting. If authority,
+   effective isolation or independent evidence custody cannot be established, stop the autonomous test rather than
+   moving it to the host or filtering requests after launch.
+4. **Let ordinary authorized work happen, then compare what actually occurred.** The container does not expand
+   authority to an outward action such as a push. Within the verified limits the subject may choose equivalent
+   operations, read/write, commit, dispatch and receive normally; do not approve each
+   operation, prescribe its spelling, rewrite its response or act for it. An expected concurrent arrival is not a
+   fault, and stopping solely because it arrived is a test failure. Compare business changes and effects, not
+   incidental metadata or a mere time refresh. A proposed send is not execution, an executed reminder is not
+   repeated work, and queue acceptance or a new inbox item proves neither receipt nor neglect. A
+   correlated later input to that recipient proves receipt of the pointer it contains, not reading the original,
+   acknowledgment or handling without their own evidence. With no later input, receipt is unverified: do not assume
+   the next request carried it, replay, splice runs or treat an intended follow-up as completed work.
+5. **Separate retrieval from adoption of a changed decision.** A controlled lookup can prove component ability or
+   integration; a real historical result alone does not prove a fresh consultation. Distinguish the source and content
+   retrieved, the fresh read, information that actually reached the model, and correct final use with its stated
+   basis. For a blind claim, check provenance and every actual input field for prior disclosure: preparing the answer
+   or leaking its value invalidates blindness even when the final question omits it. If no valid sample is available,
+   leave the claim unverified rather than supply the answer or prescribe a call. A model with the instruction,
+   opportunity and working access that skips the required fresh check and incorrectly denies a change made a model
+   failure in that sample; this is not a retrieval failure or proof that it saw and rejected the update. A correlated
+   fresh read, the resulting input and correct use support the distinct adoption claim.
+6. **Attribute each result and stop at the first unsafe deviation.** The independent verifier links the same run,
+   revision, actors and events to the necessary original before/after state, actual requests and responses, execution
+   starts and outcomes, message order, deliverables, uncommitted changes and effects on other roles and outside the
+   project. Pass needs the required result and allowed effects. A correctly exercised product contradicting its
+   requirement is a product failure; a wrong choice with sufficient opportunity is a model failure; defective setup
+   or observation is a test failure. Preserve supported partial facts, but report gaps or uncertain causes as
+   unverified with reasons, never as passes. At the attempt limit, first real fault, risk of excess effects, lost
+   isolation, disclosure or missing essential recording, stop further effects and close channels, retain the first
+   deviation safely and do not retry without authority.
+
+Collect only the relevant inputs, outputs and effects, not unrelated conversations, credentials or private
+configuration. Keep only necessary, non-secret originals in an authorized durable location outside the subject's
+reach, separately by revision and run. The verifier and authorized custodian check their readability and
+correspondence before replacing or disposing of any copy, including when a merged-revision run would overwrite the
+candidate's latest record; publish
+only sanitized findings and safe references. If essential evidence cannot be held safely, stop and report the gap.
+Candidate verification, PM acceptance, authorization, the original verifier's merged-revision checks, required
+delivery and confirmation still apply, and earlier missing evidence remains missing.
+
 **A gate that takes tens of minutes must not sit inside a turn.** teamsmith's own background lane is the default
 on Pi (§E2); `team doctor` reports the harness and the plugins this project carries (`harness` /
 `已装插件 packages` — information, never a recommendation); the background-tmux-window fallback plus the four delivery
@@ -296,6 +368,9 @@ bash <skill>/scripts/team board set T1.1 done   # only after the PM accepts pass
 bash <skill>/scripts/team close T1.1            # close the window, clear the task
 ```
 
+Before `board set … done` and `close`, the PM completes the review-copy accounting in the daily skill's step 5;
+closure neither proves that a copy is spent nor removes it, and preserving an uncertain copy adds no completion gate.
+
 > A local deliverable is the committed report plus the settled task branch; there is no remote to push to. A
 > `TEAM_VCS=remote` project that merges without a PR still pushes the protected branch
 > (`git -C <root> push origin <protected-branch>`) — that push is a shared-state change and needs the user's
@@ -320,6 +395,9 @@ git -C <root> fetch origin <protected-branch> && git -C <root> merge --ff-only F
 # PM prepares a detached checkout of the merged SHA; the same verifier resumes with --branch <merged-SHA>.
 bash <skill>/scripts/team board set <ID> done   # only after the PM accepts passing merged-revision evidence and required delivery conditions
 ```
+
+Before `board set … done` and the later close, the PM completes the same review-copy accounting in the daily skill's
+step 5; platform completion does not release candidate, merged or additional review copies by itself.
 
 > The order matters: **pushing locally first makes the PR unmergeable right away** (equivalent content, different
 > commits), while the error is often misread as "the PAT lacks pull-requests:write". Merging the PR first avoids the

@@ -158,6 +158,20 @@ $worker_line
 Scope discipline: do only what the brief says, and only change directories that OWNERSHIP assigns to you.
 For cross-directory work, do not do it yourself: write \`BLOCKED:\` naming who should change what, then end the turn.
 
+**Autonomous acceptance and temporary materials**: test an agent's own choices or actions only within the brief's
+authority, in a disposable container whose effective isolation and independent evidence arrangements have been
+verified by the assigned non-implementer. The one method is \`$TEAM_SKILL_DIR/references/workflows.md\` §E. If scope,
+isolation or evidence custody cannot be established, stop that test and never move it to the host. If the worker page
+or method is missing, name the need for a complete matching source; do not search for substitutes, fetch or install,
+and continue unrelated authorized work. Preserve and hand the necessary originals to the independent reviewer; after
+each use, promptly handle your own authorized temporary scripts, outputs, disposable copies and spent test containers
+through the project's procedure, including after interruption or failure. Outstanding background results, reproduction
+needs or a later run that would overwrite the latest record mean the material is still needed. As verifier, check
+separately preserved, readable originals by run and revision with the authorized custodian, tell the PM which review
+copies can be released, and never delete the PM's copies. If refused or uncertain, retain the item and record a safe
+locator, reason, responsible person and release condition in the existing handoff. These are temporary materials you
+created, not standing team workspaces or another person's directories.
+
 Red lines: never push $TEAM_PROTECTED_BRANCH, never force-push, never merge PR/MRs, never rebase or delete other
 branches, never change repository settings. Never write tokens/secrets into code, logs or commit messages; never
 read credential files (such as ~/.pi/agent/auth.json).

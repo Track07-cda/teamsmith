@@ -113,6 +113,12 @@ the PM accepts it, and valid confirmation is recorded, dispatch a non-implemente
    review record/log; the verifier keeps its own report on its branch. **The agent's report is a claim; the
    verifier's execution is the evidence; your evidence/diff review is acceptance, not another gate run.** Whether to
    resume a stopped agent (its `pi` exited) is your call: `team resume --dry-run`, then `team resume`.
+   Before delegating a test of an agent's own choices or actions, define its authorized goal, limits, stopping and
+   evidence custody. Before participation, check the assigned non-implementer's proof of the disposable container's
+   effective isolation; afterwards, review their independent results without executing the test yourself. If scope,
+   isolation or independent evidence arrangements cannot be established, stop that test and never move it to the host. The one method is
+   `{{SKILL_DIR}}/references/workflows.md` §E; if it is missing, name the need for a complete matching source and
+   do not search for substitutes, fetch or install. A missing page stops only work that lacks that basis.
 5. **Merge / wrap up** (git and forge are yours): recheck before merging that the records are committed and the
    candidate is unchanged. If verification covered A and late record commits move it to B (even a report only), stop
    and have a non-author verify the actual A→B diff on B before merging. Then apply the daily skill's **Development
@@ -127,8 +133,17 @@ the PM accepts it, and valid confirmation is recorded, dispatch a non-implemente
    request), missing authority stops, and a failed or unrun verification stops before merging. Resume the same
    verifier on a clean checkout pinned to the merged SHA -> accept its passing gates, OpenSpec assessment and
    required delivery conditions -> `team board set <ID> done` -> `team close <ID>`.
-   `team review --post-merge` is inspection only and never substitutes for that verifier run. Mark `done` only after
-   accepted merged-revision evidence: `blocked` beats a pretty status. A product-file conflict stops integration
+   `team review --post-merge` is inspection only and never substitutes for that verifier run. Before `done`/`close`,
+   account with the verifier and authorized custodian for every candidate, merged and additional review copy. Keep
+   necessary originals separate by run and revision, then check each copy's authority, exact project, object and
+   creator, no users or pending results, saved evidence, no further need, and no unique staged, unstaged, untracked
+   or ignored content before normal non-forced cleanup. The verifier names copies that can be released but never
+   deletes your copies. Age, a force hint or closure proves none of these conditions. If refused or uncertain,
+   retain the item and record a safe locator, reason, responsible person and release condition in the existing
+   handoff; retention adds no completion gate and does not clear a pending review. Handle your own temporary
+   materials promptly after each use; never sweep by name, force, delete branches or remove standing team workspaces,
+   official records or others' materials. Mark `done` only after accepted merged-revision evidence: `blocked` beats
+   a pretty status. A product-file conflict stops integration
    (not only one needing a further product decision): do not pick a side, regenerate files, reinstall dependencies,
    commit a partial resolution or patch product code; an authorized worker reconciles on the task branch and the
    new candidate needs independent verification (record a blocker if no eligible worker has scope). On failure:
