@@ -11,6 +11,8 @@ deltas: memory-and-deps,init-skill,dispatch,verification,board-and-status,panel
 branch: task/P590-workflow-json-proposal
 ---
 
+12-24 13:00 UTC · 首轮 V264 未通过，在本人原分支 a9a47c290 后继续，仅修订原方案和本人报告。先读 git show 5fcb141e4919:docs/team/reports/V264-dev2.md 全文。处理两项 CRITICAL 与恢复 WARNING。明确旧项目恰有同形文件时程序能辨别什么、原项目首次采用前如何核实，不能把一段说明当授权；不加第三份状态或 Bash 语法推断。保留同仓外置工作树和指定命令支持，查收件端与发送端的真实配置判断，核同仓不同会话、不同文档目录和真正外库。明确最小受影响路径及后续需授权的范围，扩展不读流程 JSON；不得凭路径在主目录下就信任嵌套的其他项目。给出可区分的登记、送达、实际读取证据安排。按中断位置区分安装、生成文件缺失和已有残件，既不能重新选流程，也不能强制重建覆盖原工作。沿用本次单项严格检查、六项能力及其他全部限制；如与其他正式条款无法相容则报告边界，不自行扩写。不实施。
+
 先读 AGENTS、同源 worker 页、本人线程、OWNERSHIP、D311/D323、P589 与 V263 报告、原提案全套及 reviews/optional-openspec-proposal.md、reviews/P585.md。复用已有探索与同一变更；静态参照 git show be136e174 的未合入实现及 git show 257258501:docs/team/reports/V260-dev2.md，勿进入其他工作树。按 openspec-propose 先用 openspec list --json、openspec context --json 确认根及项目约束，再查现有 status/instructions 和受影响正式规格。不新建变更。
 
 只修订原提案、设计、必要的变更规格和任务清单，六个能力为上限，按 D323 以一份后续可沿用的 JSON 为准；文件路径优先考察项目主根 .pi/team/config.json，给出最小例及明确选择依据，路径和字段是设计建议，不冒充用户指定。查遍旧 Bash 流程解析、逐文件比较、存储及测试假设，去掉被取代的设计，不新增通用迁移器或第二个流程来源。保留旧提案无关范围与独立验收要求。不能用流程一致代替配置来源及实际验收命令一致。核对原分支任务进度，保留历史，不把被替代设计勾成完成。
