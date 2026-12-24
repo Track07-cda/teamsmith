@@ -2,7 +2,7 @@
 id: P585
 title: 实施新项目普通任务流程和独立验收
 agent: dev3
-deps: P580,V255
+deps: P580,V255,P590,V264
 category: code
 phase: apply
 change: optional-openspec
@@ -10,6 +10,10 @@ specs: memory-and-deps,init-skill,dispatch,verification,board-and-status,panel
 deltas: -
 branch: task/P585-optional-openspec-apply
 ---
+
+12-24 13:14 UTC · D323 与 807a0d5bb 中 ACCEPTED 审定取代下方旧 Bash 流程键、解析方案、暂停及禁止接入新基线的要求。本人原任务、原分支 be136e174 续办。先读主检出本任务、OWNERSHIP、reviews/P585.md、reviews/optional-openspec-proposal.md、P590/V264 两报告与 D323；用 git show 257258501:docs/team/reports/V260-dev2.md 核历轮待办。仅准在本人干净任务分支接入已审固定 807a0d5bbf57649321f86079f27623413ed02c6f（git merge --no-ff --no-commit 该提交；非合入 dev）。PM merge-tree 预查仅 optional-openspec/tasks.md 冲突：旧稿相对共同基线仅 1.1 勾选。该文件以固定新版本为准，先不勾；任何其他冲突或归属不明保留现场报 PM。核六份方案文件、MIT、P581 与 P586 已合内容，核自动合并的每个共用段。接入基线单独提交，不夹带返修；核 1.1 成立才另记进度。不得合并其他分支、改写历史或改已审条款。
+
+恢复 tasks 1.1–3.1，按新方案替换旧实现，先清除旧候选设置、Bash 语法猜测与对应测试、接入同一份 JSON，再逐项接续。无需等待逐笔许可。新增写权仅限 skills/teamsmith/extension/team-inbox-watch.ts 与 team-notify.ts 中 design §2.4 所列同源识别、登记和发送前判断及原样例，不能让扩展执行配置或改读流程 JSON。另需共用文件或分发变化先报范围，不复制三套判断。其余写权按 OWNERSHIP，保留历轮仍适用的修复和反例，不另开测试段；涉及实际运行及独立验收的事项留待非作者。只准本单末尾静态检查，禁运行产品、测试、模型、容器、构建、安装和改当前环境。保留生成包，需重打另报。每笔提交含 P585 与 Agent: dev3。首笔基线及第一项产品修订分别告知 PM，后续按可核实步骤持续提交，不能只改报告。
 
 12-24 01:21 UTC · 第四轮审阅完成。先交 01:16 的取舍分析，不改变既定配置读法和验收范围；随后接 97e52e85a 分笔返修独立问题，沿用原静态命令和当前任务分支，无须另等。第 4 项 125a22411/2dc8bcd25 已见，不重复。第 5 项关于声明、原值、版本及显示的取舍与配置方案一并报告，先不改。第 6 项从实际给出的标准路径和实际落点分别辨认 Git 所属项目，既不在辨认前丢失目录链接，也不因合法本项目链接或授权外置文件误拒。第 7 项首次创建 AGENTS.md 不可先写空目标；同目录写成功才发布，保留正常权限、文件已存在时原有语义和真实链接。失败覆盖无文件、已有文件写出部分后失败，核实际命中与原状，不靠新增防御分支；不改配置重建等无关路径。
 
