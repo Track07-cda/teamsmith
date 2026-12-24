@@ -78,9 +78,11 @@ The `flock` utility needed for serialized Standby/Reminder mutation SHALL likewi
 
 #### Scenario: Settings distinguish selection from diagnostics
 
-- **WHEN** a legacy configuration without a workflow and a newly created brief configuration both carry `TEAM_REQUIRE_OPENSPEC=0`
-- **THEN** paths reports `require_openspec` as "0" in both, but `spec_workflow` as "openspec" and "brief" respectively
-- **AND** the configuration listing shows a read-only `TEAM_SPEC_WORKFLOW` with default `openspec`, unset in the first file and explicitly set to `brief` in the second; the settings writer refuses a change and leaves the file intact
+- **GIVEN** an old project and a new brief project both using `TEAM_REQUIRE_OPENSPEC=0`, and a new project created without a workflow option
+- **WHEN** the caller compares `team paths`, `team config list` and `team config list --json` before and after selecting another approved command file
+- **THEN** all three distinguish legacy OpenSpec from saved `brief` and saved `openspec`, identify the selected command file and show the same effective project workflow and its source, separately from the diagnostic setting
+- **AND** paths reports `require_openspec` as "0" for both original zero settings, but `spec_workflow` as "openspec" and "brief" respectively; an invocation override changes the effective check, not the stored setting or choice
+- **AND** the workflow is not a Bash key or an editable setting; the existing key records and write fingerprint still describe the selected command file only. A settings edit cannot change the choice or rewrite the JSON, and a stale read cannot present a new file version with the previous choice
 
 ### Requirement: Spec management belongs to OpenSpec
 

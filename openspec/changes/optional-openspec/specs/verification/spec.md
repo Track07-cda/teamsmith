@@ -41,6 +41,13 @@ From a runtime-only installation, `team review` SHALL run the project's unchange
 - **WHEN** an eligible non-author reviews an independent checkout
 - **THEN** the command's missing-file failure is recorded as `FAIL` with a nonzero review exit, and project settings and review command bytes are unchanged
 
+#### Scenario: Matching workflows do not prove the right check ran
+
+- **GIVEN** two projects using the same workflow and distinct checks in the intended project's main, approved external and worker-local command files
+- **WHEN** the verifier runs the candidate and merged reviews from its own working directory using the approved external source
+- **THEN** each independent checkout records exactly the agreed check once for its own revision; the verifier identifies the calling project, actual source, effective command and invocation evidence in each round, not just the workflow or settings listing
+- **AND** checks from the main, worker-local or foreign source do not run. If a different invocation or environment would substitute another check, the PM and verifier reconcile the source and effective command before proceeding; even a passing substitute is not accepted
+
 #### Scenario: The project itself can require OpenSpec even in a brief workflow
 
 - **GIVEN** a configured project check which invokes a missing OpenSpec CLI directly or through a project script

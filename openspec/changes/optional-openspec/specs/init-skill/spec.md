@@ -171,38 +171,76 @@ PM guidance SHALL recommend routine for bounded ordinary implementation, analysi
 
 ### Requirement: Workflow selection is a first-creation decision
 
-First `team init` and first `team bootstrap` SHALL save `TEAM_SPEC_WORKFLOW=openspec` with `TEAM_REQUIRE_OPENSPEC=1` by default or `brief` with 0 on explicit `--workflow brief`. Only a saved project choice selects the brief workflow after setup. A missing or empty workflow means OpenSpec. Neither re-entry, refresh, rebuild, upgrade, environment overrides nor tool availability SHALL switch an existing project.
+First `team init` or direct `team bootstrap` SHALL save one project JSON choice: `openspec` by default, `brief` only with `--workflow brief`. The Bash diagnostic defaults to 1 and 0 respectively, never selecting workflow. Legacy projects stay on OpenSpec without conversion. The PM SHALL check provenance before adoption. No environment, command file, tool availability, upgrade, refresh or rebuild SHALL switch workflows.
 
 #### Scenario: Preview, creation, immediate reload and later use agree
 
 - **GIVEN** fresh projects with valid setup inputs and no explicit diagnostic overrides
 - **WHEN** one uses init then bootstrap and another previews and performs direct bootstrap, with the option on the first write in each, and controls omit it
-- **THEN** preview changes nothing and shows the actual prospective choice, including the option on the proposed init for a brief project
-- **AND** the written pair, rendered instructions, same-command dependency messages, subsequent paths, doctor, startup, task creation and stopped-worker recovery agree on each choice
-- **AND** supplying either workflow name in the environment alone changes neither the selection nor the saved pair, even on first bootstrap
-- **AND** invalid or repeated selection arguments are diagnosed before setup writes; an incomplete model plan remains read-only and not runnable
+- **THEN** preview changes nothing and shows the prospective choice, including the option on the proposed init for a brief project; only the actual first write decides, so omitting the option after a brief preview saves OpenSpec
+- **AND** only the workflow is saved in the main checkout's `.pi/team/config.json`; the diagnostic, commands, roster and models stay in `.pi/team/config.sh`. Generated instructions, immediate reload, dependency messages, subsequent paths, doctor, startup, task creation and stopped recovery agree
+- **AND** supplying either workflow name in the environment changes neither selection nor saved settings, even on first bootstrap; invalid or repeated selection arguments fail before setup effects and an incomplete model plan remains read-only and not runnable
+- **AND** reading the first saved choice does not require executing a JSON file, finding a new interpreter or starting the panel
 
 #### Scenario: No migration through a repeat command
 
-- **GIVEN** a project with no workflow key and a missing, empty, 0 or 1 diagnostic setting, or an existing brief project
+- **GIVEN** a genuine pre-choice installation with a missing, empty, 0 or 1 diagnostic setting, or a project created with either JSON choice
 - **WHEN** ordinary init, bootstrap preview and bootstrap are repeated without the option
-- **THEN** workflow and diagnostic entries remain as found, absent or empty legacy diagnostics still default to 1, and the existing managed refresh and preservation rules apply
-- **AND** trying the first-use option on an existing project or with forced initialization stops before effects; a separately authorized full re-render without that option and with no selection conflict uses the target's workflow and its template defaults
-- **AND** an unknown stored workflow or ambiguous selection stops setup and dispatch with the configuration path, not a fallback to brief mode
+- **THEN** the existing choice and diagnostic entries remain as found, no JSON appears for a legacy project, absent or empty legacy diagnostics still default to 1, and the managed refresh and preservation rules apply
+- **AND** the first-use option on an existing project or with forced initialization stops before effects. A separately authorized full re-render without that option resets the Bash settings to the applicable template defaults without creating, replacing or dropping any project JSON
+- **AND** a failure after both files are saved, including failure to start Pulse, does not permit another first choice
 
-#### Scenario: Selecting another file cannot change the project's workflow
+#### Scenario: Saved choices survive incomplete installation
 
-- **GIVEN** one Git project, session and board with its first choice in the main checkout's `.pi/team/config.sh` and a second readable file choosing the other workflow, in both directions including legacy missing keys
-- **WHEN** the second file is selected by `--config`, inherited `TEAM_CONFIG_FILE` or worker-local discovery
-- **THEN** setup including retained configuration, startup, task creation, dispatch preview and launch, stopped recovery, Pulse reads and review identify the conflicting sources and stop before their respective effects; no fallback, rewritten setting, launch, assignment change, list call or project check resolves the conflict
-- **AND** explicitly selecting the original source again restores normal operation without a migration or another stored choice
+- **GIVEN** a first creation that saved both files but failed during document generation, skill installation, starter catalog creation or Pulse startup
+- **WHEN** the PM follows recovery guidance
+- **THEN** the original choice stands. The PM checks the actual files and steps, distinguishes missing new outputs from damaged or lost existing work, and does not treat a retained-config bootstrap or a successful exit as proof of complete instructions
+- **AND** ordinary init without reselecting may supply never-created documents after checking affected targets. Existing fragments require preservation, comparison and authorized repair, not force or automatic replacement. Installation and startup are verified separately
+- **AND** re-entry never silently adds starter labels. Missing first-run steps are disclosed; any later starter addition requires the existing explicit route
 
-#### Scenario: Compatible selections survive the actual process boundaries
+#### Scenario: A lost file does not turn a new installation into an old one
 
-- **GIVEN** a legitimate link to the project configuration or another explicitly selected same-workflow file with a distinguishable agreed project check
-- **WHEN** the PM previews and dispatches, the worker runs from its own directory, a stopped worker resumes, Pulse reads both summaries cold and the verifier runs the review
-- **THEN** the selected source and workflow remain effective across cleaned launch environments and panel children; the actual independent checkout records that selected command once, not a substituted default
-- **AND** directory-derived identity checks remain in force; existing explicit-only setups without a main file still use their selected file and are not treated as new installations
+- **GIVEN** a newly created installation of either kind, even with an approved alternative command file available
+- **WHEN** its main Bash file or expected JSON is missing, unreadable, dangling or not a regular file, the pair is inconsistent, or the JSON is malformed, empty, ambiguous, incomplete or unsupported
+- **THEN** setup including preview and rebuild, project reads, startup, task creation, launch preview and execution, recovery, Pulse refresh and review report the affected path and stop the affected action without changing settings, launching workers, publishing assignments, fetching lists or running checks
+- **AND** no alternate file, workflow, default, automatic repair or overwrite is used. Restoring the verified original pair allows the same work to resume
+- **AND** a genuine old installation without the JSON requirement still works, including one using only an explicitly selected external Bash file; init cannot create a competing pair or rewrite that external file
+
+#### Scenario: Matching files do not prove adoption
+
+- **GIVEN** an old Bash configuration with the exact reserved pairing line in a comment or example body
+- **WHEN** the PM assesses first use of the new version, both without a JSON file and with an unapproved example matching the complete brief format
+- **THEN** the PM stops adoption in both cases before changing sources or invoking the new tools, preserves the originals and checks prior use and authority with the owner; neither case authorizes a workflow change
+- **AND** in isolated controls bypassing that review the reader reports a missing file in the first case but reads brief in the second, indistinguishable from an intentionally created pair. No automatic recognition of provenance is claimed
+
+#### Scenario: Ordinary edits preserve the choice and the ability to detect loss
+
+- **GIVEN** a saved brief project
+- **WHEN** the owner prepends a comment, blank line or another setting to the main Bash file and reformats the JSON with standard whitespace
+- **THEN** the project still uses brief and the owner can still use the selected commands; subsequently removing just the JSON stops operation rather than reverting to OpenSpec
+- **AND** the supported first format uses literal unescaped names and values as in `{"workflow":"brief"}` or `{"workflow":"openspec"}`. Escaped equivalents, duplicate members and objects with additional settings are reported as unsupported or invalid, never silently normalized, discarded or rewritten, even on rebuild
+
+#### Scenario: First writes cannot claim a partial or competing setup
+
+- **WHEN** two first creations with different choices compete, or a write fails before, between or after publication of the configuration files
+- **THEN** at most one initial choice is published; a later attempt cannot replace it. No partial file counts as valid or produces a success message
+- **AND** before publication there is no saved choice, an incomplete pair stops further setup pending recovery, and after both files are committed later failures report what is already saved; preview never completes a failed write
+
+#### Scenario: Changing command sources cannot change workflow
+
+- **GIVEN** the main project's saved choice, an approved alternate Bash source with a distinct check, and a linked worktree outside the main directory
+- **WHEN** commands use `--config`, inherited `TEAM_CONFIG_FILE`, local discovery, or a legal file or directory link
+- **THEN** only the main project's JSON determines workflow. Neither a worktree JSON copy, JSON beside the alternate source, a Bash variable or example nor another project's selection overrides it
+- **AND** absent local configuration uses the main source; an unavailable selected path or unusable discovered copy stops rather than falling through. A known foreign inherited source is rejected before execution or forwarding even when both projects chose the same workflow
+- **AND** the choice and approved command source survive cleaned PM and worker environments, actual dispatch and stopped resumption, notifications, patrol and cold reads of both Pulse summaries, including panel children; no shared terminal environment is changed
+
+#### Scenario: The chosen command file belongs to a linked worktree outside the main directory
+
+- **GIVEN** a PM in the main checkout, a worker in a recognized seat directory, and a selected standard Bash file in an external linked worktree of that repository
+- **WHEN** the selected file changes only the session, only the documents directory, then both, compared with the main file
+- **THEN** both extensions recognize that selected source. The intended live recipient registers under the selected session, the sender targets it, and the durable message and actual read agree on the selected documents directory under the main checkout
+- **AND** registration, queueing, receipt and reading the full text are evidenced separately. An alternate session, main-file default directory and worktree copy are not substitutes
+- **AND** a separate repository nested below the main directory or reached through a link is not an eligible same-project source. Failed identification or a changed selected destination cannot silently redirect a launched operation
 
 #### Scenario: First installation can encounter existing obligations
 
