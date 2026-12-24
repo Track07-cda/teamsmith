@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-24 22:55 UTC · 29b028028 N 空闲离线复核接受。4.1 仅原 dev2 在已验 N（CID d13cdb5b013641ced080d347a5a8e5e8f98d14b425dee041099dbe3ffafe96ee，根 471886202）一次新版生成与预览。沿用 22:43 的脚本目录 N、APPROVED、原检出、输入和隔离边界，按 READ.md 核身份、容量、清洁环境和原件，私有新空回执 R；team_bg_run 单次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/contrast.py" N "$R" /var/tmp/v260-proof.8fixuTiX fdca64651cf93fb126b74c6902b50999d33ca0570df0b20e0002c7db65ad463b </dev/null。仅脚本前后核查、N 内独立无远端空仓、基线和两种子，新版同参 task T9.9 一次，核原件和七栏看板、无 anchor 行；只填与 O 相同 specs，放同一规格，提交样品建干净工作树。仅一次新版 dispatch dev T9.9 --print，核 rc0、实际提示正文和正确任务路径、前后任务及看板、工作树和进程、无实际启动或派单。首异停交原件，不修现场、不重试、不实派、不建 X、不动其余实例、不启真实 Pi 或模型、不清理或合并。
+
 12-24 22:53 UTC · ef12cfac5 N 原始 85 件已核存。4.1 仅原 dev2 离线完成现有 N 471885985 的复核。对照已存脚本 471855768 的 idle.py、common.py、scope.py 和 A/B/G/O 既有回执。两组不产生 transfer-work.tar.stdin，区分传输包原始字节与实装输入；核两组 work.tsv、unpack、precopy 与两轮实际盘点含摘要权限，五处宿主目录及三个空间相互独立、挂载和受限工具、登录 30 项、进程、通信和末态。只读已有记录，不生成或补取材料、不进宿主或容器、不重跑、不启动产品、预览、模型或清理。提交复核结论后停。
 
 12-24 22:51 UTC · b690897be O 旧件对照接受，原件保留。4.1 仅原 dev2 做一次 N 断网空闲检查。沿用 22:43 的 N（脚本目录）、APPROVED、原检出、输入和 22:47 的隔离及证据要求；按 READ.md 核身份、清洁环境、容量与原件，新私有空回执 R，team_bg_run 单次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" N "$R" </dev/null。独立新实例、原缓存镜像，宿主只经 distrobox-host-exec，核 A/B/G/O 互相独立，/work 仅新版 90 件和两份种子，与 O 初始输入一致，无已生成任务书；同样核挂载、登录 30 项、工具限制及空闲末态。仅收尾本次脚本私有检查窗、输出及已退通信文件。首异停交证据，不重试、不运行产品或 contrast.py、不建 X、不动已有实例、不启模型或另行清理。
