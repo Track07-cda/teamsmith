@@ -11,6 +11,8 @@ deltas: -
 branch: task/P585-optional-openspec-apply
 ---
 
+12-24 18:01 UTC · V260 实跑新增 8 项失败，保持 750d74d77 冻结。只在本人树读代码，逐项定位并 notify pm，区分产品、测试和待证；禁止访问现场或运行产品、测试、构建、编辑、提交。smoke.sh:11186（paths 已列 only.cfg 与 legacy 但无 w1-solo-marker.sh）、11218/20（draft-send 导入失败判据 no、临时日志剩 1）、11562（面板子命令）、11698（目录链接真实 CLI 拒绝 no）、11866/68（未观察到修改，W1_ITEM9_PRE_RC 未定义）、11965（0,0,1,1）。另查 info: command not found。核设计 2.4 显式指定与继承顺序、异常退出时原输出流与日志是否冲突。不得为测试扩展 paths 字段或改变优先顺序。
+
 12-24 17:54 UTC · 已核 dev3 17:53 定位。修复范围确定如下，仍冻结在 750d74d77，待 PM 确认原生 review 完结并另发开工，不提前编辑或提交。
 - cmd-config.sh 普通列表按行拼好结果，默认值标注只在未设置时追加，避免把非匹配的条件退出码作为赋值结果；不吞错误，不改变字段、排版与输出前终核。smoke.sh:3824 成功只拼一次退出码，确保读文件失败不能冒充无旧键。
 - cmd-project.sh、cmd-bootstrap.sh 两处 --workflow 消费值之前即识别缺值、空值及下一项是选项；两处均 rc 2 且指明 --workflow，保留原有效输入、重复参数与写前拒绝。复用现有无值样例核 init 和 bootstrap --print 后接模型参数，不新增测试组。
