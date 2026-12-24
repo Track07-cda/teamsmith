@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-24 22:47 UTC · 6f1f92ab3 旧工具原件已接受，保留 G 与全部证据。4.1 仅原 dev2 做一次 O 断网空闲检查。沿用 22:43 的 N、APPROVED、原检出、输入、隔离和证据边界，按 READ.md 先核身份、清洁环境、容量及材料，私有新空回执 R；team_bg_run 单次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" O "$R" </dev/null。独立新实例、原缓存镜像，宿主仅经 distrobox-host-exec；/work 只含 638599914 的 90 件及两份种子，不含旧工具、生成件；与 A/B/G 隔离，逐项核对挂载、登录 30 项、工具限制和空闲末态。仅按脚本收尾此次私有工具检查会话、输出及已退通信文件。首异停交证据；不重试、不执行产品或 contrast.py、不导入、不预览、不建 N/X、不动已有实例、不启模型或另行清理。
+
 12-24 22:45 UTC · d4b8b10fe G 空闲 85 件已核存。4.1 仅原 dev2 在原断网 G（CID 397b6272a6aacf795d54ac72c31e1d9f650f432636a7ffa957e115d333c1a31a，宿主根 471874064）一次旧工具生成。沿用 22:43 的 N、APPROVED、原检出和输入，按 READ.md 先核身份、清洁环境、容量与原件；本人新空回执 O，team_bg_run 一次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/contrast.py" G "$O" /var/tmp/v260-proof.X6v0VCrP 7ecc60be3e0145c594042d4e9070ac4842f660ff212c587a5ff03d8f17ebd7f5 </dev/null。仅脚本所列前后核查、G 内独立空仓和本地基线、两件种子、5ed9bb6c7 的 task T9.9 一次；核原始文件、模板第九行、七栏看板、身份、进程和实际副作用。原件交审即停；异常不重试、不修现场。无派单、预览、导入、其他实例、真实 Pi、模型、清理或合并。
 
 12-24 22:43 UTC · 16f829aa7 新会话接手接受，A/B 和全部原件保留。4.1 仅原 dev2 做一次 G 断网空闲检查。N=/var/tmp/v260-onx-board.XcJWTziE（61:471855768:700），APPROVED=ba5e8890ed596c7ee9e1d231a15f4218fbb23a0cdd3d9d18c5c68c1a2ec10786；原检出 471797275、原输入 471812538，按 READ.md 及 22:31 相同隔离和证据边界，先复核身份、清洁环境、容量及材料。原工作树新建私有空回执 O，team_bg_run 单次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" G "$O" </dev/null。原缓存镜像，宿主仅经 distrobox-host-exec，独立新根、新实例；/work 只含 5ed9bb6c7 的 32 件与 legacy.cfg、board.seed。核无真实项目、凭据、外网、宿主入口及可用的被禁工具，查五处挂载和登录 30 项、与 A/B 隔离，仅按脚本收尾同一私有工具检查窗、输出和已退通信文件。异常即停交原件，不重试、不执行新旧产品或 contrast.py、不建 O/N/X、不启动模型、不动 A/B 或另做清理。
