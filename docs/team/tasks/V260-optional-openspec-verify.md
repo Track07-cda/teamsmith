@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 00:07 UTC · IREF 471982583 / 08b0f80191e8ff5f968946b120229a35744154d8c9f22868844f8870247234f8 / 93eb1142… 已核存。4.1 原 dev2 提交 I 报告后，仅一次新 B2（已有配置 bootstrap 副本环境）空闲检查。按 00:03 同一 W/idle.py、APPROVED、命令、容量、隔离及宿主边界，换 I 报告对应干净 HEAD 和新私有空 R，team_bg_run 单次。核 SREF、IREF 及 old.tsv 七份回执原件，逐一对照另外九套的身份、目录和空间，核本次五挂载与同版 89 件。仅本次私有工具窗及失效通信文件收尾。成功或首异即停，交 BREF 和证据。不访问 S、I 或旧实例；禁 step.py、tar 能力实测、项目复制、产品命令、模型、fuser、信号、额外清理或合并。
+
 12-25 00:05 UTC · 核 79c86e71a，SREF 依该报告全值，471979885 / 039388f119b1596e91a964073c96f7a234b7a14cd7c713e5845349a00c6ea1a7 / c6e11f23… 已核存。4.1 仅原 dev2 做一次新 I（普通 init 的副本环境）空闲检查。按 00:03 同一 W/idle.py、APPROVED、命令、隔离要求及宿主边界，换本人干净 HEAD 79c86e71a 和新私有空 R，team_bg_run 单次。除 old.tsv 七份原件，另核 SREF 回执，对照八份记录逐一核身份不同、同版 89 件及五挂载，交 IREF。仅本次私有工具检查窗口及其失效通信文件收尾。成功或首异均停交证据。不访问 S 或旧实例；不启 B2、step.py、tar 能力实测、项目复制、产品命令、模型、fuser、信号或其它清理、合并。
 
 12-25 00:03 UTC · 核 13879704a，N=/var/tmp/v260-missing.MX5npcme 61:471967126:700，清单 cc266793b347c7059a326128996ae2cddd311306192dad001a1d99a907697481。4.1 仅原 dev2 按 N/READ 和 12-24 23:18 原条件做一次新 S 原件环境空闲核查。先核本人任务、干净 13879704a、容量与清洁环境、N/W/E/F、独立检出、输入和 old.tsv 七份回执。W=/var/tmp/v260-write.tuIhtMGh，APPROVED=0225b75db312a2ef46161190e0268ae43339a80925fd2e65385beaf398b3e862。全新私有空回执 R，team_bg_run 单次 V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$W/idle.py" W "$R" </dev/null。仅已审 W 空闲动作，宿主经 distrobox-host-exec，仅本地镜像、五挂载、89 文件、工具及空闲核查，含本次私有测试窗及其确认失效通信文件的收尾。用全 CID、宿主根、目录身份、三种空间逐一与七旧回执对照，仅取既有文件不得访问旧实例。首异停，成功亦停交原始记录。禁 I、B2、step.py、tar 能力实测、产品命令、fuser、信号、模型、其它清理或合并。
