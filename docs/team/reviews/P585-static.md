@@ -1,5 +1,7 @@
 # P585 · 普通任务流程实施跟进
 
+12-25 06:24 UTC · V260 blocked：新 dev2 同模型新会话在 06:21、06:22 两次显示 ChatGPT Subscription Sharing usage limit；无实际续查或新测试记录。私存现场 410b5eafdb19628f5ffdef391bb8f2a2437be3ea20ef81539c47720bc9b30071。属于验证模型额度阻塞，非产品故障，未满足 clinepass 换模条件；暂停派工并交用户决定。
+
 12-25 06:20 UTC · 核 b01012115，V260-pulse0-resume-input（32:474768798）六件清单 605320d615… 已核存。resume.py 只续原 S，先本地核失败原件及其它实例身份，再核实例/进程/监听/全量树后才运行未执行段；OpenSpec 登录事实只记录不调用，原私有 PATH 和其余隔离不变。报告已更正行号、树项及写入表述。接受一次断点续查，不视为已通过，不扩至其它角色或 Pulse。
 
 12-25 05:38 UTC · 88ca71e56 阶段 0 S 未过，V260-pulse0-S-stop（32:474623675）155 件清单 3fc58e7305c7… 已核存。probe.out:56 私有 PATH 没有 openspec，:69 镜像 /usr/local/bin/openspec 指向可执行的 openspec.js；probe.err 指 probe.py:81→79。ci/Containerfile:123–125 明装此工具，05:25 及方案未要求镜像禁用它。原 69 条无 cmd，未启动测试窗口或产品；末态待查。属于验收前提误设，非产品故障。仅备原 S 现场核对及未执行部分，保留 4.2 无 CLI 的独立要求。
