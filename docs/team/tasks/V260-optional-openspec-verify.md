@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 00:35 UTC · 接受 932a2130a，原 dev2 仅继续 4.1 固定 638599914，按 00:09–31 同条件、N/READ.md、三 REF、N_SHA、APPROVED，换本人干净 932a2130a 全 HEAD_OK、新私有空 R。PREV[0–10] 同前，PREV[11]=/var/tmp/v260-proof.e9PJtJHp:472022684:6bf7813ad8df755e7fc89643db7332745993ea8530b438f8e92c40b529723b3f。核十二份前件与 done。仅一次 team_bg_run V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" V260_BATCH="$N_SHA" V260_COMMIT="$HEAD_OK" /usr/bin/python3 -I -B -S "$N/step.py" recover-B2 "$R" "$SREF" "$IREF" "$BREF" "${PREV[@]}" </dev/null。仅原 B2 d8f31d05… 经 distrobox-host-exec 依第 13 步核末态、与 I 恢复前同 60 项，fuser 限此项目 rc1 双流空；仅一次 bootstrap --no-pulse，逐项核 READ.md:24 及与 I 差别，完整记录直接读盘。仅受控异常沿 00:26 同一应急边界。首异即停不重试，成功亦停交原件。禁读回命令、其它实例、模型、巡检、清理或合并。三处文案 29a2ce206 稍后单独审，不替换验收输入。
+
 12-25 00:33 UTC · ce1947e63，原 dev2 只完成 list-I 原件离线复核。核本席干净 HEAD 及 /var/tmp/v260-proof.e9PJtJHp:472022684:6bf7813ad8df755e7fc89643db7332745993ea8530b438f8e92c40b529723b3f 归属与清单。直接用 Python 从磁盘读完整 list.json、list.raw.out、前后快照等现有原件核 00:31 判据及唯一执行，禁止把工具显示的片段当完整文件。无需重跑。只更新本人报告、小步提交并通知；不触实例、宿主接口、步骤脚本、模型或清理。后续步骤未授权。
 
 12-25 00:31 UTC · 核 3dce192b5。4.1 原 dev2，仍按 00:29 全部条件与固定 638599914、N/READ、三 REF、N_SHA、APPROVED，换本人干净 3dce192b5 全 HEAD_OK、新私有空 R。PREV[0–9] 同前，PREV[10]=/var/tmp/v260-proof.ljttE2Ce:472019761:b36d82c5e8711ead274a347f60fc00249e9b1566fe2e8b82a1b795bbff7e0d17，核全部前件清单与 done。仅一次 team_bg_run V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" V260_BATCH="$N_SHA" V260_COMMIT="$HEAD_OK" /usr/bin/python3 -I -B -S "$N/step.py" list-I "$R" "$SREF" "$IREF" "$BREF" "${PREV[@]}" </dev/null。仅原 I 93eb1142… 经 distrobox-host-exec 按第 12 步一次 config list --json，核实际配置来源、流程、人员、模型、派单状态及 74 项不变；沿 00:26 同一受控应急边界。首异停不重试，成功亦停交原件。禁其它步骤、实例、模型调用、清理或合并。

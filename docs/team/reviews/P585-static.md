@@ -1,5 +1,7 @@
 # P585 · 普通任务流程实施跟进
 
+12-25 00:35 UTC · 核 932a2130a 原件复核，list-I 通过，阻塞解除。完整动作记录与输出一致，安装及检查命令空，两人未派单，项目 74 项未变；未重跑。只安排 B2 从同一份 60 项输入执行一次 bootstrap --no-pulse。另核 638599914..29a2ce206 仅三处说明和报告，git diff --check 无异常，示例命令原样，工作目录及安装说明符合 cmd-bootstrap.sh:461–470、cmd-agents.sh:4–54，转待独立复审，不替换本轮输入。
+
 12-25 00:33 UTC · 核存 V260-missing-list-I 139 件。ce1947e63 的 BLOCKED 来自人工读取 58,541 字节文件时混入显示提示。PM 用完整原件核唯一 config list --json rc0，配置来源、brief、两类模型与 PM、两人均无派单及记录符合预期，74 项及进程连接不变。只交原验人离线核实，不重跑，B2 保持上次 60 项基线待验。另核 c41a85cf1 只改三处说明和报告，要求收短两处，保留配置过的安装命令在目录已存在时仍执行这一事实。
 
 12-25 00:31 UTC · 接受 3dce192b5。V260-missing-paths-I 139 件已核存，独立 paths 一次 rc0，仍为原项目、config.sh 与 config.json、brief/0、recover:pm；项目 74 项未变，仅安排 I 的配置列表读取。另核 e4802eabb 只改模板注释与报告；同类旧误还在 pm-prompt.md.tmpl:30–31 与 teamsmith-init/references/bootstrap.md:39，已安排统一改正。验收仍用固定旧输入，文案单独复核。
