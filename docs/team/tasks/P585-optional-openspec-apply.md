@@ -11,6 +11,8 @@ deltas: -
 branch: task/P585-optional-openspec-apply
 ---
 
+12-25 00:33 UTC · c41a85cf1 方向正确，收短 PM 提示与 bootstrap.md:39 两处，协议示例无需再改。PM 提示只说默认打印建工作树命令，保留其它既有内容，不在括注重复安装条件。首次设置表删新增分支模式旁注，用短句明确默认只打印、--create-worktrees 才代建、已存在不重建且配置过的安装命令仍运行。不用无条件的 only/creates nothing（cmd-bootstrap.sh:463 实读 TEAM_CREATE_WORKTREE，默认仍创建其它项目文件）。其余按 00:31，报告只补差异和检查结论。
+
 12-25 00:31 UTC · 核 e4802eabb，原 dev3 再修同一默认行为的两处入口。仅限 skills/teamsmith/templates/pm-prompt.md.tmpl:30–31 及 skills/teamsmith-init/references/bootstrap.md:39 的 Agent worktrees 行，另将 PROTOCOL.md.tmpl:152 的冗余括注删去，保留默认打印 git worktree add 命令的准确含义。参考 skills/teamsmith-init/templates/bootstrap-prompt.md.tmpl:34，查 cmd-bootstrap.sh:461–470、实际建目录、安装及已存在处理，不把默认打印说成自动执行，不把可选代建写成必做步骤。其余按 00:29，只交上述三处与本人报告，不改其它说明或产品测试，不运行产品、构建、样例或接触验证环境。列出相对 638599914 的全部实际差异和命令是否原样保留。
 
 12-25 00:29 UTC · 4.1 验收发现生成说明与默认行为不符，design.md:115。仅原 dev3 在干净 638599914 后续本地任务分支修 skills/teamsmith/templates/PROTOCOL.md.tmpl:152 的无参 bootstrap 示例行注释，及本人报告。v0.5.1:115 即有旧误，V260 89efda844 实际生成同样文案；查同版 scripts/lib/cmd-bootstrap.sh:359–365,461–470 和 references/migration.md:217。默认是打印建工作树的命令，并不代建；最小改字，不改变调用、默认行为或授权，不加步骤。查两流程共用与其它同类引用，只报告不扩改。仅静态 Git 对照、git diff --check 与 git diff --cached --check，分别小步提交、列证据。禁止改产品逻辑、测试、其它模板或任务勾选，不执行产品、测试、构建或访问验证人环境。V260 仍核独立 638599914，原版本未变，后续由原验证人复核文案差异。
