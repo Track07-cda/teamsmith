@@ -1,5 +1,7 @@
 # P585 · 普通任务流程实施跟进
 
+12-25 07:31 UTC · 40a4bf1b 第三次续查：DBUS 修复生效，S 全量只读核同通过，卡在 resume.py:102 /e st_size 切片（应 [:5]+[8:]）；回执 PfQRU2bR 61 件核存（32:475304864，全 .rc=0）。同批复审发现 probe.py resume 计数 51→50 第二处必然误报，一并退回静态修订。仍属验收脚本问题，S 现场符合续跑前提。
+
 12-25 07:27 UTC · 14cfa1c45 host-capacity 127 根因确诊：PM 只读复现 normal-env rc0 / clean-env rc127 / 同命令复刻 rc127，逐项试出 DBUS_SESSION_BUS_ADDRESS 为必需（单独补即 rc0），已记记忆 6855。回执 dgZCVdPf 十件核存（V260-pulse0-resume2-host127，32:475298785）。不改脚本，另授一次仅补传该变量的同版续查。
 
 12-25 07:23 UTC · 核 5659e5a45：resume.py 相对 b010 仅 +7/-1 行，21 个已列目录全核 lstat+清单，17 套实例做 cid/根/命名空间对照，非实例精确限定四个命名目录，其它缺失即断言失败；run.py/probe.py/DIFF.patch 字节未变，README 与 DIFF-0538.patch 同步。新清单 080e04c9… 六件核存（V260-pulse0-resume2-input，32:475294250）。另授一次新 R 续查，其余判据不变。
