@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 07:51 UTC · 接受 1477432e78b5 定点收尾稿并授权执行一次。D=/var/tmp/v260-s-cleanup.cw36gxqm（61:475339369:700），V260_CLEAN_SHA=ff272e41a9287e8973e6e759d6912bc0825128ec337463dd9acd43ef76355937，HEAD_OK=1477432e78b5a3c8f6eaefc38aee48bbd1c0251f，APPROVED 同前。dev2 按 README、dev2- 前缀 team_bg_run 一次 cleanup.py，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS。删除面仅两条：核同 inode 475318544 的 socket os.unlink 一次、核同 inode 475318542 且为空的 tmux-1000 os.rmdir 一次；前置双路径 list-sessions rc1、pids=={1,2}、Unix 表仅表头，最终全树恰为 63 键（base 53 项）且两文件与盘点全字段相等。首异即停，不做任何其它删除/信号/清理，不进其它实例、不重跑 probe。交原件与报告。
+
 12-25 07:49 UTC · 核 42e52f3c 只读盘点（rc0）：S 当前 pids=[1,2]、零僵尸、PID1/2 与 R0 全等、Unix 表仅表头、三次 inspect 一致；socket 文件以同 inode 475318544 残留（0660/1000:1000），tmux-1000 内仅此一件；全树 51→55（新增 login.out/pane.exit/tmux-1000/default，两文件逐字核同）。184 行当时最吻合退出瞬间僵尸未回收（未直接留样的推断），185-187 亦必因残留 socket 失败。按判据记阶段未完成，回执 w31Ag3DL 37 件核存（32:475337441）。已令 dev2 按 README 预设路径准备定点收尾静态脚本（双地址无 server 核对→同 inode 确认→仅 unlink 该 socket→空目录 rmdir→全树复原核对），PM 复核后另授一次执行。
 
 12-25 07:46 UTC · 接受 232c3c7eb446 只读盘点材料并授权执行一次。D=/var/tmp/v260-s-inventory.d44oqv1q（61:475326631:700），V260_INV_SHA=fff5734f2075bb4cfcab5acef4ed77898071e0447759dba917559795aa8ed7d8，HEAD_OK=232c3c7eb4468a61a9f77cda9ea90752f03bf4d5，APPROVED 同前。dev2 按 README 单条命令、dev2- 前缀 team_bg_run 一次：外层清洁环境保留 DBUS_SESSION_BUS_ADDRESS，另取新私有空 R，umask 077，V260_W/V260_COMMIT/V260_APPROVED/V260_INV_SHA 运行 inventory.py "$R" </dev/null。仅原 S CID d61639df…，三次 inspect 与 R0 ref 逐字节夹逼，内层纯只读采集；不写 S、不发信号、不 unlink、不清理、不进其它实例、不重跑 probe、不启动产品/巡检/模型。首异或完成即停交 summary.json 等原件与报告。
