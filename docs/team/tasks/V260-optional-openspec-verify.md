@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 09:30 UTC · 核 7d67d037：只读取证因外层漏传 V260_W 本地启动即停，零 S2 访问。另授一次同一 peek 脚本执行：HEAD_OK=7d67d0376ccea592685232afbd393bb9a8e4b5cb，外层 env -i 必须含 V260_W="$(pwd -P)" 与 V260_COMMIT、V260_APPROVED、DBUS_SESSION_BUS_ADDRESS，另取新私有空 R（不复用 Cb9sSgAM），dev2- 前缀 team_bg_run 一次 /var/tmp/v260-s3-peek.py。只读、不按键、不发信号、不清理。
+
 12-25 09:28 UTC · 核 6495c0cb：续查①绑定与主屏取证通过，②覆盖层游标循环失败中止（未按 Enter、未发信号、未改文件）。回执 h3BfQDwf 65 件核存（32:476358175）。先授权一次纯只读取证：取回 tty-overlay.txt 与当前 pane 屏，确认界面状态；再按 Escape 复位、逐步抓屏的修订稿续做②③④，分别复核后执行。
 
 12-25 09:26 UTC · 接受 cc4dae5aa3d7 续查材料并授权执行一次。D=/var/tmp/v260-stage3-resume.8vh7petc（61:476159819:700），V260_S3R_SHA=f81d4562e6efb379756da3684c1ee2531fdb062f652174de5991907bd85ff7ea，HEAD_OK=cc4dae5aa3d7dffd1d3b906669a0ab062fc9f546，APPROVED 同前。dev2 按 README 以 run_s3_resume.py 执行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。绝不重跑 pulse up；绑定现存 pulse 窗口/pane（%1/PID 1312）完成启动身份/TTY、只读设置页三模型值、盘上首 tick 与项目不变量（活子进程快照边界如实记录），全过后对核同身份的 1312 发一次 SIGTERM 并核回收无残留与外层 post_check。失败即冻结不自动 kill，不调真实模型、不清理、不进其它实例。首异即停交原件与报告。
