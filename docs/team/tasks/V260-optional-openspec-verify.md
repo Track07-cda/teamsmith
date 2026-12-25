@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 07:57 UTC · 核 0ea9ec60：U 短验主体同样完成并停在 184 同型断言，回执 N32u2ttT 71 件核存（32:475424455），socket-mode inode 475421383。不凭 S 类推。已令 dev2 准备 U 的「只读盘点+条件收尾」合一静态稿：先落盘只读证据，仅在全部满足已知安全形态时才定点 unlink/rmdir，任一不符删除前停止；角色与基线参数化供 V 复用。PM 复核后另授一次执行。
+
 12-25 07:54 UTC · 核 2f567b48f237：定点收尾 rc0，双路径 list-sessions 均 no server，fuser 镜像无（已记录，以进程枚举+Unix 表为据），仅删除同 inode socket 与空目录各一，三次 inspect 一致，最终全树 63 键（base 53 项）、procs/Unix 表与短验前逐字节相等，两文件与盘点全字段相同。回执 pt80rKyZ 37 件核存（32:475373743）。据此裁定阶段 0 S 通过（短验主体+残留 socket 收尾闭合，历史 184 rc1 记录保留不改写）。
 
 另授阶段 0 U 一次：D=/var/tmp/v260-pulse0.WvxrPSOb（61:474603047:700），STAGE0_SHA=2f43630035edd40155f5719960ad27231bf879f46c521a1ee63accc9b1e8a319，HEAD_OK=2f567b48f23749ca9542f6ccfaeb16051d3e5315，APPROVED 同前。dev2 按 README 用 run.py U、另取新私有空 R、外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run 一次。仅原 U：核 labels 的 I 末态与独立 HOME/socket，正常 Node/tmux/flock，唯一 phase0:login 测试 pane 输入 finish-U-probe 与 Enter，核正常退出与无残留。若遇退出瞬间进程回收或残留 socket，首异即停交原件，不自行收尾、不重跑；V 与阶段 1-3 不在本次范围。
