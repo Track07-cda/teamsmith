@@ -11,6 +11,10 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 09:10 UTC · 核 183bc5720728：阶段 2 PASS（rc0，回执 XmgV6wV5 184 件核存 32:476078384）。U init 与 V bootstrap --no-pulse 均 rc0，进程回 [1,2]、零 socket、Unix 表不变、无 monitor；U 仅 .gitignore 合法刷新、V 零变化；两路 paths/config list --json 均读回 brief/0、recover:pm、pulse/900 与原模型，读前后项目不变。阶段 2 验收通过。
+
+下一阶段按 PLAN 第 3 节准备静态材料（暂不执行）：S2 不改配置/周期/待命与故障证据，核项目与阶段 1 封存一致、同一 server/pane、无旧巡检后，仅运行一次 pulse up（不 restart、不重跑 bootstrap）。分别取证：① 唯一新增 recover:pulse 的 window/pane/PTY/PID 与 panel.js 同版文件身份、完整 argv（--root/--team-cli/--state-dir/--config/--tick-every 900/--tick-log）与真实 TTY 画面；② 原生项目设置只读界面确实显示 local/recover、local/check、local/owner（非默认），不进入编辑不保存，读不到区分默认值的字段即停报；③ 首次真实 tick 的进程/退出与 tick log、watchdog.last（空任务时不启动不叫醒），配置/标签/说明/Git/派单/用户文件/待命位不变。材料须预先写明观测时限、只针对该 pulse 窗口的退出与回收权限、退出后无残留核对及已知残留 socket 的同 inode 处理路径，首异即停，不用全局 kill、不等 900 秒下一拍。真实模型不调用。
+
 12-25 09:08 UTC · 接受 52e0d05e3da9 阶段 2 材料并授权执行一次。D=/var/tmp/v260-stage2.V6RHl1J6（61:476011401:700），V260_S2_STAGE2_SHA=d74ae72e0af3ff7626583c487edca263f77031edbfc0079a6c4652050a5729c0，HEAD_OK=52e0d05e3da9eccea140d04b1d5d88cf9da114e5，APPROVED 同前。dev2 按 README 以 run_stage2.py 顺序执行 U 再 V 一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。从已核 tar 各自解出独立副本，U 一次 init、V 一次 bootstrap --no-pulse，立即落盘并取回双源核对；判零新增巡检进程/socket/窗口、paths 与 config list --json 读回 brief/0、recover:pm、pulse/900 与原模型，配置/标签/看板/链接/Git 保持。首异即停交原件与报告，不清理、不接触 S2 或对方实例，阶段 3 另行授权。
 
 12-25 08:55 UTC · 核 ceade4bda5：打包收尾 rc0 含 done，32 件核存（V260-stage1-complete，32:476007768）。项目 tar 122880B sha 82f74b5f… 在回执 project-tar.out，75 成员逐一核过，tree-final 零漂移、inspect-4==ref2。至此阶段 1 整体通过：全新 S2 首次默认 bootstrap 在精确一次 pulse new-window 失败下 rc0、提示完整、配置/说明/六链接/正式标签保留、无工作树/派单/巡检进程，原件已封存。
