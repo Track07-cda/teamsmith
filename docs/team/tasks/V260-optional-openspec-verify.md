@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 05:38 UTC · 核 88ca71e56，阶段 0 未过。原 dev2 按 05:25 本地范围增加只读本人 S 原回执 474622223 清单 3fc58e7305c7d166d608290438dcaf52b32fb9f3922dd36337613220095cb6c0，只静态准备从原 S 断点继续的最小差异。先核身份、隔离、进程/监听、全量树，较 before 仅允许本次目录和 42 个已记录工具链接及父目录必要变化，未完全核同不得继续；不新建环境、不删改旧对象，复用已核工具，补齐未执行的检查。4.1 本例不要求镜像未安装 OpenSpec：仍核普通命令私有 PATH 无 openspec，登录 PATH 单列已有真实路径/可执行性，不运行 OpenSpec，不把本例作 4.2 无 CLI 证据。Pi、包管理器、Bun 等原隔离条件不变。U/V 尚未执行，保持各自独立入口。报告更正失败行号、区分已建目录链接与未见配置文件，列明未现场复核项。只交差异、清单和报告，不进宿主/实例/tmux、不重跑、不执行或清理。
+
 12-25 05:36 UTC · 接受 2b7c1f033 修订。4.1 仅原 dev2 一次阶段 0 的 S 行。D=/var/tmp/v260-pulse0.WvxrPSOb（61:474603047:700），STAGE0_SHA=7977088262a7d4036a6fa76e2f37ed235879cee6f11cd0fae1df67660a6afef7，HEAD_OK=2b7c1f03347cc717e52bd5edcb6adcb27091de7b，APPROVED=daa5396f74956223c6c1d2a4788dd8f326e8217c29544472c555dd80b965172a。按 README 核本人任务、干净提交、容量、上游及修订清单、清洁环境，umask 077、新私有空 R、dev2- 前缀 team_bg_run 一次 V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" V260_STAGE0_SHA="$STAGE0_SHA" /usr/bin/python3 -I -B -S "$D/run.py" S "$R" </dev/null。宿主只经 distrobox-host-exec；只新建一套已核镜像、断网无特权只读 S，实际 121 件，先核隔离，再限 /e/patrol-check-S 一次私有 phase0:login，身份复核后只可分两次向该测试 pane 输入 finish-S-probe 和 Enter 正常结束；核两个 pidfd、进程、监听与 socket。8 秒限时仅可由标准库终止并回收本次直接命令，不给 server/pane 等发信号。首次异常或完成停交原始证据，残留另审；不重跑、补取、删文件、改权限、强行关窗或清理。不进 U/V/E 等旧实例、不建项目、不启 PM、产品、巡检或模型，不续下一步。
 
 12-25 05:34 UTC · 3499baeee 阶段 0 仅定点静改再审，仍按 05:25 本地边界。probe.py:117 不把默认 socket 初始权限恰为 0600 当成归属证据：上次是显式 -S 的另一条路径，保留本次私有目录、非链接、socket 类型、属主、实际模式记录、同一文件及 server/pane 身份全程对照。:58 subprocess.run(timeout=8) 超时会终止所启动的直接命令，与 README 和报告“异常无信号”不符；保留限时，准确列出仅该次直启检查子进程的超时处理和留证，不授权给 server/pane 或其它进程发信号，不得将客户端退出当作已回收。只交差异、新清单和短报告，不增加检查轮次，不进宿主或实例、不运行或清理。
