@@ -1,5 +1,7 @@
 # P585 · 普通任务流程实施跟进
 
+12-25 00:31 UTC · 接受 3dce192b5。V260-missing-paths-I 139 件已核存，独立 paths 一次 rc0，仍为原项目、config.sh 与 config.json、brief/0、recover:pm；项目 74 项未变，仅安排 I 的配置列表读取。另核 e4802eabb 只改模板注释与报告；同类旧误还在 pm-prompt.md.tmpl:30–31 与 teamsmith-init/references/bootstrap.md:39，已安排统一改正。验收仍用固定旧输入，文案单独复核。
+
 12-25 00:29 UTC · 接受 89efda844 的普通 init 功能证据，V260-missing-recover-I 219 件已核。唯一无参 init rc0，项目 60→74，补回协议、指定段、五个辅助文件及六个安装链接，原忽略规则后加八条，未补初始标签。PM 核配置、已有五文档、用户原文、Git 不变，六入口与 638599914 相符。另核落盘 PROTOCOL 末节称 bootstrap 含 worktrees，源模板:152（v0.5.1:115 亦有）与 cmd-bootstrap.sh:359–365,461–470 默认只打印的行为冲突。仅退修该示例注释，另审；正在比较的两路原件固定不动。仅安排 I 的独立 paths 读回。
 
 12-25 00:26 UTC · V260-missing-lift-B2 154 件已核存。仅 B2 空目录 32:472007349 消失，父目录记录变化，进程和连接未变。两副本各余 60 项，PM 核两边路径、内容、类型、权限、属主、链接数一致，只有父目录修改时间另计。原件保留；只安排 I 一次普通 init，不含后续配置读回和另一路。
