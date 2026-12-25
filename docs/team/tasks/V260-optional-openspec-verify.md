@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 03:59 UTC · 接受 be092344c 修订，4.1 原 dev2 只做 READ.md 原 E 单次只读结束检查。N=/var/tmp/v260-d324-resume.SvR9KF44（61:473640862:700），RESUME_SHA=cddef3349af8191f7342eaaf856c6511e0c49c0097eb99c44c9f238464bdf670，HEAD_OK=be092344c4969e624a6c23034e5c20facbfca15c；APPROVED、APPROVED_CASE_SHA、UREF、VREF、EREF 沿 03:42、03:46，PREF=/var/tmp/v260-proof.g13A7tgH:473556950:978ead01111c5c68cae233addb75f9cb750115a300dc4ca9614d4e9976fd2fd3。核本人任务、干净分支、三套材料、回执与容量，清洁环境、新私有空 R。限一次 team_bg_run（dev2- 前缀）V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" V260_CASE_SHA="$APPROVED_CASE_SHA" V260_RESUME_SHA="$RESUME_SHA" /usr/bin/python3 -I -B -S "$N/close-preview.py" "$R" "$UREF" "$VREF" "$EREF" "$PREF" </dev/null。宿主仅经 distrobox-host-exec，限原 E 和专用根，核同一实例、挂载、只读文件、进程和网络；两次全量现状与原 last.out、受限工具与 path-after.out 必须逐字节一致，不忽略时间。仅另存核查记录，首异或完成停交原件与报告。禁止改原件、执行产品、项目命令、故障工具、后四例、模型、安装、重试、清理或进入其它实例。
+
 12-25 03:57 UTC · 退 a566eed71 两处入口导入。原 dev2 仅在本人 473640862 新备料目录原位修 close-preview.py 和 run-case.py 的同目录 resume 导入，保留 -I -B -S；同原先 common 的方式显式加入已核脚本所在目录，不从 cwd 或环境寻找。同步 DIFF.patch、清单及本人短报告，静态确认两个入口均先设路径再导入，勿运行入口。PM 已保存本次 6 件。其余规则、材料和记录原样，沿 03:52 静态边界，严禁执行检查、接触宿主或实例、重跑、清理。交审即停。
 
 12-25 03:52 UTC · 接受 f14749ad8 离线结论，未接受整步完成。原 dev2 仅在本人新私有 /var/tmp 目录静态准备原 E 一次只读结束核查和后四例续验用的最小修改，沿 03:28、03:42 固定来源及 03:49 已核预览回执；给出新清单、相对原材料差异和短报告，交审即停。复用原核查办法，拟核原 E 身份、五挂载、只读内容、进程、网络、受限 PATH、完整现状与原 last.out 同字节；不调用产品、故障工具或重建项目。只针对 /e/t 两个时间字段按 f14749ad8 修正，其余原标准不变。保留原 rc1、缺 post/done 事实，后续仅在 PM 另行接受独立结束核查后允许用明确绑定原预览和结束核查的证据替代第一个前置，不改后面各次完成要求。不得修改既有材料和原件，不为此新增产品或常规测试机制。本次不访问宿主或实例、不运行任何验收、产品、模型、安装、清理或后四例。
