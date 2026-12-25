@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 07:49 UTC · 核 42e52f3c 只读盘点（rc0）：S 当前 pids=[1,2]、零僵尸、PID1/2 与 R0 全等、Unix 表仅表头、三次 inspect 一致；socket 文件以同 inode 475318544 残留（0660/1000:1000），tmux-1000 内仅此一件；全树 51→55（新增 login.out/pane.exit/tmux-1000/default，两文件逐字核同）。184 行当时最吻合退出瞬间僵尸未回收（未直接留样的推断），185-187 亦必因残留 socket 失败。按判据记阶段未完成，回执 w31Ag3DL 37 件核存（32:475337441）。已令 dev2 按 README 预设路径准备定点收尾静态脚本（双地址无 server 核对→同 inode 确认→仅 unlink 该 socket→空目录 rmdir→全树复原核对），PM 复核后另授一次执行。
+
 12-25 07:46 UTC · 接受 232c3c7eb446 只读盘点材料并授权执行一次。D=/var/tmp/v260-s-inventory.d44oqv1q（61:475326631:700），V260_INV_SHA=fff5734f2075bb4cfcab5acef4ed77898071e0447759dba917559795aa8ed7d8，HEAD_OK=232c3c7eb4468a61a9f77cda9ea90752f03bf4d5，APPROVED 同前。dev2 按 README 单条命令、dev2- 前缀 team_bg_run 一次：外层清洁环境保留 DBUS_SESSION_BUS_ADDRESS，另取新私有空 R，umask 077，V260_W/V260_COMMIT/V260_APPROVED/V260_INV_SHA 运行 inventory.py "$R" </dev/null。仅原 S CID d61639df…，三次 inspect 与 R0 ref 逐字节夹逼，内层纯只读采集；不写 S、不发信号、不 unlink、不清理、不进其它实例、不重跑 probe、不启动产品/巡检/模型。首异或完成即停交 summary.json 等原件与报告。
 
 12-25 07:43 UTC · 核 d0dc6009：短验已实质完成——42 工具、锁、双地址无会话、唯一登录 pane（server 40/pane 41）身份核对、openspec 仅记录未调用、两次 send-keys、双 pidfd 就绪、pane.exit 正确；仅第 184 行退出后环境终态断言不符，现有回执不能区分僵尸/未回收进程、PID1/2 字段或 Unix 表行数。回执 bcixYJQl 71 件核存（32:475323660）。已令 dev2 先交只读外部盘点静态脚本（容忍僵尸/消逝进程、记录 socket/tmux-1000 与 base 全树），PM 复核后另授一次只读执行；不重跑 probe、不清理。
