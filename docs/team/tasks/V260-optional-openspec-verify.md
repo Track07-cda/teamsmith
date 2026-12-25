@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 08:53 UTC · 接受 b21afb07e76f 并授权只读打包收尾一次。D=/var/tmp/v260-s2-pack.4HsKo2Yn（61:475967523:700），V260_S2PACK_SHA=84daf636627afc42cb4e18b92081de907a07c370efa080ce787dff6669e760b8，HEAD_OK=b21afb07e76fb51c8964212892ea9ee21d41ece2，APPROVED 同前。dev2 按 README 以 pack_closeout.py 执行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。先核 tree-now==tree-after（含 procs/net），inner_pack 静默打包取回逐成员核验、tree-final 零漂移、inspect-4==ref2，写 summary/done。不跑 bootstrap、不动 server/pane、不清理、不进其它实例。
+
 12-25 08:50 UTC · 核 00a41c604：S2 首次 bootstrap 硬原件齐全——rc=0、stderr 593B 三串齐、stdout 4357B 双源核同，pulse absent、1 注入 0 拒绝、post_checks_completed=True，标签 0600、配置 0644、AGENTS 首尾相等；PM 独立抽查确认 201 行唯一命中为内层自身 argv（cfg JSON 含 panel.js），属扫描误报。阶段 1 主体证据接受，回执 wTsjNf7i 149 件核存（32:475883591）。另授只读打包收尾静态稿（inner_pack+tar 逐成员+tree-final+inspect-4），不跑 bootstrap、不动 server/pane。stderr 中 team_assert_own_session 对显式 --session 的非致命拒绝已原样记录，列为候选产品复核项，另案处理。
 
 12-25 08:47 UTC · 接受 11c5089e77eb 并授权全新 S2 重做阶段 1 一次。D=/var/tmp/v260-stage1-s2.wV6RieXh（61:475713978:700），V260_S2_SHA=7ca7d67d6e6265aa48913cd2de5c9dd51877c12e63c4d27f8b1240ada9269fbd，HEAD_OK=11c5089e77ebf086c1a24dfcb3408e60750d8e75，APPROVED 同前。dev2 按 README 以 run_stage1_s2.py 执行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。新建独立断网 S2（不碰原 S/U/V/E），inner_boot_s2 立即落盘 rc/stdout/stderr 并取回双源核同，标签 0600、配置 0644、AGENTS 首尾用户正文比对，其余判据不变。首异即停交原件与报告，不清理旧现场、不进其它实例。
