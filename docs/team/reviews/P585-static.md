@@ -1,5 +1,7 @@
 # P585 · 普通任务流程实施跟进
 
+12-25 07:27 UTC · 14cfa1c45 host-capacity 127 根因确诊：PM 只读复现 normal-env rc0 / clean-env rc127 / 同命令复刻 rc127，逐项试出 DBUS_SESSION_BUS_ADDRESS 为必需（单独补即 rc0），已记记忆 6855。回执 dgZCVdPf 十件核存（V260-pulse0-resume2-host127，32:475298785）。不改脚本，另授一次仅补传该变量的同版续查。
+
 12-25 07:23 UTC · 核 5659e5a45：resume.py 相对 b010 仅 +7/-1 行，21 个已列目录全核 lstat+清单，17 套实例做 cid/根/命名空间对照，非实例精确限定四个命名目录，其它缺失即断言失败；run.py/probe.py/DIFF.patch 字节未变，README 与 DIFF-0538.patch 同步。新清单 080e04c9… 六件核存（V260-pulse0-resume2-input，32:475294250）。另授一次新 R 续查，其余判据不变。
 
 12-25 07:21 UTC · 1fbfa0db6 原 S 续查中止：resume.py:60 对材料目录读 cid.out 缺失，发生在 try 之前，零宿主/实例调用，S 未被触达。bg.log 已核存（50353592…），空回执 475288361 保留。定性验收脚本缺陷；Flash 会话按首异即停纪律正确中止并报告，非模型或产品失败。退回静态修订核对范围后另授一次。
