@@ -11,6 +11,8 @@ deltas: init-skill
 branch: task/P585-optional-openspec-apply
 ---
 
+12-25 01:46 UTC · e91e22bf2 仅退本次文字。原 dev3 保持 01:44 范围和静态交付方式；只改 cmd-project.sh 三条新提示的引号内文字、README 新增一行和本人报告。去掉“串行”“句柄”“目录 flock 锁”和解释性括注。缺命令直接说明首次创建配置找不到 flock，安装 util-linux 或把可执行的 flock 加入 PATH 后重试；打不开目录要保留路径与访问权限；锁定失败要保留路径，检查 flock 是否可执行、目录权限及文件系统是否支持目录锁。README 的 Why 只写首次设置防止两个进程覆盖项目配置，不再写内部配对或“a message naming this remedy”。保留其它两处说明和原测试，不改任何行为，分笔交付后停。
+
 12-25 01:44 UTC · D324 澄清获原验人 232387c81 和 PM 接受。原 dev3 从干净 808e68ef8 继续 optional-openspec apply，先读主检出本任务、OWNERSHIP、reviews/optional-openspec-proposal.md 和本人报告 :16–22。本次只实施该处已审范围：① skills/teamsmith/scripts/lib/cmd-project.sh:458,460,461 共用三条中文提示，分别点明缺命令、打开目录失败、实际取锁失败与适用修法，保留必要目录名；不改分支、顺序、退出码、锁或调用。② README.md Requirements、skills/teamsmith-init/SKILL.md 前置条件与 references/bootstrap.md Write config 三处短补，保留安装步骤与篇幅约束。③ skills/teamsmith/tests/install-shape.sh:2128–2138 原工具准备一换一，只补真实 flock，仍排除 JS，不加任何其他工具或额外断言，不动原五例。④ 仅本人报告短记实改和边界。产品、说明、测试、报告分别提交。只做静态差异、语法及既有报告公开内容核查；不改其它文件、方案或勾选，不实跑产品或行为测试，不安装、打包、构建、访问宿主、容器、模型、清理或合并。交原验证人验收；出现边界冲突先停报。
 
 12-25 01:41 UTC · 沿 01:23 静态边界，按 dc8bc81e8 末节仅改 ea0fb29e5 的变更 init-skill 场景 :256、259、260 与本人报告的 D324 段，设计已合适不再动。:256 去掉 Pulse 要求 Pi 的说法，保留直接 Bash 成功例。:259 仅限已通过路径检查后为取锁打开目录；本次最多新建缺少的配置目录和父目录，既有内容不动；删 mktemp 的实现描述。:260 仅在配置可用、无须补齐命令的对照中承诺字节不变，保留已有 bootstrap 正常补空命令及不迁移规则。尽量删字，不复述实现或新加情形。
