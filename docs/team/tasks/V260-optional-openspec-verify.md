@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 09:43 UTC · 核 72c6d843：只读核验脚本外层字段引用笔误（fix_res→prev1）已修并本地验证 state_rel 正确，其余未动。另授一次执行：V260_VS_SHA=257e108f1fa4a8f699a9542accb60b1b9d3adf50a347441cbb19f67a083b50d9，HEAD_OK=72c6d84347444139f7d34acb2a1aa824c2ce0463，D 与 APPROVED 同前，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run 一次 run_verify_summary.py。零按键/信号/unlink，不重跑面板。
+
 12-25 09:41 UTC · 接受 8e240ff0af66 并授权纯只读核验+汇总一次。D=/var/tmp/v260-s3-vsummary.uk1a06q0（61:476382496:700），V260_VS_SHA=e27062b49519e3e30792435e56c1bc9b00565c286557d217fda624cd08e1ce1c，HEAD_OK=8e240ff0af665b5409ee686920fa5ee872d119d8，APPROVED 同前。dev2 按 README 以 run_verify_summary.py 执行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。零按键/信号/unlink，不重跑面板；区分额外 socket 文件与无路径 socketpair 表项差异，overall=PASS/HOLD/FAIL 分级写 summary/done，server/PM pane 保留。首异即停交原件与报告。
 
 12-25 09:38 UTC · 核 88308127：②原生设置页三模型行与 900 秒间隔原件、③ watchdog.last/tick log 无待办不启动、项目 75 键不变仅 7 个 state 运行文件、④ SIGTERM 后面板退出窗口关闭无残留进程，全部有硬证据。仅末行 extra_sockets/net_after 断言未留实际值，回执 pAqALWCv 91 件核存（32:476382029）。另授一次纯只读核验+汇总闭环，不再发信号或重跑面板。
