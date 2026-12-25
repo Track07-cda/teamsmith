@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 07:23 UTC · 接受 5659e5a45 修订并另授一次原 S 断点续查。D=/var/tmp/v260-pulse0.WvxrPSOb（61:474603047:700），STAGE0_SHA=080e04c92354d1b8915a64d484bc74a9b582b264188d1b2395e7b6fa9f8ea150，HEAD_OK=5659e5a45df78283b5861c185401ca688b6577dd，APPROVED=daa5396f74956223c6c1d2a4788dd8f326e8217c29544472c555dd80b965172a。dev2 在当前 Flash 会话按 06:20 同一范围执行：核本人任务、干净 HEAD、容量、各清单与旧回执，清洁环境、umask 077、另取新私有空 R（不得复用 VYIlGzOm），dev2- 前缀 team_bg_run 一次 V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" V260_STAGE0_SHA="$STAGE0_SHA" /usr/bin/python3 -I -B -S "$D/resume.py" "$R" </dev/null。仍限原 S CID d61639df… 与原根，先全量核同再续未执行段；只许向已核身份的 phase0:login 测试 pane 输入 finish-S-probe 与 Enter，核正常退出与无残留。首异或完成即停交原件与报告，不补取、重跑、清理、进其它实例、建项目或启动 PM/产品/巡检/模型。
+
 12-25 07:21 UTC · 核 1fbfa0db6：Flash 会话按令执行一次，resume.py:60 本地旧实例核对把无 cid.out 的材料目录当容器回执读取，FileNotFoundError 首异即停，未进 try、零宿主/S 调用，新空回执 61:475288361:700 保留。属验收脚本缺陷，非产品故障。已令 dev2 仅静态修订核对范围（全部目录仍核身份与清单；cid/根/命名空间对照限 17 套实例回执，显式断言排除的四个非实例目录，其它缺失即报错），交新清单后另授一次新 R 续查。
 
 12-25 07:17 UTC · 用户明确授权改用 Flash 级模型继续。dev2 以 `kimi-coding/k3.2-flash:high` 新建会话（--fresh，不沿用旧 SID），仍按 06:20 条目执行原 S 断点续查一次；范围、判据、证据要求与首异即停不变，不扩大范围、不改验收标准。额度阻塞解除。
