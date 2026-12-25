@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 09:35 UTC · 接受 aba33c60e860 修订稿并授权执行一次。D=/var/tmp/v260-stage3-fix.54nlxczt（61:476374132:700），V260_S3FIX_SHA=72ae557a0d535e6489b2a914c8bdcbff9fb59d5d2756cd20bc2ee925ad93825c，HEAD_OK=aba33c60e860d9786751ae2a4bced412ec1f1ebd，APPROVED 同前。dev2 按 README 以 run_s3_fix.py 执行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。Escape 复位后重开覆盖层，剥外框判游标、逐步抓屏命中即 break、Enter 前再核标签；随后首 tick 与项目不变量、对核同身份的 1312 一次 SIGTERM 与外层 post_check。fetch 只拉内层保证已写文件。不重跑 pulse up，失败即冻结不自动 kill，不调真实模型、不清理。首异即停交原件与报告。
+
 12-25 09:32 UTC · 核 78ba7337 只读取证（rc0，回执 Gks4g151 核存 32:476373526）：面板活着且在覆盖层，游标在索引 2「活动列」；根因实证为行首外框 │ 使游标过滤恒空，8 次 Down 全生效，未按 Enter 零偏好改动。已令按剥外框判游标、Escape 复位后逐步抓屏的修订稿续做②③④，复核后授权。
 
 12-25 09:30 UTC · 核 7d67d037：只读取证因外层漏传 V260_W 本地启动即停，零 S2 访问。另授一次同一 peek 脚本执行：HEAD_OK=7d67d0376ccea592685232afbd393bb9a8e4b5cb，外层 env -i 必须含 V260_W="$(pwd -P)" 与 V260_COMMIT、V260_APPROVED、DBUS_SESSION_BUS_ADDRESS，另取新私有空 R（不复用 Cb9sSgAM），dev2- 前缀 team_bg_run 一次 /var/tmp/v260-s3-peek.py。只读、不按键、不发信号、不清理。
