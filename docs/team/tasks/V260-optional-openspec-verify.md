@@ -11,6 +11,10 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 02:51 UTC · PM 接受 ea228ec35。4.1 原 dev2 仅本地静态准备真实旧项目的两次新版兼容性对照。本人新私有 /var/tmp 目录，沿已审隔离/传输/停止办法，使用 02:47 同 IREF 和本人报告 SAVE_REF（472447752，96c48bb7…，archive.out 472448051/cc8824b8…）及 SP2 旧收件 selected.tar.out（34a62e88…，实装前缀下的 121 文件，候选 34ece3eb6），可只读主检出私存 P585/34ece3eb/V260-{legacy-init,legacy-save,SP2-pack} 对应材料。核对实际来源、逐件内容及权限；不以版本号或源码直接替代实装，不二次打包、安装或初始化旧版。不得改原件或把测试答案带进项目。
+
+拟在新断网环境从完全相同的原件建两份互不共用的旧项目，各核原 46 项；真正不含 flock 和 JS 的受限 PATH，给定原有效配置、无须补命令，分别用实际新版直接 Bash 普通 init 与已有 bootstrap --no-pulse，不带 --force、--workflow 或创建工作目录开关。先核受限工具、安装来源与预期变更，区分应更新的说明/技能和不应改动的配置、原看板、标签、Git；逐字核无新增 JSON、无额外派发或窗口。两条单次、首异停、分开取证。只交最少材料、分步用法、清单及本人短报告，说明后续真实配对、预览和错误对照可复用处即可。本轮不建环境或项目副本，不访问宿主/实例、运行产品/测试/模型、备份或清理，实测另批。
+
 12-25 02:47 UTC · 接受 da9053b9b，原 dev2 仅按 RUNBOOK 第 3 步一次保存原 L 的旧项目。沿 02:38 与 02:44 N、BASE、APPROVED、LREF、清洁环境与容量要求，HEAD_OK=da9053b9bfb0bb7a757b4964588885fc26e8c867，IREF=/var/tmp/v260-proof.Ttbxf4iw:472436760:02bbee30d2f460e3e25a22d92d29729c3c1070ae83036664bbb973adc4c1f37b:96904d683b5da32ad455826d752be8e3dea49029dd38e8c261749a62714db266。核本人任务、干净分支、材料与两份回执，新私有空 R。一次 team_bg_run V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/step.py" save "$R" "$LREF" "$IREF" </dev/null。仅已审同实例、同根，宿主额外只查该项目 46 项非链接路径占用，不发信号；先核清单、进程、挂载与 IREF 末态一致、无人占用，再保存并逐项核对含 Git、配置与忽略项的完整项目及前后未改变。只交本人报告与原件，首异或完成即停，不另取、重跑、执行产品、建副本、接入模型、清理或动其它环境。
 
 12-25 02:44 UTC · PM 接受 1c48a299c，解除追加核对中止。4.1 原 dev2 仅按 RUNBOOK 第 2 步在原 L 一次生成 v0.5.1 原项目。沿 02:38 N、BASE、APPROVED、容量和清洁环境要求，HEAD_OK=1c48a299c4f00be5469f21649d7261dee2a00ed1，LREF=/var/tmp/v260-proof.I2lH4tAF:472319428:bd35c5b32d77eea5106d6cd06b0c4c98c2e42946fc6b777c2248b13314b7695f:96904d683b5da32ad455826d752be8e3dea49029dd38e8c261749a62714db266。核本人任务、干净分支与已审材料，新私有空 R。仅一次 team_bg_run V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/step.py" init "$R" "$LREF" </dev/null。先核同一实例、进程、挂载与输入未变；限其内空 Git 项目一次本地空提交及原 READ 指定的唯一 init --no-skills 调用，不预放配置。仅已审 guard 对本次未回收子组的异常停止，断连不推定已停。核旧版单配置和全部实际产物、前后清单与进程，首异或完成即停交原件和报告。禁另取、重试、保存步骤、重入、模型、安装、访问其他环境或清理。
