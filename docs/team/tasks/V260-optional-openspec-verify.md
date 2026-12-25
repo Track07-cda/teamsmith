@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 08:25 UTC · 接受 d4d04aec4019 并另授阶段 1 执行一次。V260_S1_SHA=f3311f35ecd5656abea69d4983773d45090660d113915072212763ae2565b627，HEAD_OK=d4d04aec4019b9e186488e43503c36b09a2841e2，D 与 APPROVED 同前。仅补 rt 根 mkdir 与 0700 断言，另 5 件字节未变，本地正反模拟通过，材料核存 V260-stage1-r2-input。dev2 按 08:21 同一范围以 run_stage1.py 执行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。首异即停交原件与报告，不重跑、不清理、不进其它实例。
+
 12-25 08:23 UTC · 核 3f30b3e9：阶段 1 首异停在 inner_prep.py:79，漏建 rt 根目录致 ENOENT；失败前仅只读核对，S 零写入零新对象。回执 FfE5hqtV 25 件核存（32:475609424）。已令静态补 P(rt).mkdir 并做建目录块本地正反模拟，交新清单后另授一次新 R。
 
 12-25 08:21 UTC · 接受 fe2ad89704f2 阶段 1 材料并授权执行一次。D=/var/tmp/v260-stage1.ACCE4mB3（61:475503970:700），V260_S1_SHA=4a1638b5c2990790f72154dce6c27a543f5a37940cdea3631b932f4a96a77b50，HEAD_OK=fe2ad89704f21c8a69b5476ac04f0e1b8b4307ca，APPROVED 同前。dev2 按 README 以 run_stage1.py 运行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。仅原 S：新建合成项目与项目外运行根、唯一 recover:pm 空闲 sleep 窗，拦截器只对精确形态的一次 pulse new-window 注错且不转发，非白名单 rc97；判据 rc0+三串+absent 实核，回收观测窗与进程/树/配置/标签/链接/Git 全核，项目 tar 取回逐成员验证。保留已登记的 server 与空闲 PM pane 供后续阶段，不发信号、不清理、不进其它实例。首异即停交原件与报告，阶段 2/3 与真实 pulse up 另行授权。
