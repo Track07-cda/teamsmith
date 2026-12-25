@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 09:32 UTC · 核 78ba7337 只读取证（rc0，回执 Gks4g151 核存 32:476373526）：面板活着且在覆盖层，游标在索引 2「活动列」；根因实证为行首外框 │ 使游标过滤恒空，8 次 Down 全生效，未按 Enter 零偏好改动。已令按剥外框判游标、Escape 复位后逐步抓屏的修订稿续做②③④，复核后授权。
+
 12-25 09:30 UTC · 核 7d67d037：只读取证因外层漏传 V260_W 本地启动即停，零 S2 访问。另授一次同一 peek 脚本执行：HEAD_OK=7d67d0376ccea592685232afbd393bb9a8e4b5cb，外层 env -i 必须含 V260_W="$(pwd -P)" 与 V260_COMMIT、V260_APPROVED、DBUS_SESSION_BUS_ADDRESS，另取新私有空 R（不复用 Cb9sSgAM），dev2- 前缀 team_bg_run 一次 /var/tmp/v260-s3-peek.py。只读、不按键、不发信号、不清理。
 
 12-25 09:28 UTC · 核 6495c0cb：续查①绑定与主屏取证通过，②覆盖层游标循环失败中止（未按 Enter、未发信号、未改文件）。回执 h3BfQDwf 65 件核存（32:476358175）。先授权一次纯只读取证：取回 tty-overlay.txt 与当前 pane 屏，确认界面状态；再按 Escape 复位、逐步抓屏的修订稿续做②③④，分别复核后执行。
