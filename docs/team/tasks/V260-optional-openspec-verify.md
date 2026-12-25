@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 08:36 UTC · 核 17b99425：bootstrap 已实际执行一次，但内层标签权限预期误写 0644（产品正常为 0600），且 rc/stdout/stderr 只在内存、随异常丢失。核心结论缺硬原件，本次阶段 1 不判通过、同场景不得重跑。回执 uZPYXtrm 36 件核存（32:475709591）。决定：先只读取证原 S（wrap.log、标签、配置、链接、Git、窗口进程），再在全新 S2 重做阶段 1；新版 inner_boot 必须在 sp.run 返回后立刻落盘 rc/stdout/stderr，标签断言改 0600，配置对仍 0644。两份静态材料复核后分别授权。
+
 12-25 08:32 UTC · 接受 f654b97b7e17 续跑材料并授权执行一次。D=/var/tmp/v260-stage1-resume.JpB3LyVL（61:475631859:700），V260_S1R_SHA=952a64279caca95c77d8e972f6913bb799ba007cf11a8515ffda2b889335ec32，HEAD_OK=f654b97b7e176bc57d2429dcca1c52e953f22727，APPROVED 同前。dev2 按 README 以 run_stage1_resume.py 执行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。先只读核同 R2 前态（socket 475623546、server/pane 身份、wrap.log 零调用、HEAD b0032262、三 seed、无 .pi/docs），随后跳过 prep 直接一次 boot；inner_boot/inner_pack/wrapper 与已审版逐字节相同，四次 inspect 与原末核、tar 逐成员核验不变。首异即停交原件与报告，不重跑、不清理、不进其它实例。
 
 12-25 08:28 UTC · 核 6d800164：prep 完整成功（server 87/pane 88、socket 475623546、HEAD b0032262、三 seed、无 .pi/docs），外层 tree-before 因 K/tree.py 不支持活 socket 类型中止，boot 未运行，S 处已核干净前态。回执 y6l6nojW 36 件核存（32:475625456）。同意续跑方案：项目范围快照避开 socket，先核同前态再直接 boot 一次，inner_boot/inner_pack 原样复用；静态材料复核后另授，不做现场清理。
