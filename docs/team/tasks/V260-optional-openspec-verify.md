@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 07:17 UTC · 用户明确授权改用 Flash 级模型继续。dev2 以 `kimi-coding/k3.2-flash:high` 新建会话（--fresh，不沿用旧 SID），仍按 06:20 条目执行原 S 断点续查一次；范围、判据、证据要求与首异即停不变，不扩大范围、不改验收标准。额度阻塞解除。
+
 12-25 06:24 UTC · BLOCKED：新会话两次 interrupted 均为 `The ChatGPT user has reached their Subscription Sharing usage limit`，原 dev2 未开始续查、无新回执，工作树仍干净 b01012115。现场已私存 V260-model-limit/dev2-pane.txt（410b5eaf…），BOARD 已转 blocked。停止重试，不换模型、不沿用旧模型会话到新模型、不将额度问题记为产品或测试失败；等用户决定额度恢复后续跑，或明确授权新模型并新建会话后再按 06:20 范围执行。
 
 12-25 06:20 UTC · 接受 b01012115 修订。4.1 仅原 dev2 一次原 S 断点续查，不新建环境。D=/var/tmp/v260-pulse0.WvxrPSOb（61:474603047:700），STAGE0_SHA=605320d6154edaace1313790ca3fcddaab550c7d02568e6068227717911e1952，HEAD_OK=b01012115e4d096fd8e061a8870061dc535ea4be，APPROVED=daa5396f74956223c6c1d2a4788dd8f326e8217c29544472c555dd80b965172a。按 README 05:38 核本人任务、干净提交、容量、各清单和旧回执，清洁环境、umask 077、新私有空 R，dev2- 前缀 team_bg_run 一次 V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" V260_STAGE0_SHA="$STAGE0_SHA" /usr/bin/python3 -I -B -S "$D/resume.py" "$R" </dev/null。宿主仅经 distrobox-host-exec，限原 S CID d61639df389cf9bc8c2dedae63ec44ec90f22a920892e44631c0637e168bca2f 和原根；先核隔离、两常驻进程、Unix 表及完整树仅多已记录的 9 目录和 42 链接，未完全核同不得续。仅运行 probe.py S resume 的未执行部分，普通私有 PATH 无 openspec，登录态只记录镜像已装事实而不调用；其它隔离条件不变。只可向已核身份的 phase0:login 测试 pane 分两次输入 finish-S-probe 和 Enter，核双 pidfd 正常退出、无额外进程/监听/socket，前后完整树只允许新增 login.out 和 pane.exit。8 秒限时只处理本次直接命令，不给 server/pane 等发信号。首异或完成停交原件，不补取、重跑、清理、进 U/V/E 或其它实例，不建项目、不启 PM/产品/巡检/模型，不续后续阶段。
