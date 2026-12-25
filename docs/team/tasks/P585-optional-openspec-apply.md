@@ -11,6 +11,8 @@ deltas: init-skill
 branch: task/P585-optional-openspec-apply
 ---
 
+12-25 01:44 UTC · D324 澄清获原验人 232387c81 和 PM 接受。原 dev3 从干净 808e68ef8 继续 optional-openspec apply，先读主检出本任务、OWNERSHIP、reviews/optional-openspec-proposal.md 和本人报告 :16–22。本次只实施该处已审范围：① skills/teamsmith/scripts/lib/cmd-project.sh:458,460,461 共用三条中文提示，分别点明缺命令、打开目录失败、实际取锁失败与适用修法，保留必要目录名；不改分支、顺序、退出码、锁或调用。② README.md Requirements、skills/teamsmith-init/SKILL.md 前置条件与 references/bootstrap.md Write config 三处短补，保留安装步骤与篇幅约束。③ skills/teamsmith/tests/install-shape.sh:2128–2138 原工具准备一换一，只补真实 flock，仍排除 JS，不加任何其他工具或额外断言，不动原五例。④ 仅本人报告短记实改和边界。产品、说明、测试、报告分别提交。只做静态差异、语法及既有报告公开内容核查；不改其它文件、方案或勾选，不实跑产品或行为测试，不安装、打包、构建、访问宿主、容器、模型、清理或合并。交原验证人验收；出现边界冲突先停报。
+
 12-25 01:41 UTC · 沿 01:23 静态边界，按 dc8bc81e8 末节仅改 ea0fb29e5 的变更 init-skill 场景 :256、259、260 与本人报告的 D324 段，设计已合适不再动。:256 去掉 Pulse 要求 Pi 的说法，保留直接 Bash 成功例。:259 仅限已通过路径检查后为取锁打开目录；本次最多新建缺少的配置目录和父目录，既有内容不动；删 mktemp 的实现描述。:260 仅在配置可用、无须补齐命令的对照中承诺字节不变，保留已有 bootstrap 正常补空命令及不迁移规则。尽量删字，不复述实现或新加情形。
 
 报告原位精简，不再展开检查脚本方案。常规只替换原 PATH 准备（真实可用 flock、仍无 JS，一条原位，原五例保留），不加 cmp、额外目录、常规断言或隐藏检查。一次性负例与真旧件核验由 V260 另办，引用 dc8bc81e8 的边界即可，删除运行时改工具、删新配置仿旧、用失败桩代表命令缺失、chmod 000 命中打开分支等未采纳提议。不要改此前无关报告。分笔提交交原人复审，不实施、不实跑。
