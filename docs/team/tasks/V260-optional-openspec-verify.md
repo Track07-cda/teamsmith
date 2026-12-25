@@ -11,6 +11,10 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 07:54 UTC · 核 2f567b48f237：定点收尾 rc0，双路径 list-sessions 均 no server，fuser 镜像无（已记录，以进程枚举+Unix 表为据），仅删除同 inode socket 与空目录各一，三次 inspect 一致，最终全树 63 键（base 53 项）、procs/Unix 表与短验前逐字节相等，两文件与盘点全字段相同。回执 pt80rKyZ 37 件核存（32:475373743）。据此裁定阶段 0 S 通过（短验主体+残留 socket 收尾闭合，历史 184 rc1 记录保留不改写）。
+
+另授阶段 0 U 一次：D=/var/tmp/v260-pulse0.WvxrPSOb（61:474603047:700），STAGE0_SHA=2f43630035edd40155f5719960ad27231bf879f46c521a1ee63accc9b1e8a319，HEAD_OK=2f567b48f23749ca9542f6ccfaeb16051d3e5315，APPROVED 同前。dev2 按 README 用 run.py U、另取新私有空 R、外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run 一次。仅原 U：核 labels 的 I 末态与独立 HOME/socket，正常 Node/tmux/flock，唯一 phase0:login 测试 pane 输入 finish-U-probe 与 Enter，核正常退出与无残留。若遇退出瞬间进程回收或残留 socket，首异即停交原件，不自行收尾、不重跑；V 与阶段 1-3 不在本次范围。
+
 12-25 07:51 UTC · 接受 1477432e78b5 定点收尾稿并授权执行一次。D=/var/tmp/v260-s-cleanup.cw36gxqm（61:475339369:700），V260_CLEAN_SHA=ff272e41a9287e8973e6e759d6912bc0825128ec337463dd9acd43ef76355937，HEAD_OK=1477432e78b5a3c8f6eaefc38aee48bbd1c0251f，APPROVED 同前。dev2 按 README、dev2- 前缀 team_bg_run 一次 cleanup.py，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS。删除面仅两条：核同 inode 475318544 的 socket os.unlink 一次、核同 inode 475318542 且为空的 tmux-1000 os.rmdir 一次；前置双路径 list-sessions rc1、pids=={1,2}、Unix 表仅表头，最终全树恰为 63 键（base 53 项）且两文件与盘点全字段相等。首异即停，不做任何其它删除/信号/清理，不进其它实例、不重跑 probe。交原件与报告。
 
 12-25 07:49 UTC · 核 42e52f3c 只读盘点（rc0）：S 当前 pids=[1,2]、零僵尸、PID1/2 与 R0 全等、Unix 表仅表头、三次 inspect 一致；socket 文件以同 inode 475318544 残留（0660/1000:1000），tmux-1000 内仅此一件；全树 51→55（新增 login.out/pane.exit/tmux-1000/default，两文件逐字核同）。184 行当时最吻合退出瞬间僵尸未回收（未直接留样的推断），185-187 亦必因残留 socket 失败。按判据记阶段未完成，回执 w31Ag3DL 37 件核存（32:475337441）。已令 dev2 按 README 预设路径准备定点收尾静态脚本（双地址无 server 核对→同 inode 确认→仅 unlink 该 socket→空目录 rmdir→全树复原核对），PM 复核后另授一次执行。
