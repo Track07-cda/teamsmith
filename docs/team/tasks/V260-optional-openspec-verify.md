@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 07:34 UTC · 接受 591ab253 两处修复（清单 1ba1a4ac… 已核）。另按 dev2 静态复查裁定：108 行改用 R0 probe.out 记录的 S 内解析路径核对 v[10]（外层无 /usr/local/bin/tmux，strict resolve 必崩）；119 行仅额外放行恰一个空 tmux-1000 目录（非链接、1000:1000、无子项、无 socket/监听），其它新增仍失败；168 行白名单不改，README 补 45 秒自然退出说明。修订交审后另授一次新 R。
+
 12-25 07:31 UTC · 核 40a4bf1b：补传 DBUS 后 host-capacity 通过，原 S 只读 survey/inspect/两进程/连接表/精确 51 新增项与非 /e 原树比对全部通过；唯一失败为 resume.py:102 把 /e st_size 误并入不变字段。PM 另静态发现 probe.py resume 分支 rglob 计数 9+42 应为 8+42=50（不含 base 本身）的必然误报。两处均为验收脚本缺陷，S 未被写入、probe 未执行。已令 dev2 仅静态修这两处并补正反例模拟，交新清单后另授一次新 R。
 
 12-25 07:27 UTC · 核 14cfa1c45：host-capacity 127 空输出根因已由 PM 只读复现定位为外层 env -i 漏传 DBUS_SESSION_BUS_ADDRESS（distrobox-host-exec/host-spawn 需要会话总线地址；单独补该变量即恢复 rc0，XDG_RUNTIME_DIR 不足），非产品或容器故障，本轮零 podman/S 调用。另授一次同版续查：HEAD_OK=14cfa1c45b0d345477d3f97479b996f6d5c68f2e（5659e5a45→14cfa1c45 仅报告提交，工作树以此为准）、STAGE0_SHA=080e04c92354d1b8915a64d484bc74a9b582b264188d1b2395e7b6fa9f8ea150、APPROVED 同前，脚本与材料一字不改，另取新私有空 R（不得复用 VYIlGzOm/dgZCVdPf）。唯一变化：外层清洁环境显式保留 DBUS_SESSION_BUS_ADDRESS（env -i PATH=/usr/bin:/bin HOME="$HOME" LC_ALL=C.UTF-8 TZ=UTC0 DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"，只多这一条会话变量），再按 07:23 同一命令 team_bg_run 一次 resume.py。范围、判据、首异即停与报告要求不变。
