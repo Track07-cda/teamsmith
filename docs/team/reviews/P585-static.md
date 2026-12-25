@@ -1,5 +1,7 @@
 # P585 · 普通任务流程实施跟进
 
+12-25 07:21 UTC · 1fbfa0db6 原 S 续查中止：resume.py:60 对材料目录读 cid.out 缺失，发生在 try 之前，零宿主/实例调用，S 未被触达。bg.log 已核存（50353592…），空回执 475288361 保留。定性验收脚本缺陷；Flash 会话按首异即停纪律正确中止并报告，非模型或产品失败。退回静态修订核对范围后另授一次。
+
 12-25 07:17 UTC · 用户授权改用 Flash 模型：dev2 以 kimi-coding/k3.2-flash:high --fresh 新会话继续 06:20 原 S 断点续查，验收标准不变；非实施者独立验证仍由 dev2 执行。
 
 12-25 06:24 UTC · V260 blocked：新 dev2 同模型新会话在 06:21、06:22 两次显示 ChatGPT Subscription Sharing usage limit；无实际续查或新测试记录。私存现场 410b5eafdb19628f5ffdef391bb8f2a2437be3ea20ef81539c47720bc9b30071。属于验证模型额度阻塞，非产品故障，未满足 clinepass 换模条件；暂停派工并交用户决定。
