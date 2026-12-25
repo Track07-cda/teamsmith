@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 08:28 UTC · 核 6d800164：prep 完整成功（server 87/pane 88、socket 475623546、HEAD b0032262、三 seed、无 .pi/docs），外层 tree-before 因 K/tree.py 不支持活 socket 类型中止，boot 未运行，S 处已核干净前态。回执 y6l6nojW 36 件核存（32:475625456）。同意续跑方案：项目范围快照避开 socket，先核同前态再直接 boot 一次，inner_boot/inner_pack 原样复用；静态材料复核后另授，不做现场清理。
+
 12-25 08:25 UTC · 接受 d4d04aec4019 并另授阶段 1 执行一次。V260_S1_SHA=f3311f35ecd5656abea69d4983773d45090660d113915072212763ae2565b627，HEAD_OK=d4d04aec4019b9e186488e43503c36b09a2841e2，D 与 APPROVED 同前。仅补 rt 根 mkdir 与 0700 断言，另 5 件字节未变，本地正反模拟通过，材料核存 V260-stage1-r2-input。dev2 按 08:21 同一范围以 run_stage1.py 执行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。首异即停交原件与报告，不重跑、不清理、不进其它实例。
 
 12-25 08:23 UTC · 核 3f30b3e9：阶段 1 首异停在 inner_prep.py:79，漏建 rt 根目录致 ENOENT；失败前仅只读核对，S 零写入零新对象。回执 FfE5hqtV 25 件核存（32:475609424）。已令静态补 P(rt).mkdir 并做建目录块本地正反模拟，交新清单后另授一次新 R。
