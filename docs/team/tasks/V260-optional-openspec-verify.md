@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 09:26 UTC · 接受 cc4dae5aa3d7 续查材料并授权执行一次。D=/var/tmp/v260-stage3-resume.8vh7petc（61:476159819:700），V260_S3R_SHA=f81d4562e6efb379756da3684c1ee2531fdb062f652174de5991907bd85ff7ea，HEAD_OK=cc4dae5aa3d7dffd1d3b906669a0ab062fc9f546，APPROVED 同前。dev2 按 README 以 run_s3_resume.py 执行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。绝不重跑 pulse up；绑定现存 pulse 窗口/pane（%1/PID 1312）完成启动身份/TTY、只读设置页三模型值、盘上首 tick 与项目不变量（活子进程快照边界如实记录），全过后对核同身份的 1312 发一次 SIGTERM 并核回收无残留与外层 post_check。失败即冻结不自动 kill，不调真实模型、不清理、不进其它实例。首异即停交原件与报告。
+
 12-25 09:22 UTC · 核 699c62ca：pulse up 真实成功且面板在跑，停在脚本误用 list-panes -s 返回两 pane，未发信号、未重跑。回执 zyZs7K1r 50 件核存（32:476157896）。另授续查收尾静态材料：绑定现存 pulse 窗口/pane，修正查询后完成启动身份/设置页/首 tick/退出回收，活 watch 子进程快照边界如实写明。复核后执行，不重跑 pulse up。
 
 12-25 09:20 UTC · 接受 0af313519e52 阶段 3 材料并授权执行一次。D=/var/tmp/v260-stage3.6eIh6l0d（61:476129123:700），V260_S3_SHA=1e5a24bc8b18a717f5340e5c016764189ec6e872bca364384dd4353aad162e95，HEAD_OK=0af313519e52be330dce0900b7e7c87aab0bd5e4，APPROVED 同前。dev2 按 README 以 run_stage3.py 执行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。S2 仅 pulse up 一次，取真实启动身份与 TTY、原生设置页只读三模型值、首 tick 与项目不变量；全部通过后才允许对核同身份的 panel_pid 发一次 SIGTERM，保留 server/PM pane，外层独立 post_check 与三次 inspect 复核。失败即冻结现场不自动 kill，不调真实模型、不等下一拍、不清理。首异即停交原件与报告。
