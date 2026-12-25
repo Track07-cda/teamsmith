@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 07:37 UTC · 接受 5ce69ef9c2f5 并另授一次原 S 断点续查。D=/var/tmp/v260-pulse0.WvxrPSOb（61:474603047:700），STAGE0_SHA=bd37120fdb6db31566404d6068e679a90d6b87e5c73f0155244b5bc1f38bb8f0，HEAD_OK=5ce69ef9c2f51c17bd3f8a39434751b748c9f0fb，APPROVED=daa5396f74956223c6c1d2a4788dd8f326e8217c29544472c555dd80b965172a。dev2 在当前 Flash 会话执行：核本人任务、干净 HEAD、容量、各清单与旧回执，外层清洁环境必须保留 DBUS_SESSION_BUS_ADDRESS，umask 077，另取新私有空 R（不得复用 VYIlGzOm/dgZCVdPf/PfQRU2bR），dev2- 前缀 team_bg_run 一次 V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" V260_STAGE0_SHA="$STAGE0_SHA" /usr/bin/python3 -I -B -S "$D/resume.py" "$R" </dev/null。仍限原 S CID d61639df… 与原根，先全量核同再续未执行段；只许向已核身份的 phase0:login 测试 pane 输入 finish-S-probe 与 Enter，核正常退出、无残留进程/监听/socket，最终新增仅 login.out/pane.exit 及可选唯一空 tmux-1000 目录。首异或完成即停交原件与报告，不补取、重跑、清理、进其它实例、建项目或启动 PM/产品/巡检/模型。
+
 12-25 07:34 UTC · 接受 591ab253 两处修复（清单 1ba1a4ac… 已核）。另按 dev2 静态复查裁定：108 行改用 R0 probe.out 记录的 S 内解析路径核对 v[10]（外层无 /usr/local/bin/tmux，strict resolve 必崩）；119 行仅额外放行恰一个空 tmux-1000 目录（非链接、1000:1000、无子项、无 socket/监听），其它新增仍失败；168 行白名单不改，README 补 45 秒自然退出说明。修订交审后另授一次新 R。
 
 12-25 07:31 UTC · 核 40a4bf1b：补传 DBUS 后 host-capacity 通过，原 S 只读 survey/inspect/两进程/连接表/精确 51 新增项与非 /e 原树比对全部通过；唯一失败为 resume.py:102 把 /e st_size 误并入不变字段。PM 另静态发现 probe.py resume 分支 rglob 计数 9+42 应为 8+42=50（不含 base 本身）的必然误报。两处均为验收脚本缺陷，S 未被写入、probe 未执行。已令 dev2 仅静态修这两处并补正反例模拟，交新清单后另授一次新 R。
