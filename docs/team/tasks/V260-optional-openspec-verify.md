@@ -11,6 +11,10 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 08:02 UTC · 核 eda99ec2b2：U 收尾实际完成，PM 直接对原件独立复算——精确增 53 键/0 删除/总 492、procs 与 Unix 表与基线全等、非 base 仅 /e 元数据、53 项中唯 terminal 差 st_size 18→0 与 mtime/ctime（rmdir 必然结果），安全门通过、socket 与 tmux-1000 均已移除。回执 cS5Z6kAQ 47 件核存（32:475459932）。阶段 0 U 裁定通过；外层 rc1 仅其末核漏放 terminal 父目录元数据，属脚本断言问题，不重跑。
+
+另授阶段 0 V 一次：STAGE0_SHA=2f43630035edd40155f5719960ad27231bf879f46c521a1ee63accc9b1e8a319，HEAD_OK=eda99ec2b2a1b9d5d32d5581f0b59a234e5b5bcd，D 与 APPROVED 同前，run.py V、另取新私有空 R、外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run 一次。仅原 V（labels B2 末态），finish-V-probe，首异即停交原件；若同型停 184 不自行收尾。同时另交 run_stage0.py 末核修正静态稿：expected_53 内仅 base/terminal 放行索引 5/6/7 并记录，其余 52 项严格相等，加 role-V.json，供 V 收尾另行授权。
+
 12-25 07:59 UTC · 接受 49d0af0e75c7 合一稿并授权 U 执行一次。D=/var/tmp/v260-role-stage0.oedsa18e（61:475427338:700），V260_ROLE_FIX_SHA=7552d2c04b17f86e5dfbd6a9f47782c3bc4740e06c460c4d2cb9c971194c7790，HEAD_OK=49d0af0e75c73e638353bc720957c790dd96fd8e，APPROVED 同前。dev2 按 README 以 run_stage0.py U 运行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。先只读盘点落盘，外层 safety_gate 任一不符即零删除停止；通过后内层现场重核再仅 unlink 同 inode socket 与 rmdir 空目录；最终 U 基线 439→492 键（精确增 53、0 删除）、53 项与盘点全字段相等、procs/Unix 表不变、四次 inspect 一致。首异即停交原件与报告，不进其它实例、不重跑 probe。V 复用时只新增 role-V.json，另行授权。
 
 12-25 07:57 UTC · 核 0ea9ec60：U 短验主体同样完成并停在 184 同型断言，回执 N32u2ttT 71 件核存（32:475424455），socket-mode inode 475421383。不凭 S 类推。已令 dev2 准备 U 的「只读盘点+条件收尾」合一静态稿：先落盘只读证据，仅在全部满足已知安全形态时才定点 unlink/rmdir，任一不符删除前停止；角色与基线参数化供 V 复用。PM 复核后另授一次执行。
