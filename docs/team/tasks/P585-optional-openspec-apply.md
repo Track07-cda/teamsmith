@@ -7,9 +7,11 @@ category: code
 phase: apply
 change: optional-openspec
 specs: memory-and-deps,init-skill,dispatch,verification,board-and-status,panel
-deltas: -
+deltas: init-skill
 branch: task/P585-optional-openspec-apply
 ---
+
+12-25 01:23 UTC · D324 用户选 A，解除首次依赖待决。仅做已接受设计 §2.2 首次串行写入的依赖澄清，原 dev3 从干净 5b4b76913 继续，先读主检出 D324、OWNERSHIP、P585-static 00:53、V260 的 70980887e 报告。此步只在本人分支改 optional-openspec 的 specs/init-skill/spec.md 现有 Workflow selection is a first-creation decision（补最少可验场景）、design.md §2.2 对应一句及本人报告。对照正式 init-skill:772–780、两入口及既有标签独立发布，不引入新锁或新依赖设计。报告列后续安装说明、两入口缺失和不可用提示、39 限定 PATH 五处及旧项目对照的最小改动落点。无须改其它需求或重写设计。分笔提交，核 diff 与本项目报告公开内容；本步不改产品、分发说明、测试、进度，不运行产品、模型、测试、构建、宿主或实例，不合并。交原验证者独立审阅、PM 接受后再改实现。
 
 12-25 00:55 UTC · 补核 8886a9616：同一 1c 模拟程序内仅把本轮依赖的调用日志、窗口状态读写失败明确返回非零，不能被末尾 exit 0 覆盖，不增新状态、断言或检查程序。
 
