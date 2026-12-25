@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 09:28 UTC · 核 6495c0cb：续查①绑定与主屏取证通过，②覆盖层游标循环失败中止（未按 Enter、未发信号、未改文件）。回执 h3BfQDwf 65 件核存（32:476358175）。先授权一次纯只读取证：取回 tty-overlay.txt 与当前 pane 屏，确认界面状态；再按 Escape 复位、逐步抓屏的修订稿续做②③④，分别复核后执行。
+
 12-25 09:26 UTC · 接受 cc4dae5aa3d7 续查材料并授权执行一次。D=/var/tmp/v260-stage3-resume.8vh7petc（61:476159819:700），V260_S3R_SHA=f81d4562e6efb379756da3684c1ee2531fdb062f652174de5991907bd85ff7ea，HEAD_OK=cc4dae5aa3d7dffd1d3b906669a0ab062fc9f546，APPROVED 同前。dev2 按 README 以 run_s3_resume.py 执行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。绝不重跑 pulse up；绑定现存 pulse 窗口/pane（%1/PID 1312）完成启动身份/TTY、只读设置页三模型值、盘上首 tick 与项目不变量（活子进程快照边界如实记录），全过后对核同身份的 1312 发一次 SIGTERM 并核回收无残留与外层 post_check。失败即冻结不自动 kill，不调真实模型、不清理、不进其它实例。首异即停交原件与报告。
 
 12-25 09:22 UTC · 核 699c62ca：pulse up 真实成功且面板在跑，停在脚本误用 list-panes -s 返回两 pane，未发信号、未重跑。回执 zyZs7K1r 50 件核存（32:476157896）。另授续查收尾静态材料：绑定现存 pulse 窗口/pane，修正查询后完成启动身份/设置页/首 tick/退出回收，活 watch 子进程快照边界如实写明。复核后执行，不重跑 pulse up。
