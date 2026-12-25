@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 09:08 UTC · 接受 52e0d05e3da9 阶段 2 材料并授权执行一次。D=/var/tmp/v260-stage2.V6RHl1J6（61:476011401:700），V260_S2_STAGE2_SHA=d74ae72e0af3ff7626583c487edca263f77031edbfc0079a6c4652050a5729c0，HEAD_OK=52e0d05e3da9eccea140d04b1d5d88cf9da114e5，APPROVED 同前。dev2 按 README 以 run_stage2.py 顺序执行 U 再 V 一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。从已核 tar 各自解出独立副本，U 一次 init、V 一次 bootstrap --no-pulse，立即落盘并取回双源核对；判零新增巡检进程/socket/窗口、paths 与 config list --json 读回 brief/0、recover:pm、pulse/900 与原模型，配置/标签/看板/链接/Git 保持。首异即停交原件与报告，不清理、不接触 S2 或对方实例，阶段 3 另行授权。
+
 12-25 08:55 UTC · 核 ceade4bda5：打包收尾 rc0 含 done，32 件核存（V260-stage1-complete，32:476007768）。项目 tar 122880B sha 82f74b5f… 在回执 project-tar.out，75 成员逐一核过，tree-final 零漂移、inspect-4==ref2。至此阶段 1 整体通过：全新 S2 首次默认 bootstrap 在精确一次 pulse new-window 失败下 rc0、提示完整、配置/说明/六链接/正式标签保留、无工作树/派单/巡检进程，原件已封存。
 
 下一阶段按 PLAN 第 2 节准备静态材料（暂不执行）：U/V 各从该 tar 复原同路径独立副本，分别执行一次 init 与已有配置的 bootstrap --no-pulse（不传 --workflow），核两路都不启动巡检（窗口/进程/socket 无新增）、各跑一次 paths 与 config list --json 读回 brief/0、recover:pm、pulse/900 与原模型，配置/标签/说明/Git 保持；合法 init 刷新单列对照。S2 的 server/pane 保留供阶段 3，真实 pulse up 与阶段 3 另行授权。
