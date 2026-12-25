@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 02:44 UTC · PM 接受 1c48a299c，解除追加核对中止。4.1 原 dev2 仅按 RUNBOOK 第 2 步在原 L 一次生成 v0.5.1 原项目。沿 02:38 N、BASE、APPROVED、容量和清洁环境要求，HEAD_OK=1c48a299c4f00be5469f21649d7261dee2a00ed1，LREF=/var/tmp/v260-proof.I2lH4tAF:472319428:bd35c5b32d77eea5106d6cd06b0c4c98c2e42946fc6b777c2248b13314b7695f:96904d683b5da32ad455826d752be8e3dea49029dd38e8c261749a62714db266。核本人任务、干净分支与已审材料，新私有空 R。仅一次 team_bg_run V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/step.py" init "$R" "$LREF" </dev/null。先核同一实例、进程、挂载与输入未变；限其内空 Git 项目一次本地空提交及原 READ 指定的唯一 init --no-skills 调用，不预放配置。仅已审 guard 对本次未回收子组的异常停止，断连不推定已停。核旧版单配置和全部实际产物、前后清单与进程，首异或完成即停交原件和报告。禁另取、重试、保存步骤、重入、模型、安装、访问其他环境或清理。
+
 12-25 02:41 UTC · 核 173316f3f。原 dev2 只用已核的本地 BASE/source.tsv、old/、N 和 LREF/work.tsv 及原回执，按建议独立拆开文件类型、路径、权限、摘要核对，连同目录集合和重复/缺失项给简短结论。Git 模式含普通文件类型，权限须分开比，不能仅截末三位忽略文件类型。只交本人报告，严禁复跑、访问宿主或实例、补取、执行产品或保存项目。实测另批。
 
 12-25 02:38 UTC · 核收 fd87979db 的静态材料。4.1 仅原 dev2 按 RUNBOOK 第 1 步新建一次独立断网 L 环境并检查空闲。N=/var/tmp/v260-legacy-run.n7cSBh7Z（61:472310592:700），APPROVED=b14211c22e7d29597bd44d16827e9c0ba75e3335ee8defd4fbbfb733238e34b0，HEAD_OK=fd87979db88c4acfd9515bfb74185632038797a9，BASE 沿 02:30。先核本人任务、干净分支、容量、N/BASE 及来源和旧回执。清洁环境、umask 077、新私有空 R，仅一次 team_bg_run V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" L "$R" </dev/null。宿主只经 distrobox-host-exec，限已审入口中原缓存镜像、私有根、五处绑定与本实例检查，不拉取。核 36 原文件和 7 目录、无网络/宿主接口/用户资料、进程身份、工具与挂载，仅据 old.tsv 本地回执核与此前 13 套独立。首异或完成停交原件与本人报告；禁执行 step.py、产品、初始化、测试、模型、备份、重试、发信号、清理或访问其他实例。后续另审。
