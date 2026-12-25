@@ -1,5 +1,7 @@
 # P585 · 普通任务流程实施跟进
 
+12-25 07:39 UTC · 5f755bd4 第四次续查：resume 专属块 str/Path 类型错误，一行修复 sha(P(target))；其余前态核对均过，产品未触及。
+
 12-25 07:37 UTC · 核 5ce69ef9c2f5：108 改以 R0 tool x[2] 比对 v[10]（42/42 一致，awk→mawk、python3→python3.13），119 限定 req⊆added⊆req+空 tmux-1000（非链接、1000:1000、无子项、tmux-dir.json 记实际模式），168 白名单未动；run.py/DIFF.patch 未变，probe 仅 rglob=50。新清单 bd37120f… 六件核存（V260-pulse0-resume4-input，32:475310981）。另授一次新 R 续查，外层须保留 DBUS_SESSION_BUS_ADDRESS。
 
 12-25 07:34 UTC · 591ab253 两处修复核收；同批静态复查三项处置：108 以外层解析改记录比对、119 严格放行唯一空 tmux-1000 目录、168 维持白名单并补自然退出说明。均为验收材料修订，未执行、未触实例。

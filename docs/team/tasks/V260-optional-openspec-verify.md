@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 07:39 UTC · 核 5f755bd4：外层前态核同与 103-108 链接核对全通过，首次进入 probe.py S resume 即在第 64 行因 JSON str 传给 sha(Path) 类型错误中止，零 cmd 零写入，S 保持可续前态。回执 x3p7LoP6 71 件核存（32:475313823）。已令仅改 sha(P(target)) 并做 42 工具全量 resume 块静态模拟，交新清单后另授一次新 R。
+
 12-25 07:37 UTC · 接受 5ce69ef9c2f5 并另授一次原 S 断点续查。D=/var/tmp/v260-pulse0.WvxrPSOb（61:474603047:700），STAGE0_SHA=bd37120fdb6db31566404d6068e679a90d6b87e5c73f0155244b5bc1f38bb8f0，HEAD_OK=5ce69ef9c2f51c17bd3f8a39434751b748c9f0fb，APPROVED=daa5396f74956223c6c1d2a4788dd8f326e8217c29544472c555dd80b965172a。dev2 在当前 Flash 会话执行：核本人任务、干净 HEAD、容量、各清单与旧回执，外层清洁环境必须保留 DBUS_SESSION_BUS_ADDRESS，umask 077，另取新私有空 R（不得复用 VYIlGzOm/dgZCVdPf/PfQRU2bR），dev2- 前缀 team_bg_run 一次 V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" V260_STAGE0_SHA="$STAGE0_SHA" /usr/bin/python3 -I -B -S "$D/resume.py" "$R" </dev/null。仍限原 S CID d61639df… 与原根，先全量核同再续未执行段；只许向已核身份的 phase0:login 测试 pane 输入 finish-S-probe 与 Enter，核正常退出、无残留进程/监听/socket，最终新增仅 login.out/pane.exit 及可选唯一空 tmux-1000 目录。首异或完成即停交原件与报告，不补取、重跑、清理、进其它实例、建项目或启动 PM/产品/巡检/模型。
 
 12-25 07:34 UTC · 接受 591ab253 两处修复（清单 1ba1a4ac… 已核）。另按 dev2 静态复查裁定：108 行改用 R0 probe.out 记录的 S 内解析路径核对 v[10]（外层无 /usr/local/bin/tmux，strict resolve 必崩）；119 行仅额外放行恰一个空 tmux-1000 目录（非链接、1000:1000、无子项、无 socket/监听），其它新增仍失败；168 行白名单不改，README 补 45 秒自然退出说明。修订交审后另授一次新 R。
