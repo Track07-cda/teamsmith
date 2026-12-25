@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 07:59 UTC · 接受 49d0af0e75c7 合一稿并授权 U 执行一次。D=/var/tmp/v260-role-stage0.oedsa18e（61:475427338:700），V260_ROLE_FIX_SHA=7552d2c04b17f86e5dfbd6a9f47782c3bc4740e06c460c4d2cb9c971194c7790，HEAD_OK=49d0af0e75c73e638353bc720957c790dd96fd8e，APPROVED 同前。dev2 按 README 以 run_stage0.py U 运行一次，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run。先只读盘点落盘，外层 safety_gate 任一不符即零删除停止；通过后内层现场重核再仅 unlink 同 inode socket 与 rmdir 空目录；最终 U 基线 439→492 键（精确增 53、0 删除）、53 项与盘点全字段相等、procs/Unix 表不变、四次 inspect 一致。首异即停交原件与报告，不进其它实例、不重跑 probe。V 复用时只新增 role-V.json，另行授权。
+
 12-25 07:57 UTC · 核 0ea9ec60：U 短验主体同样完成并停在 184 同型断言，回执 N32u2ttT 71 件核存（32:475424455），socket-mode inode 475421383。不凭 S 类推。已令 dev2 准备 U 的「只读盘点+条件收尾」合一静态稿：先落盘只读证据，仅在全部满足已知安全形态时才定点 unlink/rmdir，任一不符删除前停止；角色与基线参数化供 V 复用。PM 复核后另授一次执行。
 
 12-25 07:54 UTC · 核 2f567b48f237：定点收尾 rc0，双路径 list-sessions 均 no server，fuser 镜像无（已记录，以进程枚举+Unix 表为据），仅删除同 inode socket 与空目录各一，三次 inspect 一致，最终全树 63 键（base 53 项）、procs/Unix 表与短验前逐字节相等，两文件与盘点全字段相同。回执 pt80rKyZ 37 件核存（32:475373743）。据此裁定阶段 0 S 通过（短验主体+残留 socket 收尾闭合，历史 184 rc1 记录保留不改写）。
