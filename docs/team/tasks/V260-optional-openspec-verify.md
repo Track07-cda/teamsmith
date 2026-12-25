@@ -11,6 +11,10 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 08:09 UTC · 核 ad1a3a2e9a66：V 收尾 rc0 含 done，49 件核存（V260-v-closeout-result，32:475471499）；PM 独立复算 431→484、精确增 53、0 删除、52 项全等、terminal 仅 5/6/7、procs/Unix 全等、四次 inspect 一致。至此 S/U/V 短验主体与三处残留 socket 收尾全部闭合，阶段 0 整体通过（历史 rc1 保留不改写）。
+
+下一阶段按 PLAN 第 1 节准备静态材料（暂不执行）：S 新建合成 Git 项目，先以真 tmux 建唯一 recover:pm 空闲会话（项目外、不接 Pi），再以记实参的 tmux 入口只模拟一次 pulse new-window 失败，核 bootstrap 正常退出、配置/说明/六链接/首次标签保留、无工作树/派单/通知/待命变化，完整封存项目原件。沿用本批已确认的环境要求：外层保留 DBUS_SESSION_BUS_ADDRESS；进程退出给回收留观测窗口不硬断瞬间断言；残留 socket 按同 inode 定点路径处理，不擅自收尾；首异即停交原件。阶段 2/3 另行授权，真实 pulse up 与真实模型不在本批。
+
 12-25 08:07 UTC · 核 08e9ae432b：V 短验主体完成并同型停 184（socket inode 475463867），回执 NJx42bzh 71 件核存。接受 run_stage0.py 末核修正（仅 terminal 放行 5/6/7 并记录，其余 52 项严格相等）与 role-V.json（基线 431→484 键），新 ROLE_FIX_SHA=d134b2a7939ed2f2a3fae9f199f0815be9b0f9745fa7f97592ba9feeb062f730，材料核存 V260-role-stage0-v-input。另授 V 收尾一次：HEAD_OK=08e9ae432b8da4220caec6b6aaac360ebda6956c，run_stage0.py V，另取新私有空 R，外层保留 DBUS_SESSION_BUS_ADDRESS，dev2- 前缀 team_bg_run 一次；安全门任一不符即零删除停止，首异或完成即停交原件与报告。
 
 12-25 08:02 UTC · 核 eda99ec2b2：U 收尾实际完成，PM 直接对原件独立复算——精确增 53 键/0 删除/总 492、procs 与 Unix 表与基线全等、非 base 仅 /e 元数据、53 项中唯 terminal 差 st_size 18→0 与 mtime/ctime（rmdir 必然结果），安全门通过、socket 与 tmux-1000 均已移除。回执 cS5Z6kAQ 47 件核存（32:475459932）。阶段 0 U 裁定通过；外层 rc1 仅其末核漏放 terminal 父目录元数据，属脚本断言问题，不重跑。
