@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 07:43 UTC · 核 d0dc6009：短验已实质完成——42 工具、锁、双地址无会话、唯一登录 pane（server 40/pane 41）身份核对、openspec 仅记录未调用、两次 send-keys、双 pidfd 就绪、pane.exit 正确；仅第 184 行退出后环境终态断言不符，现有回执不能区分僵尸/未回收进程、PID1/2 字段或 Unix 表行数。回执 bcixYJQl 71 件核存（32:475323660）。已令 dev2 先交只读外部盘点静态脚本（容忍僵尸/消逝进程、记录 socket/tmux-1000 与 base 全树），PM 复核后另授一次只读执行；不重跑 probe、不清理。
+
 12-25 07:40 UTC · 接受 860b7fb27059 并另授一次原 S 断点续查。STAGE0_SHA=2f43630035edd40155f5719960ad27231bf879f46c521a1ee63accc9b1e8a319，HEAD_OK=860b7fb2705981f76fa4efc82b04579bb2a7f8fe，D 与 APPROVED 同前。外层清洁环境必须保留 DBUS_SESSION_BUS_ADDRESS，另取新私有空 R（不得复用前四轮回执），dev2- 前缀 team_bg_run 一次同一 resume.py 命令；范围与判据同 07:37，首异或完成即停交原件与报告，不补取、重跑、清理或进其它实例。
 
 12-25 07:39 UTC · 核 5f755bd4：外层前态核同与 103-108 链接核对全通过，首次进入 probe.py S resume 即在第 64 行因 JSON str 传给 sha(Path) 类型错误中止，零 cmd 零写入，S 保持可续前态。回执 x3p7LoP6 71 件核存（32:475313823）。已令仅改 sha(P(target)) 并做 42 工具全量 resume 块静态模拟，交新清单后另授一次新 R。
