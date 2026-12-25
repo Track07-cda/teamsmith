@@ -1,5 +1,7 @@
 # P585 · 普通任务流程实施跟进
 
+12-25 00:39 UTC · 核存 V260-missing-paths-B2 139 件。paths 一次 rc0，无错误输出；主根、工作目录、说明目录、recover:pm、brief/0 及 config.sh、config.json 来源与 I 一致。68 项、进程与连接均未变。安排原验人先完成第 15 步配置列表核对，再独立审查 29a2ce206 的三处文案与报告；PM 另备干净检出，不混入行为测试。
+
 12-25 00:37 UTC · 核存 V260-missing-recover-B2 219 件，清单 dd48cb45…。与 I 同一初态，bootstrap --no-pulse rc0，60→68，只增技能和扩展两目录六链接，.gitignore 追加两项；仅打印两条建工作目录命令。旧 AGENTS、五文档、两配置、Git 和用户文件未变，缺失的 PROTOCOL 与标签仍未补。与普通 init 对照符合 design:166，不能把命令成功当成说明已恢复。PM 初核假定错误流空而停，追到唯一 87 B 为缺 magic-context 的预期提示，核 cmd-bootstrap.sh:453–457、common.sh:7728 和输出，未重跑。原验证人须确认本次结果无其他异常后才可读回路径。
 
 12-25 00:35 UTC · 核 932a2130a 原件复核，list-I 通过，阻塞解除。完整动作记录与输出一致，安装及检查命令空，两人未派单，项目 74 项未变；未重跑。只安排 B2 从同一份 60 项输入执行一次 bootstrap --no-pulse。另核 638599914..29a2ce206 仅三处说明和报告，git diff --check 无异常，示例命令原样，工作目录及安装说明符合 cmd-bootstrap.sh:461–470、cmd-agents.sh:4–54，转待独立复审，不替换本轮输入。
