@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-25 03:13 UTC · 接受 55c14287b。4.1 原 dev2 仅 RUNBOOK.md 第 2 步：新建一次 V 断网环境，核空闲。沿 03:09 的 N、APPROVED、材料检查、容量、隔离、宿主操作与停止边界，换 HEAD_OK=55c14287b7ff962b81ac028a5db18b6f888f9087、UREF=/var/tmp/v260-proof.ofNgYFLU:473088047:87718d7699af9ccee4393421e67d3924c96911042fee56944a3a1052e5b08d4e:18544b928b51f89a74548ada89ef1192978501ea3595e63af2c7cfbaf90b97e3，新私有空 R。仅一次 team_bg_run V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" V "$R" "$UREF" </dev/null。核与 U 的 143 项完全一致，按本地原回执核与 U 及之前 14 套均独立，不进入 U 或其它已有实例。首异或完成停交原件和报告，不建项目副本、不运行产品、模型、安装、重试或清理。
+
 12-25 03:09 UTC · 接受 8628153d2。4.1 原 dev2 仅 RUNBOOK.md 第 1 步：新建一次 U 断网环境，核空闲。N=/var/tmp/v260-reuse.Qen1RNnT（61:472667644:700），APPROVED=daa5396f74956223c6c1d2a4788dd8f326e8217c29544472c555dd80b965172a，HEAD_OK=8628153d2d6871f68115d6bbb92f3e6316cd85b8。先核本人任务与干净分支、容量、材料及 02:51 固定实装与旧件来源、先前 14 份本地回执，按 RUNBOOK 清洁环境、umask 077、新私有空 R。仅一次 team_bg_run V260_W="$(pwd -P)" V260_COMMIT="$HEAD_OK" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" U "$R" </dev/null。宿主只经 distrobox-host-exec，限已审原缓存镜像不拉取、新私有根、只读输入传输及该实例检查。核 143 项、独立性、进程、五挂载、工具和隔离，无外网、用户资料、宿主接口或真实项目。首异或完成停交原件与报告，禁止进入第 2 步、建立旧项目副本、执行产品、模型、安装、补取、重试、清理或接触其它实例。
 
 12-25 03:06 UTC · f15a87742 材料定点退修。原 dev2 沿 02:51 仅本地静态改本人 N 的 verify.py、对应清单，报告简记。step.py 指定 TMPDIR=/e/t，cmd-project.sh:892–901 普通 init 会在该目录 mktemp 再 rm；tree.py 记录 mtime_ns/ctime_ns，verify.py 逐字段相等会把正常结果判错。只在 init 对该空目录允许时间变化，仍核路径、对象、类型、属主、权限及无遗留内容，bootstrap 不放宽；不动其他断言、两种命令或原件。按旧清单核其余文件未变，交新版摘要和报告后停；不运行测试或产品、不建项目副本或环境、不访问宿主或实例、不清理。
