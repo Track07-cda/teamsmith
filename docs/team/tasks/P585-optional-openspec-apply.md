@@ -11,6 +11,8 @@ deltas: -
 branch: task/P585-optional-openspec-apply
 ---
 
+12-25 00:43 UTC · V260 复查发现本变更修改预览后遗漏的 1b 断言。原 dev3 干净 29a2ce206 续做，仅替换 skills/teamsmith/tests/smoke.sh:3188–3189 两项旧检查及本人报告。对照 dev 与 5b0c2413e、f68a1fb89 及当前 cmd-bootstrap.sh:358–371。沿用原预览命令，核两名人员实际打印的准确 git 创建命令而非标题，旧 --no-watchdog 确实跳过巡检，不能仅匹配 pulse up 字样或允许同时列出启动步骤。沿用测试已有能力，简短且可证伪，等量替换不加节、不改产品、命令、模板、其它测试、勾选或已核证据。静查同类引用只报告。仅只读 Git/文本及 git diff --check、git diff --cached --check，报告注明未经实测，本地小步提交交原验证人。禁止实际运行测试、产品、构建、模型或触碰验证环境。
+
 12-25 00:33 UTC · c41a85cf1 方向正确，收短 PM 提示与 bootstrap.md:39 两处，协议示例无需再改。PM 提示只说默认打印建工作树命令，保留其它既有内容，不在括注重复安装条件。首次设置表删新增分支模式旁注，用短句明确默认只打印、--create-worktrees 才代建、已存在不重建且配置过的安装命令仍运行。不用无条件的 only/creates nothing（cmd-bootstrap.sh:463 实读 TEAM_CREATE_WORKTREE，默认仍创建其它项目文件）。其余按 00:31，报告只补差异和检查结论。
 
 12-25 00:31 UTC · 核 e4802eabb，原 dev3 再修同一默认行为的两处入口。仅限 skills/teamsmith/templates/pm-prompt.md.tmpl:30–31 及 skills/teamsmith-init/references/bootstrap.md:39 的 Agent worktrees 行，另将 PROTOCOL.md.tmpl:152 的冗余括注删去，保留默认打印 git worktree add 命令的准确含义。参考 skills/teamsmith-init/templates/bootstrap-prompt.md.tmpl:34，查 cmd-bootstrap.sh:461–470、实际建目录、安装及已存在处理，不把默认打印说成自动执行，不把可选代建写成必做步骤。其余按 00:29，只交上述三处与本人报告，不改其它说明或产品测试，不运行产品、构建、样例或接触验证环境。列出相对 638599914 的全部实际差异和命令是否原样保留。
