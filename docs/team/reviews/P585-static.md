@@ -1,5 +1,7 @@
 # P585 · 普通任务流程实施跟进
 
+12-25 07:46 UTC · 核 232c3c7eb446 只读盘点脚本：外层三次 inspect 夹逼同一 CID，inner.py 只读 stdout，逐 pid 容错记录与 probe 同口径 pids、PID1/2 六字段 diff、Unix 全行、socket/tmux-1000 lstat、base 全树及两文件原文，summary.json 先落盘。材料核存（V260-s-inventory-input，32:475333270），授权一次只读执行。
+
 12-25 07:43 UTC · d0dc6009 第五次续查：tmux 短验功能路径全部走完且正常退出，卡在终态环境断言 184，原因待只读盘点。这是验收环境/脚本问题，非产品故障；阶段 0 仍不计通过。
 
 12-25 07:40 UTC · 核 860b7fb27059：probe.py 仅 :64 sha(P(target)) 一行，resume.py 未变；42 工具 JSON 输入静态模拟旧写法复现同因、新写法 42/42 通过、三反例全拒。清单 2f436300… 核存（V260-pulse0-resume5-input，32:475317337）。另授一次新 R 续查。
