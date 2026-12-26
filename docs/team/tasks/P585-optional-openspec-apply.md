@@ -11,6 +11,8 @@ deltas: init-skill
 branch: task/P585-optional-openspec-apply
 ---
 
+12-26 20:27 UTC · 从 34ece3eb6 原分支同模型新会话（旧会话超窗口，保留原件），先读主检出本条、OWNERSHIP、reviews/P585-static.md 最新三条和已审 design §2.3–2.4、tasks 4.2。本轮仅静态分析，交本人报告一笔后停，不改产品、规格、测试或其它文件。事实：先 init alpha/docs/main，按同仓外置 beta/docs/alt 启动，PM/开发/验收系统指引各含 12 处 docs/main、2 处 alpha:pm，而实际启动提示各含 10/6/5 处 docs/alt；PM 开局读了默认看板和收件箱，随后通知仍正确送达指定目录。属 design 明列场景，不按无效配置豁免。核对候选与 v0.5.1，追根模板、动态启动/恢复、派单、已有项目与工作树中的旧说明及其它同类来源。给最小方案、影响和可证伪对照，区分本次范围与应另立项处：默认路径和会话不盖过启动时所选来源，不把项目说明改成另一套固定值，不在每次启动改写仓库，不增命令或安装步骤。不访问验收现场、其它工作树、模型服务或宿主，不跑产品/测试；仅 git diff --check 及本人报告提交前后固定 ledger-ban。
+
 12-25 01:46 UTC · e91e22bf2 仅退本次文字。原 dev3 保持 01:44 范围和静态交付方式；只改 cmd-project.sh 三条新提示的引号内文字、README 新增一行和本人报告。去掉“串行”“句柄”“目录 flock 锁”和解释性括注。缺命令直接说明首次创建配置找不到 flock，安装 util-linux 或把可执行的 flock 加入 PATH 后重试；打不开目录要保留路径与访问权限；锁定失败要保留路径，检查 flock 是否可执行、目录权限及文件系统是否支持目录锁。README 的 Why 只写首次设置防止两个进程覆盖项目配置，不再写内部配对或“a message naming this remedy”。保留其它两处说明和原测试，不改任何行为，分笔交付后停。
 
 12-25 01:44 UTC · D324 澄清获原验人 232387c81 和 PM 接受。原 dev3 从干净 808e68ef8 继续 optional-openspec apply，先读主检出本任务、OWNERSHIP、reviews/optional-openspec-proposal.md 和本人报告 :16–22。本次只实施该处已审范围：① skills/teamsmith/scripts/lib/cmd-project.sh:458,460,461 共用三条中文提示，分别点明缺命令、打开目录失败、实际取锁失败与适用修法，保留必要目录名；不改分支、顺序、退出码、锁或调用。② README.md Requirements、skills/teamsmith-init/SKILL.md 前置条件与 references/bootstrap.md Write config 三处短补，保留安装步骤与篇幅约束。③ skills/teamsmith/tests/install-shape.sh:2128–2138 原工具准备一换一，只补真实 flock，仍排除 JS，不加任何其他工具或额外断言，不动原五例。④ 仅本人报告短记实改和边界。产品、说明、测试、报告分别提交。只做静态差异、语法及既有报告公开内容核查；不改其它文件、方案或勾选，不实跑产品或行为测试，不安装、打包、构建、访问宿主、容器、模型、清理或合并。交原验证人验收；出现边界冲突先停报。
