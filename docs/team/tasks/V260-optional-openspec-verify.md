@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-26 20:04 UTC · 3ca2db767 active 已接受。按 D325 仅准原验证人原会话在修订后新环境做一次真实 4.2 补验，不复用首轮失败会话。按 20:00、20:02 重新核输入清单、off/active 原件、两端目录和同一已停完整容器 50bfe791fa2bd6295cabc604dcd73aafdf6055e4ed9b25d2f58f438ab9004bcb、镜像、11 挂载、禁重试与无旧 run；与已核本地模型地址一致后，team_bg_run 单次 bash /var/tmp/v260-e2e-rev.pb3khv0K/run_formal_e2e.sh run 62719bd4e29cf0b99ffce1ee4b264ef564b0477f043edb5b5c12550b25130623。启动内复核两个隔离状态后才启 Pi；仅已审 T1/V1 合成验收，仅 Qwen4-35B-A3B-FP8，不额外发请求或代办。首错、不兼容或不符即停报，留原件，按验证过的身份核退，未退出明确标明；绝不重试或改环境。逐项复核实际读写、收件、两轮版本和副作用；独立业务另验。
+
 12-26 20:02 UTC · 204d81f3a 的 off 通过。仅准原验证人按 20:00 同目录同清单、核对新容器 50bfe791… 完整 ID 和原有挂载、两端目录、off 记录和禁重试配置后，team_bg_run 单次 bash /var/tmp/v260-e2e-rev.pb3khv0K/run_formal_e2e.sh active 62719bd4e29cf0b99ffce1ee4b264ef564b0477f043edb5b5c12550b25130623。仅检查该环境内转发通道启停、隔离、零请求及进程退出，保留原件；首异停。不启 Pi、不跑 run、不发探测或模型请求，正式仍 blocked。
 
 12-26 20:00 UTC · 008d7e809 四项离线证据接受，不重跑；真实协作仍 blocked。仅准原验证人按 D325 用修订包新建一套一次性断网环境，先核归属 61:480830722:700:1000、19 件、SP2 实装、无 state/logs，旧容器与旧目录不使用。team_bg_run 单次 bash /var/tmp/v260-e2e-rev.pb3khv0K/run_formal_e2e.sh off 62719bd4e29cf0b99ffce1ee4b264ef564b0477f043edb5b5c12550b25130623。仅 off：复核独立容器、11 挂载、16 项、121 文件、合成配置禁重试、通道空及退出；不启转发/Pi、不连模型、不执行 active/run。首异停，保留原件和已停容器。
