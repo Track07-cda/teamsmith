@@ -11,6 +11,8 @@ deltas: init-skill
 branch: task/P585-optional-openspec-apply
 ---
 
+12-26 21:00 UTC · PM 已在 reviews/optional-openspec-proposal.md 接受 00a5fe5b8 及独立复审 7123b1ec0 的精确修订。原 dev3 恢复 opsx-apply，先单笔将 init-skill:254 的 “where the selected file differs from the main file” 换为 “where the selected file's documents directory differs from the main file's”，其他条件不动。再按 design §2.4、init-skill 启动场景及本人报告 20:50 §2 修订后的最小方案实施，分产品与报告提交。本轮仅 skills/teamsmith/templates/{AGENTS.section,pm-prompt,OWNERSHIP}.md.tmpl、scripts/lib/{common,cmd-agents,cmd-project}.sh（均在 skills/teamsmith 下）及 skills/teamsmith-worker/SKILL.md 的冲突指引和必要渲染参数。核 cmd-project.sh:872 的传参、两流程、任务分支相对报告和 Git 引用；不动权限、启动/通知/续办逻辑或其它规则，保留旧默认可复制示例，不增步骤或检查。若另有必须改处先报。只做 git diff --check、变动 shell 的 bash -n、openspec validate optional-openspec --strict、本人报告提交前后固定 ledger-ban，附受影响原有用例位置与最小独立补验建议。未授权动测试、真实工作环境、容器、服务或模型；不运行产品。交回即停。
+
 12-26 20:54 UTC · 6fb06860a 已交回。沿 20:50 同两处临时范围和静态交付方式，仅修两处措辞和本人报告相关引用：① design §2.4 新段括注“且不刷新已有 PROTOCOL”错误，删去这个断言；普通 init 跳过已有文件，但 force=1 传入 cmd-project.sh:872,875 的 team_render_to_workflow（common.sh:7132–53）可覆盖目标内已有说明，不建议以此修复。② 通用场景 GIVEN 只说两流程下默认或另选获准来源，删掉要求与主文件不同的限定（否则默认同值被排除），差异只在外置场景核。不得改其它规则或产品。交回停。
 
 12-26 20:50 UTC · 独立审查 ba75831e 要求定点修订。沿 20:38 静态交付边界，原 dev3 从 09be9701b 仅精简 40d2fbdbd 新增部分与本人报告。① 通用规则移入已有 Workflow selection is a first-creation decision 正文，外置场景仅保留具体对照；普通及 OpenSpec 均适用。② 区分主根 AGENTS 受管块由普通 init 刷新、分支靠获准同步、已有 PROTOCOL/OWNERSHIP 须责任人按原授权人工核清；不得建议强制重建或声称切换已有流程。③ 生成的旧默认路径示例与真实权限规则分开。能按启动来源核实且无项目规则冲突时直接使用所选位置，不因旧示例而停；来源无法确认或真正的规则/权限冲突时不猜、不读错处，停办受影响部分。team paths 仍仅按需核对，不给默认流程加步骤。④ 按角色本来要做的读取证明路径与内容；可选 thread 不存在正常，不新增必须读取的文件。完整收件与误读分列，沿同一 4.2 自然恢复，不增加多轮实测。报告仅修相关建议：两流程、文件读取与 Git 相对路径分开，OWNERSHIP 只纠正 review 路径示例不改授权。两处短写，无代码/测试或实跑权限。
