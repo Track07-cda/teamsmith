@@ -94,3 +94,38 @@ ledger-before-rc=0
 ```
 
 这轮只做静态复核和上述一次单项校验，未运行产品、模型、首单或全套测试，未读私有材料，未改候选。共用文件须待前序定稿、PM 核实交接后才能开始实施；该条件未在本轮核实。没有自建临时材料；两次审阅均已固定 Git 对象，本轮不再占用候选目录，由 PM 决定收回。
+
+## 开发分支收录核对 · 2026-12-26 18:32 UTC 续审
+
+**实际收录与独立审阅一致。** 同一 PM 独立副本的 `575cd6429fb6e682d23804c9bb51caebaee491c7`（树 `1f36951073fd328e6f567717fa063bb948fd722f`），五件提案和作者报告与 `02b6b1ed1` 文件对象、模式和路径完全相同，独立审阅报告与 `f19fcadeb` 也完全相同。PM 的 `docs/team/reviews/preserve-project-plans-proposal.md:3–7` 明确只接受方案，文件交接前不实施；同提交 `docs/team/reviews/P592.md:3`、`docs/team/reviews/V266.md:3` 的结论范围相同。
+
+在指定副本执行以下检查。`stat` 返回 `61:479509286:700:1000`，首末 HEAD、树相同，工作区无条目，退出均为 0。相对 `443ef57ee`，`diff --check` 无输出、退出 0；`--name-status` 退出 0，共 10 项：新增五件提案、两份报告及 `reviews/P592.md`、`reviews/V266.md`，修改 `reviews/preserve-project-plans-proposal.md`。无产品或现行规格文件改动。
+
+```bash
+stat -c '%d:%i:%a:%u' -- "$candidate"
+git --no-optional-locks -C "$candidate" rev-parse --show-toplevel HEAD 'HEAD^{tree}'
+git --no-optional-locks -C "$candidate" status --porcelain=v1 --untracked-files=all
+git -C "$candidate" diff --check 443ef57ee HEAD
+git -C "$candidate" diff --name-status 443ef57ee HEAD
+p=openspec/changes/preserve-project-plans
+for f in "$p/.openspec.yaml" "$p/design.md" "$p/proposal.md" "$p/specs/memory-and-deps/spec.md" "$p/tasks.md" docs/team/reports/P592-dev.md docs/team/reports/V266-dev-bob.md; do
+  source=02b6b1ed1
+  if [[ "$f" == docs/team/reports/V266-dev-bob.md ]]; then source=f19fcadeb; fi
+  want=$(git -C "$candidate" ls-tree "$source" -- "$f")
+  actual=$(git -C "$candidate" ls-tree HEAD -- "$f")
+  test -n "$want" && test "$want" = "$actual" || exit 1
+done
+```
+
+七项对象逐项比较退出 0。只运行了一次指定提交上的单项严格校验：
+
+```text
+$ (cd "$candidate" && OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH" openspec validate preserve-project-plans --strict)
+Change 'preserve-project-plans' is valid
+validate-rc=0
+$ bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"
+ledger-ban: root=… scope=published files=3647 hits=0 names=ok user=resolved
+ledger-before-rc=0
+```
+
+未改提案、未实施、未运行产品或模型、未查远端。本轮副本已停止使用，可由 PM 收回；未删除副本或产生额外测试材料。
