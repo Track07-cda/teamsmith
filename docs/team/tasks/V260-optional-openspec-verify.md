@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-26 19:12 UTC · 2c671ef11 的 off 已接受。仅准原验证人同会话对照已存 off 记录，核原目录、19 件、两端目录身份、同一已停容器完整 ID，team_bg_run 单次 bash /var/tmp/v260-formal-e2e.rmTOHUbZ/run_formal_e2e.sh active 3a76183f6cbca8009278c0b0bc192d424e131830e0b4bca8946fccb4a3e05bca。仅检查转发通道启停；同容器重启先复核 11 挂载和 off，再核 active，禁止实际发送推理请求、启动 Pi、产品或进入 run。核零请求、内外进程及监听均退、停止回执和客户端原始退出码。首异停止，异常按已核身份收尾，保留原件现场、不得重试或清理。
+
 12-26 19:10 UTC · 4c84f0460 仅准原验证人本会话在核对目录 61:479954317:700:1000、19 件清单及无旧 state、logs 后，team_bg_run 单次 bash /var/tmp/v260-formal-e2e.rmTOHUbZ/run_formal_e2e.sh off 3a76183f6cbca8009278c0b0bc192d424e131830e0b4bca8946fccb4a3e05bca。正式容器仅 off，合成仓库、11 挂载、通道目录为空，16 项内检、退出码和前后身份挂载另核。首次异常即停，不重试；保留停止的容器、原件、状态与两端目录。不得接通转发、调用模型、启动 Pi、执行 active/run 或清理。
 
 12-26 19:03 UTC · 9efcd7363 仅准私有材料静态修订，不执行任何阶段。先统一启动实参和转发事件与摘要，修宿主转发进程早期回收、派单分支识别与多行实收判定，每次重启先核原容器、11 挂载与断网条件再接通。不向测试团队容器传入独立业务检查或答案；事后另核。详见同刻 P585-static。
