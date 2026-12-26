@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-26 20:02 UTC · 204d81f3a 的 off 通过。仅准原验证人按 20:00 同目录同清单、核对新容器 50bfe791… 完整 ID 和原有挂载、两端目录、off 记录和禁重试配置后，team_bg_run 单次 bash /var/tmp/v260-e2e-rev.pb3khv0K/run_formal_e2e.sh active 62719bd4e29cf0b99ffce1ee4b264ef564b0477f043edb5b5c12550b25130623。仅检查该环境内转发通道启停、隔离、零请求及进程退出，保留原件；首异停。不启 Pi、不跑 run、不发探测或模型请求，正式仍 blocked。
+
 12-26 20:00 UTC · 008d7e809 四项离线证据接受，不重跑；真实协作仍 blocked。仅准原验证人按 D325 用修订包新建一套一次性断网环境，先核归属 61:480830722:700:1000、19 件、SP2 实装、无 state/logs，旧容器与旧目录不使用。team_bg_run 单次 bash /var/tmp/v260-e2e-rev.pb3khv0K/run_formal_e2e.sh off 62719bd4e29cf0b99ffce1ee4b264ef564b0477f043edb5b5c12550b25130623。仅 off：复核独立容器、11 挂载、16 项、121 文件、合成配置禁重试、通道空及退出；不启转发/Pi、不连模型、不执行 active/run。首异停，保留原件和已停容器。
 
 12-26 19:57 UTC · e884adbf4：模拟 Git 预核失败，驱动未启动。仅准原验证人在全新私有目录复用上一版脚本，跳过命令名再解析 Git 子命令，保留预核；确认模拟输出满足已有读取要求后一次续验 B1、B2、C 两种退出。不得重写脚本、加检查、改被测包或重跑 A/B0。沿用 19:42、19:55 隔离与停止要求，正式 4.2 仍 blocked。
