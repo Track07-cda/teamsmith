@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-26 19:15 UTC · 02ff52f6b 的 active 零请求检查通过。仅核实际驱动能否找到已停实例：从正常工作目录通过 distrobox-host-exec，在与 run_formal_e2e.sh:610 相同的宿主驱动环境下对已知完整 ID 做一次 podman inspect（只取 ID、状态、PID、镜像、网络），不启动容器、不启转发、Pi 或推理、不改用户配置，不重跑任何已验阶段。不符保留错误，静态给出最小改法，仅在宿主侧保留 Podman 定位原实例所需上下文，容器内继续清空环境；同步纠正 PLAN 第 46、54 行旧说明。核准前不执行 run。
+
 12-26 19:12 UTC · 2c671ef11 的 off 已接受。仅准原验证人同会话对照已存 off 记录，核原目录、19 件、两端目录身份、同一已停容器完整 ID，team_bg_run 单次 bash /var/tmp/v260-formal-e2e.rmTOHUbZ/run_formal_e2e.sh active 3a76183f6cbca8009278c0b0bc192d424e131830e0b4bca8946fccb4a3e05bca。仅检查转发通道启停；同容器重启先复核 11 挂载和 off，再核 active，禁止实际发送推理请求、启动 Pi、产品或进入 run。核零请求、内外进程及监听均退、停止回执和客户端原始退出码。首异停止，异常按已核身份收尾，保留原件现场、不得重试或清理。
 
 12-26 19:10 UTC · 4c84f0460 仅准原验证人本会话在核对目录 61:479954317:700:1000、19 件清单及无旧 state、logs 后，team_bg_run 单次 bash /var/tmp/v260-formal-e2e.rmTOHUbZ/run_formal_e2e.sh off 3a76183f6cbca8009278c0b0bc192d424e131830e0b4bca8946fccb4a3e05bca。正式容器仅 off，合成仓库、11 挂载、通道目录为空，16 项内检、退出码和前后身份挂载另核。首次异常即停，不重试；保留停止的容器、原件、状态与两端目录。不得接通转发、调用模型、启动 Pi、执行 active/run 或清理。
