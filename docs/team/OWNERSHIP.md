@@ -5,6 +5,7 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
+| `docs/team/reports/V265-dev-bob.md` | dev-bob | 只读独立核对恢复的规划；不改规划正文或产品 |
 | docs/team/reports/P588-dev-bob.md、docs/team/reports/V262-dev2.md | PM（D322 已完成） | c969654d3 原 MIT 恢复已复核；撤回许可临时写权 |
 | docs/team/reports/V264-dev2.md | PM（V264 已结束） | D323 独立方案复核 82d255674 |
 | docs/team/reports/P589-dev.md、docs/team/reports/V263-dev2.md | PM（D322 调查已完成） | 只读调查及独立复核，不含实施 |
@@ -178,7 +179,7 @@
 | `openspec/specs/panel/spec.md`、`openspec/specs/memory-and-deps/spec.md`、`openspec/specs/verification/spec.md` | PM（A13已接受） | 原生同步已验delta，Purpose/未点名正文与全部可执行字节不变，临时写权收回 |
 | `openspec/changes/archive/2026-11-16-clipboard-test-session-reuse/**` | PM（A11已接受） | 五工件原样归档，不再授实现写入 |
 | `openspec/changes/archive/2026-11-16-help-route-render-once/**` | PM（A10已接受） | 已验4/4的五文件原样归档，不再授实现写入 |
-| `docs/team/tasks/**`、`docs/team/BOARD.md`、`docs/team/ROADMAP.md`、`docs/team/DECISIONS.md`、`docs/team/OWNERSHIP.md` | PM | 任务书与看板 |
+| `docs/team/tasks/**`、`docs/team/BOARD.md`、`docs/team/ROADMAP.md`、`docs/team/VISION.md`、`docs/team/milestones/**`、`docs/team/DECISIONS.md`、`docs/team/OWNERSHIP.md` | PM | 规划、任务书与看板；产品行为仍以 OpenSpec 为准 |
 | `skills/teamsmith/scripts/**`、`extension/**`、`panel/**`、`SKILL.md`、`references/**`、`templates/**` | apply 阶段任务书**明授**的 agent（未分配时不得修改） | 实现；未获授权 → `BLOCKED:` 交回 PM |
 | `.pi/**`、`AGENTS.md`、`README.md`、`docs/**`（除上面列出的） | PM | 团队协议与配置 |
 
