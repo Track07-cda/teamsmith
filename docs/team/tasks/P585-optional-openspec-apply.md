@@ -11,6 +11,11 @@ deltas: init-skill
 branch: task/P585-optional-openspec-apply
 ---
 
+12-26 21:19 UTC · c0a24c9e3 退修，原 dev3 继续。按主检出本条和已审 §2.4，产品、测试、本人报告各单笔。仅做以下修正，不改规格、授权、流程或通知行为；保持提示简短。
+1. AGENTS.section.md.tmpl:35–51,122,137,147,155 两流程均明确本人报告使用启动提示给的完整仓库相对路径，在本人工作树本分支写，不把 reports/ 当作工作树根下目录或主检出写入位置；其它中央读取与工具写入位置不变。可选 thread 统一缺失跳过。cmd-agents.sh:189 删除把 OWNERSHIP 说成可不读的措辞，保留所选绝对位置与原核责要求，勿增加必读文件。另准 skills/teamsmith/SKILL.md 仅标明操作示例 docs/team 是默认值，:138 Git 路径按所选仓库相对目录，:143 --pre-merge 核所选目录（cmd-review.sh:305），同页 :265/271 不误指默认位置；保留可复制默认示例，不延伸至其它指引。
+2. 只替换已失效的原测试，不增检查组、不改故意改坏产品的方式。skills/teamsmith/tests/install-shape.sh:1162–1212 以实际配置的会话/窗口、目录和生成说明不固定来源取代旧固定字面，保留整块比较、配置不变、名册、门禁和磁盘目录判据；勿以 team paths 能读旧配置证明重跑正确；:2687–2700 原样保留（整段配置回落被禁，名册和门禁已能识别）。:1796–1808 这次 init 用独有 --gates 'make wt-gate'，两处重复 wt:pm 合为核主根确实写入该新参数，保留工作树文件逐字节不变及安装位置等全部行为。smoke.sh:16143 只换所选 review 路径 token，不改其它匹配及反例。仅同步对应测试注释、失败与成功说明。
+3. 仅做 21:00 同类静态检查（含本次改动 shell 的 bash -n），附证据与结果，报告后停，不接入验证人员现场，不运行产品/用例、容器或模型。需超范围先报。
+
 12-26 21:00 UTC · PM 已在 reviews/optional-openspec-proposal.md 接受 00a5fe5b8 及独立复审 7123b1ec0 的精确修订。原 dev3 恢复 opsx-apply，先单笔将 init-skill:254 的 “where the selected file differs from the main file” 换为 “where the selected file's documents directory differs from the main file's”，其他条件不动。再按 design §2.4、init-skill 启动场景及本人报告 20:50 §2 修订后的最小方案实施，分产品与报告提交。本轮仅 skills/teamsmith/templates/{AGENTS.section,pm-prompt,OWNERSHIP}.md.tmpl、scripts/lib/{common,cmd-agents,cmd-project}.sh（均在 skills/teamsmith 下）及 skills/teamsmith-worker/SKILL.md 的冲突指引和必要渲染参数。核 cmd-project.sh:872 的传参、两流程、任务分支相对报告和 Git 引用；不动权限、启动/通知/续办逻辑或其它规则，保留旧默认可复制示例，不增步骤或检查。若另有必须改处先报。只做 git diff --check、变动 shell 的 bash -n、openspec validate optional-openspec --strict、本人报告提交前后固定 ledger-ban，附受影响原有用例位置与最小独立补验建议。未授权动测试、真实工作环境、容器、服务或模型；不运行产品。交回即停。
 
 12-26 20:54 UTC · 6fb06860a 已交回。沿 20:50 同两处临时范围和静态交付方式，仅修两处措辞和本人报告相关引用：① design §2.4 新段括注“且不刷新已有 PROTOCOL”错误，删去这个断言；普通 init 跳过已有文件，但 force=1 传入 cmd-project.sh:872,875 的 team_render_to_workflow（common.sh:7132–53）可覆盖目标内已有说明，不建议以此修复。② 通用场景 GIVEN 只说两流程下默认或另选获准来源，删掉要求与主文件不同的限定（否则默认同值被排除），差异只在外置场景核。不得改其它规则或产品。交回停。
