@@ -13,7 +13,7 @@
 | docs/team/reports/V264-dev2.md | PM（V264 已结束） | D323 独立方案复核 82d255674 |
 | docs/team/reports/P589-dev.md、docs/team/reports/V263-dev2.md | PM（D322 调查已完成） | 只读调查及独立复核，不含实施 |
 | docs/team/reports/P587-dev.md、docs/team/reports/V261-dev2.md | PM（D319 已完成） | 0260364b2 合入版已复核；撤回许可变更临时写权 |
-| `openspec/changes/optional-openspec/**`、`docs/team/reports/P590-dev.md` | PM（P590 方案已接受） | D323 49cecab211f1；tasks.md 的实施进度按下行交 P585。D324 依赖澄清 808e68ef8 已接受，临时写权收回；P585 后续实施不再修改规格或设计 |
+| `openspec/changes/optional-openspec/**`、`docs/team/reports/P590-dev.md` | PM（P590 方案已接受） | D323 49cecab211f1；tasks.md 的实施进度按下行交 P585。D324 依赖澄清 808e68ef8 已接受。12-26 20:38 仅临时授权 dev3/P585 在任务分支补 design.md §2.4 及 specs/init-skill/spec.md:239–243 所选资料目录场景的启动指引澄清，交回后收权；非产品实施许可 |
 | `docs/team/reports/P580-dev3.md` | PM | a3defe3bafa7 原方案记录 |
 | `openspec/changes/optional-openspec/tasks.md`、`docs/team/reports/P585-dev3.md`、README.md、`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`、`skills/teamsmith-worker/SKILL.md`、`skills/teamsmith/{SKILL.md,references/*.md,templates/*,scripts/team,scripts/lib/*.sh,scripts/strings/{commands,help.en,help.zh}.tsv,scripts/panel/{src/data.ts,src/main.tsx,panel.js,README.md,draft-send.sh},tests/*,tests/lib/model-policy.sh}` 、`skills/teamsmith/extension/{team-inbox-watch,team-notify,config-source}.ts`（仅 design §2.4 选源、登记与发出前核对；后者为两端共用模块，分发边界见 12-24 13:59 任务补充） | agent:dev3（仅 P585，面板限配置来源参数传递及相应生成包与摘要，draft-send.sh 与 tests/tmp-hygiene.sh 仅限 design 2.3 配置加载失败停止，draft-send.sh 另限 design 2.4 加载配置前后保留调用者草稿参数，帮助限首次选择） | 仅已审 tasks 1–3 对应流程选择、来源、诊断、模板、任务、派单、恢复、两轮验收、面板读取与既有用例相关段。排除 P576 记忆、P581 勘误及测试身份/进程、P586 自主验收与清理；共用处按 D318 |
 | `docs/team/reports/P586-dev.md` | PM（P586 已接受） | e35ef7f36 合入复核完成，六处指引及实施进度临时写权收回 |
