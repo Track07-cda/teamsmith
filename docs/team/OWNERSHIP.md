@@ -5,7 +5,8 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `docs/team/reports/P591-dev.md` | dev | D326 B 静态探索；不改产品、规划和规格 |
+| `openspec/changes/preserve-project-plans/**`、`docs/team/reports/P592-dev.md` | dev | 仅提案；不改产品、其他变更或正式规格 |
+| `docs/team/reports/P591-dev.md` | PM（调查已接受） | 034587750，后续独立审阅正式方案 |
 | `docs/team/reports/V265-dev-bob.md` | PM（V265 已接受） | 818bb4de8，规划复审报告 |
 | docs/team/reports/P588-dev-bob.md、docs/team/reports/V262-dev2.md | PM（D322 已完成） | c969654d3 原 MIT 恢复已复核；撤回许可临时写权 |
 | docs/team/reports/V264-dev2.md | PM（V264 已结束） | D323 独立方案复核 82d255674 |
