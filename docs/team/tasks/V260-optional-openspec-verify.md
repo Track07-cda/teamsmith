@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 03:18 UTC · 8f83ee70 步①不通过。PM 复核 S.out:242–248，除 ⑭b 失效，⑭c 也非有效通过，缺 AGENTS 的准备错误不能证明围栏内旧标记被错改；源头为本分支早期 cba1125dc 和 e475dbc40，不是本轮目录调整。原 dev2 只补本人报告对此两处与计数的更正；只读既有本地 S.out 和独立检出源码，核其余同组结果。别重跑、改验收工具或接触宿主/容器，保留现场，报告后停。未准 SQ、模型及 4.2；待开发修正和 PM 准备新版独立检出，重新验收。
+
 12-27 03:12 UTC · bbe8fe153 K5 SP 隔离通过。仅原 dev2 对 28063b037 执行 02:32 步①一次：沿 K5 已审外层 Bash 清环境与失败即停、核 DBUS_SESSION_BUS_ADDRESS 非空不打印、全新空 R，保留原脚本，末行换为 /usr/bin/python3 -I -B -S "$K/run_step.py" install "$R" /var/tmp/v260-proof.Mdv12bCQ 482199869 70775a8f3b92749d66aac5621ce6432bf0256f3cf6a12e6ada3023df7ccea8a3 </dev/null。使用 team_bg_run，K5 身份与清单同 03:09，仅同一容器 70af305e…；核本地与再次隔离全过才运行原定 install pack flip（KEEP=1，V222 原清单只读，零跳过）。沿 RUNBOOK 1800s/失联停止与取证限制，只准原 attached.py 按身份终止本实例内 PID 2，外层不补信号；首异留存，不追跑、清理或改材料。逐项核原始结果、反例实因及实装与候选文件，报告后停。其余步骤、SQ、模型及 4.2 未准。
 
 12-27 03:09 UTC · c04902339 K5 本地实物核齐。仅原 dev2 按 03:04 同样隔离、保全与停止条件，核脚本/身份及 DBUS_SESSION_BUS_ADDRESS 非空不显示值，全新临时目录一次 team_bg_run 以 Bash 执行 outer-idle.sh（f27887e2d79a214f992d75718a009a46499c08ae48fd1135369d22a5ad1082e3）→ K5（清单 842e102d5f910dfbda929e24a7462357b4354167d7532c4f933e7629a07d21a3）idle.py SP。仅断网环境检查，原始输出、退出码随步留存，事后整理不替代原件；首异停，核身份与实际隔离后交回报告。不重试、不清理、不碰 K3/K4 现场，未准 run_step、SQ、打包、产品测试或模型。
