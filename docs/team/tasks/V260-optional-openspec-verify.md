@@ -11,6 +11,9 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 09:13 UTC · 79b64dd9f 两处静审通过。原 dev2 原会话，仅一次 S1 空闲环境检查，读至本条结束。以本条替代旧命令模板的路径与清单。先核任务身份与分支、容量、本人入口、08:56 独立检出与 N2 原件身份，沿已核 S1 办法排除继承的 Git 定位、命令覆盖和项目配置等。本人工作树用 team_bg_run 一次，N=/var/tmp/tmp.bQw6l6b1uQ（61:484114044:700:1000），APPROVED=5243884eef6930f868c7d88df216bada5349c95011eeadff9b56b654b4fec274，核清单自身与其余 11 件；O1 用 mktemp -d -p /var/tmp v260-proof.XXXXXXXX 全新本人 0700 空目录。V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" S1 "$O1" </dev/null。
+仅脚本内经 distrobox-host-exec 使用已核本机镜像、全新私有暂存与断网空闲容器，按脚本核账户、权限、实际挂载、进程、私有 tmux、工具和清单，私有检查窗口按原脚本收尾。不得启动真实 Pi、接入模型、网络、真实配置/凭据或控制接口。首异即停，勿重试、补取、清理或停删容器。只读已留本地记录并交回实际退出码、清单及身份。不得执行 review、strict、smoke 或 S2，不动中央验收文件；通过空闲检查也等 PM 验收。4.2 仍 blocked。本条结束。
+
 12-27 09:10 UTC · 87d24e4b 归档包及选段核对完成，暂不启动。原 dev2 原会话，完整读到本条结束。只在本人全新 mktemp -d -p /var/tmp 0700 副本静态修两处，临时脚本也要 mktemp -p /var/tmp，不用固定名。沿用 08:56 边界，不接宿主、容器、网络或模型，不跑检查或启动器、不清理、不动旧材料和中央记录。
 ① 更正误比：5315 是整个工作树，旧 common.py:38 按 skills/teamsmith/scripts 限定后实际仍 5138，node_modules 编号也仍为 208175330。不要借此删除对实际执行入口的未提交改动检查。两批不挂 panel/node_modules，不必核未用依赖 5000 项，保留旧检查中对入口本身的保护：在原 checkkit 中确认该 scripts 范围除未挂载 panel/node_modules 下的 !! 项外没有修改、未跟踪或其它忽略项。保留实际 scripts 树判断。不引入新机制。
 ② idle.py:42 裸 keep-id 仍有带入真实账户名风险。按已核 P7 在 run 加 --passwd=false 与显式 1000:1000，先核容器实际 uid/gid 和没有宿主账户记录（仅计数，不输出身份正文）。静读核对私有 tmux 及测试是否依赖用户名解析；存在冲突只交等效隔离建议，不用真实身份。0b 实跑与否待实测，不用旧回执断言。其余选段、work.tar、业务和判据不改。交清单、差异与更正即停。本条结束。
