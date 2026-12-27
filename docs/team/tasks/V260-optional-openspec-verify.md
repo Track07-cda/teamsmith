@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 08:11 UTC · 4e89bec8 修订静审通过，按 D325 原 dev2 原会话只执行一次已核 K55 合成项目独立断网业务检查。核任务身份、分支清洁、容量、本人根 /var/tmp/v260-biz-check-pkg3.ep5S1XSU（61:483481894:700:1000，真实路径、非链接）、SHA256SUMS 自身 c2b8df83e6fd1b4150c5f90bc6b9d6b6d6b2211dc65061d7849ce25f600141d3 和全部 7 件一致，再按原样 bash /var/tmp/v260-biz-check-pkg3.ep5S1XSU/run_isolated_biz_check.sh </dev/null 一次。仅脚本内经 distrobox-host-exec 使用指定本地镜像与全新私有暂存、一次性断网容器，先核四件、实际挂载、权限和隔离，再原生套件一次及原 18 组独立用例。不接入真实项目、配置、凭据、控制接口、Pi、网络、模型或原测试团队；不重取旧原文、不改材料。首异即停不重试，除脚本既定退出状态与保全外不另取证、不清理。交实际退出码、本地目录和清单、已做未做及异常，成功也只认本项，4.2 仍 blocked。本条结束。
+
 12-27 08:07 UTC · 697e0934 P2 内层先核后跑和 18 组简化已核，不启动。原 dev2 原会话仅按 08:01 静态边界，在本人新私有副本定点修外层脚本与说明，所有原件、业务文件、内层检查和 18 组不变。读到本条结束；不进宿主/容器、网络、模型，不执行测试或导入程序。
 1. run_isolated_biz_check.sh:65–87 把 distrobox 的 O_LOCAL 当宿主可写路径；宿主只向 stdout 输出核对结果，由调用侧重定向到 O_LOCAL。核对两端所有路径，不假设同名目录相通。
 2. :128,141 要求 CapDrop 包含 ALL，与 O/inspect.full.after-start.json 同镜像同 --cap-drop=all 实物不符（展开 11 项，EffectiveCaps/BoundingCaps 为 null）。核真实启动参数和权限记录、无额外权限；不要要求显示字面 ALL 或删掉权限核对。以已存同次 inspect 字段比对，不需额外试跑。
