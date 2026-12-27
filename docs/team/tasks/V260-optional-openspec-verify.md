@@ -11,6 +11,9 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 10:11 UTC · 核 378ec48cb，S1 环境未就绪。原 dev2 原会话，仅在本地准备一份最短的系统资源只读统计方案及待审命令，暂不执行。问题仅限如何确认同一 UID 的文件监视额度是否紧张。参考现有 common.sh:1362–1400 的容量统计；不使用会注册监视的 doctor/probe。只需两项限额、当前用户可见监视项和描述符汇总、单个描述符的最大监视项数、读取不全计数。不得把 fd 总和当实际实例数或把共享描述符重复累计当额度用满；部分可见时如何表述，说明一行即可。
+不要新建检查框架、检查器或多层驱动。拟议方案只能用宿主原有工具，单次、无写入、最小范围，只统计本用户 inotify 必需的数字，不保留或输出任何进程名/ID、非监视文件信息、路径、命令行、环境或其它项目资料，不读进程正文。无法做到即报。此刻仅本地读现有代码、静态备好命令和简报，勿扫描任何进程、接宿主/容器或联网、注册监视、改系统设置、清理、重试或运行任何测试。保留两个现场，等审阅。
+
 12-27 10:09 UTC · 核 322e0d3d4。原 dev2 原会话，按 09:13、09:17 的身份、容量、隔离、通信和停止条件，仅一次新版 S1 断网空闲环境检查。以下替代旧版本和路径。独立检出 /var/tmp/p585-init.RnPCMaI6（61:484657558:700:1000，e0a042585f3d0d7c814d631742069c9ba454a644，树 8b73c6272bb2ea9f163072099403a0ed1110c0b5），N=/var/tmp/tmp.D5V75EwBSA（61:484816948:700:1000），APPROVED=b0848aae2431a51438d1a93dd16d2fe3a92aa9e28a80bcdaf66bf510b939a955。先核本人任务、干净与原入口、容量、独立检出、清单及 11 件、既有两个通信变量与 host-spawn，不打印值。O1 用 mktemp -d -p /var/tmp v260-proof.XXXXXXXX 全新 0700 空目录。本人工作树 team_bg_run 一次 env -i PATH="$PATH" HOME="$HOME" TMPDIR=/var/tmp LC_ALL=C.UTF-8 XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" S1 "$O1" </dev/null。
 只准脚本内经 distrobox-host-exec 用原本地镜像和全新私有根与容器。核账户、实际挂载与进程、工具、清单、私有 tmux、/e/t 新建空目录及一次监视注册/关闭/移除该空目录四步原始记录；不把外部通信变量传入容器。仅据本地已有回执报告，分清前提与实际消息交付。包括准备在内首异即停，不重试、补查、清理、停删容器或碰旧现场。不得接外网、模型、真实 Pi、真实项目/配置或凭据，不跑 review/strict/smoke/S2，不动中央文件。交回即停。
 
