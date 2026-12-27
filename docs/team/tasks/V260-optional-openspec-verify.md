@@ -11,6 +11,9 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 03:38 UTC · 29ee24ace K6 SP 通过。仅原 dev2 对 2847585aa 执行 02:32 步①一次。按 03:36 核 K6 身份与清单、DBUS_SESSION_BUS_ADDRESS 非空不打印、新私有空 R。team_bg_run 以 Bash 调已核 K6 outer-run-step.sh（7283777f1ecbac2ba173a9828bf196f4a18618338142eed2309498d23360289d）参数 "$R" /var/tmp/v260-proof.9OoxxI8X 482315554 9f45c8b7b98a13883ecd83bd5e110024661653bc194d6aeecc4576516fe79dfc。仅同一 5a899509… 容器，重核本地、隔离后才运行 install pack flip，KEEP=1、V222 原清单只读、零跳过，沿 03:12 的 RUNBOOK 1800s/失联停止与取证限制。首异停留证，不补信号、追跑、清理或改材料。核 ⑭ 各例与 ⑮ 名册等反例实际原因和对照、实装与候选逐件，报告后停。旧 K5 仅对照本地记录（上轮曾只读 inspect 它，未改变状态），不进其它实例。未准 SQ、模型或 4.2。
+
+
 12-27 03:36 UTC · 接受 cd9bc3dd1 本地备料。仅原 dev2 按 03:09 同样隔离、保全与停止条件核新版 2847585aa，在全新宿主临时根与空回执目录一次 team_bg_run 以 Bash 执行已核 K6 outer-idle.sh（f430f6867ba46d5b2f5e895735d99080221655ee9e0366deaab31eb4132192f9）→ K6（61:482270134:700:1000，清单 306134d88a50eaeb7037c8526dd2ca3712439a8e7f74ed37174cfeacd0fc5f34）idle.py SP。先核身份与 DBUS_SESSION_BUS_ADDRESS 非空不显示值。断网无特权、固定本地镜像，核与 K5 独立、实际进程/挂载/工具与隔离、前后状态和原始记录；原件随步留存，首异即停，报告后停。未准 run_step、SQ、模型、实跑、重试或清理。K5 失败现场只保留至新反例核清，勿复用或触碰。
 
 
