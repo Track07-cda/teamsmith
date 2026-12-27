@@ -11,6 +11,9 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 05:00 UTC · 31d2b761a K47 off 已核。原 dev2 原会话仅准 K47 active 一次零推理。核 04:58 原目录与 23 件、K6 实装来源、off 36 件指纹 6997a8715ac6d0f0b01dbbff744632928696f9b9a89a2b62d4fef5b9477ee6ed（文件名不带 ./）、宿主与种子根 32:482463373:700:1000、61:482463572:700:1000、同一已停实例 8955b166dd8b8452d984c06a3ea86e6ff8da9ff0140040f5ca0e6a6b62c2faf2、镜像及 11 挂载，无 active/run。按 04:08 先只读核本次合成项目 settings.json 非链接、匹配本地 Qwen4、retry.enabled=false 且 retry.provider.maxRetries=0，仅存必要布尔结果，不读其它配置或凭据。全符才 team_bg_run 一次 bash "$K47/run_formal_e2e.sh" active 28673b6e597424d405f28f03fefd9734d3f4c3fbd69913a9e37303ea93cca403 </dev/null。核隔离、通道开合、零请求与停止原码及最终状态。首异即整体停、保留原件，交回后停。禁止 Pi、run、推理、试探、重试、清理或其它实例。
+
+
 12-27 04:58 UTC · b913beedc 收尾片段 7/7 接受，仅本地。D325，原 dev2 本会话恢复 2847585aa 的 4.2 隔离准备，仅 K47 off 一次。沿 04:05 来源、隔离及保全范围。先核任务分支清洁、容量、K47=/var/tmp/v260-e2e-2847585-k47.94xgcldt（61:482452728:700:1000）原清单 23 件、K6 实装来源、入口、无 state/logs，不用任何片段副本。全符后 team_bg_run 一次 bash "$K47/run_formal_e2e.sh" off 28673b6e597424d405f28f03fefd9734d3f4c3fbd69913a9e37303ea93cca403 </dev/null。全新私有根、合成仓库及独立断网容器，固定本地镜像不拉取，宿主只经 distrobox-host-exec。核实际进程、11 挂载、无真实项目/用户配置/凭据/宿主接口/答案或未准网络、16 项与 121 件实装、通道为空。核停止各步原码、最终 inspect、退出和保留；禁重试若无直接记录留下一阶段。首异或隔离不明即整体停，保存原件，未停明示；不得另起程序续跑。禁止其它实例、active/run、Pi、模型、试探、重试或清理。交回后停。
 
 
