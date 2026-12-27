@@ -11,6 +11,9 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 05:02 UTC · 0960c950f K47 active 通过。依 D325 原 dev2 本会话对 2847585aa 仅 K47 run 一次。沿用 04:10 真实协作范围、04:21 中断条件、04:58 与 05:00 K47 身份及隔离检查。先核任务分支、容量、原清单 23 件、K6 实装来源、两端根、同一已停 8955b166dd8b8452d984c06a3ea86e6ff8da9ff0140040f5ca0e6a6b62c2faf2、镜像/11 挂载、off 36 件 6997a871、active 56 件 8c25c848b84ab2c10ba8001543d76123a63087ce65b040bd2906df6ce146bb2e、无旧 run。重核原合成设置禁重试、仅本地 Qwen4-35B-A3B-FP8，原范围只存必要布尔值。全部符合才 team_bg_run 一次 bash "$K47/run_formal_e2e.sh" run 28673b6e597424d405f28f03fefd9734d3f4c3fbd69913a9e37303ea93cca403 </dev/null，原时限。脚本内先核两轮隔离才准 Pi。仅原合成 T1/V1，无在途请求的实施中真停、原会话恢复，核变更落实、目录与消息实收、长正文、两轮验收原件及版本、关闭和副作用。未遇时机不算过，异常与缺证分别记录，独立业务另验。准备起首异即整体停，保留原件与停止结果，未停明示；禁止干预、加提示、试探、重试、改脚本、换环境、其它实例或清理。交回即停。
+
+
 12-27 05:00 UTC · 31d2b761a K47 off 已核。原 dev2 原会话仅准 K47 active 一次零推理。核 04:58 原目录与 23 件、K6 实装来源、off 36 件指纹 6997a8715ac6d0f0b01dbbff744632928696f9b9a89a2b62d4fef5b9477ee6ed（文件名不带 ./）、宿主与种子根 32:482463373:700:1000、61:482463572:700:1000、同一已停实例 8955b166dd8b8452d984c06a3ea86e6ff8da9ff0140040f5ca0e6a6b62c2faf2、镜像及 11 挂载，无 active/run。按 04:08 先只读核本次合成项目 settings.json 非链接、匹配本地 Qwen4、retry.enabled=false 且 retry.provider.maxRetries=0，仅存必要布尔结果，不读其它配置或凭据。全符才 team_bg_run 一次 bash "$K47/run_formal_e2e.sh" active 28673b6e597424d405f28f03fefd9734d3f4c3fbd69913a9e37303ea93cca403 </dev/null。核隔离、通道开合、零请求与停止原码及最终状态。首异即整体停、保留原件，交回后停。禁止 Pi、run、推理、试探、重试、清理或其它实例。
 
 
