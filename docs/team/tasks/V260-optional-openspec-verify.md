@@ -11,6 +11,8 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 09:17 UTC · d93dc5180 首错停接受。原 dev2 原会话，读至本条结束。仅一次独立 S1 空闲断网补查，N2、身份、容量、环境隔离、操作及停止边界全部按 09:13 原条；唯一变化是启动调用侧保留原已导出的两个宿主通信变量。先确认本人原外层环境两项已导出且非空、现有 host-spawn 在 PATH，缺失即停，禁止打印值、造默认值、安装或改配置。全新 O1 用 mktemp -d -p /var/tmp v260-proof.XXXXXXXX，原 484214786 与其它现场不动。原工作树用 team_bg_run 唯一一次 env -i PATH="$PATH" HOME="$HOME" TMPDIR=/var/tmp LC_ALL=C.UTF-8 XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" S1 "$O1" </dev/null。N=/var/tmp/tmp.bQw6l6b1uQ（61:484114044:700:1000），APPROVED=5243884eef6930f868c7d88df216bada5349c95011eeadff9b56b654b4fec274。仅用于外部调用工具，不把通信变量或接口挂入测试容器。无单独探测，不重跑上个作业；首异即停，除脚本自留回执外不补取、不清理、不停删。不得运行 review、strict、smoke、S2、模型或动中央记录。交回即停。本条结束。
+
 12-27 09:13 UTC · 79b64dd9f 两处静审通过。原 dev2 原会话，仅一次 S1 空闲环境检查，读至本条结束。以本条替代旧命令模板的路径与清单。先核任务身份与分支、容量、本人入口、08:56 独立检出与 N2 原件身份，沿已核 S1 办法排除继承的 Git 定位、命令覆盖和项目配置等。本人工作树用 team_bg_run 一次，N=/var/tmp/tmp.bQw6l6b1uQ（61:484114044:700:1000），APPROVED=5243884eef6930f868c7d88df216bada5349c95011eeadff9b56b654b4fec274，核清单自身与其余 11 件；O1 用 mktemp -d -p /var/tmp v260-proof.XXXXXXXX 全新本人 0700 空目录。V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" S1 "$O1" </dev/null。
 仅脚本内经 distrobox-host-exec 使用已核本机镜像、全新私有暂存与断网空闲容器，按脚本核账户、权限、实际挂载、进程、私有 tmux、工具和清单，私有检查窗口按原脚本收尾。不得启动真实 Pi、接入模型、网络、真实配置/凭据或控制接口。首异即停，勿重试、补取、清理或停删容器。只读已留本地记录并交回实际退出码、清单及身份。不得执行 review、strict、smoke 或 S2，不动中央验收文件；通过空闲检查也等 PM 验收。4.2 仍 blocked。本条结束。
 
