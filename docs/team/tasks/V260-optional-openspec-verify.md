@@ -11,6 +11,9 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 10:09 UTC · 核 322e0d3d4。原 dev2 原会话，按 09:13、09:17 的身份、容量、隔离、通信和停止条件，仅一次新版 S1 断网空闲环境检查。以下替代旧版本和路径。独立检出 /var/tmp/p585-init.RnPCMaI6（61:484657558:700:1000，e0a042585f3d0d7c814d631742069c9ba454a644，树 8b73c6272bb2ea9f163072099403a0ed1110c0b5），N=/var/tmp/tmp.D5V75EwBSA（61:484816948:700:1000），APPROVED=b0848aae2431a51438d1a93dd16d2fe3a92aa9e28a80bcdaf66bf510b939a955。先核本人任务、干净与原入口、容量、独立检出、清单及 11 件、既有两个通信变量与 host-spawn，不打印值。O1 用 mktemp -d -p /var/tmp v260-proof.XXXXXXXX 全新 0700 空目录。本人工作树 team_bg_run 一次 env -i PATH="$PATH" HOME="$HOME" TMPDIR=/var/tmp LC_ALL=C.UTF-8 XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" V260_W="$(pwd -P)" V260_APPROVED="$APPROVED" /usr/bin/python3 -I -B -S "$N/idle.py" S1 "$O1" </dev/null。
+只准脚本内经 distrobox-host-exec 用原本地镜像和全新私有根与容器。核账户、实际挂载与进程、工具、清单、私有 tmux、/e/t 新建空目录及一次监视注册/关闭/移除该空目录四步原始记录；不把外部通信变量传入容器。仅据本地已有回执报告，分清前提与实际消息交付。包括准备在内首异即停，不重试、补查、清理、停删容器或碰旧现场。不得接外网、模型、真实 Pi、真实项目/配置或凭据，不跑 review/strict/smoke/S2，不动中央文件。交回即停。
+
 12-27 10:05 UTC · 00e0d0a83 四处勘误核收。原 dev2 仅准在本人全新私有目录一次本地静态备料，目标和限制仍按 10:01 三段，不执行候选或检查材料、不访问宿主/容器、不清理。保留旧 N3/RD/STG 及构建脚本原件。以 tmp.yawYNwdDwf（dfab3adf…）为底，先静读修齐以下准备问题，串行写完再复读，异常立即停报，不补跑：
 ① 全新 0700 N/RD/STG，建 N/transfer 子目录，构建仅限新合成仓，git init 后将已逐项核验的候选文件完整加入索引再 write-tree，保留树相等校验；commit-tree 明确给固定合成消息避免等 stdin；保留原权限、单一无父提交及解包对账。② :241 的 same_keys 在两版 Git 对象路径不同时会 sorted(False) 报错，删去；:242–244 排除只限 work/.git 本身及其子树，不能排除 .gitignore 等，用两版键并集核相对 N2 仅两处非 Git 项变动，不按旧版合成 Git 对象路径或总件数判断。③ 文件监视准备改用与 idle.py:53 一致的 /e/t 下独立空目录，不用 /e 根；各步骤输出须在失败时也能看见，非预期 stderr 不报成功，仍不执行。完成后只交原定材料、差异及简报。
 
