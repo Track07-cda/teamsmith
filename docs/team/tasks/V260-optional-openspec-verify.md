@@ -11,6 +11,9 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 03:44 UTC · 51d13a75b 步①接受，下一份报告同步更正：result-verdict.json 的 checks 实为 32/32 非 33/33；⑭b/c 输出仅展示期望侧节选，实际值差异依据整文件比较与已审改坏方式，不称看见另一侧全文。无需重跑。原 dev2 仅做独立 SQ 空闲环境检查一次，2847585aa、K6 身份与清单、隔离/保全/停止条件全部沿 03:36。以已核 outer-idle.sh 为源，新私有副本仅把第 50 行调用参数 SP 换成 SQ，核只有该差异，原件不动。新空 O、全新宿主根和容器，team_bg_run 以 Bash 调副本，核真实挂载、进程、工具、网络及前后状态，独立性只比本地已存 SP 记录。首异停交原件；未准 run_step、选段、模型、4.2、清理或访问其它实例。另在报告列明下一步原有 run_step.py smoke 调用参数与 02:50 明示未测项；不增工具。
+
+
 12-27 03:38 UTC · 29ee24ace K6 SP 通过。仅原 dev2 对 2847585aa 执行 02:32 步①一次。按 03:36 核 K6 身份与清单、DBUS_SESSION_BUS_ADDRESS 非空不打印、新私有空 R。team_bg_run 以 Bash 调已核 K6 outer-run-step.sh（7283777f1ecbac2ba173a9828bf196f4a18618338142eed2309498d23360289d）参数 "$R" /var/tmp/v260-proof.9OoxxI8X 482315554 9f45c8b7b98a13883ecd83bd5e110024661653bc194d6aeecc4576516fe79dfc。仅同一 5a899509… 容器，重核本地、隔离后才运行 install pack flip，KEEP=1、V222 原清单只读、零跳过，沿 03:12 的 RUNBOOK 1800s/失联停止与取证限制。首异停留证，不补信号、追跑、清理或改材料。核 ⑭ 各例与 ⑮ 名册等反例实际原因和对照、实装与候选逐件，报告后停。旧 K5 仅对照本地记录（上轮曾只读 inspect 它，未改变状态），不进其它实例。未准 SQ、模型或 4.2。
 
 
