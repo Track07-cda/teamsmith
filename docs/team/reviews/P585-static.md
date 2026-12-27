@@ -4,6 +4,8 @@
 
 12-27 03:55 UTC · K3/K4 中止的宿主暂存目录已按原身份移除（V260-K5-retire/prior-clean.log）。两套回执和源包清单先核，4 / 10,438 项逐项比对，未挂入容器、无占用。初核误算 K4 外层 23 项，实际含 work 目录本身 22 项；解包按当前用户归属不沿用打包 uid/gid，改为核实际属主和每件内容、权限。K5 宿主根另有测试仓库的关联工作目录，保留待核，不作普通副本删除。新版实装未动。
 
+12-27 08:21 UTC · 1386877e，V260-42-K55-biz-input4 与 -help，各 7 件核存，清单 d912b0d2/2cd81ad9；五件未动，创建错误与清单修正可见。create 帮助无 --passwd，不能反推 keep-id 不自动带入宿主账号。反例：[Podman v5.6.2](https://github.com/containers/podman/blob/v5.6.2/pkg/specgen/generate/namespaces.go#L215-L227) 对未指定映射值的 keep-id 设置 WithAddCurrentUserPasswdEntry，与 --user 是否为空分开判断；[实现](https://github.com/containers/podman/blob/v5.6.2/libpod/container_internal_common.go#L2636-L2669) 可查当前用户。非本机版本断言，亦未发生本次实际读取。只准本地静修以保留已核不添加账户方式，说明备料报错与清理范围，不运行。
+
 12-27 08:14 UTC · a6428e32c，V260-42-K55-biz-input-p3-stop，11 件另存 PM 清单 1083bceb，源目录未生成清单。四件暂存核对成功，create.stderr:1 unknown flag: --passwd，rc125，启动未尝试，原生测试和 18 组均未执行。之前同标志成功的是 run 而非 create；--http-proxy 位于其前，不推断其它参数。收尾 :55–57 缺 sys，runner.stderr:3 NameError；首错字段为空，以原文和退出码为准。是验收脚本问题，非产品结论。仅核命令帮助与静修，不重试。
 
 12-27 08:11 UTC · 4e89bec8，V260-42-K55-biz-input3 清单 c2b8df83，7 件一致，内层、业务及文件表 5 件与上版逐字节相同。外层宿主仅输出、调用侧写本地，权限对照与 K55 原始记录 11 项及用户一致，启动尝试先记、未见退出记未知，客户端非零不通过。三处静态复核通过，交原验证者一次独立断网实测。只核合成业务交付物，不重跑团队或模型，保留原退出异常。
