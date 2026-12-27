@@ -11,6 +11,10 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 04:52 UTC · 4dc7a3f05 K47 收尾片段静态复核通过，4.2 仍 blocked。仅授权原 dev2 本地一次离线核实已审原件的 C1→C7（依文件名下的 case 顺序，一例一次，逐项核完再进下一例）。核 /var/tmp/v260-e2e-2847585-k47.94xgcldt 61:482452728:700:1000，SHA256SUMS 自身 28673b6e597424d405f28f03fefd9734d3f4c3fbd69913a9e37303ea93cca403，23 件一致。仅用 fragment-plan-static/run-cases-static.sh.txt 与同目录 child-body-static.txt 原文。每例新建 mktemp -d -p /var/tmp v260-frag-XXXXXXXX 空 0700 目录，另建私有记录目录保存命令、原始两路输出、退出码、各例位置和清单。用 env -i PATH=/usr/bin:/bin HOME=该例空目录 TMPDIR=/var/tmp LC_ALL=C /bin/bash --noprofile --norc 脚本绝对路径 完整例名 该例空目录，限本地无害直接子进程和合成资料。对照各例真实子进程结果与外层判定，C2 核错误原文，C4–6 核首错及实际调用次数，C7 核没有别的错误让它误过。
+仅预设子脚本反例按预期判定；准备、预检、脚本、断言、取证任一意外或证据不明立即整体停，保留原件及出错记录，不能继续后例、另写程序续跑、重试或自行修订。禁止触达宿主、容器、网络、模型和产品，禁止整套执行或任何额外用例。只交本次结果及未覆盖项，未准恢复正式验收。
+
+
 12-27 04:47 UTC · e67b59555 勘误及入口恢复已核，收尾未过。沿用 04:38 的严格静态边界，原 dev2 本人新私有 K47，只作如下小修与逐行推演，不执行片段、模拟、测试、runner 或产品；不碰宿主、容器、网络、模型。保留 K46 host_driver.py 全文原字节，旧件只读，首异即停交回。
 ① run_formal_e2e.sh:493–494 在 run:828 裸调时重新 set -e 后 return 1，跳过取码和汇总。父 shell 用显式条件取得真 rc；off/active 失败仍须退出。finish 不得无条件宣称已停，按实际证据记录；C6 已尝试停仍在运行不得隐式第二次停或覆盖首错，未尝试时的必要保全不删。② 片段 C1/C2 初始 RUNNING_NOW=false 导致不执行预期内层停止；模拟启动与停止后状态须分开。两份合成日志写的紧凑 JSON 均不匹配真实 grep 所需的冒号后空格，照真实记录修输入而非放宽检查。C2 必须核 stderr 真实 unfinished_threads=1 断言，否则更早失败会假通过。③ 外层 run.done.json 要核真实 CASE_STATE 而非 receipts；C6 核停止调用次数和未停结果。复查子脚本确实包含修后的同一正文，保持原场景不加项。交清单、完整差异和简短逐例依据；不提前声称通过。
 
