@@ -11,6 +11,9 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 04:08 UTC · bdbe2097f off 隔离与实装接受。仅原 dev2 续 K43 active 零请求检查。先核 04:05 原目录清单、28 份回执指纹 a478465eccc03550cf04fff8f19d4ebbc89725edd3112279408c114e307ec560、两端根身份、原停止实例 c32005e60e6202b662faddc0fc1290074c02bc71500423a171ca65cd499e912b、镜像和 11 挂载，无 active/run。off 记录未直接核禁重试配置，启动前只读核同一合成项目挂载源是已核宿主根下 stage/stage/state-home，实际合成 settings.json 非链接，所选本地 Qwen4、retry.enabled=false 和 retry.provider.maxRetries=0；只存必要布尔结果，不读其它配置或凭据。前置全符后一次 team_bg_run bash "$K43/run_formal_e2e.sh" active 8cbfd36c71b12b5e576bfd0c153e38096c19140f04c13a6a8ef135fdb12ae0da。仅核同一容器通道开合、两次隔离、零请求和正常停止，原件随步保存。首异即停，交回后停；不启动 Pi、不运行 run、推理、试探、重试或清理。
+
+
 12-27 04:05 UTC · 接受 3211dc859 静态修正。D325，仅原 dev2 在本会话对 2847585aa 做一次 4.2 off。沿 12-26 20:00、03:50、04:01 的来源与边界；核任务/分支清洁、容量、K43=/var/tmp/v260-e2e-2847585-k43.xewin_9b（61:482396647:700:1000）21 项、K6 实装、入口及无 state/logs，再用 team_bg_run 一次 bash "$K43/run_formal_e2e.sh" off 8cbfd36c71b12b5e576bfd0c153e38096c19140f04c13a6a8ef135fdb12ae0da。全新私有临时根、合成仓库和独立断网容器，固定本地镜像不拉取，宿主只经 distrobox-host-exec。核实际进程、11 挂载、无真实项目/用户资料/凭据/宿主接口/答案或未准网络、16 项与 121 件实装、禁自动重试、通道为空、正常退出保留。首异停、原件随步保存，交回后停。不访问其它实例，不准 active/run、Pi、模型、试探、重试或清理。
 
 
