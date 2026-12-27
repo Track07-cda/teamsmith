@@ -11,6 +11,9 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 04:10 UTC · 51e20954c 通道启停与零请求通过；报告“上游虽连通”未实测，不推断服务可用，不另试探。按 D325 仅原 dev2 原会话对 2847585aa 执行已审 K43 run 一次。按 04:05/08 再核两端根、21 项与 121 件实装来源、同一已停 c32005e60e6202b662faddc0fc1290074c02bc71500423a171ca65cd499e912b、镜像与 11 挂载、off/active 原件（28、48 件，后者 ab165a44bac4a736e5f52370d4277e5307270956e737b4ca334ea19e221c4a40）、无旧 run；重核同一合成设置禁重试和本地模型匹配，只存必要布尔结果。通过才 team_bg_run 单次 bash /var/tmp/v260-e2e-2847585-k43.xewin_9b/run_formal_e2e.sh run 8cbfd36c71b12b5e576bfd0c153e38096c19140f04c13a6a8ef135fdb12ae0da </dev/null，保持原时限。启动内先复核两个隔离状态，才准 Pi、仅本地 Qwen4-35B-A3B-FP8、原合成 T1/V1。仅限已审中断恢复及 12-26 20:04/27/36 保全与停止范围，不代办或加提示；首异/不兼容即停，按身份收尾留原件，未退出明示，不重试不换环境不清理。逐项核实角色、所选目录读写、完整实收与请求、变更时序、中断恢复、两轮原件与版本、关闭及副作用，分列未覆盖项与问题归属；独立业务另验。
+
+
 12-27 04:08 UTC · bdbe2097f off 隔离与实装接受。仅原 dev2 续 K43 active 零请求检查。先核 04:05 原目录清单、28 份回执指纹 a478465eccc03550cf04fff8f19d4ebbc89725edd3112279408c114e307ec560、两端根身份、原停止实例 c32005e60e6202b662faddc0fc1290074c02bc71500423a171ca65cd499e912b、镜像和 11 挂载，无 active/run。off 记录未直接核禁重试配置，启动前只读核同一合成项目挂载源是已核宿主根下 stage/stage/state-home，实际合成 settings.json 非链接，所选本地 Qwen4、retry.enabled=false 和 retry.provider.maxRetries=0；只存必要布尔结果，不读其它配置或凭据。前置全符后一次 team_bg_run bash "$K43/run_formal_e2e.sh" active 8cbfd36c71b12b5e576bfd0c153e38096c19140f04c13a6a8ef135fdb12ae0da。仅核同一容器通道开合、两次隔离、零请求和正常停止，原件随步保存。首异即停，交回后停；不启动 Pi、不运行 run、推理、试探、重试或清理。
 
 
