@@ -11,6 +11,9 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 03:47 UTC · 接受 4b326c242 更正与 SQ 环境。仅原 dev2 在同一 K6 SQ 实例 ca021444… 执行 02:32 步②一次。沿 03:36 K6 身份与清单、03:38 相同本地/再次隔离前置、保全、1800s/失联和停止限制；已核 outer-run-step.sh（7283777f…）新私有副本只换末行 install 为 smoke、"$O_SHA" 后追加 DECLARED_15_ENV_SKIPS，核仅此差异。一次 team_bg_run 以 Bash 调副本，参数 "$R" /var/tmp/v260-proof.BZYuV9ju 482364145 97e07613ca99255309cbd4a6eeed51e9f8299dd7b238bc3bffe426cb6ac225bd，新空 R。原命令 bash skills/teamsmith/tests/smoke.sh --select 19,14b,12k </dev/null。按 02:50 逐条核 5+10 项未测名称与原因，非通过；核 7 段实测与未选范围、关键正反例、隔离和原始记录。首异停交原件，不补跑、不改判据、不清理、不接触其它实例。4.2、模型未准。
+
+
 12-27 03:44 UTC · 51d13a75b 步①接受，下一份报告同步更正：result-verdict.json 的 checks 实为 32/32 非 33/33；⑭b/c 输出仅展示期望侧节选，实际值差异依据整文件比较与已审改坏方式，不称看见另一侧全文。无需重跑。原 dev2 仅做独立 SQ 空闲环境检查一次，2847585aa、K6 身份与清单、隔离/保全/停止条件全部沿 03:36。以已核 outer-idle.sh 为源，新私有副本仅把第 50 行调用参数 SP 换成 SQ，核只有该差异，原件不动。新空 O、全新宿主根和容器，team_bg_run 以 Bash 调副本，核真实挂载、进程、工具、网络及前后状态，独立性只比本地已存 SP 记录。首异停交原件；未准 run_step、选段、模型、4.2、清理或访问其它实例。另在报告列明下一步原有 run_step.py smoke 调用参数与 02:50 明示未测项；不增工具。
 
 
