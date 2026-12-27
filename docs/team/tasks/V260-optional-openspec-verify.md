@@ -11,6 +11,9 @@ deltas: -
 branch: task/V260-optional-openspec-verify
 ---
 
+12-27 06:26 UTC · 6873a60ca K53 off 已核。原 dev2 原会话仅准 K53 active 一次零推理。核 06:24 原目录与 23 件、K6 实装来源、off 36 件指纹 743870750356e0662c35cfa1dbfe6e4949fca5dfd34a6b928598364400f0b4c6（文件名不带 ./）、宿主与种子根 32:482587568:700:1000、61:482587764:700:1000、同一已停实例 c06601ef98014490ae63b20951967f4ba926e942710cbec8e2731eb2b2c1d24d、镜像及 11 挂载，无 active/run。沿 04:08、05:00 只读核本次合成项目 settings.json 非链接、匹配本地 Qwen4、retry.enabled=false 且 retry.provider.maxRetries=0，仅存必要布尔结果，不读其它配置或凭据。全符才 team_bg_run 一次 bash "$K53/run_formal_e2e.sh" active c4163c536f723d7128b52a5ee3aac0f6bfaffa5b48ee092b6f68e509d732c5b6 </dev/null。核两轮隔离、通道开合、零请求与停止原码及最终状态。首异即整体停、保留原件，交回后停。禁止 Pi、run、推理、试探、重试、清理或其它实例。
+
+
 12-27 06:24 UTC · c35f8f35 K53 离线 C0–C4 含 C1b 六项逐项接受，外层 rc=1 保留（offline_probe_c.py:321–322 捕获自身 SystemExit(0)，仅本次一次性离线程序，不在 K53 内）。不改记录、不重跑。D325，原 dev2 原会话恢复 2847585aa 的 4.2 隔离准备，仅 K53 off 一次。沿 04:05、04:58 来源、隔离及保全范围，替换为 K53=/var/tmp/v260-e2e-2847585-k53.tyab7u32（61:482578852:700:1000）与本次清单。先核任务分支清洁、容量、23 件、K6 实装来源、入口、无 state/logs。全符后 team_bg_run 一次 bash "$K53/run_formal_e2e.sh" off c4163c536f723d7128b52a5ee3aac0f6bfaffa5b48ee092b6f68e509d732c5b6 </dev/null。全新私有根、合成仓库及独立断网容器，固定本地镜像不拉取，宿主只经 distrobox-host-exec。核实际进程、11 挂载、无真实项目/用户配置/凭据/宿主接口/答案或未准网络、16 项与 121 件实装、通道为空、正常退出保留。禁重试设置无直接记录则留下一阶段。首异或隔离不明即整体停，保存原件，未停明示。禁止其它实例、active/run、Pi、模型、试探、重试或清理。交回后停。
 
 
