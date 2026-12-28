@@ -13,6 +13,12 @@ branch: task/V260-optional-openspec-verify
 
 12-28 01:13 UTC · 67ae6c9d0 环境通过。原 dev2 原会话，立即仅执行一次 12-27 09:20 UTC 两段原生第一批复验，以下版本与目录覆盖旧值：12-27 10:09 的独立检出 /var/tmp/p585-init.RnPCMaI6 e0a042585f3d0d7c814d631742069c9ba454a644，N=/var/tmp/tmp.D5V75EwBSA，APPROVED=b0848aae2431a51438d1a93dd16d2fe3a92aa9e28a80bcdaf66bf510b939a955，S1=/var/tmp/v260-proof.SuEzoAVw，I1=485847942，D1=7adb137f4c000496329039d66b070b7341fef35f3cf0926e4adf4e2a5f9f1a09，CID 964e2fcf1b4d3592a8057ba1ec7c891330a23edca23082cb8eefdaa2a33208f3。NODE_SHA、SPEC_SHA、通信、工具、隔离、执行范围和各项停止条件不变，已保存并移出两中央旧件。先核 1048576、容量和其余前提，须 01:20 UTC 前启动，否则停报。执行后立即先通知 PM 复验结束和 R1 位置以恢复原值，之后再写报告；异常立即停报，禁止补跑或清理、不接模型、不改系统。4.2 仍 blocked。
 
+12-28 06:05 UTC · e6b584157 元数据一致。PM 新一轮核存 23 件及原 diff，免补 SRD7 清单和附加行号。KS7 代码审查退回，原 dev2 仅在新私有静态副本 KS8 定点改：
+1. runner:887 chain_stop_reason / chain_source_kind 不是变量，实际局部名见 832–833。改用实际值，检查新增名称引用，保留原始失败诊断。
+2. 实装标识不能仅比路径后缀。合成环境明确 /pkg/skills/teamsmith/scripts/team 与该 scripts/panel/panel.js（prepare_host.py:104、cmd-watch.sh:2212–14），核实际安装绝对路径及同项目命令位置，非本次安装的同名副本不能误认。保留既有不同层、顺序、窗格、无登记、参数结构、PID+启动时间条件；不增加泛化解析。
+3. runner:906–922 已跟踪进程 stat 非消失类读取/解析失败，不能当作仍存活等下一轮，必须保留出错记录并按原身份不明立即失败。两个进程列表新增字段属于必需项，不用 .get(..., []) 把缺失当空集；其余等待、失败优先、稳定、发信号逻辑不动。
+只准备材料和最小差异，按已用的原清单与标准 diff 交审，不写额外行号打印或汇总工具，不做模拟、不试跑、不接现场/宿主/容器/网络/模型、不读正文或凭据，不清理，首异即停。
+
 12-28 06:03 UTC · e9fecb3d5：KS7 清单/语法和标准 diff 后附加 awk 打印行号 rc=2，按要求已停。不补打印，不补 SRD7 清单。PM 单次接收命令在首个 sha256sum 输出前 rc=1，无逐项输出，不断定具体失败行；本轮不继续、不试跑。
 原 dev2 新的一次仅本地只读核实三个交接路径（KS6、KS7、SRD7 与 diff 文件）实际存否、规范路径、类型、属主和 dev:ino:mode:uid，对照上次交回路径、报告数字与命令使用的 /var/tmp/v260-pi-exit-spec6.uCeSikWA、/var/tmp/v260-pi-exit-spec7.naWQObFY、/var/tmp/v260-pi-spec7-diff.TNiCSu6W/delta-KS7-vs-KS6.diff。只取元数据、逐项带名输出，首异即停；不要重复校验、制作清单、修改材料、接触运行记录、正文、凭据、现场、宿主接口或容器，不重跑不清理。回报差异，若无差异也止于此。
 
