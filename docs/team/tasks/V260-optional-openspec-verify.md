@@ -13,6 +13,8 @@ branch: task/V260-optional-openspec-verify
 
 12-28 01:13 UTC · 67ae6c9d0 环境通过。原 dev2 原会话，立即仅执行一次 12-27 09:20 UTC 两段原生第一批复验，以下版本与目录覆盖旧值：12-27 10:09 的独立检出 /var/tmp/p585-init.RnPCMaI6 e0a042585f3d0d7c814d631742069c9ba454a644，N=/var/tmp/tmp.D5V75EwBSA，APPROVED=b0848aae2431a51438d1a93dd16d2fe3a92aa9e28a80bcdaf66bf510b939a955，S1=/var/tmp/v260-proof.SuEzoAVw，I1=485847942，D1=7adb137f4c000496329039d66b070b7341fef35f3cf0926e4adf4e2a5f9f1a09，CID 964e2fcf1b4d3592a8057ba1ec7c891330a23edca23082cb8eefdaa2a33208f3。NODE_SHA、SPEC_SHA、通信、工具、隔离、执行范围和各项停止条件不变，已保存并移出两中央旧件。先核 1048576、容量和其余前提，须 01:20 UTC 前启动，否则停报。执行后立即先通知 PM 复验结束和 R1 位置以恢复原值，之后再写报告；异常立即停报，禁止补跑或清理、不接模型、不改系统。4.2 仍 blocked。
 
+12-28 05:27 UTC · 34ae8b131，KS4 静态审查通过。D325 原 dev2 原会话仅一次 KS4 退出专项新实例断网 off。沿 05:08、03:54、03:55 的隔离、固定镜像、独立合成项目与保全要求。PM 已核 KS4=/var/tmp/v260-pi-exit-spec4.8d1WZNOu（61:486358665:700:1000）、23 件清单 429a6fd4、runner 99a26491、未改的原 121 件输入、无 state/logs、空间及任务，不另加重复检查，保留原有入口。team_bg_run 一次 bash /var/tmp/v260-pi-exit-spec4.8d1WZNOu/run_formal_e2e.sh off 429a6fd4b6adeed3b34f86702d74c3c2d6543ae304f1bda64dc202fd219250a1 </dev/null 。只经 distrobox-host-exec 调宿主，仅新实例；核原件隔离、挂载、停止与保留，复用正确 off 汇总方法，off 无 receipt.sha256，inspect.pre-off 非 JSON。不启动 Pi、模型通道或推理，禁止 active/run、试探、重试、清理、改设置或其它实例；含事后汇总首异立即停报，保留原件，交回即停。
+
 12-28 05:25 UTC · 6a9818b4e；KS3 23 件 e26f6768 及差异 53ea6c2d 已核存。仅退一处，run_formal_e2e.sh:751–755 把裸 version/help 及 -V 当作版本/帮助查询。候选 cmd-project.sh:1051–1052 使用的只是 --version、--help；本地 Pi dist/cli/args.js:72–75,299 也不能支持该推断，不外推本地版本等于测试版本。
 原 dev2 原会话沿 05:22 仅新建一次 KS4 静态副本，原 23 件取自上述已核 KS3。只把两个命中条件改为已读参数精确等于 ['--version']、['--help']，枚举只描述所见参数，不断言用途；其余非空均未分类，无尾参不得推断真实用途。其余逻辑全部保留，只同步必要自指、说明和清单。按原方法直接 edit、核差异和语法，无额外程序；仍不运行、不接宿主容器网络或模型，首异停报。
 
