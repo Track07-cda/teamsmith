@@ -13,6 +13,8 @@ branch: task/V260-optional-openspec-verify
 
 12-28 01:13 UTC · 67ae6c9d0 环境通过。原 dev2 原会话，立即仅执行一次 12-27 09:20 UTC 两段原生第一批复验，以下版本与目录覆盖旧值：12-27 10:09 的独立检出 /var/tmp/p585-init.RnPCMaI6 e0a042585f3d0d7c814d631742069c9ba454a644，N=/var/tmp/tmp.D5V75EwBSA，APPROVED=b0848aae2431a51438d1a93dd16d2fe3a92aa9e28a80bcdaf66bf510b939a955，S1=/var/tmp/v260-proof.SuEzoAVw，I1=485847942，D1=7adb137f4c000496329039d66b070b7341fef35f3cf0926e4adf4e2a5f9f1a09，CID 964e2fcf1b4d3592a8057ba1ec7c891330a23edca23082cb8eefdaa2a33208f3。NODE_SHA、SPEC_SHA、通信、工具、隔离、执行范围和各项停止条件不变，已保存并移出两中央旧件。先核 1048576、容量和其余前提，须 01:20 UTC 前启动，否则停报。执行后立即先通知 PM 复验结束和 R1 位置以恢复原值，之后再写报告；异常立即停报，禁止补跑或清理、不接模型、不改系统。4.2 仍 blocked。
 
+12-28 06:12 UTC · 50cd8ec3d，KS9 三项静态补核接受。原 dev2 原会话按 D325、05:48、05:27 的全部隔离、固定镜像、独立合成项目、保全与禁止项，只许一次新 KS9 退出专项断网 off。PM 已核任务、容量、KS9=/var/tmp/v260-pi-exit-spec9.zDHUyaae（61:486407198:700:1000）、23 件清单 7be431b1、runner 76e56cc2、121 件清单 fc3eb2a3 同 KS6、无 state/logs，不另加重复检查。原入口 team_bg_run 一次 bash /var/tmp/v260-pi-exit-spec9.zDHUyaae/run_formal_e2e.sh off 7be431b1fb15bc35f4eca2a9c489d1b4ed03c225f6dc6ccb12dfee9023ed8fd6 </dev/null 。只经 distrobox-host-exec 调宿主，仅新实例；沿用 KS6 已过读法直接看非正文隔离、挂载、停止与保留原件，不写汇总器。off 无 receipt.sha256，inspect.pre-off 非 JSON。不启动 Pi、模型通道或推理，禁止 active/run、试探、重试、清理、改设置或其它实例；含事后核对首异立即停报，交回即停。
+
 12-28 06:11 UTC · 167c7ba47 事后检查把 DRAIN_CTRL.py 当 JSON 解析，首异停。PM 已核存 KS9 23 件并直接比对 KS7，三处修正符合要求；不补生成差异文件或行号，不重复已过检查。
 仅原 dev2 一次本地静态补核未完成项：在 06:08 已交接的 KS9 和 167c7ba47 原临时抽取目录，只读按文件名明确取 KS9/source.json 作 JSON 解析，ks9-DRAIN_CTRL.py 作 compile（不执行），三段已抽取 ks9 Python 用先前已验证的 symtable 核未定义名。不要把文件靠位置混传，不造其它工具，依次报结果和退出码；原件不写入，不模拟、不启动任何测试、宿主接口、容器、网络、模型，不查现场/正文凭据，首异停，不清理。
 
