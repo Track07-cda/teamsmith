@@ -13,6 +13,8 @@ branch: task/V260-optional-openspec-verify
 
 12-28 01:13 UTC · 67ae6c9d0 环境通过。原 dev2 原会话，立即仅执行一次 12-27 09:20 UTC 两段原生第一批复验，以下版本与目录覆盖旧值：12-27 10:09 的独立检出 /var/tmp/p585-init.RnPCMaI6 e0a042585f3d0d7c814d631742069c9ba454a644，N=/var/tmp/tmp.D5V75EwBSA，APPROVED=b0848aae2431a51438d1a93dd16d2fe3a92aa9e28a80bcdaf66bf510b939a955，S1=/var/tmp/v260-proof.SuEzoAVw，I1=485847942，D1=7adb137f4c000496329039d66b070b7341fef35f3cf0926e4adf4e2a5f9f1a09，CID 964e2fcf1b4d3592a8057ba1ec7c891330a23edca23082cb8eefdaa2a33208f3。NODE_SHA、SPEC_SHA、通信、工具、隔离、执行范围和各项停止条件不变，已保存并移出两中央旧件。先核 1048576、容量和其余前提，须 01:20 UTC 前启动，否则停报。执行后立即先通知 PM 复验结束和 R1 位置以恢复原值，之后再写报告；异常立即停报，禁止补跑或清理、不接模型、不改系统。4.2 仍 blocked。
 
+12-28 06:45 UTC · bc79c6d2f，KPO3 静态接受，PM 核交根 61:486461724:700:1000、23 件 79539ca8、runner 50480577、原 121 件清单 fc3eb2a3、无 state/logs、容量。仅原 dev2 原会话沿 D325、06:12、06:27 隔离与保全要求，本次仅批准独立断网 Pulse 演练。原入口 team_bg_run 一次 bash /var/tmp/v260-offline-pulse3.UvtD7YjU/run_formal_e2e.sh off 79539ca8694080620c9a2b3e892d3ccc29c07a0358731bc4f8be8a3faa19c11f </dev/null 。只经 distrobox-host-exec 调宿主，固定镜像新实例、独立合成项目，隔离过后仅按包内既定步骤启动该测试 Pulse，允许自然产生的版本/帮助查询。禁启动 PM、执行人员、业务指令、模型通道及推理，禁 active/run、宿主试验、改设置、操作其他实例或项目、删改、清理、附加自检、重试。含事后检查首异立即停报，只安全停止保全。若非零，报原始退出码和原件位置后即停，勿再取证；若零，沿已过读法直接核非正文原件（drill-pulse-scan.json、对应 rc、state/drill-pulse-scan.done.json，不要查普通 off.done.json 或 receipt.sha256），说明观察到什么、停前是否自行退出、停后窗口和进程、容器停止保留与隔离。KPO2 前缀的输出文案沿用，认根与哈希。不编汇总器，不读正文/凭据；缺证不判通过，不延伸到真实 PM 或 4.2。
+
 12-28 06:43 UTC · 2f1c56ce2。仅原 dev2 在 PM 核交 KPO3 独立副本直接 edit，下列两处，除此只动必要自指和说明，不要重写或增设检查：
 - runner:2489–94 的 o 是 sys.argv[3] 字符串，:2490 文件读取用 Path(o) 拼路径；写 receipts 仍保留字符串。此错误从 KPO1 起存在，前次未识别。
 - :2365–92 同轮 do_list 成功后先将该轮的已证自检实例和 list 时刻记入现有 SNAP，再调用 liv_checked，以免第二项报错丢失该轮刚识别的实例；仅实收时才写 liv 结果/时刻，不改判据。报告说明两项位置。
