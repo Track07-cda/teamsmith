@@ -19,11 +19,15 @@
  */
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
 import { execFileSync } from 'node:child_process'
+import { readFlatLiterals, resolveSelectedSource, readLaunchMarks, resolveProjectRoot, gitSubprocessEnv } from './config-source.ts'
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 type Cfg = {
+  configFile: string
+  sourceOk: boolean
+  sourceErr: string
   session: string
   pmWindow: string
   worktreesDir: string
@@ -36,6 +40,9 @@ type Cfg = {
 }
 
 const DEFAULTS: Cfg = {
+  configFile: '',
+  sourceOk: true,
+  sourceErr: '',
   session: 'team',
   pmWindow: 'pm',
   worktreesDir: '.worktrees',
@@ -74,7 +81,9 @@ function skillVersion(): string {
 
 function run(cmd: string, args: string[], cwd?: string): string {
   try {
-    return execFileSync(cmd, args, { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+    // 仅 git 子进程使用去掉三项定位覆盖的环境副本（防继承另一库 GIT_DIR 取错任务分支/HEAD）；tmux 等非 git 命令环境不变
+    const env = cmd === 'git' ? gitSubprocessEnv() : process.env
+    return execFileSync(cmd, args, { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'], env }).trim()
   } catch {
     return ''
   }
@@ -98,40 +107,15 @@ function stripComment(raw: string): string {
   return m ? m[1] : raw
 }
 
-/** 定位团队根目录（期望是主工作树）。
- *  M40：与 team CLI / inbox-watch 同一条原则 —— **cwd 推导优先**，TEAM_ROOT 只在①与推导结果一致、
- *  或②完全推导不出来且它指向一个真项目时被信任。为什么不许 env 优先（M40 实测）：agent 工作树里也有
- *  config.sh 的副本，而收件箱/重载标记必须落在主工作树的账本里 —— env 指到工作树时，旧实现会把 cwd
- *  判成「不在 worktrees 之下」（前缀是 <wt>/.worktrees/），于是**整个回合通知都不发**（收件箱 0 行）。
- *  推导顺序：git 主工作树（账本所在地）→ 向上找 config.sh；两路都推不出来才退回 TEAM_ROOT。 */
-function findRoot(cwd: string): string {
-  const envRoot = process.env.TEAM_ROOT ? resolve(process.env.TEAM_ROOT) : ''
-  let derived = ''
-  const common = run('git', ['-C', cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'])
-  if (common) {
-    const main = dirname(common)
-    if (existsSync(join(main, '.pi/team/config.sh'))) derived = main
-  }
-  if (!derived) {
-    let dir = resolve(cwd)
-    for (;;) {
-      if (existsSync(join(dir, '.pi/team/config.sh'))) { derived = dir; break }
-      const parent = dirname(dir)
-      if (parent === dir) break
-      dir = parent
-    }
-  }
-  if (envRoot && envRoot !== derived) {
-    if (derived) {
-      log(`TEAM_IDENTITY_CONFLICT inherited TEAM_ROOT=${envRoot} ≠ cwd-derived=${derived}: using cwd`, readCfg(derived))
-      return derived
-    }
-    if (existsSync(join(envRoot, '.pi/team/config.sh'))) return envRoot
-    return ''
-  }
-  return derived || envRoot
+/** 统一的项目根入口：resolveProjectRoot 只在确认根可用时给非空 root（拒绝时 root 恒为空）。
+ *  拒绝时不写任何状态/标记文件；有明确原因时向 stderr 报明，普通非团队目录静默。 */
+function resolveNoticeRoot(cwd: string): string {
+  const r = resolveProjectRoot(cwd)
+  if (r.refusal) console.error(`[teamsmith] notify root/source refused: ${r.refusal}`)
+  if (!r.root) return ''
+  if (r.warning) { try { log(r.warning, readCfg(r.root)) } catch { /* log best effort */ } }
+  return r.root
 }
-
 /** 后台车道自己写记录的 state 目录（team-bg 的 findRoot + stateDir 两条规则的复刻）——挂起判定
  *  **只**读这里。为什么不拿 notify 自己的 root 顶替（design 决策 4）：本仓 worker worktree 不带 config，
  *  两侧今天巧合都落主工作树；而 worktree 自带 config 的形状（S11 夹具）下车道落 worktree 侧，
@@ -259,26 +243,33 @@ function runningLaneJobs(laneDir: string, owned: Set<string>, legacyWorktree: st
 }
 
 function readCfg(root: string): Cfg {
-  const file = process.env.TEAM_CONFIG_FILE || join(root, '.pi/team/config.sh')
-  const cfg: Cfg = { ...DEFAULTS }
-  let text = ''
-  try {
-    text = readFileSync(file, 'utf8')
-  } catch {
-    return cfg
+  const cfg: Cfg = { ...DEFAULTS, configFile: join(root, '.pi/team/config.sh'), sourceOk: true, sourceErr: '' }
+  const res = resolveSelectedSource(root, process.env.TEAM_CONFIG_FILE || '', readLaunchMarks())
+  if (!res.ok || res.via === 'inherited-fallback') {
+    // 发送端对任何未确认归属、外置继承回退或不可信来源一律不发（绝不拿默认主件或外库默认值继续发送）
+    return { ...cfg, sourceOk: false, sourceErr: res.ok ? `inherited fallback source refused (${res.fallbackReason ?? ''})` : res.reason }
   }
+  cfg.configFile = res.file
+  if (res.via !== 'default') {
+    cfg.session = res.session
+    cfg.docsDir = res.docsDir   // 绝对路径，下面文件读取用 resolve(root, cfg.docsDir, ...)
+    cfg.pmWindow = res.pmWindow
+  }
+  let text = ''
+  try { text = readFileSync(res.file, 'utf8') } catch { return { ...cfg, sourceOk: false, sourceErr: `unreadable: ${res.file}` } }
   const values: Record<string, string> = {}
   for (const line of text.split(/\r?\n/)) {
     const m = /^\s*(TEAM_[A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line)
     if (!m) continue
-    const raw = m[2]
-    values[m[1]] = expand(unquote(stripComment(raw)))
+    values[m[1]] = expand(unquote(stripComment(m[2])))
   }
   const pick = (key: string): string | undefined => values[key]?.trim() || undefined
-  cfg.session = pick('TEAM_SESSION') ?? cfg.session
-  cfg.pmWindow = pick('TEAM_PM_WINDOW') ?? cfg.pmWindow
+  if (res.via === 'default') {
+    cfg.session = pick('TEAM_SESSION') ?? cfg.session
+    cfg.pmWindow = pick('TEAM_PM_WINDOW') ?? cfg.pmWindow
+    cfg.docsDir = pick('TEAM_DOCS_DIR') ?? cfg.docsDir
+  }
   cfg.worktreesDir = pick('TEAM_WORKTREES_DIR') ?? cfg.worktreesDir
-  cfg.docsDir = pick('TEAM_DOCS_DIR') ?? cfg.docsDir
   if (pick('TEAM_NOTIFY_TMUX')) cfg.notifyTmux = values.TEAM_NOTIFY_TMUX !== '0' && values.TEAM_NOTIFY_TMUX !== 'false'
   const dedup = Number(pick('TEAM_NOTIFY_DEDUP_SEC') ?? NaN)
   if (Number.isFinite(dedup) && dedup >= 0) cfg.dedupSec = dedup
@@ -379,13 +370,13 @@ function hasTaskEvidence(root: string, cfg: Cfg, agent: string, id: string): boo
     const st = readFileSync(join(stateDir, `${agent}.env`), 'utf8')
     if (st.split(/\r?\n/).some(l => l.trim() === `task=${id}`)) return true
   } catch { /* 没有这个席位的状态记录 */ }
-  const tasksDir = join(root, cfg.docsDir, 'tasks')
+  const tasksDir = resolve(root, cfg.docsDir, 'tasks')
   try {
     if (existsSync(join(tasksDir, `${id}.md`))) return true
     if (readdirSync(tasksDir).some(f => f.startsWith(`${id}-`) && f.endsWith('.md'))) return true
   } catch { /* 没有任务书目录 */ }
   try {
-    for (const line of readFileSync(join(root, cfg.docsDir, 'BOARD.md'), 'utf8').split(/\r?\n/)) {
+    for (const line of readFileSync(resolve(root, cfg.docsDir, 'BOARD.md'), 'utf8').split(/\r?\n/)) {
       if (!line.trimStart().startsWith('|')) continue
       const cells = line.split('|')
       if ((cells[1] ?? '').trim() === id) return true
@@ -481,9 +472,13 @@ export default function (pi: ExtensionAPI) {
 
   pi.on('agent_settled', async (_event, ctx) => {
     const cwd = ctx.cwd ?? process.cwd()
-    const root = findRoot(cwd)
+    const root = resolveNoticeRoot(cwd)
     if (!root) return
     const cfg = readCfg(root)
+    if (!cfg.sourceOk) {
+      log(`skip settle (config source refused: ${cfg.sourceErr})`, cfg)
+      return
+    }
 
     const wtPrefix = `${resolve(root, cfg.worktreesDir)}/`
     if (!`${resolve(cwd)}`.startsWith(wtPrefix)) {
@@ -598,7 +593,7 @@ export default function (pi: ExtensionAPI) {
     let writeOut = ''
     let identity = '-'
     const settleSkipped = (outcome: string, withRecord: boolean): void => {
-      const args = [cli, '--root', root, '__notify-settle', '--agent', agent, '--outcome', outcome, '--task', proven ? id : '-', '--identity', identity]
+      const args = [cli, '--config', cfg.configFile, '--root', root, '__notify-settle', '--agent', agent, '--outcome', outcome, '--task', proven ? id : '-', '--identity', identity]
       if (withRecord && lineFile) args.push('--record-from-file', lineFile)
       try {
         const out = execFileSync('bash', args, { encoding: 'utf8', timeout: 5000 })
@@ -653,7 +648,7 @@ export default function (pi: ExtensionAPI) {
       lineFile = linePath
       writeOut = execFileSync(
         'bash',
-        [cli, '--root', root, '__inbox-write', '--agent', agent, '--from-file', lineFile],
+        [cli, '--config', cfg.configFile, '--root', root, '__inbox-write', '--agent', agent, '--from-file', lineFile],
         { encoding: 'utf8', timeout: 5000 },
       )
       log(`inbox ${tag} ${summary}`, cfg)
@@ -728,7 +723,8 @@ export default function (pi: ExtensionAPI) {
     const previewText = clipped ? `${kept}…` : last
     let previewMark = ''
     if (clipped) {
-      const inboxFile = `${cfg.docsDir}/inbox/${agent}.md`
+      const relDocs = relative(root, resolve(root, cfg.docsDir)) || cfg.docsDir
+      const inboxFile = `${relDocs}/inbox/${agent}.md`
       const written = Number(/^lineno=(\d+)/m.exec(writeOut)?.[1] ?? '')
       const locator = Number.isInteger(written) && written > 0 ? `${inboxFile}:${written}` : inboxFile
       previewMark = ` · truncated=preview:${byteLen(kept)}/${byteLen(last)}B full=${locator}`
@@ -739,7 +735,7 @@ export default function (pi: ExtensionAPI) {
       writeFileSync(tmp, notice)
       const out = execFileSync(
         'bash',
-        [cli, '--root', root, 'outbox', 'enqueue', '--kind', 'knock', '--target', target,
+        [cli, '--config', cfg.configFile, '--root', root, 'outbox', 'enqueue', '--kind', 'knock', '--target', target,
          '--from', agent, '--dedup', identity, '--from-file', tmp],
         { encoding: 'utf8', timeout: 5000 },
       )
@@ -753,7 +749,7 @@ export default function (pi: ExtensionAPI) {
     }
     try {
       // 一次有界排水：PM 输入框空则立刻投递；有草稿则留在队列（下一次 tick / flush 再送）
-      execFileSync('bash', [cli, '--root', root, 'outbox', 'flush', '--quiet'], { timeout: 5000 })
+      execFileSync('bash', [cli, '--config', cfg.configFile, '--root', root, 'outbox', 'flush', '--quiet'], { timeout: 5000 })
     } catch { /* PM 窗口不在或队列不可写：条目已经落盘，下一次 drain 再送 */ }
   })
 
@@ -769,7 +765,9 @@ export default function (pi: ExtensionAPI) {
     description: '重新加载 skills/扩展（等同于 /reload）——skill 更新后用它生效',
     handler: async (ctx: any) => {
       try {
-        log('teamsmith-reload: reloading resources', readCfg(findRoot(ctx?.cwd ?? process.cwd()) ?? process.cwd()))
+        const rrRoot = resolveNoticeRoot(ctx?.cwd ?? process.cwd())
+        if (!rrRoot) return
+        log('teamsmith-reload: reloading resources', readCfg(rrRoot))
       } catch { /* ignore */ }
       if (typeof ctx?.reload === 'function') {
         await ctx.reload()
@@ -792,7 +790,7 @@ export default function (pi: ExtensionAPI) {
     try {
       if (event?.reason !== 'reload') return
       const cwd = ctx?.cwd ?? process.cwd()
-      const root = findRoot(cwd)
+      const root = resolveNoticeRoot(cwd)
       if (!root) return
       const v = skillVersion()
       const dir = skillDir()

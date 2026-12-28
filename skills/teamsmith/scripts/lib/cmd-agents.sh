@@ -74,6 +74,8 @@ team_pi_args() { # <model> → 打印已转义的 pi 参数
 # P140：第 7/8 参可给本次**解析出的任务分支**与它的来源（dispatch 传入；其它调用方留空则不提）。
 team_build_prompt() { # <agent> <ID> <taskfile-abs> <worktree> <model> [<session_id>] [<branch>] [<branch-source>]
   local agent="$1" id="$2" taskfile="$3" wt="$4" model="$5" sid="${6:-$TEAM_SESSION-$1}" br="${7:-}" br_src="${8:-}"
+  local checked_phase="${9:-}" checked_subject="${10:-}" brief_mode=0 review_subj="" brief_note=""
+  local rep_desc="deliverables, the real command/output tails, the ledger-ban line, and flip evidence for a defect fix"
   local issue="" cli="$TEAM_SKILL_DIR/scripts/team" rel abs_docs rel_report rel_note notify_block="" bg_block=""
   local worker_page worker_line phase=""
   case "$taskfile" in
@@ -88,10 +90,33 @@ team_build_prompt() { # <agent> <ID> <taskfile-abs> <worktree> <model> [<session
   rel_report="$TEAM_DOCS_DIR/reports/$id-$agent.md"
   # The worker entry is a sibling of the running daily skill's real path; the brief's phase selects which
   # guidance row applies. An absent page keeps the self-contained prompt and names the missing source.
-  phase="$(team_brief_field "$taskfile" phase)"
-  case "$phase" in explore|propose|apply|verify|archive) ;; *) phase="" ;; esac
+  if [ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ]; then
+    brief_mode=1
+    rep_desc="deliverables, the real command/output tails, project/task checks this brief names (ledger-ban only if the brief names it), and flip evidence for a defect fix"
+    if [ "$#" -ge 9 ]; then
+      case "$checked_phase" in verify) phase=verify; review_subj="$checked_subject" ;; *) phase="" ;; esac
+    else
+      if team_ordinary_brief_parse "$taskfile" && [ "$OB_PHASE" = verify ]; then
+        phase=verify; review_subj="$(team_trim "$OB_DEPS")"
+      else phase=""; fi
+    fi
+  else
+    phase="$(team_brief_field "$taskfile" phase)"
+    case "$phase" in explore|propose|apply|verify|archive) ;; *) phase="" ;; esac
+  fi
   worker_page="$(dirname "$TEAM_SKILL_DIR")/teamsmith-worker/SKILL.md"
-  if [ -f "$worker_page" ]; then
+  if [ "$brief_mode" = 1 ]; then
+    if [ -f "$worker_page" ]; then
+      worker_line="2. Worker guidance \`$worker_page\` -- execution and reporting for this brief (brief workflow role \`${phase:-task}\` from the closed header only; do not use the OpenSpec phase table)"
+    else
+      worker_line="2. Worker guidance: this source does not carry the \`teamsmith-worker\` page; the briefing below is self-contained -- use a complete matching teamsmith source for the full worker guidance (do not search for same-name substitutes, fetch or install)."
+    fi
+    if [ "$phase" = verify ]; then
+      brief_note="Brief workflow verification: your role comes from header \`phase: verify\`, never from category. You review **$review_subj** (the implementation subject named by \`deps:\`), **never this verification task ($id)**. Run only as the exact verifier named in this brief and the BOARD row and only if you differ from every contributor to $review_subj's implementation and corrections; otherwise stop and notify the PM. Re-read this brief and $review_subj's current brief before starting: if role, subject or target differs from this assignment, stop and notify the PM. From **your own worktree** run the brief's commands, including \`$TEAM_SKILL_DIR/scripts/team review $review_subj --dir <PM-prepared clean independent checkout> --branch <full commit SHA>\` for candidate and merged rounds as assigned. Keep both rounds' native record/log originals and link both in your branch report. Mark OpenSpec assessment \`N/A — brief workflow\` with reason. Never merge, close or run OpenSpec archive."
+    else
+      brief_note="Brief workflow ordinary task: your role is header \`phase: -\` (implementation), not category. No OpenSpec spec anchor, proposal, five phases or archive are required; project \`TEAM_GATES\` and this brief's checks run unchanged. Re-read the current committed brief and BOARD row before work: if role or owner differs from this assignment, stop and notify the PM. Write your report at \`$rel_report\` as a relative path in **your own worktree** on your branch (do not run \`team report\`, which writes the main checkout), with OpenSpec assessment marked \`N/A — brief workflow\` with reason."
+    fi
+  elif [ -f "$worker_page" ]; then
     worker_line="2. Worker guidance \`$worker_page\` -- execution and reporting for this brief"
     [ -n "$phase" ] && worker_line="$worker_line (phase: \`$phase\`; follow only that phase's guidance, with the phase table in \`$TEAM_SKILL_DIR/references/openspec.md\`)"
   else
@@ -154,6 +179,20 @@ Read these first, in order:
 $worker_line
 3. Your thread \`$abs_docs/threads/$agent.md\` (the PM may have added instructions before you started)
 4. The task brief \`$taskfile\`$rel_note -- the single source of scope and acceptance commands
+${brief_note}
+
+**Launch source (this run)**: selected Bash config \`$TEAM_CONFIG\`; main-root ledger root \`$abs_docs\` (filesystem
+path for ledger reads); configured PM target \`$TEAM_SESSION:$TEAM_PM_WINDOW\` (notify via \`team notify\`, tool-targeted).
+Write your own report at \`$rel_report\` relative to your worktree root (this full repository-relative path inside
+your own worktree on your branch -- never bare \`reports/\` or the main checkout, never \`team report\`); read a
+committed one with \`git show <branch>:$rel_report\` (repository-relative). Path/session examples in older \`AGENTS.md\`
+copies explain defaults only and never override rules, permissions or ownership grants (\`$abs_docs/OWNERSHIP.md\`
+is the selected ownership file governing the scope rule below). When this source is confirmable and has no real
+rule/permission conflict, use \`$abs_docs\` and the selected PM target directly without stopping over stale examples
+or a forced \`team paths\` step (\`team paths\` is on demand). Threads are optional and skipped when absent (never
+fall back to the default ledger); do not rewrite files at startup. Only when the source cannot be confirmed or a
+real rule/permission conflict exists, do not guess or read the wrong place -- stop only the affected part and
+notify the PM.
 
 Scope discipline: do only what the brief says, and only change directories that OWNERSHIP assigns to you.
 For cross-directory work, do not do it yourself: write \`BLOCKED:\` naming who should change what, then end the turn.
@@ -201,7 +240,7 @@ Delivery process:
    the task).
 2. Commit every verifiable small step (\`git commit\`, Conventional Commits + task ID + trailer \`Agent: $agent\`${issue:+ + \`Refs #$issue\`}); never one big dump at the end.
 3. Write the report \`$rel_report\` and commit it on your branch, following \`$TEAM_SKILL_DIR/templates/report.md.tmpl\`
-   (deliverables, the real command/output tails, the ledger-ban line, and flip evidence for a defect fix): the PM
+   ($rep_desc): the PM
    reads it as evidence, not as intentions.
 4. Settle the branch: $pr_step
 
@@ -300,7 +339,11 @@ team_dispatch_branch_decl() { # <agent> <ID> <任务书> <--branch 值>
   if [ -n "$flag" ]; then
     name="$flag"; src="--branch"
   else
-    raw="$(team_brief_field_raw "$brief" branch | head -1)"
+    if [ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ]; then
+      if team_ordinary_brief_parse "$brief"; then raw="${OB_BRANCH:-}"; else raw=""; fi
+    else
+      raw="$(team_brief_field_raw "$brief" branch | head -1)"
+    fi
     if [ -n "$raw" ]; then
       name="$raw"; src="任务书 branch: 行"
     elif team_branch_mode_is_task; then
@@ -1006,6 +1049,194 @@ team_dispatch_judge_verify_seat() { # <agent> <ID> <任务书> <change> <phase> 
   return 0
 }
 
+# 普通流程依赖拆词：不去重，`-` 不算依赖；read 数组避免路径通配展开。
+team_ordinary_dep_tokens() { # <deps string> -> 每行一个 token（保留重复项）
+  local raw="${1//,/ }" tok
+  local -a arr=()
+  read -r -a arr <<< "$raw" || return 0
+  for tok in "${arr[@]}"; do
+    case "$tok" in ''|-|—) ;; *) printf '%s\n' "$tok" ;; esac
+  done
+}
+
+team_ordinary_board_load() {
+  local view rid rst row ic tc ac bc dc sc
+  declare -gA OB_BOARD_CNT=() OB_BOARD_ST=() OB_BOARD_AGENT=() OB_BOARD_DEPS=()
+  _OB_AGENTCOL=0; _OB_DEPSCOL=0
+  view="$(_team_board_task_view_direct)" || { team_err 'BOARD 任务表读取失败'; return 1; }
+  local -a lines=()
+  [ -n "$view" ] || return 0
+  mapfile -t lines <<< "$view"
+  read -r ic tc ac bc dc sc <<< "${lines[1]:-}"
+  _OB_AGENTCOL="${ac:-0}"; _OB_DEPSCOL="${dc:-0}"
+  local i
+  for ((i = 2; i < ${#lines[@]}; i++)); do
+    line="${lines[i]}"
+    rid="${line%%$'\x1f'*}"; rst="${line#*$'\x1f'}"; rst="${rst%%$'\x1f'*}"; row="${line#*$'\x1f'}"; row="${row#*$'\x1f'}"
+    [ -n "$rid" ] || continue
+    OB_BOARD_CNT[$rid]=$(( ${OB_BOARD_CNT[$rid]:-0} + 1 ))
+    if [ "${OB_BOARD_CNT[$rid]}" = 1 ]; then
+      OB_BOARD_ST[$rid]="$rst"
+      if [ "${_OB_AGENTCOL:-0}" -gt 0 ] 2>/dev/null; then OB_BOARD_AGENT[$rid]="$(team_board_field "$row" agent "$_OB_AGENTCOL")"; else OB_BOARD_AGENT[$rid]='-'; fi
+      if [ "${_OB_DEPSCOL:-0}" -gt 0 ] 2>/dev/null; then OB_BOARD_DEPS[$rid]="$(team_board_field "$row" deps "$_OB_DEPSCOL")"; else OB_BOARD_DEPS[$rid]='-'; fi
+    fi
+  done
+  return 0
+}
+
+# Owner must be one named seat in the project roster (not blank/dash/placeholder, not a list like "dev verify").
+team_ordinary_owner_registered() { # <name> → 0 registered single seat
+  case "$1" in ''|-|—) return 1 ;; esac
+  team_agent_known "$1"
+}
+
+# Shared overlap-linking computation (Pulse header reader, board owner override, exclude closed/dropped).
+# Prints sorted space-separated task IDs of OTHER rows for <verifier> linked to <subject> (empty = unique).
+team_ordinary_overlap_ids() { # <self_id> <verifier_agent> <subject>
+  local self_id="$1" agent="$2" subject="$3"
+  team_ordinary_board_load || return 1
+  local bid cb_list_check c_owner c_ph c_deps c_fields c_bid c_br phase_strip b_owner_board _dt found
+  local -a hits=()
+  for bid in "${!OB_BOARD_CNT[@]}"; do
+    [ "$bid" != "$self_id" ] || continue
+    case "${OB_BOARD_ST[$bid]:-}" in closed|dropped) continue ;; esac
+    cb_list_check="$(team_task_briefs "$bid")"
+    [ -n "$cb_list_check" ] && [ "$(printf '%s\n' "$cb_list_check" | grep -c . || true)" = 1 ] && [ -r "$cb_list_check" ] || continue
+    c_ph=""; c_owner=""; c_deps=""
+    if declare -F team_pulse_brief >/dev/null 2>&1 && c_fields="$(team_pulse_brief "$cb_list_check")"; then
+      IFS=$'\x1f' read -r c_bid c_owner c_ph c_ch c_br c_deps <<< "$c_fields"
+      [ "${c_bid:-}" = "$bid" ] || continue
+      phase_strip="$c_ph"; phase_strip="${phase_strip#opsx-}"; c_ph="$phase_strip"
+    else
+      if team_ordinary_brief_parse "$cb_list_check"; then
+        c_owner="$OB_AGENT"; c_ph="$OB_PHASE"; c_deps="$OB_DEPS"
+      else continue; fi
+    fi
+    b_owner_board="${OB_BOARD_AGENT[$bid]:-}"
+    case "$b_owner_board" in ''|-|—) ;; *) c_owner="$b_owner_board" ;; esac
+    if [ "$c_ph" = verify ] && [ "$c_owner" = "$agent" ]; then
+      found=0
+      while IFS= read -r _dt; do [ "$_dt" = "$subject" ] && found=1; done < <(team_ordinary_dep_tokens "$c_deps")
+      [ "$found" = 1 ] && hits+=("$bid")
+    fi
+  done
+  if [ "${#hits[@]}" -eq 0 ]; then printf '\n'; return 0; fi
+  local joined; joined="$(printf '%s\n' "${hits[@]}" | LC_ALL=C sort | tr '\n' ' ')"
+  printf '%s\n' "${joined% }"
+}
+
+# Brief workflow replaces OpenSpec change/anchor/delta/change-author checks with header + pair + subject checks.
+# No --force override. Sets _TEAM_ORD_PHASE, _TEAM_ORD_SUBJECT, _TEAM_ORD_CATEGORY only on full success.
+team_dispatch_judge_ordinary() { # <agent> <ID> <brief>
+  local agent="$1" id="$2" brief="$3"
+  _TEAM_ORD_PHASE=""; _TEAM_ORD_SUBJECT=""; _TEAM_ORD_CATEGORY=""
+  local bad=0
+  # 唯一登记的正式任务书：本次实参必须与 team_task_briefs 的唯一文件是同一实际文件（路径别名链接可通过）
+  local reg_briefs n_reg reg_brief reg_real given_real
+  reg_briefs="$(team_task_briefs "$id")"
+  n_reg="$(printf '%s\n' "$reg_briefs" | grep -c . || true)"
+  if [ -z "$reg_briefs" ] || [ "$n_reg" -ne 1 ] || [ ! -f "$reg_briefs" ] || [ ! -r "$reg_briefs" ]; then
+    team_df_err "拒绝派单（正式任务书）：$id 在任务目录中的登记任务书不唯一或不可读（份数 $n_reg）"
+    return 1
+  fi
+  reg_brief="$reg_briefs"
+  reg_real="$(realpath -- "$reg_brief")" || { team_df_err "无法解析正式任务书路径：$reg_brief"; return 1; }
+  given_real="$(realpath -- "$brief" 2>/dev/null)" || { team_df_err "无法解析本次传入任务书路径：$brief"; return 1; }
+  if [ "$reg_real" != "$given_real" ]; then
+    team_df_err "拒绝派单（正式任务书）：本次传入文件不是 $id 唯一登记的正式任务书（传入 $given_real，登记 $reg_real）—— 不派项目内未登记副本"
+    return 1
+  fi
+
+  if ! team_ordinary_brief_parse "$reg_brief"; then
+    team_df_err "拒绝派单（普通流程封闭头部）：$OB_ERROR"
+    team_df_err '  改头部：普通实施用 change: -、phase: -（且无 specs/anchor/deltas）；验收用 phase: verify 和唯一 deps: <实施任务ID>。--force 不覆盖此项。'
+    return 1
+  fi
+  local v_id="$OB_ID" v_agent="$OB_AGENT" v_cat="$OB_CATEGORY" v_phase="$OB_PHASE" v_deps="$OB_DEPS"
+  [ "$v_id" = "$id" ] || { team_df_err "任务书头部 task/id（$v_id）与本次任务 ID（$id）不一致：$reg_brief"; bad=1; }
+  case "$v_agent" in ''|-|—) team_df_err "普通任务书头部 agent 必须是明确负责人（不能空或占位符）"; bad=1 ;; esac
+  team_ordinary_owner_registered "$v_agent" || { team_df_err "$id 负责人（$v_agent）未登记在本项目名册 TEAM_AGENTS 的单个成员中（如 dev、verify）"; bad=1; }
+  [ "$v_agent" = "$agent" ] || { team_df_err "实际受派者（$agent）与任务书头部 agent（$v_agent）不一致"; bad=1; }
+
+  if ! team_ordinary_board_load; then team_df_err 'BOARD 任务表读取失败'; return 1; fi
+  if [ "${_OB_AGENTCOL:-0}" -le 0 ] 2>/dev/null || [ "${_OB_DEPSCOL:-0}" -le 0 ] 2>/dev/null; then
+    team_df_err "普通流程需要 BOARD 同时有负责人（agent）列与依赖（deps）列，不能缺列而放过一致性核对"
+    return 1
+  fi
+  if [ "${OB_BOARD_CNT[$id]:-0}" -ne 1 ]; then
+    team_df_err "BOARD 中 $id 的行数应为 1（实际 ${OB_BOARD_CNT[$id]:-0}）"; bad=1
+  else
+    local bowner="${OB_BOARD_AGENT[$id]:-}" bst="${OB_BOARD_ST[$id]:-}"
+    case "$bowner" in ''|-|—) team_df_err "BOARD 中 $id 的负责人为空或占位符（$bowner）"; bad=1 ;; esac
+    team_ordinary_owner_registered "$bowner" || { team_df_err "BOARD 中 $id 的负责人（$bowner）不是名册 TEAM_AGENTS 中已登记的单个成员"; bad=1; }
+    [ "$bowner" = "$agent" ] || { team_df_err "BOARD 负责人（$bowner）与实际受派者（$agent）不一致：$id"; bad=1; }
+    case "$bst" in closed|dropped) team_df_err "任务 $id 看板状态为 $bst（已关闭/废弃任务不再派单）"; bad=1 ;; esac
+  fi
+
+  local subject='-'
+  if [ "$v_phase" = verify ]; then
+    local -a hdeps=() bdeps=()
+    mapfile -t hdeps < <(team_ordinary_dep_tokens "$v_deps")
+    if [ "${#hdeps[@]}" -ne 1 ]; then
+      team_df_err "验收任务 $id 的头部 deps 必须且只能有一个受验任务（实际 ${#hdeps[@]} 项）"; bad=1
+      subject=''
+    else
+      subject="${hdeps[0]}"
+      if ! team_task_token_ok "$subject" || [ "$subject" = "$id" ]; then
+        team_df_err "验收任务 $id 的受验对象不合法或为自身：$subject"; bad=1
+      fi
+    fi
+    mapfile -t bdeps < <(team_ordinary_dep_tokens "${OB_BOARD_DEPS[$id]:-}")
+    if [ "${#bdeps[@]}" -ne 1 ] || [ "${bdeps[0]:-}" != "$subject" ]; then
+      team_df_err "验收任务 $id 的 BOARD 依赖（${OB_BOARD_DEPS[$id]:-}）与头部唯一受验对象（$subject）不一致（BOARD 依赖必须且只能一项）"; bad=1
+    fi
+
+    if [ -n "$subject" ] && team_task_token_ok "$subject" && [ "$subject" != "$id" ]; then
+      local sb_list n_sb sb t_owner t_phase t_id
+      sb_list="$(team_task_briefs "$subject")"
+      n_sb="$(printf '%s\n' "$sb_list" | grep -c . || true)"
+      if [ -z "$sb_list" ] || [ "$n_sb" -ne 1 ] || [ ! -r "$sb_list" ]; then
+        team_df_err "受验任务 $subject 的任务书不唯一或不可读（找到 $n_sb 份）"; bad=1
+      else
+        sb="$sb_list"
+        if ! team_ordinary_brief_parse "$sb"; then
+          team_df_err "受验任务 $subject 不是合法的普通任务书：$OB_ERROR"; bad=1
+        else
+          t_id="$OB_ID"; t_owner="$OB_AGENT"; t_phase="$OB_PHASE"
+          [ "$t_id" = "$subject" ] || { team_df_err "受验任务书头部 ID（$t_id）与受验对象（$subject）不一致"; bad=1; }
+          [ "$t_phase" != verify ] || { team_df_err "受验对象 $subject 本身是验收任务（phase: verify），不能作为 T1 实施对象"; bad=1; }
+          case "$t_owner" in ''|-|—) team_df_err "受验任务 $subject 任务书负责人为空或占位符（$t_owner），无法证明独立性"; bad=1 ;; esac
+          team_ordinary_owner_registered "$t_owner" || { team_df_err "受验任务 $subject 任务书负责人（$t_owner）不是名册 TEAM_AGENTS 中已登记的单个成员"; bad=1; }
+          if [ "${OB_BOARD_CNT[$subject]:-0}" -ne 1 ]; then
+            team_df_err "受验任务 $subject 在 BOARD 上的行数应为 1（实际 ${OB_BOARD_CNT[$subject]:-0}）"; bad=1
+          else
+            local tb_owner="${OB_BOARD_AGENT[$subject]:-}" tb_st="${OB_BOARD_ST[$subject]:-}"
+            case "$tb_st" in closed|dropped) team_df_err "受验任务 $subject 的看板状态为 $tb_st"; bad=1 ;; esac
+            case "$tb_owner" in
+              ''|-|—) team_df_err "受验任务 $subject 的 BOARD 负责人为空或占位符（$tb_owner），无法证明独立性"; bad=1 ;;
+              *) [ "$tb_owner" = "$t_owner" ] || { team_df_err "受验任务 $subject 的 BOARD 负责人（$tb_owner）与任务书负责人（$t_owner）不一致"; bad=1; } ;;
+            esac
+          fi
+          case "$t_owner" in ''|-|—) ;; *) [ "$t_owner" != "$agent" ] || { team_df_err "验收人 $agent 与实施任务 $subject 的负责人是同一人，不满足独立验收"; bad=1; } ;; esac
+        fi
+      fi
+
+      # 重叠关联：与末次快照指纹共用同一个 team_ordinary_overlap_ids 判定
+      local overlaps
+      if ! overlaps="$(team_ordinary_overlap_ids "$id" "$agent" "$subject")"; then
+        team_df_err "受验关联读取失败：无法核对 $agent 对 $subject 的其他验收关联行"
+        bad=1
+      elif [ -n "$overlaps" ]; then
+        team_df_err "受验关联不唯一：$agent 对 $subject 还有另一张可匹配的验收任务行（${overlaps// /、}），请先由 PM 核对并纠正旧关联"
+        bad=1
+      fi
+    fi
+  fi
+
+  [ "$bad" = 0 ] || return 1
+  _TEAM_ORD_PHASE="$v_phase"; _TEAM_ORD_SUBJECT="$subject"; _TEAM_ORD_CATEGORY="$v_cat"
+  return 0
+}
 # 分支声明不合法（--branch 或任务书 branch: 行不属于本任务）：拒绝 + 一条可粘的修法。
 team_dispatch_judge_branch_decl() { # <agent> <ID> <任务书> <原因行> <--branch 值>
   local agent="$1" id="$2" brief="$3" reason="$4" flag="${5:-}" derived
@@ -1140,7 +1371,7 @@ team_dispatch_judge_seat_hint() { # <agent> <worktree>
 # Public front door: immutable preflight, then seat/admission serialization.
 team_cmd_dispatch() (
   local -a original=("$@") positional=()
-  local seat='' printonly=0 arg cfg_fp state_fp task_fp output rc=0
+  local seat='' printonly=0 arg state_fp task_fp output rc=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --model|--branch) [ $# -ge 2 ] || team_usage_die "dispatch: $1 needs a value"; shift 2 ;;
@@ -1148,14 +1379,14 @@ team_cmd_dispatch() (
       --*) shift ;; *) positional+=("$1"); [ -n "$seat" ] || seat="$1"; shift ;;
     esac
   done
-  cfg_fp="$(team_config_fingerprint "$TEAM_CONFIG")"
-  [ "${TEAM_CONFIG_LOADED_FP:-$cfg_fp}" = "$cfg_fp" ] || { team_err 'dispatch: config changed after load；重新读取后重试，未写/未启动'; return 1; }
+  # 主 Bash、项目 JSON、所选 Bash 与加载时不可变快照（TEAM_WF_LOAD_SNAPSHOT）比对，绝不把当前磁盘状态重新采成新基准
+  team_workflow_version_recheck || return 1
   if [ "$printonly" = 1 ]; then team_dispatch_execute "${original[@]}"; return $?; fi
   state_fp="$(team_launch_state_fingerprint "$seat")"
   task_fp="$(team_launch_task_fingerprint "$seat" "${positional[1]:-}")"
   output="$( _TEAM_DISPATCH_PREFLIGHT_ONLY=1 team_dispatch_execute "${original[@]}" 2>&1)" || rc=$?
   [ "$rc" = 0 ] || { printf '%s\n' "$output"; return "$rc"; }
-  local _TEAM_DISPATCH_CONFIG_FP="$cfg_fp" _TEAM_DISPATCH_STATE_FP="$state_fp" _TEAM_DISPATCH_TASK_FP="$task_fp" _TEAM_DISPATCH_TASK_ID="${positional[1]:-}"
+  local _TEAM_DISPATCH_STATE_FP="$state_fp" _TEAM_DISPATCH_TASK_FP="$task_fp" _TEAM_DISPATCH_TASK_ID="${positional[1]:-}"
   team_with_lock "seat:$seat" team_with_lock worker-admission team_with_lock "config:$TEAM_CONFIG" team_dispatch_execute "${original[@]}"
 )
 team_launch_state_fingerprint() {
@@ -1164,34 +1395,74 @@ team_launch_state_fingerprint() {
     printf '%s\n' "$f"; [ ! -f "$f" ] || sha256sum "$f"
   done | sha256sum | cut -d' ' -f1
 }
+# 派单锁定比对的配置来源：所选文件与主配置（流程决定来源）两份都覆盖；不存在也计入哈希。
 team_launch_task_fingerprint() {
   local f wt; wt="$(team_agent_worktree "$1")"
   {
-    while IFS= read -r f; do [ -z "$f" ] || { printf '%s\n' "$f"; sha256sum "$f"; }; done < <(team_task_briefs "$2")
+    if [ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ]; then
+      if [ -f "$TEAM_DOCS_ABS/BOARD.md" ]; then sha256sum "$TEAM_DOCS_ABS/BOARD.md"; else printf 'BOARD-absent\n'; fi
+      local bf bl ov_out ov_subj
+      bl="$(team_task_briefs "$2")"
+      while IFS= read -r bf; do [ -z "$bf" ] || { printf '%s\n' "$bf"; sha256sum "$bf"; }; done <<< "$bl"
+      ov_out="not-verify"
+      if [ -n "$bl" ] && [ "$(printf '%s\n' "$bl" | grep -c . || true)" = 1 ] && team_ordinary_brief_parse "$bl" && [ "$OB_PHASE" = verify ]; then
+        local -a _hp=()
+        mapfile -t _hp < <(team_ordinary_dep_tokens "$OB_DEPS")
+        if [ "${#_hp[@]}" -eq 1 ] && [ -n "${_hp[0]}" ]; then
+          ov_subj="${_hp[0]}"
+          bl="$(team_task_briefs "$ov_subj")"
+          while IFS= read -r bf; do [ -z "$bf" ] || { printf '%s\n' "$bf"; sha256sum "$bf"; }; done <<< "$bl"
+          if ! ov_out="$(team_ordinary_overlap_ids "$2" "$1" "$ov_subj")"; then ov_out="overlap-read-error"; fi
+        fi
+      fi
+      printf 'overlap-result:%s\n' "$ov_out"
+    else
+      while IFS= read -r f; do [ -z "$f" ] || { printf '%s\n' "$f"; sha256sum "$f"; }; done < <(team_task_briefs "$2")
+    fi
     git -C "$wt" symbolic-ref -q HEAD 2>/dev/null || true
     git -C "$wt" rev-parse HEAD 2>/dev/null || true
   } | sha256sum | cut -d' ' -f1
 }
 team_dispatch_final_snapshot() {
-  [ "$(team_config_fingerprint "$TEAM_CONFIG")" = "$_TEAM_DISPATCH_CONFIG_FP" ] &&
-    [ "$(team_launch_state_fingerprint "$1")" = "$_TEAM_DISPATCH_STATE_FP" ] &&
-    [ "$(team_launch_task_fingerprint "$1" "$_TEAM_DISPATCH_TASK_ID")" = "$_TEAM_DISPATCH_TASK_FP" ] || {
-    team_err 'dispatch: policy/assignment/brief/branch changed during preflight；重新预览后重试，未写/未启动'; return 1;
-  }
+  # 配置三项（主 Bash、JSON、所选 Bash）直接与加载时快照核对（同一 team_workflow_version_recheck，不重定基准）；
+  # 任务与席位状态仍按预检基线比对并保留原报错语义。任一不过都在写提示、待启动记录、开窗前拒绝。
+  team_workflow_version_recheck || return 1
+  if ! { [ "$(team_launch_state_fingerprint "$1")" = "$_TEAM_DISPATCH_STATE_FP" ] &&
+         [ "$(team_launch_task_fingerprint "$1" "$_TEAM_DISPATCH_TASK_ID")" = "$_TEAM_DISPATCH_TASK_FP" ]; }; then
+    team_err 'dispatch: policy/assignment/brief/branch changed during preflight；重新预览后重试，未写/未启动'; return 1
+  fi
+  return 0
 }
 team_dispatch_select_identity() {
-  local agent="$1" id="$2" taskfile="$3" wt="$4" branch="$5" override="$6" fresh="$7"
+  local agent="$1" id="$2" taskfile="$3" wt="$4" branch="$5" override="$6" fresh="$7" rsubject="${8:-}" preset_cat="${9:-}"
+  local is_brief=0 has_rs=0 old_rs=''
+  [ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ] && is_brief=1
   local declarations category oldtask complete=0 matching=0 oldmodel='' oldsid='' origin=''
-  declarations="$(grep -E '^category:' "$taskfile" || true)"
-  [ "$(printf '%s\n' "$declarations" | grep -c .)" = 1 ] || { team_err 'brief 必须唯一 category: header；显式 override 不豁免'; return 1; }
-  category="$(team_trim "${declarations#category:}")"
+  if [ "$is_brief" = 1 ]; then
+    if [ -n "$preset_cat" ]; then
+      category="$preset_cat"
+    else
+      team_ordinary_brief_parse "$taskfile" || { team_err "$OB_ERROR"; return 1; }
+      [ "$OB_ID" = "$id" ] || { team_err "任务书头部 ID（$OB_ID）与派单 ID（$id）不一致"; return 1; }
+      category="$OB_CATEGORY"
+    fi
+  else
+    declarations="$(grep -E '^category:' "$taskfile" || true)"
+    [ "$(printf '%s\n' "$declarations" | grep -c .)" = 1 ] || { team_err 'brief 必须唯一 category: header；显式 override 不豁免'; return 1; }
+    category="$(team_trim "${declarations#category:}")"
+  fi
   team_category_valid "$category" || { team_err "category 不合法：$category"; return 1; }
   team_model_policy_guard || return 1
   team_identity_extra_guard "${TEAM_EXTRA_PI_ARGS:-}" || return 1
   if team_assignment_load "$agent"; then
     complete=1; oldtask="${TEAM_ASSIGN[task]}"; oldmodel="${TEAM_ASSIGN[model]}"; oldsid="${TEAM_ASSIGN[sid]}"; origin="${TEAM_ASSIGN[selected_via]}"
+    [ -z "${TEAM_ASSIGN[review_subject]+x}" ] || { has_rs=1; old_rs="${TEAM_ASSIGN[review_subject]}"; }
     if [ "$oldtask" = "$id" ] && [ "${TEAM_ASSIGN[taskfile]}" = "$taskfile" ] && [ "${TEAM_ASSIGN[category]}" = "$category" ] &&
-       [ "${TEAM_ASSIGN[branch]}" = "$branch" ] && [ "${TEAM_ASSIGN[worktree]}" = "$wt" ]; then matching=1; fi
+       [ "${TEAM_ASSIGN[branch]}" = "$branch" ] && [ "${TEAM_ASSIGN[worktree]}" = "$wt" ]; then
+      if [ "$is_brief" = 1 ]; then
+        [ "$has_rs" = 1 ] && [ "$old_rs" = "$rsubject" ] && matching=1
+      else matching=1; fi
+    fi
   # P241/B3：只有**自称是 assignment 记录**的文件才在这里被拒（legacy/损坏/半条记录）。
   # 一份只有无关记账键的文件（旧实现由 `team inbox --ack` 写出来的 `inbox_lines=N`）不是记录，
   # 按「没有记录」继续派单；否则该席位会被无故要求 --fresh。
@@ -1203,6 +1474,16 @@ team_dispatch_select_identity() {
     if [ "$complete" != 1 ] || [ "$pending_nonce" != "${TEAM_ASSIGN[launch_nonce]}" ]; then
       [ "$fresh" = 1 ] || { team_err 'interrupted pending launch；保存诊断并 --fresh 接管'; return 1; }
     else team_warn 'committed nonce matches pending；保留完整身份，检查 BOARD 清理故障'; fi
+  fi
+  if [ "$is_brief" = 1 ] && [ "$complete" = 1 ] && [ "$oldtask" = "$id" ]; then
+    if [ "$has_rs" = 1 ] && [ "$old_rs" != "$rsubject" ]; then
+      team_err "$agent: 已知原派单角色/受验对象（review_subject=$old_rs）与本次（$rsubject）不同；同一任务不允许改绑对象或角色（--fresh 也不允许）。纠正任务关联或另派新任务"
+      return 1
+    fi
+    if [ "$has_rs" = 0 ] && [ "$fresh" != 1 ]; then
+      team_err "$agent: 原派单记录缺少 review_subject，普通续办不猜原对象。核对磁盘交接与原任务后显式运行：team dispatch $agent $id $taskfile --fresh"
+      return 1
+    fi
   fi
   if [ "$complete" = 1 ] && [ "$oldtask" = "$id" ] && [ "$matching" != 1 ] && [ "$fresh" != 1 ]; then
     team_err '同任务 brief/category/branch/worktree 身份变化；必须 --fresh'; return 1
@@ -1236,6 +1517,9 @@ team_dispatch_prepare_record() {
     printf 'assignment_version=1\ntask=%s\ntaskfile=%s\ncategory=%s\nbranch=%s\nworktree=%s\nwindow=%s\nseat=%s\nmodel=%s\nselected_via=%s\nlaunch_via=%s\nsid=%s\nlaunch_nonce=%s\nstarted=%s\nsid_bytes=%s\nmode=%s\nidentity_via=%s\n' \
       "$task" "$brief" "$category" "$branch" "$wt" "$seat" "$seat" "$model" "$origin" "$via" "$sid" "$nonce" "$(team_timestamp)" "$bytes" "$mode" "$delivered"
   } > "$TEAM_ASSIGN_TMP" || return 1
+  if [ -n "${TEAM_DISPATCH_REVIEW_SUBJECT:-}" ]; then
+    printf 'review_subject=%s\n' "$TEAM_DISPATCH_REVIEW_SUBJECT" >> "$TEAM_ASSIGN_TMP" || return 1
+  fi
   if ! team_assignment_load "$seat" "$TEAM_ASSIGN_TMP"; then
     team_err "planned assignment rejected: $TEAM_ASSIGN_DIAGNOSTIC"; rm -f "$TEAM_ASSIGN_TMP"; return 1
   fi
@@ -1337,15 +1621,22 @@ team_dispatch_execute() {
     team_df_run team_dispatch_judge_branch_decl "$agent" "$id" "$taskfile" "$(printf '%s' "$br_out" | head -1)" "$branch_flag"
   fi
 
-  # ③ 头部规则（change 形状 / 锚 / deltas 形状 / 单写者 / verify 席位）
-  team_df_run team_dispatch_judge_change_shape "$id" "$taskfile"
-  local df_change="${_TEAM_DF_CHANGE:-}"
-  local df_phase; df_phase="$(team_brief_field "$taskfile" phase)"
-  case "$df_phase" in explore|propose|apply|verify|archive) ;; *) df_phase="" ;; esac
-  team_df_run team_dispatch_judge_anchor "$agent" "$id" "$taskfile" "$df_change" "$force"
-  team_df_run team_dispatch_judge_deltas_shape "$id" "$taskfile"
-  team_df_run team_dispatch_judge_delta_writer "$agent" "$id" "$taskfile" "$df_change" "$force"
-  team_df_run team_dispatch_judge_verify_seat "$agent" "$id" "$taskfile" "$df_change" "$df_phase" "$force"
+  # ③ 头部规则：brief 用普通头部与唯一受验对象规则（无 --force 覆盖）；openspec 保留原五项判断。
+  local df_phase="" ordinary_subject='-' ordinary_cat="" TEAM_DISPATCH_REVIEW_SUBJECT=""
+  if [ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ]; then
+    team_df_run team_dispatch_judge_ordinary "$agent" "$id" "$taskfile"
+    df_phase="$_TEAM_ORD_PHASE"; ordinary_subject="$_TEAM_ORD_SUBJECT"; ordinary_cat="$_TEAM_ORD_CATEGORY"
+    TEAM_DISPATCH_REVIEW_SUBJECT="$ordinary_subject"
+  else
+    team_df_run team_dispatch_judge_change_shape "$id" "$taskfile"
+    local df_change="${_TEAM_DF_CHANGE:-}"
+    df_phase="$(team_brief_field "$taskfile" phase)"
+    case "$df_phase" in explore|propose|apply|verify|archive) ;; *) df_phase="" ;; esac
+    team_df_run team_dispatch_judge_anchor "$agent" "$id" "$taskfile" "$df_change" "$force"
+    team_df_run team_dispatch_judge_deltas_shape "$id" "$taskfile"
+    team_df_run team_dispatch_judge_delta_writer "$agent" "$id" "$taskfile" "$df_change" "$force"
+    team_df_run team_dispatch_judge_verify_seat "$agent" "$id" "$taskfile" "$df_change" "$df_phase" "$force"
+  fi
 
   # ④ 叠任务（resume / up --agents 也走这里：同一任务短路，那两扇门的语义不变）
   team_df_run team_dispatch_judge_stack "$agent" "$id" "$taskfile" "$force"
@@ -1371,12 +1662,12 @@ team_dispatch_execute() {
   local identity_ok=1 identity_output=''
   local TEAM_SELECTED_MODEL='' TEAM_SELECTED_SID='' TEAM_SELECTED_ORIGIN='' TEAM_LAUNCH_VIA='' TEAM_SELECTED_CATEGORY='' TEAM_SELECTED_MODE=''
   # Execute in this shell so the accepted identity is not lost through a subshell.
-  if ! identity_output="$(team_dispatch_select_identity "$agent" "$id" "$taskfile" "$wt" "${TEAM_CHECKED_BRANCH:-$br_name}" "$model" "$fresh" 2>&1)"; then
+  if ! identity_output="$(team_dispatch_select_identity "$agent" "$id" "$taskfile" "$wt" "${TEAM_CHECKED_BRANCH:-$br_name}" "$model" "$fresh" "$ordinary_subject" "$ordinary_cat" 2>&1)"; then
     # P261：空输出不冒充一条阻塞项（迁移块已在最前面报过时，身份步骤只静默地拒绝）。
     identity_ok=0
     if [ -n "$identity_output" ]; then team_df_run_lib team_dispatch_identity_refusal "$identity_output"; fi
   else
-    team_dispatch_select_identity "$agent" "$id" "$taskfile" "$wt" "${TEAM_CHECKED_BRANCH:-$br_name}" "$model" "$fresh" >/dev/null || return 1
+    team_dispatch_select_identity "$agent" "$id" "$taskfile" "$wt" "${TEAM_CHECKED_BRANCH:-$br_name}" "$model" "$fresh" "$ordinary_subject" "$ordinary_cat" >/dev/null || return 1
     model="$TEAM_SELECTED_MODEL"
   fi
   local provider="${model%%/*}" sid="$TEAM_SELECTED_SID"
@@ -1449,13 +1740,14 @@ team_dispatch_execute() {
   [ -n "$task_branch" ] && [ "$task_branch" != "$br_name" ] \
     && team_info "  工作树实际分支：$task_branch（守卫接受的是它；提示词与 state 都按它写）"
   local prompt prompt_file agent_cmd inner
-  prompt="$(team_build_prompt "$agent" "$id" "$taskfile" "$wt" "$model" "$sid" "$task_branch" "$task_branch_src")"
-  # 提示词落盘：模板里的 {prompt_file} 用它，排查“到底派了什么”也看它（state/ 已 gitignore）
+  prompt="$(team_build_prompt "$agent" "$id" "$taskfile" "$wt" "$model" "$sid" "$task_branch" "$task_branch_src" "$df_phase" "$ordinary_subject")" || return 1
   prompt_file="$(team_agent_prompt_file "$agent" "$id")"
-  if [ "$printonly" != 1 ]; then
-    mkdir -p "$TEAM_STATE_DIR"; printf '%s\n' "$prompt" > "$prompt_file"
-  fi
   agent_cmd="$(team_agent_launch_cmd "$agent" "$sid" "$wt" "$prompt_file" "$model")" || return 1
+  # 末次比对在生成提示与启动参数之后、写提示文件与准备窗口/派单记录之前；prompt/对象均用本次已核值，不重读拼接。
+  if [ "$printonly" != 1 ]; then
+    team_dispatch_final_snapshot "$agent" || return 1
+    mkdir -p "$TEAM_STATE_DIR"; printf '%s\n' "$prompt" > "$prompt_file" || return 1
+  fi
 
   # notify 模板坏掉时不阻塞派单，但必须说清楚（否则 worker 回合结束没人知道）；
   # 提示词那侧会用同一个判断把通知段换成「写进报告」（F8）。
@@ -1478,7 +1770,8 @@ team_dispatch_execute() {
     [ "$TEAM_SELECTED_MODE" != fresh ] || printf 'fresh preview SID is a non-reserved candidate; actual launch allocates a new SID\n'
     printf '=== agent 命令（adapter: %s）===\n' "$(team_agent_adapter_label)"
     # M40：身份环境单独一行（真窗口里它在 cd 之前执行；这里不许破 `^cd ` 的行契约）
-    printf '身份环境（启动前先执行）：%s\n' "$(team_identity_env_prefix "$wt")"
+    local _pv_pre=""; _pv_pre="$(team_identity_env_prefix "$wt")" || return 1
+    printf '身份环境（启动前先执行）：%s\n' "$_pv_pre"
     printf 'cd %q && %s\n' "$wt" "$agent_cmd"
     printf '   （命令里的 "$0" = 窗口 harness 以 argv[0] 传入的提示词；模板里写 {prompt} 就是它）\n'
     printf '   prompt file（模板里的 {prompt_file}）：%s\n' "$prompt_file"
@@ -1531,8 +1824,9 @@ team_dispatch_execute() {
     # 证据属于「agent 退了」这个事件（M7.5），不依赖窗口回 shell 的快慢。
     # M8.2：退出那一刻再自抓一份尾屏（有界重试到非空白）—— CLI 退出后 shell 启动链可能清屏，
     # 事后再从外面 capture 也许只剩空屏（PM 侧 M8.1 实测过）；失败诊断靠它保留 CLI 自己的报错。
+    local _iv_pre=""; _iv_pre="$(team_identity_env_prefix "$wt")" || return 1
     inner="$(printf '%scd %q\nfor _i in 1 2 3 4 5 6 7 8 9 10; do [ -x %q ] && break; sleep 0.3; done\nprintf "%%s %%s\\n" %s %s > %q\nprintf "\\033[2mteamsmith agent:%s → %s\\033[0m\\n"\n%s\nprintf "%%s %%s\\n" %s "$?" > %q\nif [ -n "${TMUX_PANE:-}" ] && command -v tmux >/dev/null 2>&1; then _n=0; while [ "$_n" -lt 10 ]; do tmux capture-pane -p -t "$TMUX_PANE" -S -200 > %q 2>/dev/null; grep -q "[^[:space:]]" %q && break; _n=$((_n + 1)); sleep 0.1; done; fi\nexec bash' \
-      "$(team_identity_env_prefix "$wt")" "$wt" "$agent_bin" "$(printf '%q' "$nonce")" '$$' "$marker" "$agent" "$id" "$agent_cmd" "$(printf '%q' "$nonce")" "$exitfile" "$(printf '%q' "$tailfile")" "$(printf '%q' "$tailfile")")"
+      "$_iv_pre" "$wt" "$agent_bin" "$(printf '%q' "$nonce")" '$$' "$marker" "$agent" "$id" "$agent_cmd" "$(printf '%q' "$nonce")" "$exitfile" "$(printf '%q' "$tailfile")" "$(printf '%q' "$tailfile")")"
     # P55（remain-on-exit 的时机是红线）：占位命令先持窗 → 设选项并读回 → 才把 pane 交给 harness。
     # 顺序不能反：harness 先跑时它若秒退，窗口在设选项之前就没了（探针 P1/P3 = 2026-09-22 事故形状）。
     # respawn-pane 用 argv 形式（不经 shell 解析）：harness 原样保留「bash -lc $inner $prompt-as-$0」。
@@ -2337,7 +2631,7 @@ team_cmd_notify() {
     case "$TEAM_SEND_OUTCOME" in
       watched) team_dim "  pi 监视通道：收件箱已写，会话里的监视扩展负责唤醒（输入框零按键）" ;;
       queued)  team_dim "  pi 监视通道投递没落地（条目入队）：$TEAM_CLI outbox list" ;;
-      held)    knock_rc=1; team_warn "  敲门被阻碍（reason=${TEAM_SEND_REASON:--}）：held/，唤醒未发；消息仍在 docs/team/inbox/$agent.md" ;;
+      held)    knock_rc=1; team_warn "  敲门被阻碍（reason=${TEAM_SEND_REASON:--}）：held/，唤醒未发；消息仍在 $TEAM_DOCS_DIR/inbox/$agent.md" ;;
       duplicate) team_dim "  duplicate：同一份通知在 ${TEAM_NOTIFY_DEDUP_SEC:-20}s 内已经投过（没有重复入队）" ;;
       offline|unknown-failed) team_warn "敲门没落地（pi 通道写不进去）：消息只落收件箱" ;;
     esac
@@ -2349,7 +2643,7 @@ team_cmd_notify() {
       --dedup "$(team_notify_dedup_key "$agent" "$msg$revsuffix")" --inbox-written "$agent"
     case "$TEAM_SEND_OUTCOME" in
       queued) team_dim "  PM 输入框里有草稿：敲门入队（$TEAM_CLI outbox list），清空后自动投递" ;;
-      held)   knock_rc=1; team_warn "  敲门被阻碍（reason=${TEAM_SEND_REASON:--}）：held/，唤醒未发；消息仍在 docs/team/inbox/$agent.md" ;;
+      held)   knock_rc=1; team_warn "  敲门被阻碍（reason=${TEAM_SEND_REASON:--}）：held/，唤醒未发；消息仍在 $TEAM_DOCS_DIR/inbox/$agent.md" ;;
       duplicate) team_dim "  duplicate：同一份通知在 ${TEAM_NOTIFY_DEDUP_SEC:-20}s 内已经投过（没有重复入队）" ;;
       offline|unknown-failed) team_warn "敲门没落地（PM 窗口不可投）：消息只落收件箱" ;;
     esac

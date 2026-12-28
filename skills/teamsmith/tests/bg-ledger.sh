@@ -307,6 +307,7 @@ if selects flip; then
   rm -rf "$TREE_BASE"; mkdir -p "$TREE_BASE/extension"
   cp -a "$SKILL_DIR/scripts" "$TREE_BASE/scripts"
   cp "$NOTIFY_EXT" "$TREE_BASE/extension/team-notify.ts"
+  cp "$SKILL_DIR/extension/config-source.ts" "$TREE_BASE/extension/config-source.ts"
   flip_tree() { # <tag> → 建一棵 scratch 树并打印树里的 team-notify.ts
     # 注意：`local a="$1" b="$MUT/$a"` 在 bash 5.3 + set -u 下会把 $a 判成 unbound（实测）—— 分开写。
     local tag="$1"

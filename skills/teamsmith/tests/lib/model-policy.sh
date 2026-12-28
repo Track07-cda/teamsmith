@@ -12,8 +12,9 @@ routing_fixture_config() { # destination template session roster
 import pathlib,re,sys
 out,template,session,agents=sys.argv[1:]
 s=pathlib.Path(template).read_text()
-values={'PROJECT':pathlib.Path(out).parents[2].name,'SESSION':session,'PM_WINDOW':'pm','AGENTS':agents,'GATES':'true','DOCS_DIR':'docs/team','VCS':'local','DETECTED_VCS':'local','SKILL_DIR':'fixture-only','TODAY':'2026-10-09'}
+values={'PROJECT':pathlib.Path(out).parents[2].name,'SESSION':session,'PM_WINDOW':'pm','AGENTS':agents,'GATES':'true','DOCS_DIR':'docs/team','VCS':'local','DETECTED_VCS':'local','SKILL_DIR':'fixture-only','TODAY':'2026-10-09','PAIR_MARKER_LINE':'#','REQUIRE_OPENSPEC':'1'}
 for k,v in values.items(): s=s.replace('{{'+k+'}}',v)
+assert '{{PAIR_MARKER_LINE}}' not in s and '{{REQUIRE_OPENSPEC}}' not in s, 'unsubstituted workflow template placeholder left'
 # P235: the template carries empty model-policy keys; the fixture fills both.
 s=re.sub(r'^TEAM_TASK_MODELS=.*$', 'TEAM_TASK_MODELS="routine=deepseek/deepseek-flash analysis=xai/grok-4.6 verify=kimi-coding/k3-256k"', s, flags=re.M)
 s=re.sub(r'^TEAM_PM_MODEL=.*$', 'TEAM_PM_MODEL="deepseek/deepseek-flash"', s, flags=re.M)

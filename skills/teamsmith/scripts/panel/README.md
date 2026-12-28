@@ -195,8 +195,8 @@ The committed artifact at the time of writing:
 
 ```
 file:   skills/teamsmith/scripts/panel/panel.js
-size:   994051 bytes
-sha256: 7021c44ed3a9e5936aa94fb7fcffebc57db0ba37e6455a0d1eb3fd69fa65fbbe
+size:   995151 bytes
+sha256: 4addf0ed30ac08d744e30e4580d53c89afb348efab8645d8985aa9eb8e53ad5e
 pins:   ink 7.1.1 · react 19.3.0 · runtime floor: node >= 20 | bun >= 1.3
 ```
 

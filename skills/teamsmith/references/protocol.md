@@ -283,6 +283,18 @@ correct an ambiguous requirement on its own**, so a brief has to be self-contain
 
 ## 5b. The change is the assignment unit (four dispatch guards)
 
+> **Brief-workflow scope**: when the project's `.pi/team/config.json` saves `"workflow":"brief"`, the four OpenSpec change guards above do not apply.
+> `team dispatch`, its `--print` preview, `team resume` and status phase reads instead use one closed-header reader
+> (`---` front matter or `# title` + ```` ``` ```` fence; header `task:` is `id`): duplicate identity/role/dependency
+> fields, `change` other than empty/`-`, any `specs`/`anchor`/`deltas` line, or a `phase` other than `-`/absent/`verify`
+> refuse without `--force` override. A `phase: verify` task needs a single `deps` token equal to the board row's sole
+> dependency, naming a different existing ordinary implementation task (not closed/dropped, not `phase: verify`),
+> one readable brief per ID, unique board rows and matching brief/board owners equal to the actual recipient, and
+> no second matching verification row (including matching `done` rows; `closed`/`dropped` excluded). Ordinary
+> assignment records carry `review_subject` (`-` for implementation, the subject ID for verification): known
+> role/subject change is refused even with `--fresh`; a record missing `review_subject` cannot resume normally
+> and only explicit `dispatch … --fresh` after reconciliation starts a fresh SID without adopting the old identity.
+
 `1 change : N tasks` — the change (proposal, design, delta, tasks, archive) is the dispatch unit, and a task is one
 batch or one phase inside it; several briefs, agents or apply batches may share a change. The brief's header is the
 foreign key, and `team dispatch` reads it **before it opens a window**:

@@ -32,12 +32,21 @@ brief's phase and the generated phase command only when the brief authorizes it.
 
 | Brief phase | Read and do (within the brief's authorization) |
 |---|---|
-| `explore` / `propose` | Planning only: explore or write the proposal; an `apply` brief starts only after the PM's proposal review is `ACCEPTED` in `docs/team/reviews/<change>-proposal.md`. Do not implement. |
+| `explore` / `propose` | Planning only: explore or write the proposal; an `apply` brief starts only after the PM's proposal review is `ACCEPTED` in `reviews/<change>-proposal.md` under the selected ledger root (`team paths` `docs`, default `docs/team`). Do not implement. |
 | `apply` | Implement only the brief's scope, run only the acceptance commands the brief names, commit in small steps, write your report at the launch prompt's path and settle the branch. |
-| `verify` | Independent verification only: you must not have authored this change's apply work (changing task or using `--force` does not create independence). Follow the full procedure in workflows §E and openspec.md: with the implementation task ID, target revision and checkout the brief names, run `team review <ID> --dir <checkout>` from your own worktree when the brief authorizes that command; the tool alone writes the brief-named `docs/team/reviews/<ID>.md` and `<ID>-verify.log` central records (a different verify-task record is the PM's separate acceptance record), while your own report stays on your branch; the same verifier re-checks the merged revision when the brief assigns that step. |
+| `verify` | Independent verification only: you must be a different person from the target's author and correction contributors (and dispatch must target the exact worker named in your brief and BOARD row); in OpenSpec projects you must not have authored this change's apply work (changing task or using `--force` does not create independence). Follow the full procedure in workflows §E and openspec.md: with the implementation task ID, target revision and checkout the brief names, run `team review <ID> --dir <checkout>` from your own worktree when the brief authorizes that command; the tool alone writes the brief-named `reviews/<ID>.md` and `<ID>-verify.log` central records under the selected ledger root (`team paths` `docs`, default `docs/team`) in the main checkout (a different verify-task record is the PM's separate acceptance record), while your own report stays on your branch; the same verifier re-checks the merged revision when the brief assigns that step. |
 | `archive` | Only after the accepted merged-revision evidence and valid confirmation the brief names; follow the full archive procedure in openspec.md and workflows §F, including the private-copy rehearsal before any official execution (a failed rehearsal stops official execution). Write only the brief-enumerated change, archive destination, capability specs and your own report on your worktree/task branch, then run `openspec archive -y <change>` only when the rehearsal passes and the brief authorizes it. |
 
-A brief with no phase (or an unknown phase value) keeps the ordinary task rules; do not infer a phase or run extra
+In a project whose saved choice in `.pi/team/config.json` is `"brief"` the role comes **only from the closed brief header**: `phase: -`
+(or absent) is ordinary implementation and `phase: verify` is independent verification of its single `deps` task.
+A category named `verify` and quotes in the brief body never select verification, and the `change`/`phase` rules
+above for OpenSpec phases do not apply — follow the brief's project checks and independent review steps instead
+(mark OpenSpec assessment `N/A — brief workflow` with reason in your report). Write the report at your launch
+prompt's path inside your own worktree and commit it on your branch; do not run `team report` to write the main
+checkout. Re-read the current committed brief, subject and merged revision before starting or resuming: if the
+role, subject or target differs from what your prompt and assignment recorded, stop and notify the PM.
+
+A brief with no phase (or an unknown phase value) in an OpenSpec project keeps the ordinary task rules; do not infer a phase or run extra
 phase commands. An old source or continued conversation can still contain obsolete wording — your current brief,
 ownership and authorization remain the limits.
 

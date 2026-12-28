@@ -31,7 +31,7 @@ team_cmd_task() {
   local branch_name
   if team_branch_mode_is_task; then branch_name="$(team_task_branch_for_id "$id" "$title")"
   else branch_name="$(team_agent_branch "$agent")"; fi
-  team_render "$(team_tmpl_dir)/task.md.tmpl" \
+  team_render_workflow "${TEAM_SPEC_WORKFLOW:-openspec}" "$(team_tmpl_dir)/task.md.tmpl" \
     "ID=$id" "TITLE=$title" "AGENT=$agent" "DEPS=$deps" "ISSUE=$issue" "SLUG=$slug" \
     "PROJECT=$TEAM_PROJECT" "DOCS_DIR=$TEAM_DOCS_DIR" "GATES=${TEAM_GATES:-<未配置：先跟 PM 约定验收命令>}" \
     "DATE=$(date +%F)" \

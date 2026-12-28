@@ -74,6 +74,7 @@
  */
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
 import { execFileSync } from 'node:child_process'
+import { sourceOwnership, readFlatLiterals, resolveSelectedSource, readLaunchMarks, resolveProjectRoot } from './config-source.ts'
 import { createHash } from 'node:crypto'
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, watch, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -106,47 +107,6 @@ function seenMax(): number { return envNum('TEAM_INBOX_WATCH_SEEN_MAX', DEFAULT_
 function journalMax(): number { return envNum('TEAM_INBOX_WATCH_JOURNAL_MAX', DEFAULT_JOURNAL_MAX, 16) }
 function clampBytes(): number { return Math.min(1024 * 1024, envNum('TEAM_INBOX_WATCH_CLAMP_BYTES', DEFAULT_CLAMP_BYTES, 1)) }
 function staleSec(): number { return envNum('TEAM_INBOX_WATCH_STALE_SEC', DEFAULT_STALE_SEC, 1) }
-
-/**
- * 定位团队根（主工作树）：M40 —— **cwd 推导为准**（与 team CLI 同一条原则）。
- * TEAM_ROOT 只在①与推导结果一致，或②完全推导不出来且它指向一个真项目时被信任；
- * 不一致时按 cwd 走，并往 state/inbox-watch.log 记一行 —— 绝不静默服务别的项目
- * （事故②：cwd=other_project 的进程却渲染/读写 this-project）。
- * 推导顺序：git 主工作树（账本所在地；worktree 里的 `.pi/team/config.sh` 是副本）→ 向上找 config.sh。
- */
-function findRoot(cwd: string): string {
-  const envRoot = process.env.TEAM_ROOT ? resolve(process.env.TEAM_ROOT) : ''
-  let derived = ''
-  try {
-    const out = execFileSync('git', ['-C', cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-      { encoding: 'utf8', timeout: 5000 })
-    const main = dirname(out.trim())
-    if (existsSync(join(main, '.pi/team/config.sh'))) derived = main
-  } catch {
-    /* 不是 git 仓库 / 没有 git */
-  }
-  if (!derived) {
-    let dir = resolve(cwd)
-    for (;;) {
-      if (existsSync(join(dir, '.pi/team/config.sh'))) { derived = dir; break }
-      const parent = dirname(dir)
-      if (parent === dir) break
-      dir = parent
-    }
-  }
-  if (envRoot && envRoot !== derived) {
-    if (derived) {
-      appendLedger(derived, `TEAM_IDENTITY_CONFLICT inherited TEAM_ROOT=${envRoot} ≠ cwd-derived=${derived}；按 cwd 走`)
-      return derived
-    }
-    if (existsSync(join(envRoot, '.pi/team/config.sh'))) {
-      appendLedger(envRoot, `TEAM_IDENTITY_CONFLICT cwd（${cwd}）推导不出项目，回退到 TEAM_ROOT=${envRoot}`)
-      return envRoot
-    }
-    return ''
-  }
-  return derived || envRoot
-}
 
 /** M46：这个 state 目录属于**另一个 teamsmith 项目**吗（<other>/.pi/team/config.sh 是别的根）？
  *  是 → 返回那个项目根（调用方拒绝该路径）。不是（本项目内 / 项目外的普通目录）= null。
@@ -193,10 +153,17 @@ function noteIdentityFileConflicts(root: string): void {
   const cfgEnv = (process.env.TEAM_CONFIG_FILE || '').trim()
   if (cfgEnv) {
     const abs = resolve(cfgEnv)
-    const foreign = foreignProjectRoot(abs, root)
-    if (foreign && abs !== join(root, '.pi/team/config.sh')) {
-      appendLedger(root,
-        `TEAM_IDENTITY_CONFLICT inherited TEAM_CONFIG_FILE=${abs}（属于别的项目 ${foreign}）≠ cwd-derived=${root}；按 cwd 走`)
+    const def = join(root, '.pi/team/config.sh')
+    // 经已核启动前缀交付的同源路径不算继承污染；其余归属确认不符的路径记冲突（含 M46 S17 外来指针与嵌套独立库）
+    const own = sourceOwnership(root, abs)
+    const lmarks = readLaunchMarks()
+    const isVerifiedLaunch = sourceOwnership(root, abs).ok && Boolean(lmarks.file) && resolve(abs) === resolve(lmarks.file)
+    if (!own.ok && !isVerifiedLaunch) {
+      const foreign = foreignProjectRoot(abs, root) ?? own.reason
+      if (abs !== def) {
+        appendLedger(root,
+          `TEAM_IDENTITY_CONFLICT inherited TEAM_CONFIG_FILE=${abs}（属于别的项目 ${foreign}）≠ cwd-derived=${root}；按 cwd 走`)
+      }
     }
   }
 }
@@ -205,55 +172,65 @@ function watchDir(root: string): string {
   return join(stateDir(root), 'inbox-watch')
 }
 
-/** 项目配置文件的定位（M46）：TEAM_CONFIG_FILE 只在**不指向别的项目**时被信任 ——
- *  与 state 目录同一条规则（继承的文件指针也不许把别的项目的会话名/文档目录当成本项目的）。 */
+let activeSrc: { root: string; file: string; session: string; docsDir: string; pmWindow: string } | null = null
+
 function configFile(root: string): string {
-  const def = join(root, '.pi/team/config.sh')
-  const envFile = (process.env.TEAM_CONFIG_FILE || '').trim()
-  if (envFile) {
-    const abs = resolve(envFile)
-    if (abs === def || !foreignProjectRoot(abs, root)) return abs
-  }
-  return def
+  if (activeSrc && activeSrc.root === root) return activeSrc.file
+  return join(root, '.pi/team/config.sh')
 }
 
-/** 从 <root>/.pi/team/config.sh 读 TEAM_DOCS_DIR（只解析需要的扁平 KEY=VALUE，不 source）。 */
+/** 资料目录返回绝对路径（主根为基准，相对配置值按主根展开）。 */
 function docsDir(root: string): string {
-  try {
-    const file = configFile(root)
-    const text = readFileSync(file, 'utf8')
-    const m = /^\s*TEAM_DOCS_DIR\s*=\s*(.*?)\s*$/m.exec(text)
-    if (!m) return 'docs/team'
-    const raw = m[1].replace(/\s+#.*$/, '').trim()
-    const v = (raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'")) ? raw.slice(1, -1) : raw
-    return v.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (_s, name: string) => process.env[name] ?? '') || 'docs/team'
-  } catch {
-    return 'docs/team'
-  }
+  if (activeSrc && activeSrc.root === root) return activeSrc.docsDir
+  return resolve(root, readLegacyKey(join(root, '.pi/team/config.sh'), 'TEAM_DOCS_DIR', 'docs/team'))
 }
 
 function cfgSession(root: string): string {
-  try {
-    const file = configFile(root)
-    const m = /^\s*TEAM_SESSION\s*=\s*(.*?)\s*$/m.exec(readFileSync(file, 'utf8'))
-    if (!m) return 'team'
-    const raw = m[1].replace(/\s+#.*$/, '').trim()
-    return ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'")) ? raw.slice(1, -1) : raw) || 'team'
-  } catch {
-    return 'team'
-  }
+  if (activeSrc && activeSrc.root === root) return activeSrc.session
+  return readLegacyKey(join(root, '.pi/team/config.sh'), 'TEAM_SESSION', 'team')
 }
 
 function pmWindow(root: string): string {
+  if (activeSrc && activeSrc.root === root) return activeSrc.pmWindow
+  return readLegacyKey(join(root, '.pi/team/config.sh'), 'TEAM_PM_WINDOW', 'pm')
+}
+
+function readLegacyKey(file: string, key: string, def: string): string {
   try {
-    const file = configFile(root)
-    const m = /^\s*TEAM_PM_WINDOW\s*=\s*(.*?)\s*$/m.exec(readFileSync(file, 'utf8'))
-    if (!m) return 'pm'
+    const re = new RegExp('^\\s*' + key + '\\s*=\\s*(.*?)\\s*$', 'm')
+    const m = re.exec(readFileSync(file, 'utf8'))
+    if (!m) return def
     const raw = m[1].replace(/\s+#.*$/, '').trim()
-    return ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'")) ? raw.slice(1, -1) : raw) || 'pm'
+    const v = (raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'")) ? raw.slice(1, -1) : raw
+    return v || def
   } catch {
-    return 'pm'
+    return def
   }
+}
+
+/** 选源入口：统一委托 config-source.ts 的 resolveSelectedSource。
+ *  启动交付来源消失/改向/不一致时 refuseDefaultFallback=true → 拒绝且不登记（绝不回落主件）；
+ *  只有无启动标记的纯继承无关外项目指针污染（refuseDefaultFallback=false）才按 M46 忽略外来指针并沿用主配置做本地会话核对。 */
+function initConfigSource(root: string): { ok: true; note: string } | { ok: false; detail: string } {
+  const res = resolveSelectedSource(root, process.env.TEAM_CONFIG_FILE || '', readLaunchMarks())
+  if (!res.ok) {
+    activeSrc = null
+    return { ok: false, detail: res.reason }
+  }
+  if (res.via === 'default' || res.via === 'inherited-fallback') {
+    activeSrc = {
+      root, file: res.file,
+      session: readLegacyKey(res.file, 'TEAM_SESSION', 'team'),
+      docsDir: resolve(root, readLegacyKey(res.file, 'TEAM_DOCS_DIR', 'docs/team')),
+      pmWindow: readLegacyKey(res.file, 'TEAM_PM_WINDOW', 'pm'),
+    }
+    const note = res.via === 'inherited-fallback'
+      ? `main config after module-verified unmarked inheritance fallback (${res.fallbackReason ?? ''})`
+      : `main config: file=${res.file}`
+    return { ok: true, note }
+  }
+  activeSrc = { root, file: res.file, session: res.session, docsDir: res.docsDir, pmWindow: res.pmWindow }
+  return { ok: true, note: `selected source (${res.via}): file=${res.file} session=${res.session} docs=${res.docsDir} pm=${res.pmWindow}` }
 }
 
 /** target（`<session>:<window>`）→ spool/注册文件名用的 key：可读前缀 + 32 位短哈希（两个不同 target 不撞名）。
@@ -1448,9 +1425,31 @@ export default function (pi: ExtensionAPI) {
     stopAll()
     reminderOnly = process.env.TEAM_REMINDER_ONLY_RECOVERY === '1'
     reminderReleased = !reminderOnly
-    root = findRoot(String(ctx?.cwd ?? process.cwd()))
-    if (!root) return
+    activeSrc = null
+    const _rr = resolveProjectRoot(String(ctx?.cwd ?? process.cwd()))
+    root = _rr.root
+    if (!root) {
+      // 未核实归属的根一律不建 state、不写账本、不写 skip：仅在有明确异常原因时向 stderr 报明；普通空 Git 库静默退出
+      if (_rr.refusal) console.error(`[teamsmith] inbox-watch root/source refused: ${_rr.refusal}`)
+      return
+    }
+    if (_rr.warning) {
+      try { appendLedger(root, _rr.warning) } catch { /* ledger best effort */ }
+    }
     noteIdentityFileConflicts(root)
+    const srcInit = initConfigSource(root)
+    if (!srcInit.ok) {
+      appendLedger(root, `skip setup: config source refused: ${srcInit.detail}`)
+      const foundBad = resolveTarget()
+      if (foundBad) {
+        writeSkipRecord(root, foundBad.target, {
+          session: foundBad.session, window: foundBad.window, inbox: inboxName(foundBad.window, root),
+          reason: 'config-source-refused', detail: srcInit.detail,
+        })
+      }
+      return
+    }
+    appendLedger(root, `inbox config source ready: ${srcInit.note}`)
     const found = resolveTarget()
     if (!found) {
       appendLedger(root, 'skip setup: no tmux target (set TEAM_INBOX_WATCH_TARGET to override)')
@@ -1577,7 +1576,7 @@ export default function (pi: ExtensionAPI) {
     }
     // M53：干净退出 = 这条降级不再成立（下一次会话会重新注册，或重新记录一次失败）
     if (keyTarget) clearDegradedRecords(root, keyTarget)
-    root = ''; key = ''; inbox = ''; spool = ''; reg = ''; offset = 0
+    root = ''; key = ''; inbox = ''; spool = ''; reg = ''; offset = 0; activeSrc = null
     headBytes = null; lastShrink = null
     journalPath = ''; journalEntries = new Map(); retryQueue = new Map(); recoveryQueue = new Map()
     delivered = new Set(); floorTs = null; floorId = ''; journalRecords = 0; abortAt = ''

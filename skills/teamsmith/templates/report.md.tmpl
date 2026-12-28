@@ -17,7 +17,9 @@ measurement, counterexample, reasoning gap or unobserved boundary.
 
 For `opsx-verify`, follow the generated `.pi/skills/openspec-verify-change/SKILL.md` when present; otherwise perform
 the documented equivalent review and disclose that limitation. A shell-gate PASS does not complete this assessment.
-Use `N/A — <reason>` only for a genuinely non-OpenSpec task; empty placeholders are not evidence.
+Use `N/A — <reason>` only for a genuinely non-OpenSpec task; empty placeholders are not evidence. In a brief
+project write `N/A — brief workflow` with the brief-workflow reason and record approved-scope, check and two-round
+evidence in the report body; never fabricate an OpenSpec score/PASS or run an archive.
 
 | Dimension | Score | Evidence |
 |---|---|---|
@@ -55,7 +57,7 @@ $ <command>
 
 - Verdict: <pass / fail / not run>
 - Notes: what was not verified, known risks, TODOs (**be explicit**: if you did not run it, say so)
-- Ledger ban (fixed acceptance line — run it **in your own worktree, on your branch's tree**):
+- Ledger ban — include it when this project or the task brief requires it (maintenance repos do; ordinary brief-workflow projects do not unless their brief names it). Run **in your own worktree, on your branch's tree**:
 
   ```
   $ bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"

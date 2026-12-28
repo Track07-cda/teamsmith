@@ -11,6 +11,7 @@ metadata:
 You are the first session in a repository that has no team yet. **Install first**, then settle the questions below with the user, run one command, then hand day-to-day operation to the **`teamsmith`** skill.
 ## 0. Install the CLI and the project's skills
 
+Before first write check project rules, actual spec root, ongoing changes and unfinished work (stop on conflict or unknown), then choose once: leave init unflagged for OpenSpec, or add `--workflow brief`. Either choice writes a `config.sh` + `config.json` pair (default OpenSpec included): never switch or undo workflow with a CLI that cannot read `config.json`. Only if an incompatible older CLI or mixed tool sources are present, stop and check [migration.md §7](../teamsmith/references/migration.md) before changing anything.
 ```bash
 npm install -g teamsmith     # the `team` CLI (one npm bin entry; it checks bash >= 5 and prints the fix)
 team init                    # in this project: config + docs skeleton + the skills and the /team extension
@@ -18,16 +19,16 @@ team init                    # in this project: config + docs skeleton + the ski
 
 `team init` installs the bundled team-guidance skills (`teamsmith`, `teamsmith-worker`, `teamsmith-config`, `teamsmith-init`) into the
 project's **`.pi/skills/`** (Pi's project-level search path) and the `/team` extension into **`.pi/extensions/`**; the default is a
-symlink to the package, `--copy` copies, `--no-skills` skips both. Because they are project resources Pi asks about, the
+symlink to the package, `--copy` copies, `--no-skills` skips both. Workflow is chosen once before first write: omit `--workflow` for OpenSpec, or pass `team init --workflow brief` here (no extra question; existing projects never switch). Because they are project resources Pi asks about, the
 **first interactive `pi` run shows a project-trust prompt** — one line names the answers: `pi --approve`, `/trust` in Pi, `team init --no-skills`. Alternatives to npm: `pi install …` at a released tag, `./install.sh` from a checkout. Everything after setup
 (dispatch, the pulse, review, merge) belongs to the daily skill; existing-project settings start at the `teamsmith-config` page,
-and explicit adoption of updated managed text or installed entries uses the daily skill's `references/migration.md` §1b, not this setup.
+and explicit adoption of updated managed text or installed entries uses the daily skill's `references/migration.md` §1b with §7's pair rule (stay on a pair-reading CLI and sources), not this setup.
 
 ## 1. Settle these with the user, in this order
 
-1. **Preconditions.** A git repository with at least one commit, `tmux` in the room, and `team doctor` green
-   (magic-context, OpenSpec, a JS runtime for the console, the shell — bash ≥ 4, which the npm entry checks).
-   Fix what doctor reports *before* writing config — a missing dependency is a hard failure later, not a warning now.
+1. **Preconditions.** A git repository with at least one commit, `tmux` in the room, bash ≥ 5 and `flock` for the first config write (`util-linux`). After setup,
+   `team doctor` checks magic-context, a JS runtime and (only for the `openspec` workflow) OpenSpec CLI and spec
+   root; run the final environment check after setup, not before it. On `brief`, OpenSpec is not a prerequisite.
 2. **Identity, a minimal starting roster, and models.** The tmux session name (`TEAM_SESSION` must match the
    session the PM lives in — the pulse and every notification is delivered inside it), the PM window name,
    the roster (`TEAM_AGENTS`) and `TEAM_MODEL_LIMITS` when a provider quota is tight. **Start the roster minimal —
@@ -57,10 +58,10 @@ and explicit adoption of updated managed text or installed entries uses the dail
 6. **Then run it.** Show the plan first — it writes nothing:
 
    ```bash
-   bash <teamsmith>/scripts/team bootstrap --print      # the plan: detect / config / docs / skills / worktrees / pulse
+   bash <teamsmith>/scripts/team bootstrap --print      # plan only; if `init` used brief, do not repeat --workflow here
    bash <teamsmith>/scripts/team bootstrap --agents "dev verify"
-   bash <teamsmith>/scripts/team doctor                  # re-check after bootstrap
-   openspec init --tools pi                              # required dependency: spec root + the five phase commands
+   # direct bootstrap alternative: add --workflow brief and --agents "dev verify" to BOTH --print and the real run
+   bash <teamsmith>/scripts/team doctor                  # after setup; OpenSpec projects also run `openspec init --tools pi` (or --tools none)
    ```
 
    A valid model policy is kept on re-entry. A **legacy** config (retired TEAM_AGENT_MODELS / TEAM_DEFAULT_MODEL) is refused before any
@@ -75,8 +76,8 @@ and explicit adoption of updated managed text or installed entries uses the dail
    delegates creation).
    The command's own behaviour is in `references/bootstrap.md`; a prompt you can hand to a new project's PM is
    `templates/bootstrap-prompt.md.tmpl`.
-7. **The first task.** `team task T1.1 --title "…" --category <category> --agent dev` → edit the brief until it is self-contained →
-   `team dispatch dev T1.1 docs/team/tasks/T1.1-*.md`. From here the daily loop takes over.
+7. **The first task.** `team task T1 --title "…" --category routine --agent dev` → fill and commit brief → prepare the named branch and worktree → `team dispatch dev T1 docs/team/tasks/T1-*.md`.
+   Both `dev` and `verify` must be registered (`team add-agent verify --register` after authorization if one person). Brief projects use `phase: -` for T1 and a `--deps T1` V1 with `phase: verify` on a non-author (see workflows brief section).
 
 ## 2. Handoff
 

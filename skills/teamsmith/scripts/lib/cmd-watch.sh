@@ -1406,10 +1406,12 @@ team_panel_changes_json() {
      || ! team_panel_detail_container_ok "$spec_dir" "$dir"; then
     printf '{"available": false, "source": "none", "changes": [], "count": 0}'; return 0
   fi
-  bin="$(team_openspec_bin_path 2>/dev/null || true)"
-  if [ -n "$bin" ] && command -v "$bin" >/dev/null 2>&1 && [ -d "$TEAM_MAIN_ROOT" ]; then
-    listed="$(cd "$TEAM_MAIN_ROOT" && "$bin" list 2>/dev/null | sed -n 's/^[[:space:]]\{2,\}\([^[:space:]]*\)[[:space:]]\{1,\}\([0-9][0-9]*\)\/\([0-9][0-9]*\).*/\1\t\2\t\3/p' || true)"
-    [ -n "$listed" ] && src="openspec"
+  if [ "${TEAM_SPEC_WORKFLOW:-openspec}" != brief ]; then
+    bin="$(team_openspec_bin_path 2>/dev/null || true)"
+    if [ -n "$bin" ] && command -v "$bin" >/dev/null 2>&1 && [ -d "$TEAM_MAIN_ROOT" ]; then
+      listed="$(cd "$TEAM_MAIN_ROOT" && "$bin" list 2>/dev/null | sed -n 's/^[[:space:]]\{2,\}\([^[:space:]]*\)[[:space:]]\{1,\}\([0-9][0-9]*\)\/\([0-9][0-9]*\).*/\1\t\2\t\3/p' || true)"
+      [ -n "$listed" ] && src="openspec"
+    fi
   fi
   if [ -n "$listed" ]; then
     while IFS=$'\t' read -r id done total; do
@@ -1450,10 +1452,12 @@ team_panel_specs_json() {
      || ! team_panel_detail_container_ok "$spec_dir" "$spec_dir/specs"; then
     printf '{"available": false, "count": 0, "requirements": 0, "specs": []}'; return 0
   fi
-  bin="$(team_openspec_bin_path 2>/dev/null || true)"
-  if [ -n "$bin" ] && command -v "$bin" >/dev/null 2>&1 && [ -d "$TEAM_MAIN_ROOT" ]; then
-    listed="$(cd "$TEAM_MAIN_ROOT" && "$bin" list --specs 2>/dev/null | sed -n 's/^[[:space:]]\{2,\}\([^[:space:]]*\)[[:space:]]\{1,\}requirements[[:space:]]\{1,\}\([0-9][0-9]*\).*/\1\t\2/p' || true)"
-    [ -n "$listed" ] && src="openspec"
+  if [ "${TEAM_SPEC_WORKFLOW:-openspec}" != brief ]; then
+    bin="$(team_openspec_bin_path 2>/dev/null || true)"
+    if [ -n "$bin" ] && command -v "$bin" >/dev/null 2>&1 && [ -d "$TEAM_MAIN_ROOT" ]; then
+      listed="$(cd "$TEAM_MAIN_ROOT" && "$bin" list --specs 2>/dev/null | sed -n 's/^[[:space:]]\{2,\}\([^[:space:]]*\)[[:space:]]\{1,\}requirements[[:space:]]\{1,\}\([0-9][0-9]*\).*/\1\t\2/p' || true)"
+      [ -n "$listed" ] && src="openspec"
+    fi
   fi
   if [ -z "$listed" ]; then
     if [ -d "$spec_dir/specs" ]; then
@@ -2168,7 +2172,8 @@ team_panel_text() {
   runner="$(team_js_runner)"
   panel="$TEAM_SKILL_DIR/scripts/panel/panel.js"
   [ -f "$panel" ] || team_die "team panel: 面板 bundle 缺失（$panel）——skills/teamsmith 安装不完整"
-  "$runner" "$panel" --root "$TEAM_ROOT" --team-cli "$TEAM_SKILL_DIR/scripts/team" --print "$@"
+  local cfg_args=(); [ -z "${TEAM_CONFIG:-}" ] || cfg_args=(--config "$TEAM_CONFIG")
+  "$runner" "$panel" --root "$TEAM_ROOT" ${cfg_args[@]+"${cfg_args[@]}"} --team-cli "$TEAM_SKILL_DIR/scripts/team" --print "$@"
 }
 
 team_cmd_monitor() {
@@ -2215,6 +2220,7 @@ team_cmd_monitor() {
   [ -n "$activity_arg" ] && args+=("$activity_arg")
   [ -n "$width" ] && args+=(--width "$width")
   [ -n "$height" ] && args+=(--height "$height")
+  [ -z "${TEAM_CONFIG:-}" ] || args+=(--config "$TEAM_CONFIG")
   # exec：窗口里的进程就是面板本身（不是它的 bash 父进程）——kill 窗口/PID 就是 kill 面板，
   # 不会留下一个孤儿渲染进程；进程数也只多这一个。
   # M40：面板进程（及其子进程）只带本命令推导出的身份 —— 继承的 TEAM_* 已在入口被忽略，
@@ -2224,7 +2230,7 @@ team_cmd_monitor() {
     idenv+=(-u "$_v")
     [ -n "${!_v:-}" ] && ipairs+=("$_v=${!_v}")
   done
-  idenv+=(-u TEAM_SESSION_FROM -u TEAM_CONFIG_FILE)
+  idenv+=(-u TEAM_SESSION_FROM -u TEAM_CONFIG_FILE -u TEAM_SPEC_WORKFLOW)
   # GNU env 的选项必须在第一个赋值之前（`env -u A A=1 -u B` 会把 -u 当成命令）
   exec env "${idenv[@]}" ${ipairs[@]+"${ipairs[@]}"} "$runner" ${args[@]+"${args[@]}"}
 }
@@ -2315,9 +2321,10 @@ team_pulse_shape() { # console | headless | unknown
 # 写入**按目录推导的**身份，再 cd 到主工作树 —— 「在哪个目录里启动，长驻进程就属于哪个项目」。
 # 事故②（cwd=other_project 却渲染 this-project 看板）的修复点就在这里；`pulse --print` 打印的也是这条。
 team_pulse_window_cmd() { # [--headless]
-  local mode="${1:-}" cli="$TEAM_SKILL_DIR/scripts/team"
+  local mode="${1:-}" cli="$TEAM_SKILL_DIR/scripts/team" _pw_pre=""
+  _pw_pre="$(team_identity_env_prefix "$TEAM_MAIN_ROOT")" || return 1
   printf '%scd %s && exec bash %s monitor' \
-    "$(team_identity_env_prefix "$TEAM_MAIN_ROOT")" "$(team_squote "$TEAM_MAIN_ROOT")" "$(team_squote "$cli")"
+    "$_pw_pre" "$(team_squote "$TEAM_MAIN_ROOT")" "$(team_squote "$cli")"
   [ "$mode" = "--headless" ] && printf ' --headless'
   return 0
 }

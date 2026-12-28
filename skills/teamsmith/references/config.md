@@ -8,6 +8,31 @@ The `team` CLI:
 2. `.pi/team/config.sh` under `--root <dir>` / `TEAM_ROOT`
 3. Walk up from the current directory looking for `.pi/team/config.sh`
 
+**One project, one saved workflow choice.** The first `team init --workflow brief` (or first direct brief `bootstrap`)
+or an unflagged first creation writes a single-member **`.pi/team/config.json`** (`{"workflow":"openspec"}` or
+`{"workflow":"brief"}`, trailing newline) alongside a `# teamsmith: requires config.json` standalone comment line in the
+main checkout's `config.sh`. Only that pair determines workflow: workflow is not chosen by Bash or environment variables
+(neither a shell assignment to TEAM_SPEC_WORKFLOW nor an environment value selects it, so TEAM_SPEC_WORKFLOW is not a settable
+Bash config key), nor by JSON next to alternate command files or copies in worktrees. `TEAM_REQUIRE_OPENSPEC` below is only the OpenSpec
+dependency diagnostic (template default `1` for `openspec`, `0` for `brief`).
+
+Legacy projects with no `config.json` and no pairing marker on either main or selected file stay `openspec` without
+creating or modifying JSON (an approved legacy single external command file with no main config keeps working at its
+own path; `init` cannot create a competing main config or rewrite it). A broken pair (one member missing, stray JSON
+without the marker, JSON escaping/extra members/duplicates, broken/unreadable paths or the JSON itself passed as a
+command file) stops setup including preview and `--force`, reads, dispatch, review, Pulse and lists naming the path —
+the tool never auto-repairs or falls back.
+
+**Selected command source and ownership.** Command values (`TEAM_GATES`, `TEAM_SESSION`, models, …) come from the one
+selected Bash file (`--config`, inherited `TEAM_CONFIG_FILE`, or directory discovery; a broken local copy is refused,
+not bypassed). Both its lexical path (`realpath -sm`) and its resolved link target are checked by nearest enclosing Git
+repository (`git-common-dir`): a path belonging to **another** repository is refused across every pointer form (nested
+repositories included); external linked worktrees of the same repository (same `git-common-dir`) and non-Git external
+single files remain allowed. Cleaned worker/PM/Pulse/panel child environments receive the verified selected config path
+explicitly (`--config` or per-child `TEAM_CONFIG_FILE`); `paths` and `config list` show read-only `spec_workflow` and
+`workflow_source` (main JSON path or `legacy`) alongside the selected command path, while settings fingerprints and
+`config list` keys still describe the selected Bash file only.
+
 **Identity comes from the directory, not from the environment.** The project root is the git worktree the command
 runs in (`--root <dir>` when given: that directory's worktree), the main worktree is its git common dir, and the
 project name/session come from *that* project's config. Inherited `TEAM_ROOT` / `TEAM_MAIN_ROOT` / `TEAM_PROJECT` /
@@ -106,7 +131,7 @@ examples (seam documentation, not a support offer) are in [agent-adapters.md](ag
 | Pulse reports current work to a running PM and uses pending counts for PM recovery. Starting, stopping and resuming agents is the PM's job (`team resume`). |
 | `TEAM_REQUIRE_MAGIC_CONTEXT` | `1` | `1` = magic-context (PM memory) is a hard dependency: `team doctor` fails without it, `dispatch` warns (never blocks). `0` downgrades it to a warning |
 | `TEAM_PI_SETTINGS_FILE` | `~/.pi/agent/settings.json` | where Pi extensions (magic-context) are detected, and where the package is resolved from (`<settings dir>/npm/node_modules/…`); overridable for tests/multi-user setups |
-| `TEAM_REQUIRE_OPENSPEC` | `1` | `1` = OpenSpec (the spec layer) is a hard dependency: `doctor` fails when the CLI or the spec dir is missing, `dispatch` warns. `0` downgrades it to a warning |
+| `TEAM_REQUIRE_OPENSPEC` | `1` for `openspec`, `0` for `brief` (legacy missing key defaults by workflow) | diagnostic switch only — it never selects the workflow. Under `openspec`, `1` fails `doctor` on a missing CLI or spec root and `0` only warns; dispatch/bootstrap dependency reminders omit OpenSpec when it is `0`, while spec anchors, change checks and archive rules still apply. Under `brief` with effective `0`, `doctor` reports the workflow as not requiring OpenSpec (no repair warning) and neither setup nor dispatch asks for it; a one-off `TEAM_REQUIRE_OPENSPEC=1` checks both CLI and spec root for that invocation without changing the saved workflow or file. `team paths` reports both `require_openspec` and `spec_workflow` |
 | `TEAM_OPENSPEC_BIN` | `openspec` | the OpenSpec CLI to resolve (an absolute path is allowed, same pattern as `TEAM_PI_BIN`) |
 | `TEAM_SPEC_DIR` | `openspec` | the project's OpenSpec root; a relative path is resolved against the main worktree |
 The patrol keys were renamed `TEAM_WATCH_*` → `TEAM_PULSE_*` in v1.36.0. During the alias period (until v2.0.0)
@@ -123,7 +148,7 @@ the effective value of each is `TEAM_PULSE_<NAME>` > `TEAM_WATCH_<NAME>` > the d
 | `TEAM_MONITOR_EVENTS` | `4` | how many recent session events the activity column starts with per agent |
 | `TEAM_MONITOR_UI` | `auto` | which renderer to use: `auto` = the TUI when stdout is a terminal and plain text otherwise; `tui` forces the TUI renderer even when stdout is redirected; `text` forces the plain-text frame (no escape sequences, no screen clear) |
 | `TEAM_JS_BIN` | empty | absolute path to the JavaScript runtime the panel bundle runs on; empty = `node` > `bun` > `tsx` on `PATH`. The runtime is resolved in one place and reported by `team paths` (`js_runner`) |
-| `TEAM_REQUIRE_JS` | `1` | `1` = a JS runtime is a hard dependency like magic-context and OpenSpec: `team doctor` fails when none of `node`/`bun`/`tsx` resolves or the version is below the panel bundle's floor (`node` 20 or `bun` 1.3). `0` downgrades that **doctor row only** to a warning — the panel itself still needs a runtime, and `team monitor` fails loudly in every mode without one |
+| `TEAM_REQUIRE_JS` | `1` | `1` = a JS runtime is a hard dependency for the panel: `team doctor` fails when none of `node`/`bun`/`tsx` resolves or the version is below the panel bundle's floor (`node` 20 or `bun` 1.3). `0` downgrades that **doctor row only** to a warning — the panel itself still needs a runtime, and `team monitor` fails loudly in every mode without one |
 
 `team monitor` itself has four output modes and two geometry overrides:
 
@@ -340,7 +365,7 @@ see it.
 |---|---|
 | `TEAM_ROOT` | explicitly name the project root (locates the project; the **identity** itself still comes from the runtime directory — an inherited value naming another project is reported and refused, §1) |
 | `TEAM_ALLOW_FOREIGN_IDENTITY` | `1` = run anyway when the inherited identity names another project; the run is recorded in `state/watchdog.log` |
-| `TEAM_CONFIG_FILE` | explicitly name the config file (same as `team --config`) |
+| `TEAM_CONFIG_FILE` | explicitly name the config file (same as `team --config`); relative paths resolve from the entry directory, and the selected file must agree with the main config's workflow when both exist |
 | `TEAM_MIN_AVAIL_MB` | `1024` | **hard line**: the `MemAvailable` floor (the CEP machine sets 4096, the lesson of two OOMs) |
 | `TEAM_MIN_FREE_SWAP_MB` | `1024` | **hard line**: the free **disk swap** floor (**zram excluded**) |
 | `TEAM_ZRAM_WARN_PCT` | `85` | above this zram usage, warn only |

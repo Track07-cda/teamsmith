@@ -1121,7 +1121,7 @@ agents_run_case() { # <tree> <repo> <render> <label> <head-crlf> <tail-crlf> <bo
   run_tree "$t" "$p" init --session "$(basename "$p")" --agents "dev verify" --vcs local --gates true \
     --task-models 'routine=deepseek/deepseek-flash analysis=xai/grok-4.6 verify=kimi-coding/k3-256k' \
     --pm-model 'deepseek/deepseek-flash' >"$d/init.log" 2>&1; rc=$?
-  [ "$rc" = "0" ] || { printf '%s：init 非 0（%s）' "$label" "$(tail -1 "$d/init.log")"; return 1; }
+  [ "$rc" = "0" ] || { printf '%s：init 非 0（%s）\n%s' "$label" "$(tail -1 "$d/init.log")" "$(cat "$d/init.log")"; return 1; }
   agents_case_body "$render" "$bcrlf" "$d/body"
   cat "$d/head.exp" "$d/body" "$d/tail.exp" > "$d/expected"
   cmp -s "$d/expected" "$p/AGENTS.md" || {
@@ -1149,8 +1149,8 @@ agents_run_case() { # <tree> <repo> <render> <label> <head-crlf> <tail-crlf> <bo
 # ── P402 · 既有契约的渲染参数（change: instruction-context-slimming · 现场缺陷面）──────────────
 # 现场（PM 2026-11-03 实测）：`TEAM_SESSION=teamsmith`、`TEAM_AGENTS="dev verify dev2 dev3 dev-bob"` 的
 # 既有契约上跑裸 `team init --no-skills`，受管块写成 `pm-skills:pm` / `dev verify` —— 会话名取了目录名，
-# 名册取了硬编码默认。判据两半：既有契约 → 契约现值（整块逐字节等于同参数的显式渲染）；无契约的新项目 →
-# 目录名 + 默认名册（两条路径没有合并成一条）。
+# 名册取自契约或硬编码默认。判据两半：既有契约 → 契约会话/窗口/docs 仍按契约写入与落盘且名册/门禁取契约值、
+# 受管块不固定来源字面（整块逐字节等于同参数显式渲染）；无契约的新项目 → 目录名写入默认会话 + 默认名册 + 默认 docs/team。
 init_cfg_fixture() { # <tree> <repo> [init flags]：把非默认的渲染参数写进契约（P402 的既有契约夹具）
   local t="$1" p="$2"; shift 2
   run_tree "$t" "$p" init "$@" --session cfg-session --agents "alice bob carol" \
@@ -1172,25 +1172,35 @@ chk_init_render_from_config() { # <tree> <已 init 的仓库>：裸 init 取契�
   e="$p.expected"; rm -rf "$e"; git_new "$e"
   init_cfg_fixture "$t" "$e" >/dev/null 2>&1 || { printf '参考渲染（同一组参数显式 init）失败'; return 1; }
   cmp -s "$e/AGENTS.md" "$p/AGENTS.md" || {
+    local _roster_exp _roster_act
+    _roster_exp="$(grep -m1 -F 'Roster: ' "$e/AGENTS.md")" && _roster_exp="${_roster_exp#Roster: }" && _roster_exp="${_roster_exp%% (*}" || _roster_exp=""
+    _roster_act="$(grep -m1 -F 'Roster: ' "$p/AGENTS.md")" && _roster_act="${_roster_act#Roster: }" && _roster_act="${_roster_act%% (*}" || _roster_act=""
     printf '裸 init 的受管块与同参数的显式渲染不同（实际 %s 字节 / 期望 %s 字节）：%s' \
       "$(wc -c < "$p/AGENTS.md")" "$(wc -c < "$e/AGENTS.md")" \
       "$(diff "$e/AGENTS.md" "$p/AGENTS.md" | head -6 | tr '\n' ' ')"
+    if [ "$_roster_exp" = "alice bob carol" ] && [ "$_roster_act" = "dev verify" ]; then
+      printf '\n名册回落对照=[%s]->[%s]' "$_roster_exp" "$_roster_act"
+    fi
+    printf '\n'
     return 1
   }
-  [ "$(grep -cF 'tmux `cfg-session:cfg-pm`' "$p/AGENTS.md" || true)" = "1" ] \
-    || { printf '受管段没写契约里的 SESSION:PM_WINDOW（实际：%s）' "$(grep -m1 -F 'A **PM (orchestrator)**' "$p/AGENTS.md")"; return 1; }
+  grep -qF 'TEAM_SESSION="cfg-session"' "$cfg" && grep -qF 'TEAM_PM_WINDOW="cfg-pm"' "$cfg" \
+    && grep -qF 'TEAM_DOCS_DIR="docs/crew"' "$cfg" \
+    || { printf '裸 init 改写或丢失了契约里的会话/窗口/docs 参数'; return 1; }
   grep -qF "tmux \`$base:pm\`" "$p/AGENTS.md" \
-    && { printf '受管段把会话名写成了目录名（%s）' "$base"; return 1; }
+    && { printf '受管段把会话名写成了固定目录名（%s）' "$base"; return 1; }
   [ "$(grep -cF 'Roster: alice bob carol (editable' "$p/AGENTS.md" || true)" = "1" ] \
     || { printf '受管段没写契约里的名册（实际：%s）' "$(grep -m1 -F 'Roster:' "$p/AGENTS.md")"; return 1; }
   grep -qF 'Roster: dev verify' "$p/AGENTS.md" \
     && { printf '受管段把名册写成了硬编码默认（dev verify）'; return 1; }
-  [ "$(grep -cF 'docs/crew/threads/<agent>.md' "$p/AGENTS.md" || true)" = "1" ] \
-    || { printf '受管段没写契约里的 docs 路径（实际：%s）' "$(grep -m1 -F '/threads/<agent>.md' "$p/AGENTS.md")"; return 1; }
+  { [ -f "$p/docs/crew/OWNERSHIP.md" ] && grep -qF 'docs/crew/reviews/' "$p/docs/crew/OWNERSHIP.md" \
+    && [ "$(grep -cE 'cfg-session|cfg-pm|docs/crew' "$p/AGENTS.md" || true)" = "0" ] \
+    && [ "$(grep -cF '`threads/<agent>.md`' "$p/AGENTS.md" || true)" = "1" ]; } \
+    || { printf '受管段或骨架没按契约 docs/crew 落盘、或受管段固定了来源字面'; return 1; }
   [ ! -e "$p/docs/team" ] || { printf '裸 init 又回到默认 docs/team（契约写的是 docs/crew）'; return 1; }
   [ "$(grep -cF 'Gates are `make check`;' "$p/AGENTS.md" || true)" = "1" ] \
     || { printf '受管段没写契约里的门禁（实际：%s）' "$(grep -m1 -F 'Gates are' "$p/AGENTS.md")"; return 1; }
-  printf '裸 init 写出 %s:%s + 名册 + docs/crew + 门禁，整块等于显式渲染，契约字节不变' 'cfg-session' 'cfg-pm'
+  printf '裸 init 保留契约参数与 docs/crew 写入，受管块不固定来源，名册与门禁取契约值，整块等于显式渲染，契约字节不变'
   return 0
 }
 
@@ -1202,13 +1212,15 @@ chk_init_defaults_fresh() { # <tree> <无契约的仓库>：新项目裸 init �
     --task-models 'routine=deepseek/deepseek-flash analysis=xai/grok-4.6 verify=kimi-coding/k3-256k' \
     --pm-model 'deepseek/deepseek-flash' 2>&1)"; rc=$?
   [ "$rc" = "0" ] || { printf '无契约 init rc=%s（%s）' "$rc" "$(printf '%s\n' "$out" | tail -1)"; return 1; }
-  [ "$(grep -cF "tmux \`$base:pm\`" "$p/AGENTS.md" || true)" = "1" ] \
-    || { printf '新项目没写目录名 session（实际：%s）' "$(grep -m1 -F 'A **PM (orchestrator)**' "$p/AGENTS.md")"; return 1; }
+  grep -qF "TEAM_SESSION=\"$base\"" "$p/.pi/team/config.sh" && ! grep -qF "$base:pm" "$p/AGENTS.md" \
+    || { printf '新项目默认会话没按目录名写入配置、或固定进了受管段（实际：%s）' "$(grep -m1 -F 'A **PM (orchestrator)**' "$p/AGENTS.md")"; return 1; }
   [ "$(grep -cF 'Roster: dev verify (editable' "$p/AGENTS.md" || true)" = "1" ] \
     || { printf '新项目没写默认名册（实际：%s）' "$(grep -m1 -F 'Roster:' "$p/AGENTS.md")"; return 1; }
-  [ "$(grep -cF 'docs/team/threads/<agent>.md' "$p/AGENTS.md" || true)" = "1" ] \
-    || { printf '新项目没写默认 docs 路径（实际：%s）' "$(grep -m1 -F '/threads/<agent>.md' "$p/AGENTS.md")"; return 1; }
-  printf '无契约：目录名 %s + 默认名册 dev verify + docs/team' "$base"
+  { [ -f "$p/docs/team/OWNERSHIP.md" ] && grep -qF 'docs/team/reviews/' "$p/docs/team/OWNERSHIP.md" \
+    && [ "$(grep -cF '`threads/<agent>.md`' "$p/AGENTS.md" || true)" = "1" ] \
+    && ! grep -qF 'docs/team/threads/' "$p/AGENTS.md"; } \
+    || { printf '新项目没把骨架写进默认 docs/team、或受管段固定了默认 docs 路径'; return 1; }
+  printf '无契约：目录名 %s 写入默认会话配置与默认 docs/team 骨架 + 默认名册 dev verify + 受管块不固定来源' "$base"
   return 0
 }
 
@@ -1793,19 +1805,17 @@ if want install; then
   ( cd "$p" && git add -A >/dev/null 2>&1 && git commit -qm init2 >/dev/null 2>&1 )
   ( cd "$p" && git worktree add -q "$p/.worktrees/wt" -b task/wt >/dev/null 2>&1 )
   wt_agents_before="$(file_hash "$p/.worktrees/wt/AGENTS.md")"
-  out="$(run_tree "$tree" "$p/.worktrees/wt" init --session wt --vcs local --gates true)"; rc=$?
+  out="$(run_tree "$tree" "$p/.worktrees/wt" init --session wt --vcs local --gates 'make wt-gate')"; rc=$?
   assert_eq "worktree 里 init 退出码 0" "$rc" "0"
   assert_link_to "$p/.pi/skills/teamsmith" "$tree/skills/teamsmith" "安装落在主工作树的 .pi/skills/"
   assert_not_file "$p/.worktrees/wt/.pi/skills" "worktree 侧没有安装条目"
   assert_not_file "$p/.worktrees/wt/.pi/extensions" "worktree 侧也没有 /team 扩展（席位不需要斜杠命令）"
   # P400（task 3.3）：worktree 里 init 刷新的是主根 AGENTS，不在 worktree 里另生一份
   assert_file "$p/AGENTS.md" "worktree 里的 init 写的是主根 AGENTS.md"
-  assert_eq "主根 AGENTS 带着渲染参数里的 session（wt）" \
-    "$(grep -cF 'tmux `wt:pm`' "$p/AGENTS.md" || true)" "1"
+  assert_eq "主根 AGENTS 确实被这次 worktree 里的 init 刷新（写入本次独有门禁参数）" \
+    "$(grep -cF 'Gates are `make wt-gate`;' "$p/AGENTS.md" || true)" "1"
   assert_eq "worktree 侧检出的 AGENTS.md 一个字节都没被 init 动过（没有私有副本）" \
     "$(file_hash "$p/.worktrees/wt/AGENTS.md")" "$wt_agents_before"
-  assert_eq "主根 AGENTS 确实被这次 worktree 里的 init 刷新过（新块带 wt 的 session）" \
-    "$(grep -cF 'tmux `wt:pm`' "$p/AGENTS.md" || true)" "1"
 
   # ⑤ bootstrap 升级路径（配置已存在、.pi/skills 缺席）
   p="$tmp/p-boot"; git_new "$p"; assert_isolated "$tree" "$p"
@@ -2125,17 +2135,18 @@ starter_pack_checks() {
     "$(< "$starter_proof/copy-restore.log")" '{"result":"ok"}'
   starter_restore "$copied" work/ledger copy-restored "$copy_entry"
 
-  # Keep JS runtimes/flock out of the Bash PATH. Both init routes render templates with cat.
-  for tool in awk basename bash cat chmod cp cut date diff dirname env find git grep head id ln mkdir mktemp mv \
+  # Keep JS runtimes out of the Bash PATH; provide real flock for the first pair write. Both init routes render templates with cat.
+  for tool in awk basename bash cat chmod cp cut date diff dirname env find flock git grep head id ln mkdir mktemp mv \
       od readlink realpath rm rmdir sed sha256sum sort stat sync tail tar touch tr uname wc xargs; do
     tool_path="$(type -P "$tool")" && [ -f "$tool_path" ] && [ -x "$tool_path" ] &&
       ln -s "$tool_path" "$starter_bin/$tool" && [ -x "$starter_bin/$tool" ] ||
       fail_setup "P514: cannot provide executable $tool on the restricted PATH"
   done
   env -u TEAM_JS_BIN PATH="$starter_bin" "$BASH" -c '
-    for tool in node bun tsx flock; do if command -v "$tool"; then exit 1; fi; done
-  ' || fail_setup "P514: the restricted Bash PATH still resolves JS or flock"
-  ok "restricted Bash PATH has no JavaScript runner or flock"
+    command -v flock >/dev/null 2>&1 || exit 1
+    for tool in node bun tsx; do if command -v "$tool"; then exit 1; fi; done
+  ' || fail_setup "P514: restricted Bash PATH lacks flock or still resolves a JavaScript runner"
+  ok "restricted Bash PATH has real flock and no JavaScript runner"
   local plain_init="$starter_proof/bash-init" plain_boot="$starter_proof/bash-boot" missing="$starter_proof/missing"
   git_new "$plain_init" && git_new "$plain_boot" && git_new "$missing" || fail_setup "P514: cannot create direct Bash projects"
   starter_require "$plain_init" bash-init env -u TEAM_JS_BIN TEAM_DOCS_DIR= PATH="$starter_bin" \
@@ -2637,11 +2648,12 @@ PYDECL
   check_holds "⑫ 红侧点名：rc=0 且可见地说 teamsmith-config 未登记、照装" chk_skill_unregistered_reported "$ft" "$pf" teamsmith-config
   # ⑬–⑮ P400（tasks 3.6 a/b/c/d）：受管段的三个承诺各打一个窄变异，红侧必须落在对应断言上
   # ⑭ 对照：真实树的四例整文件比较绿
-  pg="$tmp/f-agents-green"; git_new "$pg"; init_proj "$tree" "$pg" >/dev/null 2>&1
-  check_holds "⑭ 对照：真实树刷新受管段、标记外逐字节保留" chk_agents_refresh "$tree" "$pg"
-  # ⑭a 把「只认围栏外独占行」放宽成围栏盲（示例里的标记也当候选）→ 整文件比较必须红
-  ft="$tmp/f-agents-fence"; scratch_tree "$ft"
-  python3 - "$ft/skills/teamsmith/scripts/lib/cmd-project.sh" <<'PYFENCE'
+  pg="$tmp/f-agents-green"; require_step "⑭ 测试准备失败：对照仓库建立" git_new "$pg"
+  require_step "⑭ 测试准备失败：对照初始化" init_proj "$tree" "$pg" >/dev/null
+  require_holds "⑭ 对照：真实树刷新受管段、标记外逐字节保留" chk_agents_refresh "$tree" "$pg"
+  # ⑭a 把「只认围栏外独占行」放宽成围栏盲（示例里的标记也当候选）→ 围栏误识别对应失败
+  ft="$tmp/f-agents-fence"; require_step "⑭a 测试准备失败：私有源复制" scratch_tree "$ft"
+  require_step "⑭a 测试准备失败：围栏误识别源码改坏" python3 - "$ft/skills/teamsmith/scripts/lib/cmd-project.sh" <<'PYFENCE'
 import sys
 p = sys.argv[1]
 s = open(p, encoding='utf-8').read()
@@ -2651,39 +2663,46 @@ if old not in s:
     print("夹具没生效：找不到围栏判定行"); sys.exit(1)
 open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
 PYFENCE
-  pf="$tmp/f-agents-fence-red"; git_new "$pf"; init_proj "$ft" "$pf" >/dev/null 2>&1
-  check_breaks "⑭a 翻转：扫描不认围栏（闭合示例里的标记当成受管段）" chk_agents_refresh "$ft" "$pf"
-  # ⑭b 让正文总用 LF（无视 begin 行自己的终止符）→ CRLF 那一例必须红
-  ft="$tmp/f-agents-lfbody"; scratch_tree "$ft"
-  python3 - "$ft/skills/teamsmith/scripts/lib/cmd-project.sh" <<'PYBODY'
+  pf="$tmp/f-agents-fence-red"; require_step "⑭a 测试准备失败：反例仓库建立" git_new "$pf"
+  require_step "⑭a 测试准备失败：反例初始化" init_proj "$ft" "$pf" >/dev/null
+  require_breaks_match "⑭a 翻转：扫描不认围栏（闭合示例里的标记当成受管段）" \
+    "有多对受管标记" chk_agents_refresh "$ft" "$pf"
+  # ⑭b 让正文总用 LF（把现行 bodyterm 赋值行改成固定 LF）→ 只认 CRLF 整文件差异，前例 LF 必须通过
+  ft="$tmp/f-agents-lfbody"; require_step "⑭b 测试准备失败：私有源复制" scratch_tree "$ft"
+  require_step "⑭b 测试准备失败：正文固定 LF 源码改坏" python3 - "$ft/skills/teamsmith/scripts/lib/cmd-project.sh" <<'PYBODY'
 import sys
 p = sys.argv[1]
 s = open(p, encoding='utf-8').read()
-old = '  [ "${MS_TERM[bi]}" = $\'\\r\\n\' ] && bodyterm=$\'\\r\\n\'\n'
+old = '    bodyterm="${MS_TERM[bi]:-$\'\\n\'}"\n'
+new = "    bodyterm=$'\\n'\n"
 if old not in s:
-    print("夹具没生效：找不到终止符跟随行"); sys.exit(1)
-open(p, "w", encoding="utf-8").write(s.replace(old, '', 1))
+    print("夹具没生效：找不到现行 bodyterm 赋值行"); sys.exit(1)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
 PYBODY
-  pf="$tmp/f-agents-lfbody-red"; git_new "$pf"; init_proj "$ft" "$pf" >/dev/null 2>&1
-  check_breaks "⑭b 翻转：正文不再跟随 begin 行的终止符（CRLF 块被写成 LF）" chk_agents_refresh "$ft" "$pf"
-  # ⑭c 把旧名迁移退化回全局 sed → 围栏里的旧名示例被改写，整文件比较必须红
-  ft="$tmp/f-agents-legacy-sed"; scratch_tree "$ft"
-  python3 - "$ft/skills/teamsmith/scripts/lib/cmd-project.sh" <<'PYLEGACY'
+  pf="$tmp/f-agents-lfbody-red"; require_step "⑭b 测试准备失败：反例仓库建立" git_new "$pf"
+  require_step "⑭b 测试准备失败：反例初始化" init_proj "$ft" "$pf" >/dev/null
+  require_breaks_match "⑭b 翻转：正文不再跟随 begin 行的终止符（CRLF 块被写成 LF）" \
+    "CRLF：整文件与期望不同" chk_agents_refresh "$ft" "$pf"
+  # ⑭c 把旧名迁移退化回对实际主根 AGENTS 路径的全局 sed → 只认旧名标记迁移整文件差异，前四例必须通过
+  ft="$tmp/f-agents-legacy-sed"; require_step "⑭c 测试准备失败：私有源复制" scratch_tree "$ft"
+  require_step "⑭c 测试准备失败：全局 sed 源码改坏" python3 - "$ft/skills/teamsmith/scripts/lib/cmd-project.sh" <<'PYLEGACY'
 import sys
 p = sys.argv[1]
 s = open(p, encoding='utf-8').read()
 old = '  team_write_section "$TEAM_MAIN_ROOT/AGENTS.md" \\\n'
-new = ("  if [ -f \"$_agents\" ]; then sed -i 's|<!-- pi-team:begin -->|<!-- teamsmith:begin -->|;"
-       " s|<!-- pi-team:end -->|<!-- teamsmith:end -->|' \"$_agents\"; fi\n" + old)
+new = ("  if [ -f \"$TEAM_MAIN_ROOT/AGENTS.md\" ]; then sed -i 's|<!-- pi-team:begin -->|<!-- teamsmith:begin -->|;"
+       " s|<!-- pi-team:end -->|<!-- teamsmith:end -->|' \"$TEAM_MAIN_ROOT/AGENTS.md\"; fi\n" + old)
 if old not in s:
     print("夹具没生效：找不到写入器调用"); sys.exit(1)
 open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
 PYLEGACY
-  pf="$tmp/f-agents-legacy-sed-red"; git_new "$pf"; init_proj "$ft" "$pf" >/dev/null 2>&1
-  check_breaks "⑭c 翻转：旧名迁移退化回全局 sed（围栏里的示例被一并改写）" chk_agents_refresh "$ft" "$pf"
-  # ⑮ P402：把「既有契约取现值」的回落关掉 → 裸 init 写成目录名/硬编码默认，整块比较必须红
-  ft="$tmp/f-init-render"; scratch_tree "$ft"
-  python3 - "$ft/skills/teamsmith/scripts/lib/cmd-project.sh" <<'PYINITRENDER'
+  pf="$tmp/f-agents-legacy-sed-red"; require_step "⑭c 测试准备失败：反例仓库建立" git_new "$pf"
+  require_step "⑭c 测试准备失败：反例初始化" init_proj "$ft" "$pf" >/dev/null
+  require_breaks_match "⑭c 翻转：旧名迁移退化回全局 sed（围栏里的示例被一并改写）" \
+    "旧名标记迁移：整文件与期望不同" chk_agents_refresh "$ft" "$pf"
+  # ⑮ P402：把「既有契约取现值」的回落关掉 → 裸 init 写成目录名/硬编码默认，名册反例与整块比较必须红
+  ft="$tmp/f-init-render"; require_step "⑮ 测试准备失败：私有源复制" scratch_tree "$ft"
+  require_step "⑮ 测试准备失败：契约回落源码改坏" python3 - "$ft/skills/teamsmith/scripts/lib/cmd-project.sh" <<'PYINITRENDER'
 import sys
 p = sys.argv[1]
 s = open(p, encoding='utf-8').read()
@@ -2693,10 +2712,13 @@ if old not in s:
     print("夹具没生效：找不到 P402 的契约回落块"); sys.exit(1)
 open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
 PYINITRENDER
-  pg="$tmp/f-init-render-green"; git_new "$pg"; init_cfg_fixture "$tree" "$pg" --no-skills >/dev/null 2>&1
-  pf="$tmp/f-init-render-red"; git_new "$pf"; init_cfg_fixture "$ft" "$pf" --no-skills >/dev/null 2>&1
-  check_holds "⑮ 对照：真实树裸 init 取契约现值" chk_init_render_from_config "$tree" "$pg"
-  check_breaks "⑮ 翻转：回落顺序退回目录名/硬编码默认（不看契约现值）" chk_init_render_from_config "$ft" "$pf"
+  pg="$tmp/f-init-render-green"; require_step "⑮ 测试准备失败：对照仓库建立" git_new "$pg"
+  require_step "⑮ 测试准备失败：对照契约初始化" init_cfg_fixture "$tree" "$pg" --no-skills >/dev/null
+  pf="$tmp/f-init-render-red"; require_step "⑮ 测试准备失败：反例仓库建立" git_new "$pf"
+  require_step "⑮ 测试准备失败：反例契约初始化" init_cfg_fixture "$ft" "$pf" --no-skills >/dev/null
+  require_holds "⑮ 对照：真实树裸 init 取契约现值" chk_init_render_from_config "$tree" "$pg"
+  require_breaks_match "⑮ 翻转：回落顺序退回目录名/硬编码默认（不看契约现值）" \
+    "名册回落对照=[alice bob carol]->[dev verify]" chk_init_render_from_config "$ft" "$pf"
   # ⑯ P577（install-global-skills · task 1.4）：team install 的源检查/冲突/既有链接红侧
   # 全部夹具在 flip 单独选中时也自足；正对照失败立即停，反例只接受指定红因与具体误写。
   require_holds "⑯ 对照：真实树整包链接可用" gs_chk_ok "$tree"

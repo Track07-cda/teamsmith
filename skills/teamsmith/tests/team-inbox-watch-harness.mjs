@@ -17,9 +17,10 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, watch, writeFileSync, appendFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, linkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, watch, writeFileSync, appendFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const args = process.argv.slice(2)
 const keep = args.includes('--keep') || process.env.TEAM_IW_KEEP === '1'
@@ -39,7 +40,7 @@ const CONTROL_KEYS = ['TEAM_INBOX_WATCH_FORCE_FAIL', 'TEAM_IW_REQUIRE_WATCH', 'T
   'TEAM_IW_CHILD_REPO', 'TEAM_IW_CHILD_TARGET', 'TEAM_IW_CHILD_KIND', 'TEAM_IW_CHILD_FROM', 'TEAM_IW_CHILD_INBOX', 'TEAM_IW_CHILD_PAYLOAD']
 const CONTROLS = Object.fromEntries(CONTROL_KEYS.map(k => [k, process.env[k]]))
 for (const key of Object.keys(process.env)) {
-  if (/^(TEAM_|SMOKE_)/.test(key) || key === 'TMUX' || key === 'TMUX_PANE') delete process.env[key]
+  if (/^(TEAM_|SMOKE_)/.test(key) || key === 'TMUX' || key === 'TMUX_PANE' || key === 'GIT_DIR' || key === 'GIT_COMMON_DIR' || key === 'GIT_WORK_TREE') delete process.env[key]
 }
 for (const [k, v] of Object.entries(CONTROLS)) {
   if (v === undefined) delete process.env[k]
@@ -138,6 +139,7 @@ const WATCH_DEPENDENT = [
   'S2 ', 'S3 ', 'S4 ', 'S5 ', 'S6 ', 'S9 ', 'S10 ', 'S11 ', 'S12 ', 'S13 ', 'S21',
   'S24 a healthy session writes no degraded record',
   'S24 a successful registration clears a stale degraded record',
+  'S24-src rt-',
 ]
 const isWatchDependent = (name) => WATCH_DEPENDENT.some(p => name.startsWith(p))
 const check = (name, ok, detail = '') => {
@@ -179,7 +181,8 @@ process.env.TEAM_INBOX_WATCH_POLL_MS = '3600000'     // 先关掉轮询兜底：
 process.env.TEAM_INBOX_WATCH_HEARTBEAT_MS = '200'
 process.env.TEAM_INBOX_WATCH_PREVIEW = '60'
 if (!keep) process.on('exit', () => { try { rmSync(TMP, { recursive: true, force: true }) } catch {} })
-try { execFileSync('git', ['init', '-q', '-b', 'main', ROOT], { stdio: 'ignore' }) } catch {}
+// git init 失败必须抛错退出（上方 exit 钩子保留并清理 TMP），绝不吞掉失败继续用半建仓库准备
+execFileSync('git', ['init', '-q', '-b', 'main', ROOT], { stdio: 'ignore' })
 writeFileSync(join(ROOT, ".pi/team/config.sh"),
   'TEAM_PROJECT="iw-harness"\nTEAM_SESSION="m30s"\nTEAM_PM_WINDOW="pm"\nTEAM_DOCS_DIR="docs/team"\n')
 const STATE = join(ROOT, '.pi/team/state')
@@ -734,6 +737,596 @@ const cliPath = join(SKILL_DIR, 'scripts/team')
   if (savedOverride === undefined) delete process.env.TEAM_INBOX_WATCH_TARGET; else process.env.TEAM_INBOX_WATCH_TARGET = savedOverride
   if (savedState === undefined) delete process.env.TEAM_STATE_DIR; else process.env.TEAM_STATE_DIR = savedState
   for (const f of skipFiles()) { try { rmSync(join(WATCH_DIR, f), { force: true }) } catch { /* ignore */ } }
+}
+
+// ── S24-src · 同仓外置配置选源、启动交付来源防改向与共用字面一致性 ──
+if (only('S24-src')) {
+  await shutdown()
+  const savedEnv = {}
+  for (const k of ['TEAM_CONFIG_FILE', 'TEAM_LAUNCH_CFG_MAIN', 'TEAM_LAUNCH_CFG_FILE', 'TEAM_LAUNCH_CFG_REAL',
+                   'TEAM_LAUNCH_CFG_SESSION', 'TEAM_LAUNCH_CFG_DOCS', 'TEAM_LAUNCH_CFG_PM']) {
+    savedEnv[k] = process.env[k]
+    delete process.env[k]
+  }
+  const clearLaunches = () => {
+    for (const k of ['TEAM_LAUNCH_CFG_MAIN', 'TEAM_LAUNCH_CFG_FILE', 'TEAM_LAUNCH_CFG_REAL', 'TEAM_LAUNCH_CFG_SESSION', 'TEAM_LAUNCH_CFG_DOCS', 'TEAM_LAUNCH_CFG_PM']) delete process.env[k]
+  }
+  try {
+    execFileSync('git', ['-C', ROOT, '-c', 'user.email=iw@t', '-c', 'user.name=iw', 'commit', '-q', '--allow-empty', '-m', 'base'])
+    const W_DIR = join(TMP, 'linked-w')
+    execFileSync('git', ['-C', ROOT, 'worktree', 'add', '-q', '--detach', W_DIR, 'HEAD'], { stdio: 'ignore' })
+    mkdirSync(join(W_DIR, '.pi/team'), { recursive: true })
+    const W_CFG = join(W_DIR, '.pi/team/config.sh')
+    writeFileSync(W_CFG, 'TEAM_PROJECT="iw-harness"\nTEAM_SESSION="m30s"\nTEAM_PM_WINDOW="pm"\nTEAM_DOCS_DIR="docs/alt"\n')
+    mkdirSync(join(ROOT, 'docs/alt/inbox'), { recursive: true })
+
+    process.env.TEAM_CONFIG_FILE = W_CFG
+    await sessionStart()
+    check('S24-src same-git-common-dir external W config registers', regs().length === 1, `regs=${regs().length}`)
+    const regFiles = readdirSync(WATCH_DIR).filter(f => f.endsWith('.reg'))
+    const activeWake = join(WATCH_DIR, regFiles[0].replace(/\.reg$/, '.wake'))
+    writeFileSync(join(ROOT, 'docs/alt/inbox/beta-user.md'), 'BETA-FULL-BODY-IN-DOCS-ALT\n')
+    writeFileSync(join(ROOT, 'docs/team/inbox/beta-user.md'), 'DECOY-IN-DEFAULT-DOCS-TEAM\n')
+    const beforeW = sent.length
+    const longPayload = 'EXT-W-PREVIEW-' + 'p'.repeat(220) + '-UNIQUE-ENDTAIL-SHOULD-NOT-APPEAR'
+    appendFileSync(activeWake, `${Date.now()}\tsay\tdev\tbeta-user\t${longPayload}\t\t\n`)
+    const wokeW = await waitFor(() => sent.length > beforeW)
+    const txtW = wokeW ? lastText() : ''
+    const itemLine = txtW.split('\n').find(l => l.startsWith('- ')) ?? ''
+    const wantFull = join(ROOT, 'docs/alt', 'inbox', 'beta-user.md')
+    check('S24-src long payload truncates and full= locator points to main-root docs/alt (not docs/team or W)',
+      wokeW && regs().length === 1 && !txtW.includes('UNIQUE-ENDTAIL-SHOULD-NOT-APPEAR') &&
+      itemLine.includes(`full=${wantFull}`) && !itemLine.includes('full=' + join(ROOT, 'docs/team')) &&
+      !txtW.includes(W_DIR), `woke=${wokeW} line=${itemLine.slice(0, 220)}`)
+    // 无持久正文收件箱的日志类消息（durable='-'）：条目带发送方自己日志的 full= 指针，且 Full text 分支不伪造 docs/alt/inbox/-.md
+    const beforeK = sent.length
+    const senderLog = join(STATE, 'notify.log')
+    appendFileSync(activeWake, `${Date.now()}\tknock\tdev\t-\t${'K'.repeat(200)}\t\tfull=${senderLog}\n`)
+    const wokeK = await waitFor(() => sent.length > beforeK)
+    const txtK = wokeK ? lastText() : ''
+    check('S24-src log-only line without durable inbox uses sender log pointer, never fake docs/alt/-.md',
+      wokeK && txtK.includes(`full=${senderLog}`) && !txtK.includes('/inbox/-.md') && txtK.includes("carry no inbox line"),
+      `woke=${wokeK} ${txtK.slice(-260)}`)
+    await shutdown()
+
+    const marksW = () => {
+      process.env.TEAM_CONFIG_FILE = W_CFG
+      process.env.TEAM_LAUNCH_CFG_MAIN = ROOT
+      process.env.TEAM_LAUNCH_CFG_FILE = W_CFG
+      process.env.TEAM_LAUNCH_CFG_REAL = realpathSync(W_CFG)
+      process.env.TEAM_LAUNCH_CFG_SESSION = 'm30s'
+      process.env.TEAM_LAUNCH_CFG_DOCS = 'docs/alt'
+      process.env.TEAM_LAUNCH_CFG_PM = 'pm'
+    }
+    marksW()
+    await sessionStart()
+    check('S24-src launch marks with regular non-symlink file register', regs().length === 1, `regs=${regs().length}`)
+    await shutdown()
+    renameSync(W_CFG, W_CFG + '.bak')
+    await sessionStart()
+    const skipsGone = skipFiles().map(f => readFileSync(join(WATCH_DIR, f), 'utf8')).join('\n')
+    check('S24-src deleted launch-delivered config refuses and never falls back to main',
+      regs().length === 0 && skipsGone.includes('reason=config-source-refused'), `regs=${regs().length} skip=${skipsGone.slice(0, 200)}`)
+    await shutdown()
+    renameSync(W_CFG + '.bak', W_CFG)
+    for (const f of skipFiles()) { try { rmSync(join(WATCH_DIR, f), { force: true }) } catch { /* ignore */ } }
+    marksW()
+    await sessionStart()
+    check('S24-src restored launch-delivered config registers again (recovery control)', regs().length === 1, `regs=${regs().length}`)
+    await shutdown()
+
+    const sdir = join(TMP, 'ext-src-files')
+    mkdirSync(sdir, { recursive: true })
+    const fOrig = join(sdir, 'cfg-orig.sh'), fCopy = join(sdir, 'cfg-copy.sh'), fLink = join(sdir, 'link-cfg.sh')
+    writeFileSync(fOrig, 'TEAM_SESSION="m30s"\nTEAM_DOCS_DIR="docs/alt"\nTEAM_PM_WINDOW="pm"\n')
+    writeFileSync(fCopy, readFileSync(fOrig))
+    symlinkSync(fOrig, fLink)
+    process.env.TEAM_CONFIG_FILE = fLink
+    process.env.TEAM_LAUNCH_CFG_MAIN = ROOT
+    process.env.TEAM_LAUNCH_CFG_FILE = fLink
+    process.env.TEAM_LAUNCH_CFG_REAL = realpathSync(fLink)
+    process.env.TEAM_LAUNCH_CFG_SESSION = 'm30s'
+    process.env.TEAM_LAUNCH_CFG_DOCS = 'docs/alt'
+    process.env.TEAM_LAUNCH_CFG_PM = 'pm'
+    await sessionStart()
+    const retOrigOk = regs().length === 1
+    await shutdown()
+    unlinkSync(fLink); symlinkSync(fCopy, fLink)
+    for (const f of skipFiles()) { try { rmSync(join(WATCH_DIR, f), { force: true }) } catch { /* ignore */ } }
+    await sessionStart()
+    const skipRet = skipFiles().map(f => readFileSync(join(WATCH_DIR, f), 'utf8')).join('\n')
+    check('S24-src symlink retarget to byte-identical other inode is refused (not launch-equivalent)',
+      retOrigOk && regs().length === 0 && skipRet.includes('reason=config-source-refused'), `origOk=${retOrigOk} regs=${regs().length}`)
+    await shutdown()
+    unlinkSync(fLink); symlinkSync(fOrig, fLink)
+    for (const f of skipFiles()) { try { rmSync(join(WATCH_DIR, f), { force: true }) } catch { /* ignore */ } }
+
+    const dupCfg = join(sdir, 'dup.sh')
+    writeFileSync(dupCfg, 'TEAM_SESSION="m30s"\nTEAM_SESSION="other"\nTEAM_DOCS_DIR="docs/alt"\nTEAM_PM_WINDOW="pm"\n')
+    clearLaunches()
+    process.env.TEAM_CONFIG_FILE = dupCfg
+    await sessionStart()
+    const skipDup = skipFiles().map(f => readFileSync(join(WATCH_DIR, f), 'utf8')).join('\n')
+    check('S24-src duplicate literal key in selected external file refused', regs().length === 0 && skipDup.includes('config-source-refused'), skipDup.slice(0, 200))
+    await shutdown()
+    for (const f of skipFiles()) { try { rmSync(join(WATCH_DIR, f), { force: true }) } catch { /* ignore */ } }
+
+    // 纯模块与字面/归属单元不变量（在独立 harness 内用同一运行器加载，不用 smoke 另起 JS 脚本）
+    const csMod = await import(pathToFileURL(join(EXT, '..', 'config-source.ts')).href)
+    check('S24-src config-source.ts exports no default extension entry and is side-effect free on import', csMod.default === undefined)
+    const directL = csMod.readFlatLiterals(W_CFG, ['TEAM_SESSION'])
+    const aliasF = join(TMP, 'cfg-hardlink-alias.sh')
+    rmSync(aliasF, { force: true })
+    linkSync(W_CFG, aliasF)
+    const oMain = csMod.sourceOwnership(ROOT, W_CFG), oAlias = csMod.sourceOwnership(ROOT, aliasF)
+    const goneF = join(TMP, 'cfg-gone-copy.sh')
+    writeFileSync(goneF, readFileSync(W_CFG)); unlinkSync(goneF)
+    const oGone = csMod.sourceOwnership(ROOT, goneF)
+    check('S24-src regular file and hardlink alias read same literal and pass ownership, deleted file fails',
+      directL.ok && oMain.ok && oAlias.ok && !oGone.ok &&
+      directL.values.TEAM_SESSION === csMod.readFlatLiterals(aliasF, ['TEAM_SESSION']).values.TEAM_SESSION,
+      `direct=${directL.ok} oMain=${oMain.ok} oAlias=${oAlias.ok} oGone=${oGone.ok}`)
+
+    const nest = join(ROOT, 'nested-other-git')
+    mkdirSync(join(nest, '.pi/team'), { recursive: true })
+    execFileSync('git', ['init', '-q', '-b', 'main', nest], { stdio: 'ignore' })
+    writeFileSync(join(nest, '.pi/team/config.sh'), 'TEAM_SESSION="other-proj"\nTEAM_DOCS_DIR="docs/other"\nTEAM_PM_WINDOW="pm"\n')
+    process.env.TEAM_CONFIG_FILE = join(nest, '.pi/team/config.sh')
+    await sessionStart()
+    check('S24-src nested independent repo inside M treated as foreign ownership (unmarked inheritance rule)',
+      regs().length === 1 && skipFiles().length === 0 && ledger().some(l => /TEAM_IDENTITY_CONFLICT inherited TEAM_CONFIG_FILE=.*nested-other-git/.test(l)),
+      `regs=${regs().length} skips=${skipFiles().length}`)
+    await shutdown()
+    // 合法旧外置单文件项目（主目录无 config.sh / JSON）：窗口启动交付的外置件选根到实际 Git 主根并正常登记、按所选资料目录给唤醒指针；
+    // 非 Git 环境外来 TEAM_ROOT 不得任意决定选根。
+    {
+      const savedOuterEnv = {}
+      for (const k of ['TEAM_CONFIG_FILE', 'TEAM_LAUNCH_CFG_MAIN', 'TEAM_LAUNCH_CFG_FILE', 'TEAM_LAUNCH_CFG_REAL', 'TEAM_LAUNCH_CFG_SESSION', 'TEAM_LAUNCH_CFG_DOCS', 'TEAM_LAUNCH_CFG_PM']) {
+        savedOuterEnv[k] = process.env[k]
+      }
+      const cfgMainP = join(ROOT, '.pi/team/config.sh'), cfgJsonP = join(ROOT, '.pi/team/config.json')
+      const hasJson0 = existsSync(cfgJsonP)
+      try {
+        renameSync(cfgMainP, cfgMainP + '.s24solo')
+        if (hasJson0) renameSync(cfgJsonP, cfgJsonP + '.s24solo')
+        const extSolo = join(TMP, 'legacy-ext-only.cfg')
+        writeFileSync(extSolo, 'TEAM_PROJECT="iw-harness"\nTEAM_SESSION="m30s"\nTEAM_PM_WINDOW="pm"\nTEAM_DOCS_DIR="docs/solo-inbox"\nTEAM_AGENTS="dev verify"\n')
+        for (const f of skipFiles()) { try { rmSync(join(WATCH_DIR, f), { force: true }) } catch { /* ignore */ } }
+        process.env.TEAM_CONFIG_FILE = extSolo
+        process.env.TEAM_LAUNCH_CFG_MAIN = ROOT
+        process.env.TEAM_LAUNCH_CFG_FILE = extSolo
+        process.env.TEAM_LAUNCH_CFG_REAL = realpathSync(extSolo)
+        process.env.TEAM_LAUNCH_CFG_SESSION = 'm30s'
+        process.env.TEAM_LAUNCH_CFG_DOCS = 'docs/solo-inbox'
+        process.env.TEAM_LAUNCH_CFG_PM = 'pm'
+        await sessionStart()
+        const regsOk = regs().length === 1
+        mkdirSync(join(ROOT, 'docs/solo-inbox/inbox'), { recursive: true })
+        writeFileSync(join(ROOT, 'docs/solo-inbox/inbox/solo-pm.md'), 'SOLO-FULL-IN-DOCS-SOLO-INBOX\n')
+        const beforeSoloWake = sent.length
+        const regSolo = readdirSync(WATCH_DIR).find(f => f.endsWith('.reg')) ?? ''
+        const wakeSoloPath = join(WATCH_DIR, regSolo.replace(/\.reg$/, '.wake'))
+        const longSolo = 'SOLO-EXT-' + 's'.repeat(220) + 'SOLO-TAIL-CUT'
+        appendFileSync(wakeSoloPath, `${Date.now()}\tsay\tdev\tsolo-pm\t${longSolo}\t\t\n`)
+        const wokeSolo = await waitFor(() => sent.length > beforeSoloWake)
+        const soloTxt = wokeSolo ? lastText() : ''
+        check('S24-src external-only legacy config (no main config.sh) registers via Git root and delivers wake to selected docs dir',
+          regsOk && skipFiles().length === 0 && wokeSolo &&
+          soloTxt.includes(`full=${join(ROOT, 'docs/solo-inbox', 'inbox', 'solo-pm.md')}`) &&
+          !soloTxt.includes('SOLO-TAIL-CUT') && !existsSync(join(ROOT, '.pi/team/config.sh')),
+          `regs=${regs().length} woke=${wokeSolo} ${soloTxt.slice(-200)}`)
+        await shutdown()
+        // 无启动标记的显式外置指针同样经模块选到 Git 主根；同时核纯模块拒绝非 Git cwd 用任意 TEAM_ROOT 造归属
+        clearLaunches()
+        process.env.TEAM_CONFIG_FILE = extSolo
+        await sessionStart()
+        const ptrOk = regs().length === 1
+        await shutdown()
+        const csModRoot = await import(pathToFileURL(join(EXT, '..', 'config-source.ts')).href)
+        const arbRoot = csModRoot.resolveProjectRoot(TMP, { TEAM_ROOT: ROOT })   // TMP 不在任何 Git 库内、无启动标记/指针
+        check('S24-src unmarked external pointer registers at Git root and arbitrary TEAM_ROOT on non-git cwd is refused',
+          ptrOk && arbRoot.root === '', `ptrOk=${ptrOk} arbRoot=${arbRoot.root}`)
+        await shutdown()
+        for (const f of skipFiles()) { try { rmSync(join(WATCH_DIR, f), { force: true }) } catch { /* ignore */ } }
+        // 主件自身断链（存在链接而非真实缺失）：即便有外置指针也拒绝且完全不写 inbox-watch.log / skip / 注册
+        const ledgerBeforeBroken = existsSync(LEDGER) ? readFileSync(LEDGER) : null
+        symlinkSync(join(ROOT, 'no-such-main-config-target.sh'), cfgMainP)
+        await sessionStart()
+        const pureBroken = csModRoot.resolveProjectRoot(ROOT, process.env)
+        const ledgerAfterBroken = existsSync(LEDGER) ? readFileSync(LEDGER) : null
+        const ledgerUnchanged = ledgerBeforeBroken === null ? ledgerAfterBroken === null : (ledgerAfterBroken !== null && ledgerBeforeBroken.equals(ledgerAfterBroken))
+        check('S24-src broken main config.sh (dangling symlink) is not treated as absent and refuses without writing unverified state',
+          regs().length === 0 && skipFiles().length === 0 && ledgerUnchanged && pureBroken.root === '' && Boolean(pureBroken.refusal),
+          `regs=${regs().length} skips=${skipFiles().length} ledgerUnchanged=${ledgerUnchanged} pure=${JSON.stringify(pureBroken)}`)
+        await shutdown()
+        unlinkSync(cfgMainP)
+        for (const f of skipFiles()) { try { rmSync(join(WATCH_DIR, f), { force: true }) } catch { /* ignore */ } }
+        // 坏 .git（查询失败 failed=true）+ 继承另一个**已先证明自身可用**的独立 Git 主根 TEAM_ROOT：失败即停，绝不转去那个有效外库
+        const otherMain = join(TMP, 'other-valid-main-root')
+        mkdirSync(join(otherMain, '.pi/team'), { recursive: true })
+        execFileSync('git', ['init', '-q', '-b', 'main', otherMain], { stdio: 'ignore' })
+        writeFileSync(join(otherMain, '.pi/team/config.sh'), 'TEAM_SESSION="other-valid-sess"\nTEAM_PM_WINDOW="pm"\nTEAM_DOCS_DIR="docs/team"\n')
+        const otherSelf = csModRoot.resolveProjectRoot(otherMain, {})
+        const otherSelfOk = otherSelf.root === realpathSync(otherMain) && !otherSelf.refusal
+        const badGitDir = join(TMP, 'corrupt-dotgit-proj')
+        mkdirSync(badGitDir, { recursive: true })
+        writeFileSync(join(badGitDir, '.git'), 'this is not a valid gitdir pointer\n')
+        const badG = csModRoot.resolveProjectRoot(badGitDir, { TEAM_ROOT: otherMain })
+        check('S24-src corrupt .git with proven-valid independent TEAM_ROOT refuses without switching to that valid other project',
+          otherSelfOk && badG.root === '' && Boolean(badG.refusal), `otherSelfOk=${otherSelfOk} bad=${JSON.stringify(badG)}`)
+      } finally {
+        await shutdown()
+        if (existsSync(cfgMainP + '.s24solo')) renameSync(cfgMainP + '.s24solo', cfgMainP)
+        if (hasJson0 && existsSync(cfgJsonP + '.s24solo')) renameSync(cfgJsonP + '.s24solo', cfgJsonP)
+        for (const [k, v] of Object.entries(savedOuterEnv)) { if (v === undefined) delete process.env[k]; else process.env[k] = v }
+        for (const f of skipFiles()) { try { rmSync(join(WATCH_DIR, f), { force: true }) } catch { /* ignore */ } }
+      }
+    }
+
+// ── S24-src 续 · 设计 §2.4 四组来源组合的真实收发实证（原组内复用现有入口，不加检查组，不预写被验正文/wake） ──
+// 发送端 agent_settled 在独立子进程内以真实 worker cwd 与发送端专用 env 运行（不改变主进程 cwd，也不改共享接收方扩展的环境）；
+// 第二条用产品 team notify。每条核 .reg 与实际行号，并核消息编号贯穿 .wake、.deliver、delivered.log 及实际收到路径与末尾；
+// 误投对照直接比较真实候选收件箱文件、非目标 .wake 文件、外库全部状态文件（路径+sha 映射）与 outbox 队列记录，不预写哨兵或 true。
+{
+  const savedV = {}
+  const vKeys = ['TEAM_CONFIG_FILE', 'TEAM_INBOX_WATCH_TARGET', 'TEAM_STATE_DIR', 'TEAM_NOTIFY_TMUX', 'TEAM_INBOX_WATCH_PREVIEW',
+                 'TEAM_LAUNCH_CFG_MAIN', 'TEAM_LAUNCH_CFG_FILE', 'TEAM_LAUNCH_CFG_REAL', 'TEAM_LAUNCH_CFG_SESSION',
+                 'TEAM_LAUNCH_CFG_DOCS', 'TEAM_LAUNCH_CFG_PM']
+  for (const k of vKeys) savedV[k] = process.env[k]
+  const teamCli = resolve(EXT, '../../scripts/team')
+  const notifyExtPath = resolve(EXT, '..', 'team-notify.ts')
+  const fakeTmuxBinDir = join(TMP, 'rt-fake-tmux-bin')
+  mkdirSync(fakeTmuxBinDir, { recursive: true })
+  const fakeTmuxPath = join(fakeTmuxBinDir, 'tmux')
+  const senderWt = join(ROOT, '.worktrees/dev')
+  const runnerScript = join(TMP, 'run-agent-settle-once.mjs')
+
+  writeFileSync(runnerScript, [
+    "import { readFileSync } from 'node:fs'",
+    "const [, , extPath, cwdArg, bodyFile] = process.argv",
+    "let settleFn = null",
+    "const mod = await import('file://' + extPath)",
+    "mod.default({ on: (n, fn) => { if (n === 'agent_settled') settleFn = fn }, registerCommand: () => {}, registerTool: () => {}, sendMessage: () => {} })",
+    "if (typeof settleFn !== 'function') { console.error('no agent_settled registered'); process.exit(3) }",
+    "const text = readFileSync(bodyFile, 'utf8').trim()",
+    "const ctx = { cwd: cwdArg, sessionManager: { getEntries: () => [{ message: { role: 'assistant', stopReason: 'stop', content: [{ text }] } }] } }",
+    "await settleFn({}, ctx)",
+    "console.log('SETTLE-RAN-OK')",
+    "",
+  ].join('\n'))
+
+  const curSessFile = join(TMP, 'rt-fake-tmux-session-name')
+  writeFileSync(fakeTmuxPath, [
+    '#!/usr/bin/env bash',
+    'args="$*"',
+    'case "$args" in',
+    '  *pane_current_command*) printf "node\\n" ;;',
+    '  *window_name*) printf "dev\\n" ;;',
+    '  *session_name*) cat ' + JSON.stringify(curSessFile) + ' 2>/dev/null || printf "team\\n" ;;',
+    'esac',
+    'exit 0',
+    '',
+  ].join('\n'))
+  chmodSync(fakeTmuxPath, 0o755)
+
+  const shaOf = (p) => existsSync(p) ? createHash('sha256').update(readFileSync(p)).digest('hex') : 'ABSENT'
+  const hashText = (s) => createHash('sha256').update(s).digest('hex')
+  const treeFilesSha = (rootDir) => {
+    const acc = []
+    const walk = (d, rel) => {
+      if (!existsSync(d)) return
+      for (const ent of readdirSync(d, { withFileTypes: true })) {
+        const p = join(d, ent.name), r = rel ? `${rel}/${ent.name}` : ent.name
+        if (ent.isDirectory()) walk(p, r)
+        else if (ent.isFile()) acc.push(`${r}:${shaOf(p)}`)
+      }
+    }
+    walk(rootDir, '')
+    return acc.sort().join('\n')
+  }
+
+  // A/B 共用的同一条消息匹配函数：只看发送后新增的 .wake 行、非空完整编号与收到消息条目逐字段精确匹配，
+  // 核发件人/目标类型/时间戳/.deliver/outbox 编号链、收到路径与行号、磁盘正文完整、末尾不在预览里。
+  async function matchDeliveryChain(o) {
+    const fail = (why) => ({ ok: false, detail: why })
+    // 只用非空完整编号（不设最小长度阈值）与新增 .wake 行字段候选
+    const collectPairs = () => {
+      const wakeLines = existsSync(o.wakeFile) ? readFileSync(o.wakeFile, 'utf8').split('\n').filter(Boolean) : []
+      const newWake = wakeLines.slice(o.beforeWakeCount)
+      const msgs = sent.slice(o.sentBefore).map(s => String(s.msg?.content ?? '')).filter(t => t.includes('id '))
+      const out = []
+      for (const raw of newWake) {
+        const c = raw.split('\t')
+        const id = (c[5] ?? '').trim()
+        if (!id) continue
+        if (c[1] !== 'knock' || c[2] !== o.expectedFrom || c[3] !== o.expectedDurable) continue
+        for (const m of msgs) {
+          for (const line of m.split('\n')) {
+            const im = /^- \[knock\](?: from (\S+))?(?: → (\S+))? :: (.*)  \(src (.+) · id ([^)]+)\)$/.exec(line)
+            if (im && im[5] === id) out.push({ c, im, msg: m })
+          }
+        }
+      }
+      return out
+    }
+    // .deliver 日志按空格 token 精确核对字段边界（id=<id> 必须是完整 token，不能是某 id 前缀）
+    const journalAndQueueReady = (id) => {
+      const delivLines = (existsSync(o.delivJournal) ? readFileSync(o.delivJournal, 'utf8') : '').slice(o.journalOffset).split('\n')
+      const readRow = delivLines.map(l => l.split(/[ \t]+/)).find(t => t.includes('read') && t.includes(`id=${id}`))
+      if (!readRow) return null
+      const seqTok = readRow.find(t => /^seq=\d+$/.test(t)) ?? ''
+      const seq = Number(seqTok.slice(4))
+      if (!(seq > 0)) return null
+      if (!delivLines.map(l => l.split(/[ \t]+/)).some(t => t.includes('sent') && t.includes(`seq=${seq}`))) return null
+      const outboxRows = (existsSync(o.outboxLog) ? readFileSync(o.outboxLog, 'utf8') : '').split('\n').filter(Boolean).map(l => l.split('\t'))
+      if (!outboxRows.some(f => f[2] === id && f[3] === 'watch')) return null
+      if (existsSync(`${o.outboxDir}/${id}`)) return null
+      return { seq }
+    }
+    // 接收端 fs.watch 回调异步触发且 send 在写 sent 日志之前：用既有 waitFor 轮询到同条实收且投递链就绪，超时明确失败（不写死 sleep）
+    const woke = await waitFor(() => {
+      const ps = collectPairs()
+      return ps.length === 1 && Boolean(journalAndQueueReady(ps[0].c[5]))
+    }, 8000)
+    const pairs = collectPairs()
+    if (!woke || pairs.length !== 1) return fail(`timeout waiting for exact real delivery (woke=${woke}, pairs=${pairs.length})`)
+    const { c, im, msg } = pairs[0]
+    const id = (c[5] ?? '').trim()
+    if (!journalAndQueueReady(id)) return fail(`journal/queue chain not ready for id=${id}`)
+    if (im[1] !== o.expectedFrom || im[1] !== c[2]) return fail(`sender field mismatch: ${im[1]} vs ${c[2]}`)
+    const wantArrow = o.expectedDurable === '-' ? undefined : `${o.expectedDurable}.md`
+    if (im[2] !== wantArrow || c[3] !== o.expectedDurable) return fail(`durable field mismatch: arrow=${im[2]} col4=${c[3]} want=${wantArrow ?? '-'}`)
+    if (new Date(Number(c[0])).toISOString() !== im[4]) return fail(`src timestamp mismatch: ${c[0]} vs ${im[4]}`)
+    if (!im[3].includes(o.previewPrefix)) return fail(`preview lacks recognizable prefix ${o.previewPrefix}: ${im[3].slice(0, 80)}`)
+    if (im[3].includes(o.tail)) return fail(`tail marker leaked into preview`)
+    // 收集实际出现的全部定位指向：行内 full= 全部匹配项；B 还加入末行 Full text: read 的路径（A 不强求无关末行）。
+    // 任一出现的指向不是预期文件即失败（不允许行内对、末行错只读前者）。
+    const allLocs = []
+    for (const mm of im[3].matchAll(/full=([^ \n]+)/g)) allLocs.push(mm[1])
+    if (!o.requireProductLine) {
+      const mReadFooter = /Full text: read ([^ \n]+)/.exec(msg)
+      if (mReadFooter) allLocs.push(mReadFooter[1])
+    }
+    if (allLocs.length === 0) return fail(`no locator full= or Full text path in received message`)
+    const resolvedLocs = allLocs.map(l => {
+      const p = l.replace(/:\d+$/, '')
+      return p.startsWith('/') ? p : resolve(o.root, p)
+    })
+    const badLocIdx = resolvedLocs.findIndex(p => p !== o.expectedInbox)
+    if (badLocIdx !== -1) return fail(`locator #${badLocIdx} points to ${resolvedLocs[badLocIdx]} != expected ${o.expectedInbox} (all=${allLocs.join(',')})`)
+    const locRaw = allLocs[0]
+    const actualPath = resolvedLocs[0]
+    if (!existsSync(actualPath)) return fail(`expected inbox file missing at ${actualPath}`)
+    const lines = readFileSync(actualPath, 'utf8').split('\n')
+    const mLineSuffix = /:(\d+)$/.exec(locRaw)
+    let lnNo = 0
+    if (mLineSuffix) {
+      lnNo = Number(mLineSuffix[1])
+    } else if (o.requireProductLine) {
+      return fail(`A message locator lacks product-given line number: ${locRaw}`)
+    } else {
+      // B 无行号时只在实际收到路径文件里按包含完整正文的行定位
+      lnNo = lines.findIndex(l => l.includes(o.fullBody)) + 1
+    }
+    if (!(lnNo >= 1) || lnNo > lines.length || !lines[lnNo - 1].includes(o.fullBody)) {
+      return fail(`same line at ${actualPath}:${lnNo} does not contain full body`)
+    }
+    return { ok: true, id, path: actualPath, lineno: lnNo }
+  }
+
+  const variants = [
+    { tag: 'v1-sess-only', sess: 's24-v1-sess', docsDir: 'docs/team', pmWin: 'pm' },
+    { tag: 'v2-docs-only', sess: 'm30s', docsDir: 'docs/s24-v2-docs', pmWin: 'pm' },
+    { tag: 'v3-both', sess: 's24-v3-sess', docsDir: 'docs/s24-v3-docs', pmWin: 'pm' },
+    { tag: 'v4-pm-win', sess: 's24-v4-sess', docsDir: 'docs/s24-v4-docs', pmWin: 's24-v4-pmwin' },
+  ]
+  const foreignRepo = join(TMP, 'rt-decoy-foreign-git')
+  const bExecMark = join(TMP, 's24-foreign-cfg-exec.mark')
+  const rtCleanErrs = []
+  let senderWtCreatedByUs = false
+  let cliConflictOk = false
+  let cliConflictDetail = 'not-run'
+  let conflictEnvRestoredOk = false
+
+  try {
+    if (!existsSync(teamCli)) throw new Error('team CLI not found at ' + teamCli)
+    mkdirSync(join(foreignRepo, '.pi/team/state'), { recursive: true })
+    execFileSync('git', ['init', '-q', '-b', 'main', foreignRepo], { stdio: 'pipe' })
+    execFileSync('git', ['-C', foreignRepo, '-c', 'user.email=rt@t', '-c', 'user.name=rt', 'commit', '-q', '--allow-empty', '-m', 'base'], { stdio: 'pipe' })
+    writeFileSync(join(foreignRepo, '.pi/team/config.sh'), 'TEAM_SESSION="rt-foreign"\nTEAM_PM_WINDOW="pm"\nTEAM_DOCS_DIR="docs/team"\nTEAM_AGENTS="dev"\nprintf \'B-EXEC\\n\' >> "' + bExecMark + '"\n')
+
+    if (existsSync(senderWt)) throw new Error('S24-rt refuses to reuse/remove pre-existing senderWt worktree: ' + senderWt)
+    execFileSync('git', ['-C', ROOT, 'worktree', 'add', '-q', '--detach', senderWt, 'HEAD'], { stdio: 'pipe' })
+    senderWtCreatedByUs = true
+    const expBranchA = execFileSync('git', ['-C', senderWt, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim()
+    const bGcdConflict = realpathSync(join(foreignRepo, '.git'))
+    const bWorkConflict = realpathSync(foreignRepo)
+
+    for (const v of variants) {
+      const isConflict = v.tag === 'v3-both'
+      const conflictVars = { GIT_DIR: bGcdConflict, GIT_COMMON_DIR: bGcdConflict, GIT_WORK_TREE: bWorkConflict }
+      const foreignTreeBeforeReg = hashText(treeFilesSha(join(foreignRepo, '.pi/team')))
+      await shutdown()
+      for (const f of readdirSync(WATCH_DIR)) {
+        if (f.endsWith('.reg') || f.endsWith('.skip')) { try { rmSync(join(WATCH_DIR, f), { force: true }) } catch { /* ignore */ } }
+      }
+      writeFileSync(curSessFile, v.sess)
+      const extCfg = join(W_DIR, '.pi/team', `config-${v.tag}.sh`)
+      const vNotifyLog = join(TMP, `s24-rt-private-notify-${v.tag}.log`)
+      writeFileSync(extCfg, [
+        'TEAM_PROJECT="iw-harness"', `TEAM_SESSION="${v.sess}"`, `TEAM_PM_WINDOW="${v.pmWin}"`,
+        `TEAM_DOCS_DIR="${v.docsDir}"`, 'TEAM_AGENTS="dev verify"', 'TEAM_NOTIFY_TMUX="1"',
+        `TEAM_NOTIFY_LOG="${vNotifyLog}"`,
+        'TEAM_INBOX_MAX_CHARS="120"', 'TEAM_NOTIFY_DEDUP_SEC="0"', '',
+      ].join('\n'))
+
+      // 只为接收方扩展在主进程里设置一次接收方环境；发送子进程环境在下方独立构造，不改主进程 PATH/TMUX_PANE/cwd
+      process.env.TEAM_CONFIG_FILE = extCfg
+      process.env.TEAM_INBOX_WATCH_TARGET = `${v.sess}:${v.pmWin}`
+      process.env.TEAM_INBOX_WATCH_PREVIEW = '600'   // 仅本例局部设预览宽度（finally 恢复）：容下摘要元数据后仍见正文前缀与 full=，长正文末尾不进预览
+      process.env.TEAM_LAUNCH_CFG_MAIN = realpathSync(ROOT)
+      process.env.TEAM_LAUNCH_CFG_FILE = extCfg
+      process.env.TEAM_LAUNCH_CFG_REAL = realpathSync(extCfg)
+      process.env.TEAM_LAUNCH_CFG_SESSION = v.sess
+      process.env.TEAM_LAUNCH_CFG_DOCS = v.docsDir
+      process.env.TEAM_LAUNCH_CFG_PM = v.pmWin
+      delete process.env.TEAM_STATE_DIR
+      process.env.TEAM_NOTIFY_TMUX = '1'
+
+      if (isConflict) {
+        const prevG = { GIT_DIR: process.env.GIT_DIR, GIT_COMMON_DIR: process.env.GIT_COMMON_DIR, GIT_WORK_TREE: process.env.GIT_WORK_TREE }
+        try {
+          Object.assign(process.env, conflictVars)
+          await sessionStart()
+        } finally {
+          for (const [k, val] of Object.entries(prevG)) { if (val === undefined) delete process.env[k]; else process.env[k] = val }
+        }
+        conflictEnvRestoredOk = (process.env.GIT_DIR === prevG.GIT_DIR && process.env.GIT_COMMON_DIR === prevG.GIT_COMMON_DIR && process.env.GIT_WORK_TREE === prevG.GIT_WORK_TREE)
+      } else {
+        await sessionStart()
+      }
+      const regArr = regs()
+      const regTxt = regArr.length === 1 ? readFileSync(join(WATCH_DIR, regArr[0]), 'utf8') : ''
+      const regMap = {}
+      for (const ln of regTxt.split('\n')) { const eq = ln.indexOf('='); if (eq > 0) regMap[ln.slice(0, eq)] = ln.slice(eq + 1) }
+      const nowSec = Math.floor(Date.now() / 1000)
+      const regOk = regArr.length === 1 && skipFiles().length === 0 &&
+        regMap.target === `${v.sess}:${v.pmWin}` && regMap.inbox === 'pm' && Number(regMap.pid) === process.pid &&
+        regMap.cwd === realpathSync(ROOT) && Number.isInteger(Number(regMap.heartbeat)) && Math.abs(nowSec - Number(regMap.heartbeat)) <= 30
+      const keyBase = regArr.length === 1 ? regArr[0].replace(/\.reg$/, '') : '__missing__'
+      const wakeFile = join(WATCH_DIR, `${keyBase}.wake`)
+      const delivJournal = join(WATCH_DIR, `${keyBase}.deliver`)
+      const outboxDir = join(ROOT, '.pi/team/state', 'outbox')
+      const outboxLog = join(outboxDir, 'delivered.log')
+
+      // 真实候选对照位置（均不预写）：默认 docs/team 的 pm/dev 收件箱（非所选目标时才作对照）、W 工作树本地候选收件箱、外库真实收件箱、非目标 .wake 文件
+      const targetDevInbox = join(resolve(ROOT, v.docsDir), 'inbox', 'dev.md')
+      const targetPmInbox = join(resolve(ROOT, v.docsDir), 'inbox', 'pm.md')
+      const defaultPmInbox = join(ROOT, 'docs/team/inbox/pm.md')
+      const defaultDevInbox = join(ROOT, 'docs/team/inbox/dev.md')
+      const wLocalPm = join(W_DIR, v.docsDir, 'inbox/pm.md')
+      const wLocalDev = join(W_DIR, v.docsDir, 'inbox/dev.md')
+      const fPm = join(foreignRepo, 'docs/team/inbox/pm.md')
+      const fDev = join(foreignRepo, 'docs/team/inbox/dev.md')
+      const senderWtPm = join(senderWt, v.docsDir, 'inbox/pm.md')
+      const senderWtDev = join(senderWt, v.docsDir, 'inbox/dev.md')
+      const workerNameInbox = join(resolve(ROOT, v.docsDir), 'inbox', 'worker.md')
+
+      const otherWakesHash = () => hashText(readdirSync(WATCH_DIR).filter(f => f.endsWith('.wake') && f !== `${keyBase}.wake`).sort()
+        .map(f => `${f}:${shaOf(join(WATCH_DIR, f))}`).join('\n'))
+      const decoyCandidates = [wLocalPm, wLocalDev, fPm, fDev, senderWtPm, senderWtDev, workerNameInbox]
+      if (defaultPmInbox !== targetPmInbox) decoyCandidates.push(defaultPmInbox)
+      if (defaultDevInbox !== targetDevInbox) decoyCandidates.push(defaultDevInbox)
+      const candBefore = decoyCandidates.map(shaOf).join('|')
+      const otherWakes0 = otherWakesHash()
+      const outboxMsgCount = () => existsSync(outboxDir) ? readdirSync(outboxDir).filter(f => f.endsWith('.msg')).length : 0
+      const outboxMsg0 = outboxMsgCount()
+      const journal0Len = existsSync(delivJournal) ? readFileSync(delivJournal, 'utf8').length : 0
+      if (isConflict) {
+        // 三次 paths 模拟独立终端（去掉六项启动标记与 TEAM_CONFIG_FILE/ROOT，只保留冲突 GIT_*）；收发自身保留启动标记
+        const cliEnvC = { ...process.env }
+        delete cliEnvC.TEAM_CONFIG_FILE; delete cliEnvC.TEAM_ROOT
+        for (const lk of ['TEAM_LAUNCH_CFG_MAIN', 'TEAM_LAUNCH_CFG_FILE', 'TEAM_LAUNCH_CFG_REAL', 'TEAM_LAUNCH_CFG_SESSION', 'TEAM_LAUNCH_CFG_DOCS', 'TEAM_LAUNCH_CFG_PM']) delete cliEnvC[lk]
+        Object.assign(cliEnvC, conflictVars)
+        const rawGcd = execFileSync('git', ['-C', ROOT, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { env: cliEnvC, encoding: 'utf8' }).trim()
+        const pDef = JSON.parse(execFileSync('bash', [teamCli, 'paths'], { cwd: ROOT, env: cliEnvC, encoding: 'utf8' }))
+        const pRoot = JSON.parse(execFileSync('bash', [teamCli, '--root', ROOT, 'paths'], { cwd: ROOT, env: cliEnvC, encoding: 'utf8' }))
+        const pCfg = JSON.parse(execFileSync('bash', [teamCli, '--root', ROOT, '--config', extCfg, 'paths'], { cwd: ROOT, env: cliEnvC, encoding: 'utf8' }))
+        const rReal = realpathSync(ROOT), mReal = realpathSync(join(ROOT, '.pi/team/config.sh')), sReal = realpathSync(extCfg)
+        cliConflictOk = realpathSync(rawGcd) === bGcdConflict &&
+          realpathSync(pDef.main_root) === rReal && realpathSync(pDef.config) === mReal &&
+          realpathSync(pRoot.main_root) === rReal &&
+          realpathSync(pCfg.config) === sReal && !existsSync(bExecMark)
+        cliConflictDetail = `rawIsB=${realpathSync(rawGcd) === bGcdConflict} defMain=${pDef.main_root} rootMain=${pRoot.main_root} cfgSel=${pCfg.config} bExec=${existsSync(bExecMark)}`
+      }
+
+      // ── 第一条：独立子进程在真实 senderWt cwd 下调用真实 team-notify.ts agent_settled（专用发送端 env，不改接收方 env）──
+      const tailA = `TAIL-A-${v.tag}-END77`
+      const bodyA = `BodyA-${v.tag}-` + 'a'.repeat(360) + tailA
+      const bodyAFile = join(TMP, `rt-body-a-${v.tag}.txt`)
+      writeFileSync(bodyAFile, bodyA + '\n')
+      const senderEnv = {
+        PATH: fakeTmuxBinDir + ':' + (savedV.PATH || process.env.PATH || ''),
+        HOME: savedV.HOME || process.env.HOME || TMP,
+        TMPDIR: TMP,
+        TMUX_PANE: '%s24fakepane',
+        TEAM_CONFIG_FILE: extCfg,
+        TEAM_NOTIFY_TMUX: '1',
+        TEAM_LAUNCH_CFG_MAIN: realpathSync(ROOT),
+        TEAM_LAUNCH_CFG_FILE: extCfg,
+        TEAM_LAUNCH_CFG_REAL: realpathSync(extCfg),
+        TEAM_LAUNCH_CFG_SESSION: v.sess,
+        TEAM_LAUNCH_CFG_DOCS: v.docsDir,
+        TEAM_LAUNCH_CFG_PM: v.pmWin,
+        ...(isConflict ? conflictVars : {}),
+      }
+      const sentBaseA = sent.length
+      const wakeCountBeforeA = existsSync(wakeFile) ? readFileSync(wakeFile, 'utf8').split('\n').filter(Boolean).length : 0
+      const runA = execFileSync(process.execPath, [...process.execArgv, runnerScript, notifyExtPath, senderWt, bodyAFile], { cwd: senderWt, env: senderEnv, encoding: 'utf8', timeout: 30000 })
+      const senderRanA = String(runA).includes('SETTLE-RAN-OK')
+
+      const rA = await matchDeliveryChain({
+        wakeFile, delivJournal, outboxDir, outboxLog, root: ROOT, journalOffset: journal0Len,
+        beforeWakeCount: wakeCountBeforeA, sentBefore: sentBaseA, requireProductLine: true,
+        expectedFrom: 'dev', expectedDurable: '-', expectedInbox: targetDevInbox, tail: tailA, fullBody: bodyA,
+        previewPrefix: `BodyA-${v.tag}-`,
+      })
+      const privLogSizeA = existsSync(vNotifyLog) ? readFileSync(vNotifyLog, 'utf8').length : 0
+      const branchLineOkA = !isConflict || (existsSync(targetDevInbox) && readFileSync(targetDevInbox, 'utf8').split('\n').some(l => l.includes(tailA) && l.includes(`branch=${expBranchA}`)))
+      check(`S24-src rt-${v.tag} first agent_settled id chain locator line and tail verified`,
+        senderRanA && regOk && rA.ok && privLogSizeA > 0 && branchLineOkA,
+        `senderRanA=${senderRanA} regOk=${regOk} privLogSize=${privLogSizeA} ${rA.detail ?? `id=${rA.id} line=${rA.lineno}`}`)
+
+      // ── 第二条：产品 `team notify` 写持久正文 B 到收件箱，核编号链与实际收到路径及行号 + 真实候选对照 ──
+      const tailB = `TAIL-B-${v.tag}-END88`
+      const bodyB = `BodyB-${v.tag}-` + 'b'.repeat(640) + tailB
+      const inBFile = join(TMP, `rt-in-b-${v.tag}.txt`)
+      writeFileSync(inBFile, bodyB + '\n')
+      const sentBeforeB = sent.length
+      const wakeLinesBeforeB = existsSync(wakeFile) ? readFileSync(wakeFile, 'utf8').split('\n').filter(Boolean).length : 0
+      execFileSync('bash', [teamCli, '--root', ROOT, '--config', extCfg, 'notify', 'pm', '--from', 'dev', '--from-file', inBFile],
+        { cwd: senderWt, env: { ...process.env, TMUX_PANE: '', ...(isConflict ? conflictVars : {}) }, stdio: 'pipe' })
+      const rB = await matchDeliveryChain({
+        wakeFile, delivJournal, outboxDir, outboxLog, root: ROOT, journalOffset: journal0Len,
+        beforeWakeCount: wakeLinesBeforeB, sentBefore: sentBeforeB, requireProductLine: false,
+        expectedFrom: 'dev', expectedDurable: 'pm', expectedInbox: targetPmInbox, tail: tailB, fullBody: bodyB,
+        previewPrefix: `BodyB-${v.tag}-`,
+      })
+
+      // 所有非目标真实候选前后哈希完全一致、非目标 .wake 前后哈希完全一致、外库状态文件映射完全一致、outbox 无新增滞留条目
+      const candAfter = decoyCandidates.map(shaOf).join('|')
+      const noMisdeliver = candBefore === candAfter &&
+        otherWakes0 === otherWakesHash() &&
+        foreignTreeBeforeReg === hashText(treeFilesSha(join(foreignRepo, '.pi/team'))) &&
+        outboxMsgCount() === outboxMsg0 && !existsSync(bExecMark)
+
+      check(`S24-src rt-${v.tag} second long notify id chain locator line tail and real candidates unchanged`,
+        regOk && rB.ok && noMisdeliver,
+        `regOk=${regOk} noMisdeliver=${noMisdeliver} ${rB.detail ?? `id=${rB.id} line=${rB.lineno}`}`)
+    }
+    check('S24-src rtconflict-cli paths default-cwd root and config select A not foreign B',
+      cliConflictOk && conflictEnvRestoredOk && !existsSync(bExecMark),
+      `${cliConflictDetail} conflictEnvRestored=${conflictEnvRestoredOk}`)
+  } finally {
+    try { await shutdown() } catch (e) { rtCleanErrs.push('shutdown failed: ' + String(e)) }
+    for (const [k, val] of Object.entries(savedV)) { if (val === undefined) delete process.env[k]; else process.env[k] = val }
+    for (const f of skipFiles()) {
+      try { rmSync(join(WATCH_DIR, f), { force: true }) } catch (e) { rtCleanErrs.push('remove skip failed: ' + String(e)) }
+    }
+    try {
+      if (senderWtCreatedByUs && existsSync(senderWt)) execFileSync('git', ['-C', ROOT, 'worktree', 'remove', '--force', senderWt], { stdio: 'pipe' })
+    } catch (e) { rtCleanErrs.push('worktree remove failed: ' + String(e)) }
+  }
+  const rtCleanOk = rtCleanErrs.length === 0 && !existsSync(senderWt) && skipFiles().length === 0
+  check('S24-src cleanup rt matrix worktree env and files restored', rtCleanOk, rtCleanErrs.join(' | '))
+}
+  } finally {
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v
+    }
+    for (const f of skipFiles()) { try { rmSync(join(WATCH_DIR, f), { force: true }) } catch { /* ignore */ } }
+    await sessionStart()
+  }
 }
 
 // ── S18：字节裁切的 spool 行不再把 offset 推过文件末尾（P28/R1 · D2）────────────────────────

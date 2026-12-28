@@ -57,7 +57,7 @@ the upgrade recipe: [references/migration.md](references/migration.md) §§1b–
 
 | Goal | Command |
 |---|---|
-| Init / self-check | `team init [--session s] [--agents "a b"] [--vcs local\|remote] [--task-models '<category=provider/model …>'] [--pm-model '<provider/model>'] [--copy\|--no-skills]` (uses the default model saved in Pi user settings for missing first-run inputs; installs the bundled team-guidance skills into the project's `.pi/skills/`), `team doctor` (reports that install, warns on drift) |
+| Init / self-check | `team init [--session s] [--agents "a b"] [--vcs local\|remote] [--task-models '<category=provider/model …>'] [--pm-model '<provider/model>'] [--copy\|--no-skills] [--workflow brief]` (uses the default model saved in Pi user settings for missing first-run inputs; installs the bundled team-guidance skills into the project's `.pi/skills/`), `team doctor` (reports that install, warns on drift) |
 | Observe | `team roster` (windows/branch/dirty/ahead), `team status [ID]`, `team ps` (capacity + model limits + PM/pulse liveness), `team digest` (PM's pending work) |
 | Inbox | `team inbox [agent] [--ack] [--all]` |
 | Key replies | **The outlet for replies written for the user** (a landed milestone, a ruling, a conclusion, an answer, a status or progress report, a decision you ask the user for, a delivery or verification summary — however short, and never held back because it reads like process rather than like a conclusion): write the complete reply — the substance the user needs to read, not a play-by-play — in the normal answer and end it with the final control line `[[team-reply]]` (or `[[team-reply:<short title>]]` for a title you choose); the directed PM extension keeps each marked message that finishes as a successful stop with no tool call; only after the whole activity settles without cancellation does each kept source earn at most one automatic attempt to publish its sanitized body, and later reminders, queued follow-ups, retries, tool rounds or before-settle continuations do not replace an earlier kept message; a message that calls a tool is cleaned but not published, and your answer goes out with only that line removed. No temp file or heredoc, and no post-then-repeat: `team reply post --from <seat> --title "<short>" --stdin` is the **manual** publication, backfill and recovery entry only, and an unmarked answer is never published by inference. A batch of user-facing replies may be one reply. A reply written to the patrol, to another seat or to another project's PM, and a tool receipt, are not for the user and stay out. Distinct from the internal channels: `say`/`notify` carry one-line coordination to a seat or the PM, not the reply itself. A saved receipt means project-local durable publication only — never user delivery, approval, read status or a refreshed console. `team reply list [--before <no>] [--json]`, `team reply show <no> [--json\|--raw]` (readers are observation-only: no mkdir, no writes, no lock; `--raw` exports the original bytes and refuses a TTY). The console's page 5 shows the latest reply plus the numbered history. See `references/protocol.md` §4b |
@@ -68,7 +68,7 @@ the upgrade recipe: [references/migration.md](references/migration.md) §§1b–
 | Long gate (background job) | **tool calls in the session** (not `team` subcommands): `team_bg_run` starts a detached job (id + pid at once, `state/bg/<id>.log`), `team_bg_wait <id>` harvests it (exit code + log tail inline). One merged wake-up per finished batch, silence once harvested, one `settled-with-unharvested=<n>` line per turn end in `state/bg.log`. Injected on both built-in Pi paths; a custom template opts in with `{bg_ext}`. The lane's records are readable and stoppable from the CLI: `team bg list` (one row per record, signals nothing), `team bg stop <id>` (signals only the recorded job — the `(pid, start-time)` pair is the identity, a reused pid is refused). Inside a window `pkill`/`killall` are the signal gate and refuse every name/pattern selection with exit 64. See `references/workflows.md` §E2 |
 | Verify | The PM prepares a clean detached checkout; the assigned non-implementer verifier invokes `team review <ID> --dir <checkout> [--branch <sha>] [--no-gates] [--strong] [--allow-unresolved-branch]` from its own worktree → the tool writes only the brief-named main-checkout `reviews/<ID>.md` + `<ID>-verify.log` ledger exception, with the actual executor and reviewed SHA (the verifier's report stays on its branch; refuses a dirty or `.gitignore`d checkout / an unresolvable `--branch` unless the matching `TEAM_REVIEW_ALLOW_*` override is used and recorded; `--strong` structurally checks flip evidence + a path to an independent package) |
 | Wrap up | `team close <ID> [--keep-window]` (BOARD/state/window only, never git), `team teardown --agent a [--purge] [--register]` (explicit cleanup; `--register` removes the seat from the roster through the audited writer first) |
-| Bootstrap | `team bootstrap [--agents "dev verify"] [--task-models '<map>'] [--pm-model '<model>'] [--print]` (recommended; `--print` shows the models it will save or which inputs are missing, a valid policy is kept on re-entry, a legacy config is refused before any side effect and points at `team config upgrade-models`), `team init`, `team doctor` |
+| Bootstrap | `team bootstrap [--agents "dev verify"] [--task-models '<map>'] [--pm-model '<model>'] [--workflow brief] [--print]` (first creation may choose `--workflow brief` once with a two-person `--agents`; `--workflow` is refused on existing configs and with repeats, and plain `--print` writes nothing; `--print` shows the models it will save or which inputs are missing, a valid policy is kept on re-entry, a legacy config is refused before any side effect and points at `team config upgrade-models`), `team init`, `team doctor` |
 | Patrol (pulse) | `team pulse up\|down\|restart\|status\|logs` (a `pulse` window in the same session runs the monitor + periodic patrol; single backend). Renamed from `watchdog` in v1.36.0: `team watchdog …`, `watchdog-status`, `install-watchdog`, `uninstall-watchdog` still work as aliases until v2.0.0 (they print a one-line deprecation notice first). `team watch [--once]` (foreground patrol) |
 | Monitor | `team monitor [--once] [--activity\|--no-activity]` (**serves the current tmux session only**: who is running / tasks / pending / capacity; the activity column is on by default and explicit flags override it, with the mode-specific precedence in `references/workflows.md` §I), `team panel` reuses it. The TUI's own preferences live in `state/panel.conf` (language, page, activity, mouse, density, theme) — runtime state, not project config, and `--print`/`--json` never read it |
 | Project settings | `team config list [--json]` / `team config set <KEY> <VALUE> [--dry-run] [--fingerprint <sha256>] [--actor <name>] [--allow-danger]` / `team config log [N]` / `team config set-task-model <category> <model>` / `team config upgrade-models --task-models '<map>' --pm-model '<model>' [--dry-run\|--yes]`: the only writer of `.pi/team/config.sh` (comment/order preserving, single-quote form, value validation, danger list, sha256 CAS, one audit line per attempt in `state/config.log`). Model policy is the task-category map plus the independent PM model; the retired seat front doors (`set-agent-model`, `add-agent --model`) refuse and point here. The console's project-settings view (settings overlay → `项目设置`) selects model and automatic-check operations, with `项目命令` / `Project commands` and read-only `模型记录` / `Model records` entries; full keys remain in the CLI and all edits still use these owning commands; see `references/config.md` §5; start at the `teamsmith-config` page for an existing project |
@@ -97,6 +97,20 @@ it could not measure), so a performance run never changes a review verdict and n
 installation does not include these maintenance suites: `team smoke`, `team test` and `team perf` fail explicitly
 with the same-version source route instead of downloading or substituting a suite.
 
+## Brief workflow projects (saved choice `brief`)
+
+A project explicitly created with `team init --workflow brief` or first `team bootstrap --workflow brief` uses
+approved DECISIONS and task briefs instead of OpenSpec specs, changes and five phases. Existing projects and a
+mere `TEAM_REQUIRE_OPENSPEC=0` stay on the OpenSpec workflow. Project `TEAM_GATES` and task checks run unchanged.
+For ordinary brief tasks (`change: -`, `phase: -`, no spec/anchor/delta fields), write reports on the worker's task
+branch and verify task T1 with a separate task V1 (`phase: verify`, single `deps: T1`, a non-author worker different
+from all implementation and correction contributors). Dispatch V1 directly to that named non-author; neither T1
+completion nor a Pulse suggestion is required. The verifier reviews **T1**, never V1, from its own worktree on clean
+independent checkouts of the candidate and the actual merged commit, keeping both rounds and original records/logs.
+Only after both pass and delivery (including any required authorized push) is confirmed does the PM write the V1
+acceptance record (`判定: **PASS**`) and close T1 and V1 separately. Full procedure: [references/workflows.md](references/workflows.md)
+`Brief workflow (saved choice brief)` and `references/protocol.md` §5b.
+
 ## Read the creed first, then the process
 The PM's judgement standard lives in [references/philosophy.md](references/philosophy.md) (8 principles, each with
 its failure mode): **deliverables must be independently verifiable · status is a promise · govern less to be
@@ -121,13 +135,15 @@ when they conflict, the creed wins and the process gets fixed.
 3. **Wait with notifications first and files as the authority**: when a worker's turn ends it appends to
    `inbox/<agent>.md` and knocks on your window; read `team inbox --ack` and `team digest`. Before repeating an
    unchanged waiting report, reconcile the digest, BOARD, task-branch report and task-worktree `git log`/`status`.
-   Use `git show <task-branch>:docs/team/reports/<ID>-<agent>.md` without switching branches; an uncommitted report
-   is a draft. An old tip, no new notice or a merged line does not prove unfinished work. Recognize a committed
+   Operational `docs/team` examples here use the default documents directory; for a non-default `TEAM_DOCS_DIR`,
+   use its repository-relative directory (`team paths` `docs` relative to main root) for Git paths. Use
+   `git show <task-branch>:<docs-dir>/reports/<ID>-<agent>.md` (`<docs-dir>` = selected repository-relative docs
+   directory, default `docs/team`) without switching branches; an uncommitted report is a draft. An old tip, no new notice or a merged line does not prove unfinished work. Recognize a committed
    final report through the existing acceptance route, keep a live job without one on wait/harvest, do not poll
    agent screens, and do not rerun the assigned non-implementer verifier's acceptance tests yourself.
 4. **Settle records, then delegate verification (never skip)**: before preparing the checkout, run
-   `team review <ID> --pre-merge` and settle the task's uncommitted project records. It lists every `docs/team/**`
-   path the task's worktree has **not committed** (a squash carries only committed content, so an untracked report
+   `team review <ID> --pre-merge` and settle the task's uncommitted project records. It lists every `<docs-dir>/**`
+   path (`docs/team/**` by default, or the selected `docs-dir`) the task's worktree has **not committed** (a squash carries only committed content, so an untracked report
    would die with the reused worktree), but it checks project records only: it cannot prove there is no other staged
    content, nor that this revision was verified. Read the complete staged diff and the contents of the records to be
    added; commit only records you are authorized to commit and have checked one by one — the printed `add -A --` and
@@ -248,13 +264,13 @@ bound standby state. No new automatic state change.
 ## Specs (OpenSpec)
 
 What the product **must hold** lives in `openspec/specs/<capability>/spec.md` as requirements with falsifiable
-scenarios; teamsmith keeps the **evidence** (briefs, reports, reviews, decisions) in `docs/team/`. Do not grow a second
+scenarios; teamsmith keeps the **evidence** (briefs, reports, reviews, decisions) in `docs/team/` by default (selected `TEAM_DOCS_DIR` when different). Do not grow a second
 spec system: a product promise goes into a spec, reasoning or guidance into `references/`.
 
 A change runs as **five phases, one brief each, one owner each**: `opsx-explore` (an explorer) → `opsx-propose` (the
 same explorer, planning only) → `opsx-apply` (a dev) → `opsx-verify` (a **different** agent) → `opsx-archive` (a
 non-implementer worker, possibly that verifier). Two hard rules: **an `apply` brief starts only after the PM's
-proposal review is ACCEPTED** (`docs/team/reviews/<change>-proposal.md`), and **the PM never authorizes archive without
+proposal review is ACCEPTED** (`reviews/<change>-proposal.md` in the selected ledger root, default `docs/team/reviews/<change>-proposal.md`), and **the PM never authorizes archive without
 the same verifier's accepted merged-revision evidence and valid confirmation**. The user confirms, or the PM records a
 narrowly qualified proxy confirmation (small, reversible and already covered by the approved approach). **One change : N tasks** — the change is the dispatch unit and the brief's header maps the task
 to it (`team dispatch` refuses more than one `change:` id, a change-less brief without a resolvable anchor, two

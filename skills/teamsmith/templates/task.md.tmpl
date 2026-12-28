@@ -4,11 +4,16 @@
 task:   {{ID}}
 agent:  {{AGENT}}
 issue:  {{ISSUE}}
+<!-- workflow:openspec:start -->
 change: -            # OpenSpec change id this brief implements — exactly one token (`openspec list`, e.g. change-centric-discipline); "-" if no requirement changes. Dispatch refuses a comma list, two tokens or a second `change:` line (no override)
-specs:  -            # `<capability>[#<requirement>]` entries, `;`-separated (e.g. `dispatch#A brief names at most one change id`); "-" if none. A change-less brief must resolve here (`openspec/specs/<capability>/spec.md`) or declare `anchor:`
-anchor: -            # change-less briefs only: `none (infra) — <reason>` (environment/CI/toolchain, pure internal refactor, docs and fixtures); otherwise leave "-"
+specs:  -            # `<capability>[#<requirement>]` entries (`;`-separated) resolved in `openspec/specs/`, or add `anchor: none (infra) — <reason>`. Infra example: `anchor: none (infra) — CI runner environment and test portability` (a supplied `anchor: -` placeholder is rejected even beside valid specs)
 phase:  -            # OpenSpec pipeline phase this brief runs: explore|propose|apply|verify|archive ("-" for work outside the pipeline); one phase = one brief = one owner
 deltas: -            # the change's delta capabilities this task writes, comma-separated (`panel`), or "-" for none; an absent line means "every delta file of the change" (single-writer guard)
+<!-- workflow:openspec:end -->
+<!-- workflow:brief:start -->
+change: -
+phase:  -
+<!-- workflow:brief:end -->
 deps:   {{DEPS}}
 status: todo
 budget: <one work block; if it runs long, deliver a PARTIAL report rather than silently hanging>
@@ -16,11 +21,25 @@ budget: <one work block; if it runs long, deliver a PARTIAL report rather than s
 
 > Write briefs for a **weak model with no context**: scope, boundaries, acceptance commands and the report
 > format must be self-contained. PM dispatch: `team dispatch {{AGENT}} {{ID}} {{DOCS_DIR}}/tasks/{{ID}}-{{SLUG}}.md`
+<!-- workflow:openspec:start -->
 > When the brief names a change and scenarios, its acceptance must show how those scenarios are exercised
-> (`openspec validate --all --strict` is part of `{{GATES}}`); the spec text itself stays in `openspec/specs/`.
+> (`openspec validate --all --strict` must be part of the project's actual configured checks or this brief's own
+> acceptance commands — Teamsmith neither inserts nor removes words in `{{GATES}}`); spec text stays in `openspec/specs/`.
 > The five phases are `explore|propose|apply|verify|archive` and the `phase:` line names the one this brief runs.
 > **An `apply` brief may not start before the PM's proposal review is ACCEPTED** in
 > `{{DOCS_DIR}}/reviews/<change>-proposal.md` (the PM's recorded gate — see the skill's `references/openspec.md`).
+<!-- workflow:openspec:end -->
+<!-- workflow:brief:start -->
+> Brief workflow: keep `change: -` and `phase: -` for implementation; there are no `specs`/`anchor`/`deltas` fields,
+> spec files or five phases. For verification the PM replaces `phase: -` with `phase: verify`, sets `deps:` to the
+> single implementation task ID (`--deps T1` also writes it to the BOARD row), and assigns a different worker
+> (`--category verify` only selects the model, never the role). Role and link come only from the closed header.
+> PM commits brief, BOARD and OWNERSHIP and prepares the named task branch/worktree. Workers run the brief's
+> acceptance commands and project checks (`{{GATES}}`), commit on their task branch and write their report there
+> (do not run `team report`, which writes the main checkout). A defect fix still needs before/after flip evidence;
+> the non-author verifier performs verification. Scope changes need a recorded approval and updated committed
+> brief before work continues.
+<!-- workflow:brief:end -->
 > The `category:` header (written by `team task --category`) selects a **new** dispatch's model from the project's
 > `TEAM_TASK_MODELS`; a same-task recovery keeps its committed model/SID. Choose routine for bounded ordinary
 > implementation, analysis for complex planning/judgment and verify for independent adversarial review (or the
@@ -30,7 +49,12 @@ budget: <one work block; if it runs long, deliver a PARTIAL report rather than s
 
 ### Flip evidence (required for defect-fix tasks)
 
+<!-- workflow:openspec:start -->
 **Defect-fix tasks must provide flip evidence** (the PM checks this with `team review <ID> --strong`):
+<!-- workflow:openspec:end -->
+<!-- workflow:brief:start -->
+**Defect-fix tasks must provide flip evidence** (the non-author verifier checks it on the brief-named checkouts; the PM reviews that evidence, never runs a substitute check itself):
+<!-- workflow:brief:end -->
 
 - "red before → green after": the failing output of the finding's test before the fix, plus the passing output
   after it; or

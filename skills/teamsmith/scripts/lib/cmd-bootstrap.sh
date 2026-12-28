@@ -23,7 +23,7 @@
 # 返回 0 = 已写入；非 0 = 拒绝/写失败（原因在 stderr）。
 team_config_set_in_file() {
   if [ "${TEAM_CONFIG_LOCKED:-0}" = 1 ]; then team_config_set_in_file_unlocked "$@"
-  else team_with_lock "config:$(readlink -m "$1")" team_config_locked_call team_config_set_in_file_unlocked "$@"; fi
+  else team_with_lock "config:$(team_config_lock_canon "$1")" team_config_locked_call team_config_set_in_file_unlocked "$@"; fi
 }
 team_config_set_in_file_unlocked() { # <file> <KEY> <value> [remove]
   local f="$1" k="$2" v="${3-}" remove="${4:-}"
@@ -47,7 +47,10 @@ team_config_set_in_file_unlocked() { # <file> <KEY> <value> [remove]
     target="$(readlink -f "$f" 2>/dev/null || true)"
     [ -n "$target" ] || { printf 'config writer: %s 是符号链接但解析不到目标\n' "$f" >&2; return 1; }
   fi
-  [ -e "$target" ] || : > "$target"
+  if [ ! -f "$target" ] || [ ! -r "$target" ]; then
+    printf 'config writer: 目标不存在或不可读（不预建空文件）：%s\n' "$target" >&2
+    return 1
+  fi
 
   local form=""
   if [ "$(type -t team_config_key_form 2>/dev/null || true)" = "function" ]; then
@@ -59,7 +62,10 @@ team_config_set_in_file_unlocked() { # <file> <KEY> <value> [remove]
   [ -s "$target" ] && [ "$(tail -c 1 "$target" | od -An -c | tr -d ' \n')" = '\n' ] && had_nl=1
 
   local -a lines=() out=()
-  mapfile -t lines < "$target" 2>/dev/null || true
+  if ! mapfile -t lines < "$target"; then
+    printf 'config writer: 读取原文件失败，原文件未动：%s\n' "$target" >&2
+    return 1
+  fi
   local line found=0 comment newline
   for line in "${lines[@]:-}"; do
     [ -n "$line" ] || { out+=(""); continue; }
@@ -82,60 +88,41 @@ team_config_set_in_file_unlocked() { # <file> <KEY> <value> [remove]
     had_nl=1
   fi
 
-  local dir tmp; dir="$(dirname "$target")"
-  tmp="$dir/$(basename "$target").tmp.$$"
-  {
-    local i last; last=$((${#out[@]} - 1))
-    for i in "${!out[@]}"; do
-      if [ "$i" -lt "$last" ] || [ "$had_nl" = "1" ]; then printf '%s\n' "${out[$i]}"
-      else printf '%s' "${out[$i]}"; fi
-    done
-  } > "$tmp" || { printf 'config writer: 无法写临时文件 %s\n' "$tmp" >&2; rm -f "$tmp"; return 1; }
-
-  # 权限原样（Linux stat -c / macOS stat -f），失败不致命
-  local mode; mode="$(stat -c %a "$target" 2>/dev/null || stat -f %Lp "$target" 2>/dev/null || true)"
-  [ -n "$mode" ] && chmod "$mode" "$tmp" 2>/dev/null
+  local dir tmp
+  dir="$(dirname "$target")"
+  tmp="$(mktemp "$dir/.config-set.XXXXXX")" || { printf 'config writer: 无法创建独占临时文件于 %s\n' "$dir" >&2; return 1; }
+  local blob="" _i _last
+  _last=$((${#out[@]} - 1))
+  for _i in "${!out[@]}"; do
+    if [ "$_i" -lt "$_last" ] || [ "$had_nl" = "1" ]; then blob+="${out[$_i]}"$'\n'
+    else blob+="${out[$_i]}"; fi
+  done
+  if ! printf '%s' "$blob" > "$tmp"; then
+    printf 'config writer: 无法完整写入临时文件，原文件未动：%s\n' "$tmp" >&2
+    rm -f -- "$tmp"
+    return 1
+  fi
+  local mode=""
+  if [ -e "$target" ]; then mode="$(stat -c %a "$target" 2>/dev/null || stat -f %Lp "$target")" || mode=""; fi
+  if [ -n "$mode" ]; then
+    if ! chmod "$mode" "$tmp"; then
+      printf 'config writer: 临时文件权限设置失败，原文件未动\n' >&2
+      rm -f -- "$tmp"
+      return 1
+    fi
+  fi
 
   if ! bash -n "$tmp" 2>/dev/null; then
     printf 'config writer: 新内容过不了 bash -n，原文件未动（值：%s）\n' "$k" >&2
     rm -f "$tmp"
     return 1
   fi
-  if ! mv -f "$tmp" "$target" 2>/dev/null; then
+  if ! mv -- "$tmp" "$target"; then
     printf 'config writer: mv 失败，原文件未动（%s）\n' "$target" >&2
     rm -f "$tmp"
     return 1
   fi
   return 0
-}
-
-# 旧行的行内注释：值里「引号外的第一个 #」到行尾，原样返回（没有 → 空）。
-# 值里的引号没闭合 = 当成没有注释（绝不截断半个值）。
-team_config_inline_comment_of_line() { # <line> → comment（含 #）
-  awk '
-    {
-      line = $0
-      p = index(line, "=")
-      if (p == 0) { exit 0 }
-      s = substr(line, p + 1)
-      n = length(s); q = 0; i = 1
-      while (i <= n) {
-        c = substr(s, i, 1)
-        if (q == 0) {
-          if (c == "\"") q = 2
-          else if (c == "'\''") q = 1
-          else if (c == "#") { g = i; while (g > 1 && (substr(s, g-1, 1) == " " || substr(s, g-1, 1) == "\t")) g--; print substr(s, g); exit 0 }
-        } else if (q == 1) {
-          if (c == "'\''") q = 0
-        } else if (q == 2) {
-          if (c == "\\") i++
-          else if (c == "\"") q = 0
-        }
-        i++
-      }
-      exit 0
-    }
-  '
 }
 
 # 把「当前窗口」改名成 PM 窗口名（M11）。只在已经证明过这个窗口属于本项目、且目标名没被别的窗口占着时
@@ -161,7 +148,7 @@ team_detect_install_cmd() {
 
 team_cmd_bootstrap() {
   local agents="" session="" pmwin="" with_pulse=1 print_only=0
-  local task_models="" pm_model="" task_models_set=0 pm_model_set=0
+  local task_models="" pm_model="" task_models_set=0 pm_model_set=0 workflow="" workflow_set=0
   team_init_config_paths_check bootstrap "$TEAM_MAIN_ROOT/.pi/team/config.sh" || return $?
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -177,6 +164,12 @@ team_cmd_bootstrap() {
       --no-pulse) with_pulse=0; shift ;;
       --no-watchdog) with_pulse=0; shift ;;   # 旧旗标（别名期保留到 v2.0.0）：与 --no-pulse 同义
       --print) print_only=1; shift ;;
+      --workflow)
+        if [ "$#" -lt 2 ] || [ -z "${2:-}" ] || [ "${2#-}" != "${2:-}" ]; then
+          team_err "bootstrap: --workflow 需要一个值（仅首次可选 brief；缺省为 openspec）"; return 2
+        fi
+        [ "$workflow_set" = 0 ] || { team_err "bootstrap: --workflow 不能重复指定"; return 2; }
+        workflow="$2"; workflow_set=1; shift 2 ;;
       -*) team_usage_die "bootstrap: 未知参数 $1" ;;
       *) team_usage_die "bootstrap: 多余参数 $1" ;;
     esac
@@ -185,6 +178,29 @@ team_cmd_bootstrap() {
   team_git rev-parse --show-toplevel >/dev/null 2>&1 || team_die "当前目录不在 git 仓库内"
   local project; project="$(basename "$TEAM_MAIN_ROOT")"
   local had_config=0; [ -n "$TEAM_CONFIG" ] && had_config=1
+  local main_cfg_json="$TEAM_MAIN_ROOT/.pi/team/config.json"
+  if [ "$workflow_set" = 1 ]; then
+    if [ "$workflow" != brief ]; then team_err "bootstrap: --workflow 只接受 brief（默认 openspec 无需传参）；收到：$workflow"; return 2; fi
+    if [ "$had_config" = 1 ] || [ -e "$TEAM_MAIN_ROOT/.pi/team/config.sh" ] || [ -L "$TEAM_MAIN_ROOT/.pi/team/config.sh" ] \
+       || [ -e "$main_cfg_json" ] || [ -L "$main_cfg_json" ]; then
+      team_err "bootstrap: --workflow 只用于首次创建；项目已有配置或流程 JSON，不能切换流程（--print 也不接受）"
+      return 4
+    fi
+  fi
+  local spec_workflow="openspec" req_openspec="1"
+  if [ "$had_config" = 1 ]; then
+    # 已有项目流程由主根 JSON（paired）或旧项目规则决定，不在此扫描 Bash 文本
+    spec_workflow="${TEAM_SPEC_WORKFLOW:-openspec}"
+    local _prev_raw=""
+    if _prev_raw="$(team_config_file_value "$TEAM_CONFIG" TEAM_REQUIRE_OPENSPEC)" && [ -n "$_prev_raw" ]; then
+      case "$_prev_raw" in 0) req_openspec="0" ;; *) req_openspec="1" ;; esac
+    else
+      req_openspec="$([ "$spec_workflow" = brief ] && printf 0 || printf 1)"
+    fi
+  else
+    spec_workflow="${workflow:-openspec}"
+    [ "$spec_workflow" != brief ] || req_openspec="0"
+  fi
 
   # ⓪ 模型策略闸门（P235）：退休键/非法策略/缺失输入都在**任何写入**（install/账本/worktree/pulse）
   #    之前停住；--print 只诊断、不写。已有合法新策略允许不带输入重入（保留策略）。
@@ -250,7 +266,7 @@ team_cmd_bootstrap() {
   pmwin="${pmwin:-${TEAM_PM_WINDOW:-pm}}"
   # 现场对齐：当前窗口不叫 pmwin 时把账当场结清 —— 属于本项目、目标名没被占、而且目标就是约定名 pm
   # 时顺手改名；其它情形只把确切的命令打出来，不替人搬窗口。
-  local rename_cmd="" rename_note=""
+  local rename_cmd="" rename_note="" defer_rename=0 defer_from_win="" defer_win_id=""
   if [ -n "$det_win" ] && [ "$det_win" != "$pmwin" ]; then
     rename_cmd="tmux rename-window -t $session:$det_win $pmwin"
     if [ "$print_only" = "1" ]; then
@@ -261,6 +277,20 @@ team_cmd_bootstrap() {
       rename_note="当前窗口叫 $det_win，但 $session:$pmwin 已经有窗口了：不代改"
     elif [ "$pmwin" != "pm" ]; then
       rename_note="当前窗口叫 $det_win ≠ 配置里的 PM 窗口 $pmwin：不代改（约定名是 pm）"
+    elif [ "$had_config" != 1 ]; then
+      # 首次创建：配置对未成功发布前不改窗口名（失败或输掉并发不改现场；普通重入仍走上面即时分支保留原行为）
+      # 同时记录当前 pane 所属窗口的唯一 window_id（不依赖可重名窗口名定位）
+      local defer_pane_info="" _w_id="" _w_name="" _w_sess=""
+      if [ -n "${TMUX_PANE:-}" ]; then
+        defer_pane_info="$(tmux display-message -p -t "$TMUX_PANE" '#{window_id}|#{window_name}|#{session_name}' 2>/dev/null)" || defer_pane_info=""
+      fi
+      IFS='|' read -r _w_id _w_name _w_sess <<< "$defer_pane_info"
+      if [ -n "$_w_id" ] && [ "$_w_name" = "$det_win" ] && [ "$_w_sess" = "$session" ]; then
+        defer_rename=1; defer_from_win="$det_win"; defer_win_id="$_w_id"
+        rename_note="当前窗口叫 $det_win，将在首次配置对发布成功后改名为 $pmwin（--print 不改名）"
+      else
+        rename_note="当前窗口（$det_win）未能确认所属唯一 window_id，不自动代改；可稍后手动运行：$rename_cmd"
+      fi
     elif team_bootstrap_rename_pm_window "$session" "$det_win" pm; then
       rename_note="当前窗口 $det_win → pm（PM 窗口名是约定，不跟着现场走）"
       rename_cmd=""
@@ -280,6 +310,18 @@ team_cmd_bootstrap() {
   if [ -n "$rename_note" ]; then printf '      %s\n' "$rename_note"; fi
   if [ -n "$rename_cmd" ]; then printf '      %s\n' "改名：$rename_cmd"; fi
   printf '  名册        %s\n' "$agents"
+  local _eff_req="$req_openspec" _ep _ekey _eval=""
+  if [ "$had_config" = 1 ]; then
+    _eff_req="${TEAM_REQUIRE_OPENSPEC:-$req_openspec}"
+  else
+    for _ep in ${_TEAM_ENTRY_ENV_PAIRS[@]+"${_TEAM_ENTRY_ENV_PAIRS[@]}"}; do
+      _ekey="${_ep%%=*}"
+      if [ "$_ekey" = TEAM_REQUIRE_OPENSPEC ]; then _eval="${_ep#*=}"; [ -n "$_eval" ] && _eff_req="$_eval"; fi
+    done
+  fi
+  local _req_extra=""
+  if [ "$_eff_req" != "$req_openspec" ]; then _req_extra="；当次有效 ${_eff_req}"; fi
+  printf '  工作流      %s（TEAM_REQUIRE_OPENSPEC=%s%s；来源 %s）\n' "$spec_workflow" "$req_openspec" "$_req_extra" "$([ "$had_config" = 1 ] && printf '%s' "${TEAM_WORKFLOW_SOURCE:-legacy}" || printf '首次写入 %s' "$main_cfg_json")"
   printf '  任务类型模型  %s\n' "${task_models:-缺少 --task-models}"
   printf '  PM 模型      %s\n' "${pm_model:-缺少 --pm-model}"
   printf '  版本控制    %s ｜ 门禁 %s ｜ 安装 %s\n' "$vcs" "${gates:-<无>}" "${install_cmd:-<无>}"
@@ -293,13 +335,41 @@ team_cmd_bootstrap() {
     elif [ "$_prc" = 5 ]; then
       printf '  1. 初始化待补齐模型\n     %s\n' "$(team_init_missing_model_text bootstrap "$task_models" "$pm_model" 1)"
     else
-      printf '  1. %s init --session %q --pm-window %q --agents %q --vcs %q --task-models %q --pm-model %q\n' \
-        "$TEAM_CLI" "$session" "$pmwin" "$agents" "$vcs" "$task_models" "$pm_model"
+      if [ "$workflow_set" = 1 ]; then
+        printf '  1. %s init --session %q --pm-window %q --agents %q --vcs %q --task-models %q --pm-model %q --workflow %q\n' \
+          "$TEAM_CLI" "$session" "$pmwin" "$agents" "$vcs" "$task_models" "$pm_model" "$workflow"
+      else
+        printf '  1. %s init --session %q --pm-window %q --agents %q --vcs %q --task-models %q --pm-model %q\n' \
+          "$TEAM_CLI" "$session" "$pmwin" "$agents" "$vcs" "$task_models" "$pm_model"
+      fi
     fi
     printf '  1b. 把 skill 与 /team 扩展装进项目 %s 与 %s（%s init 的同一实现；已存在则 skip —— 老项目的升级路径）\n' '.pi/skills/' '.pi/extensions/' "$TEAM_CLI"
-    printf '  2. 把门禁/安装命令写进 %s（%s / %s）\n' "${TEAM_CONFIG:-.pi/team/config.sh}" "${gates:-无}" "${install_cmd:-无}"
-    printf '  3. 为每个 agent 建 worktree：%s\n' "$(printf 'add-agent %s; ' $agents)"
-    printf '  4. %s pulse up（巡检窗口：同 session 的 %s 窗口跑 monitor + 定时巡检）\n' "$TEAM_CLI" "$(team_pulse_window)"
+    # 检查与安装命令按下方两处独立写入条件分别预告（各自只在自己的值当前为空且检出值非空时才写）
+    if [ -z "${TEAM_GATES:-}" ] && [ -n "$gates" ]; then
+      printf '  2a. 写入检出的 TEAM_GATES=%s 到 %s\n' "$gates" "${TEAM_CONFIG:-.pi/team/config.sh}"
+    else
+      printf '  2a. 保留现有 TEAM_GATES（当前非空或无需补写）\n'
+    fi
+    if [ -z "${TEAM_INSTALL_CMD:-}" ] && [ -n "$install_cmd" ]; then
+      printf '  2b. 写入检出的 TEAM_INSTALL_CMD=%s 到 %s\n' "$install_cmd" "${TEAM_CONFIG:-.pi/team/config.sh}"
+    else
+      printf '  2b. 保留现有 TEAM_INSTALL_CMD（当前非空或无可推断安装命令）\n'
+    fi
+    if [ "${TEAM_CREATE_WORKTREE:-0}" = "1" ]; then
+      printf '  3. --create-worktrees 已指定：为每个 agent 实际代建工作树（%s）\n' "$(printf '%s ' $agents)"
+    else
+      printf '  3. 仅打印以下 git worktree add 命令（默认不代建；--create-worktrees 才代建）：\n'
+      local _pa _pwt
+      for _pa in $agents; do
+        _pwt="$TEAM_MAIN_ROOT/$(team_agent_worktree "$_pa" | sed "s|^$TEAM_MAIN_ROOT/||")"
+        printf '      git -C %s worktree add -b %s %s %s\n' "$TEAM_MAIN_ROOT" "$(team_agent_branch "$_pa")" "$_pwt" "$TEAM_PROTECTED_BRANCH"
+      done
+    fi
+    if [ "$with_pulse" = "1" ]; then
+      printf '  4. %s pulse up（巡检窗口：同 session 的 %s 窗口跑 monitor + 定时巡检）\n' "$TEAM_CLI" "$(team_pulse_window)"
+    else
+      printf '  4. 跳过巡检（--no-pulse 生效，不执行 pulse up）\n'
+    fi
     printf '  5. 打印下一步清单\n'
     return 0
   fi
@@ -311,14 +381,57 @@ team_cmd_bootstrap() {
     # （cmd-init.sh 的 team_init_install_skills）；冲突会响亮失败，不静默替换。
     team_init_install_skills || return 1
   else
-    team_cmd_init --session "$session" --pm-window "$pmwin" --agents "$agents" --vcs "$vcs" ${gates:+--gates "$gates"} --task-models "$task_models" --pm-model "$pm_model"
-    team_load_config   # 重新加载（init 刚写了配置）
+    # 原首次计划经内部函数第一个位置参数传给 team_cmd_init_run（普通 init 调用 team_cmd_init 恒传空，不经环境或新 CLI 选项）；
+    # 内部关键写步骤均有显式 || 返回，此处配合 `|| return $?` 使 set -e 与条件调用上下文都在失败时立即停止，不改窗口名。
+    # 裸调用让入口顶层 set -e 覆盖内部中间失败（不加 || 左侧包装；内部关键步骤另有显式 || return 保护条件调用方）
+    team_cmd_init_run "$spec_workflow" --session "$session" --pm-window "$pmwin" --agents "$agents" --vcs "$vcs" ${gates:+--gates "$gates"} --task-models "$task_models" --pm-model "$pm_model"
+    # team_cmd_init 首次真写后已只读核对磁盘 JSON 与 Bash 并刷新已核快照；此处再核版本未变（裸调用不走 || 避免禁用内部 set -e）
+    team_workflow_version_recheck
+    local _saved_req _json_wf
+    _saved_req="$(team_config_file_value "$TEAM_CONFIG" TEAM_REQUIRE_OPENSPEC)" || _saved_req=""
+    _json_wf="$(team_workflow_json_read "$main_cfg_json")" || return 1
+    if [ "$_json_wf" != "$spec_workflow" ] || [ "$_saved_req" != "$req_openspec" ] || [ "${TEAM_SPEC_WORKFLOW:-}" != "$spec_workflow" ]; then
+      team_err "bootstrap: 首次写入后重读流程 JSON/诊断不一致（JSON $_json_wf / Bash 诊断 ${_saved_req:-空} / 加载流程 ${TEAM_SPEC_WORKFLOW:-空}，期望 $spec_workflow / $req_openspec）"
+      return 1
+    fi
+    # 首次配置对已发布且读回一致后才做窗口改名：按当时记录的 window_id 重查真实窗口，核对会话与当前名字未变、目标名查询成功且空闲
+    if [ "$defer_rename" = 1 ] && [ -n "$defer_win_id" ]; then
+      local _now_w="" _now_wid="" _now_wn="" _now_ws="" _wins="" _taken=0
+      _now_w="$(tmux display-message -p -t "$defer_win_id" '#{window_id}|#{window_name}|#{session_name}' 2>/dev/null)" || {
+        team_err "bootstrap: 配置对已保存（$spec_workflow），但推迟改名的原窗口已不存在或查询失败：$defer_win_id"
+        return 1
+      }
+      IFS='|' read -r _now_wid _now_wn _now_ws <<< "$_now_w"
+      if ! _wins="$(tmux list-windows -t "$session:" -F '#{window_id}|#{window_name}' 2>/dev/null)"; then
+        team_err "bootstrap: 配置对已保存（$spec_workflow），但查询会话窗口列表失败（查询失败不等于目标名空闲）"
+        return 1
+      fi
+      if [ "$_now_wid" != "$defer_win_id" ] || [ "$_now_ws" != "$session" ] || [ "$_now_wn" != "$defer_from_win" ]; then
+        team_err "bootstrap: 配置对已保存（$spec_workflow），但推迟改名复核未通过（窗口 $defer_win_id 现状「$_now_w」非原窗口原会话原名 $defer_from_win，不改名）"
+        return 1
+      fi
+      local _wwid _wwn
+      while IFS='|' read -r _wwid _wwn; do
+        [ "$_wwn" = "$pmwin" ] && _taken=1
+      done <<< "$_wins"
+      if [ "$_taken" = 1 ] || [ "$pmwin" != "pm" ]; then
+        team_err "bootstrap: 配置对已保存（$spec_workflow），但目标窗口名 $session:$pmwin 已被占用或非约定名，未改窗口名"
+        return 1
+      fi
+      if tmux rename-window -t "$defer_win_id" "$pmwin" 2>/dev/null && [ "$(tmux display-message -p -t "$defer_win_id" '#{window_name}' 2>/dev/null)" = "$pmwin" ]; then
+        printf '  窗口        配置已发布后完成改名：%s → %s\n' "$defer_from_win" "$pmwin"
+      else
+        team_err "bootstrap: 配置对已保存（$spec_workflow），但按 window_id 改名或读回失败：$defer_win_id → $pmwin（配置未丢，可按已有项目重入）"
+        return 1
+      fi
+    fi
   fi
   team_require_docs
   # 写入失败必须响亮失败：契约里没有这个键就意味着后面的派单/门禁用不到它，
   # 旧写法 `... && team_info ...` 会把「写不进去」静默当成「不需要写」（P21 任务 1.7）。
   if [ -z "$TEAM_GATES" ] && [ -n "$gates" ]; then
     if team_config_set_in_file "$TEAM_CONFIG" TEAM_GATES "$gates"; then
+      TEAM_GATES="$gates"
       team_info "  写入 TEAM_GATES=$gates"
     else
       team_err "TEAM_GATES 写入失败：$gates"
@@ -328,6 +441,7 @@ team_cmd_bootstrap() {
   fi
   if [ -z "$TEAM_INSTALL_CMD" ] && [ -n "$install_cmd" ]; then
     if team_config_set_in_file "$TEAM_CONFIG" TEAM_INSTALL_CMD "$install_cmd"; then
+      TEAM_INSTALL_CMD="$install_cmd"
       team_info "  写入 TEAM_INSTALL_CMD=$install_cmd"
     else
       team_err "TEAM_INSTALL_CMD 写入失败：$install_cmd"
@@ -366,12 +480,21 @@ team_cmd_bootstrap() {
   # ⑤ 下一步清单
   printf '\n'
   team_hdr "下一步（PM 的活）"
-  printf '  1) 填 %s/ROADMAP.md（目标/里程碑/退出标准）与 OWNERSHIP.md（目录归属）\n' "$TEAM_DOCS_DIR"
-  printf '  2) 建第一个任务：%s task T1.1 --title "…" --category <类别> --agent %s\n' "$TEAM_CLI" "$(printf '%s' "$agents" | awk '{print $1}')"
-  printf '     → 编辑任务书（背景/交付物/边界/可复制验收命令）；category 决定派单用哪个模型（%s config set-task-model）\n' "$TEAM_CLI"
-  printf '  3) 派单：%s dispatch %s T1.1 %s/tasks/T1.1-*.md\n' "$TEAM_CLI" "$(printf '%s' "$agents" | awk '{print $1}')" "$TEAM_DOCS_DIR"
-  printf '  4) 看板：%s digest ｜ 巡检：%s pulse status\n' "$TEAM_CLI" "$TEAM_CLI"
-  printf '  5) 建议把脚手架提交：git add -A && git commit -m "chore: teamsmith 初始化"\n'
+  if [ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ]; then
+    printf '  流程：brief（普通任务凭批准任务书交付，不需规格字段或五阶段）\n'
+    printf '  1) 填 %s/ROADMAP.md、OWNERSHIP.md 并核对项目门禁 TEAM_GATES 非空可执行\n' "$TEAM_DOCS_DIR"
+    printf '  2) 核两名已登记人员（当前名册 %s）：不足两人先获授权执行 %s add-agent <验收人> --register 并读回，再建分支/工作树\n' "$agents" "$TEAM_CLI"
+    printf '  3) 建 T1：%s task T1 --title "..." --category routine --agent dev；填批准范围/检查，提交任务书/BOARD/OWNERSHIP 并准备其分支与工作树后再派：%s dispatch dev T1 %s/tasks/T1-*.md\n' "$TEAM_CLI" "$TEAM_CLI" "$TEAM_DOCS_DIR"
+    printf '  4) 交审后建 V1：%s task V1 --title "verify T1" --category verify --agent <非作者验收人> --deps T1（头部 phase: - 改为 phase: verify），派给非作者对 T1 两轮独立验收\n' "$TEAM_CLI"
+    printf '  5) 看板：%s digest ｜ 两轮通过且 PM 写 V1 接受记录后分别 close T1 与 V1（建议先提交脚手架：git add -A && git commit）\n' "$TEAM_CLI"
+  else
+    printf '  1) 填 %s/ROADMAP.md（目标/里程碑/退出标准）与 OWNERSHIP.md（目录归属）\n' "$TEAM_DOCS_DIR"
+    printf '  2) 建第一个任务：%s task T1.1 --title "…" --category <类别> --agent %s\n' "$TEAM_CLI" "$(printf '%s' "$agents" | awk '{print $1}')"
+    printf '     → 编辑任务书（背景/交付物/边界/可复制验收命令）；category 决定派单用哪个模型（%s config set-task-model）\n' "$TEAM_CLI"
+    printf '  3) 派单：%s dispatch %s T1.1 %s/tasks/T1.1-*.md\n' "$TEAM_CLI" "$(printf '%s' "$agents" | awk '{print $1}')" "$TEAM_DOCS_DIR"
+    printf '  4) 看板：%s digest ｜ 巡检：%s pulse status\n' "$TEAM_CLI" "$TEAM_CLI"
+    printf '  5) 建议把脚手架提交：git add -A && git commit -m "chore: teamsmith 初始化"\n'
+  fi
   printf '\n  约定：pulse 由 PM 配置并维护（%s pulse up/status/logs）；agent 归 PM 管（%s resume）。\n' "$TEAM_CLI" "$TEAM_CLI"
   return 0
 }

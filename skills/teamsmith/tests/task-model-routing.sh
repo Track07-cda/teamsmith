@@ -127,7 +127,10 @@ for _setup_group in ${SELECT//,/ }; do routing_group_setup "$_setup_group" || tr
 export TEAM_ROOT="$REPO" TEAM_MAIN_ROOT="$REPO" TEAM_STATE_DIR="$STATE" TEAM_CONFIG="$CONFIG" TEAM_CLI=team TEAM_SKILL_DIR="$SKILL" TEAM_DOCS_ABS="$REPO/docs/team" TEAM_DOCS_DIR=docs/team TEAM_SESSION=routing-fixture TEAM_PM_WINDOW=pm TEAM_AGENTS='dev verify' TEAM_WORKTREES_DIR=.worktrees TEAM_PI_AGENT_DIR="$HOME/.pi/agent"
 source "$SKILL/scripts/lib/common.sh"
 for lib in "$SKILL"/scripts/lib/cmd-*.sh; do source "$lib"; done
-team_load_config
+# 本脚本未开 set -e：:130 必须明确定位测试仓库并失败即停，不能靠预置 TEAM_MAIN_ROOT 掩盖跨库拒绝。
+# 仅用命令前缀临时给本次 team_load_config 传 TEAM_CWD="$REPO"（函数返回自动还原原 TEAM_CWD），不改 $PWD，不影响其余用例与后续子进程定位。
+TEAM_CWD="$REPO" team_load_config || setup_fail "夹具初始 team_load_config 失败（定位测试仓库 $REPO）"
+[ "${TEAM_PM_MODEL:-}" = 'vendor/pm:high' ] || setup_fail "夹具配置模型未从配置真实载入（当前 TEAM_PM_MODEL=${TEAM_PM_MODEL:-<unset>}）"
 check isolation-root eq "$TEAM_MAIN_ROOT" "$REPO"
 check isolation-home contains "$HOME" "$TMP"
 if has policy; then
@@ -530,12 +533,13 @@ PY
   cp "$TMP/known-dev.env" "$STATE/dev.env"
   run config set TEAM_MODEL_LIMITS 'vendor/*=0' --yes
   check pm-does-not-consume-worker-bucket bash -c '
-    source "$1/scripts/lib/common.sh"; for lib in "$1"/scripts/lib/cmd-*.sh; do source "$lib"; done; team_load_config
+    cd "$2" || exit 3
+    source "$1/scripts/lib/common.sh"; for lib in "$1"/scripts/lib/cmd-*.sh; do source "$lib"; done; team_load_config || exit 3
     TEAM_AGENTS="dev pm verify"; TEAM_MODEL_LIMITS="vendor/*=1"
     team_agent_live() { return 0; }
     team_model_peers vendor/strong:high verify
     [ "$TEAM_MODEL_KNOWN_COUNT" = 1 ] && [ -z "$TEAM_MODEL_UNKNOWN" ]
-  ' _ "$SKILL"
+  ' _ "$SKILL" "$REPO"
   stop_fixture_seat dev; stop_fixture_seat verify
   run config set TEAM_MODEL_LIMITS 'vendor/*=1' --yes
   for a in dev verify; do
@@ -884,7 +888,10 @@ assert policy["pm"] == sys.argv[3], policy' "$@"
   check init-reentry-bootstrap-rc eq "$RC" 0
   check init-reentry-bootstrap-keeps-policy eq "$(sha "$i_fresh/.pi/team/config.sh")" "$i_before"
   i_incomplete="$TMP/init-incomplete"; i_new_repo "$i_incomplete"; mkdir -p "$i_incomplete/.pi/team"
-  grep -v '^TEAM_PM_MODEL=' "$i_fresh/.pi/team/config.sh" > "$i_incomplete/.pi/team/config.sh"
+  grep -v '^TEAM_PM_MODEL=' "$i_fresh/.pi/team/config.sh" > "$i_incomplete/.pi/team/config.sh" || setup_fail "incomplete 夹具生成主配置失败"
+  # 保留配对标识时必须同步复制配套 JSON，否则先撞配对缺失（rc=1）而不是缺 PM 模型拒绝（rc=4）
+  cp -p "$i_fresh/.pi/team/config.json" "$i_incomplete/.pi/team/config.json" || setup_fail "incomplete 夹具复制配套 config.json 失败"
+  [ -f "$i_incomplete/.pi/team/config.sh" ] && [ -f "$i_incomplete/.pi/team/config.json" ] || setup_fail "incomplete 夹具配对成员不齐"
   i_incomplete0="$(i_hash_tree "$i_incomplete")"
   i_run "$i_incomplete" bootstrap --no-pulse
   check init-existing-incomplete-refused eq "$RC" 4

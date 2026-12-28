@@ -476,7 +476,6 @@ team_report_pending_action() { # <ID> → 一行「下一步」
   esac
   printf '→  %s review %s\n' "$TEAM_CLI" "$id"
 }
-
 # M9.4 ③：因为看板已裁决而**不列**、但本来会被列出来的报告（digest 用一行点名；静默跳过 = 假阴性藏身处）。
 team_reports_skipped_by_board() { # [候选清单] → 每行 "<id>\t<显示名>\t<路径>"
   local cands="${1:-}" id path st

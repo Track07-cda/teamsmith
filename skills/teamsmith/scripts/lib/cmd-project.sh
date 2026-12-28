@@ -82,9 +82,25 @@ team_legacy_marker_candidates() { # <file> <legacy-begin> <legacy-end> → 候�
 team_write_section() { # <file> <begin-marker> <end-marker> <content-file> [<legacy-begin> <legacy-end>]
   local target="$1" begin="$2" end="$3" content="$4" lb="${5:-}" le="${6:-}"
   local cb=0 ce=0 lbb=0 lee=0 bi=-1 ei=-1 lbi=-1 lei=-1 reason="" i
-  mkdir -p "$(dirname "$target")"
-  [ -f "$target" ] || : > "$target"
-  team_marker_scan "$target" "$begin" "$end" "$lb" "$le"
+  local dest tdir tmp parent_phys target_existed=0 um newmode ws_action="" out="" add="" bodyterm=$'\n' aterm=$'\n' legacy=0 k m
+  local -a body=()
+  mkdir -p "$(dirname -- "$target")" || { team_err "AGENTS 受管段：无法创建目录 $(dirname -- "$target")"; return 1; }
+  if [ -d "$target" ]; then team_err "AGENTS 受管段：目标 $target 是目录而非文件"; return 1; fi
+  if [ -L "$target" ] && [ ! -e "$target" ]; then
+    team_err "AGENTS 受管段：目标 $target 是断链符号链接（不代为指向其它位置创建）"; return 1
+  fi
+  # 不在写入成功前先创建空目标：目标原先不存在时保持不存在直到同目录临时文件完整写好再 mv 发布
+  if [ -e "$target" ]; then
+    target_existed=1
+    dest="$(realpath -e -- "$target" 2>/dev/null)" || { team_err "AGENTS 受管段：无法解析目标真实路径 $target"; return 1; }
+    team_marker_scan "$target" "$begin" "$end" "$lb" "$le" || { team_err "AGENTS 受管段：读取目标标记失败（未改动）$target"; return 1; }
+  else
+    target_existed=0
+    parent_phys="$(realpath -e -- "$(dirname -- "$target")" 2>/dev/null)" || { team_err "AGENTS 受管段：无法解析目标父目录 $target"; return 1; }
+    dest="$parent_phys/$(basename -- "$target")"
+    MS_LINES=(); MS_TERM=(); MS_IDX=(); MS_KIND=(); MS_FENCE_OPEN=0
+  fi
+  tdir="$(dirname -- "$dest")"
   for i in "${!MS_KIND[@]}"; do
     case "${MS_KIND[i]}" in
       curBegin) cb=$((cb + 1)); bi=${MS_IDX[i]} ;;
@@ -93,63 +109,113 @@ team_write_section() { # <file> <begin-marker> <end-marker> <content-file> [<leg
       legEnd)   lee=$((lee + 1)); lei=${MS_IDX[i]} ;;
     esac
   done
+  if [ "${MS_TERM[0]:-}" = $'\r\n' ]; then aterm=$'\r\n'; fi
+
   if [ "$((cb + ce + lbb + lee))" -eq 0 ]; then
-    # 无候选：追加一块；但文件结束在未闭合围栏里时追加会落进围栏、而且每次重跑都再长一块 → 拒绝
     if [ "$MS_FENCE_OPEN" = "1" ]; then
       team_err "AGENTS 受管段：$target 的标记形状无法确定，文件未改动"
       team_dim "  原因：文件结束在一个未闭合的代码围栏里（追加的协议段会落进围栏、且每次重跑都会再追加一块）；先补上围栏的结束行" >&2
       return 1
     fi
-    { [ -s "$target" ] && printf '\n'; printf '%s\n' "$begin"; grep -vFxf <(printf '%s\n%s\n' "$begin" "$end") "$content"; printf '%s\n' "$end"; } >> "$target"
+    mapfile -t body < "$content" || { team_err "AGENTS 受管段：内容文件读取失败（原文件未改动）：$content"; return 1; }
+    [ ! -s "$target" ] || add="$aterm"
+    add+="$begin$aterm"
+    for k in "${!body[@]}"; do
+      if [ "${body[k]}" = "$begin" ] || [ "${body[k]}" = "$end" ]; then continue; fi
+      add+="${body[k]}$aterm"
+    done
+    add+="$end$aterm"
+    ws_action=append
+  else
+    # 形状判定：先数完全部候选再决定，绝不「取第一对」
+    if { [ "$cb" -gt 0 ] || [ "$ce" -gt 0 ]; } && { [ "$lbb" -gt 0 ] || [ "$lee" -gt 0 ]; }; then
+      reason="新旧标记混用（当前 $((cb + ce)) 行、旧名 $((lbb + lee)) 行）——无法判断哪一对是受管段"
+    elif [ "$cb" -gt 1 ] || [ "$ce" -gt 1 ]; then
+      reason="有多对受管标记（开始 $cb 行、结束 $ce 行）"
+    elif [ "$cb" -eq 1 ] && [ "$ce" -eq 0 ]; then
+      reason="有开始标记没有结束标记（开始标记在第 $((bi + 1)) 行）"
+    elif [ "$ce" -eq 1 ] && [ "$cb" -eq 0 ]; then
+      reason="有结束标记没有开始标记（结束标记在第 $((ei + 1)) 行）"
+    elif [ "$cb" -eq 1 ] && [ "$ce" -eq 1 ] && [ "$bi" -ge "$ei" ]; then
+      reason="结束标记在开始标记之前（第 $((ei + 1)) 行 / 第 $((bi + 1)) 行）"
+    elif [ "$lbb" -gt 1 ] || [ "$lee" -gt 1 ]; then
+      reason="有多对旧名标记（开始 $lbb 行、结束 $lee 行）"
+    elif [ "$lbb" -eq 1 ] && [ "$lee" -eq 0 ]; then
+      reason="有旧名开始标记没有结束标记（旧名开始标记在第 $((lbi + 1)) 行）"
+    elif [ "$lee" -eq 1 ] && [ "$lbb" -eq 0 ]; then
+      reason="有旧名结束标记没有开始标记（旧名结束标记在第 $((lei + 1)) 行）"
+    elif [ "$((lbb + lee))" -gt 0 ] && [ "$lbi" -ge "$lei" ]; then
+      reason="旧名结束标记在开始标记之前（第 $((lei + 1)) 行 / 第 $((lbi + 1)) 行）"
+    fi
+    if [ -n "$reason" ]; then
+      team_err "AGENTS 受管段：$target 的标记形状无法确定，文件未改动"
+      team_dim "  原因：$reason；请手工改成恰好一对围栏外独占行的标记，再跑同一条命令" >&2
+      return 1
+    fi
+    if [ "$cb" -eq 0 ]; then bi="$lbi"; ei="$lei"; fi
+    [ "$cb" -eq 0 ] && legacy=1
+    bodyterm="${MS_TERM[bi]:-$'\n'}"
+    mapfile -t body < "$content" || { team_err "AGENTS 受管段：内容文件读取失败（目标未更新）：$content"; return 1; }
+    m=${#MS_LINES[@]}
+    for ((k = 0; k < bi; k++)); do out+="${MS_LINES[k]}${MS_TERM[k]}"; done
+    if [ "$legacy" = "1" ]; then out+="$begin${MS_TERM[bi]}"; else out+="${MS_LINES[bi]}${MS_TERM[bi]}"; fi
+    for k in "${!body[@]}"; do
+      if [ "${body[k]}" = "$begin" ] || [ "${body[k]}" = "$end" ]; then continue; fi
+      out+="${body[k]}$bodyterm"
+    done
+    if [ "$legacy" = "1" ]; then out+="$end${MS_TERM[ei]}"; else out+="${MS_LINES[ei]}${MS_TERM[ei]}"; fi
+    for ((k = ei + 1; k < m; k++)); do out+="${MS_LINES[k]}${MS_TERM[k]}"; done
+    ws_action=replace
+  fi
+
+  # 两路共用：同目录 mktemp 独占临时文件（绝不借用/覆盖/删除用户已有的 *.tmp 或其链接目标）；
+  # 内存拼好后单次 printf 写入并核返回值；全部成功后才 mv 到 dest（符号链接的落点，保留链接与权限）。
+  tmp="$(mktemp "${tdir}/.teamsmith-agents.XXXXXX")" || { team_err "AGENTS 受管段：无法在本目录创建独占临时文件 $tdir"; return 1; }
+  if [ "$ws_action" = append ]; then
+    if [ "$target_existed" = 1 ]; then
+      if ! cat -- "$target" > "$tmp" 2>/dev/null; then
+        rm -f -- "$tmp" 2>/dev/null || team_warn "AGENTS 受管段：临时文件清理失败 $tmp"
+        team_err "AGENTS 受管段：原文件复制到临时文件失败（原文件未改动）$dest"
+        return 1
+      fi
+    fi
+    if ! printf '%s' "$add" >> "$tmp" 2>/dev/null; then
+      rm -f -- "$tmp" 2>/dev/null || team_warn "AGENTS 受管段：临时文件清理失败 $tmp"
+      team_err "AGENTS 受管段：追加写入失败（原文件未改动）$dest"
+      return 1
+    fi
+  else
+    if ! printf '%s' "$out" > "$tmp" 2>/dev/null; then
+      rm -f -- "$tmp" 2>/dev/null || team_warn "AGENTS 受管段：临时文件清理失败 $tmp"
+      team_err "AGENTS 受管段：临时文件写入失败（目标未更新）$dest"
+      return 1
+    fi
+  fi
+  if [ "$target_existed" = 1 ]; then
+    if ! chmod --reference="$target" "$tmp" 2>/dev/null; then
+      rm -f -- "$tmp" 2>/dev/null || team_warn "AGENTS 受管段：临时文件清理失败 $tmp"
+      team_err "AGENTS 受管段：保留原权限失败（原文件未改动）$dest"
+      return 1
+    fi
+  else
+    # 新建文件按正常重定向创建权限（0666 & ~umask）而非 mktemp 的 0600
+    um="$(umask)"
+    newmode="$(printf '%04o' "$(( 0666 & ~um ))")"
+    if ! chmod "$newmode" "$tmp" 2>/dev/null; then
+      rm -f -- "$tmp" 2>/dev/null || team_warn "AGENTS 受管段：临时文件清理失败 $tmp"
+      team_err "AGENTS 受管段：设置新文件权限失败 $dest"
+      return 1
+    fi
+  fi
+  if ! mv -- "$tmp" "$dest"; then
+    rm -f -- "$tmp" 2>/dev/null || team_warn "AGENTS 受管段：临时文件清理失败 $tmp"
+    team_err "AGENTS 受管段：替换目标失败（目标未更新）$dest"
+    return 1
+  fi
+  if [ "$ws_action" = append ]; then
     team_ok "append $target（团队协议段落）"
     return 0
   fi
-  # 形状判定：先数完全部候选再决定，绝不「取第一对」
-  if { [ "$cb" -gt 0 ] || [ "$ce" -gt 0 ]; } && { [ "$lbb" -gt 0 ] || [ "$lee" -gt 0 ]; }; then
-    reason="新旧标记混用（当前 $((cb + ce)) 行、旧名 $((lbb + lee)) 行）——无法判断哪一对是受管段"
-  elif [ "$cb" -gt 1 ] || [ "$ce" -gt 1 ]; then
-    reason="有多对受管标记（开始 $cb 行、结束 $ce 行）"
-  elif [ "$cb" -eq 1 ] && [ "$ce" -eq 0 ]; then
-    reason="有开始标记没有结束标记（第 $((bi + 1)) 行）"
-  elif [ "$ce" -eq 1 ] && [ "$cb" -eq 0 ]; then
-    reason="有结束标记没有开始标记（第 $((ei + 1)) 行）"
-  elif [ "$cb" -eq 1 ] && [ "$ce" -eq 1 ] && [ "$bi" -ge "$ei" ]; then
-    reason="结束标记在开始标记之前（第 $((ei + 1)) 行 / 第 $((bi + 1)) 行）"
-  elif [ "$lbb" -gt 1 ] || [ "$lee" -gt 1 ]; then
-    reason="有多对旧名标记（开始 $lbb 行、结束 $lee 行）"
-  elif [ "$lbb" -eq 1 ] && [ "$lee" -eq 0 ]; then
-    reason="有旧名开始标记没有结束标记（第 $((lbi + 1)) 行）"
-  elif [ "$lee" -eq 1 ] && [ "$lbb" -eq 0 ]; then
-    reason="有旧名结束标记没有开始标记（第 $((lei + 1)) 行）"
-  elif [ "$((lbb + lee))" -gt 0 ] && [ "$lbi" -ge "$lei" ]; then
-    reason="旧名结束标记在开始标记之前（第 $((lei + 1)) 行 / 第 $((lbi + 1)) 行）"
-  fi
-  if [ -n "$reason" ]; then
-    team_err "AGENTS 受管段：$target 的标记形状无法确定，文件未改动"
-    team_dim "  原因：$reason；请手工改成恰好一对围栏外独占行的标记，再跑同一条命令" >&2
-    return 1
-  fi
-  # 到这里的形状：一对当前标记，或一对旧名标记
-  if [ "$cb" -eq 0 ]; then
-    bi="$lbi"; ei="$lei"
-  fi
-  local bodyterm=$'\n' legacy=0
-  [ "$cb" -eq 0 ] && legacy=1
-  # 正文的终止符只由 begin 行自己决定（混合行尾文件里它是唯一权威）
-  [ "${MS_TERM[bi]}" = $'\r\n' ] && bodyterm=$'\r\n'
-  local -a body=(); mapfile -t body < "$content"
-  local k m=${#MS_LINES[@]}
-  {
-    for ((k = 0; k < bi; k++)); do printf '%s%s' "${MS_LINES[k]}" "${MS_TERM[k]}"; done
-    # 旧名对：两行标记本身也换成当前标记（同一处范围编辑，围栏外的示例一个字节都不动）
-    if [ "$legacy" = "1" ]; then printf '%s%s' "$begin" "${MS_TERM[bi]}"; else printf '%s%s' "${MS_LINES[bi]}" "${MS_TERM[bi]}"; fi
-    for k in "${!body[@]}"; do
-      if [ "${body[k]}" = "$begin" ] || [ "${body[k]}" = "$end" ]; then continue; fi
-      printf '%s%s' "${body[k]}" "$bodyterm"
-    done
-    if [ "$legacy" = "1" ]; then printf '%s%s' "$end" "${MS_TERM[ei]}"; else printf '%s%s' "${MS_LINES[ei]}" "${MS_TERM[ei]}"; fi
-    for ((k = ei + 1; k < m; k++)); do printf '%s%s' "${MS_LINES[k]}" "${MS_TERM[k]}"; done
-  } > "$target.tmp" && mv "$target.tmp" "$target"
   [ "$legacy" = "1" ] && team_dim "  旧名标记已迁移为 teamsmith 标记"
   team_ok "update $target（协议段落已刷新）"
   return 0
@@ -157,11 +223,13 @@ team_write_section() { # <file> <begin-marker> <end-marker> <content-file> [<leg
 
 team_gitignore_add() { # <entry> ...
   local f="$TEAM_MAIN_ROOT/.gitignore" e added=0
-  touch "$f"
-  grep -q '^# teamsmith' "$f" || { printf '\n# teamsmith\n' >> "$f"; }
+  touch "$f" || { team_err "gitignore: 无法写 $f"; return 1; }
+  if ! grep -q '^# teamsmith' "$f"; then
+    printf '\n# teamsmith\n' >> "$f" || { team_err "gitignore: 写入失败 $f"; return 1; }
+  fi
   for e in "$@"; do
     grep -qxF "$e" "$f" && continue
-    printf '%s\n' "$e" >> "$f"
+    printf '%s\n' "$e" >> "$f" || { team_err "gitignore: 写入失败 $f"; return 1; }
     added=$((added + 1))
   done
   [ "$added" -gt 0 ] && team_ok "update .gitignore（$added 条）" || team_dim "skip  .gitignore"
@@ -377,8 +445,150 @@ team_init_starter_labels() (
   team_ok "write starter labels $target"
 )
 
-team_cmd_init() {
-  local session="" agents="" vcs="" gates="" docs="" pmwin="" force=0 install_mode=""
+# 首次两件发布：同一计划写临时 JSON 与带配对标识的 Bash，校验语法/模型/读回后，在目标目录 fd 锁内
+# 先发布 JSON 再发布 Bash（硬链接 ln 不覆盖任何已有入口），两件之间的失败保留已发布 JSON 并停。
+team_write_first_config_pair() { # <主 config.sh 目标> <wf> <tm> <pm> <session> <pmwin> <docs> <agents> <gates> <vcs>
+  local target_sh="$1" wf="$2" tm="$3" pm="$4" p_session="$5" p_pmwin="$6" p_docs="$7" p_agents="$8" p_gates="$9" p_vcs="${10}"
+  local tdir target_json tmpl tmp_sh tmp_j lk_fd="" rc=0 marker_line="$TEAM_WORKFLOW_MARKER"
+  tdir="$(dirname -- "$target_sh")"; target_json="$tdir/config.json"
+  # 在 mkdir、建临时文件或任何写入之前核主根与父目录符号链接归属（.pi / .pi/team 链向他库立即拒绝）
+  team_config_write_parent_check "$target_sh" "$TEAM_MAIN_ROOT" || return 1
+  team_config_write_parent_check "$target_json" "$TEAM_MAIN_ROOT" || return 1
+  mkdir -p -- "$tdir" || { team_err "init: 建配置目录失败：$tdir"; return 1; }
+  command -v flock >/dev/null 2>&1 || { team_err "init: 首次创建配置找不到 flock；请安装 util-linux 或把可执行的 flock 加入 PATH 后重试"; return 1; }
+  # 只读打开目录 fd 加排他锁：不在目录内创建锁文件，也避免 bootstrap 嵌套 init 锁重入冲突
+  if ! exec {lk_fd}<"$tdir"; then team_err "init: 打不开配置目录 $tdir；请检查目录访问权限后重试"; return 1; fi
+  if ! flock -x "$lk_fd"; then team_err "init: flock 锁定配置目录 $tdir 失败；请检查 flock 是否可执行、目录权限及文件系统是否支持目录锁后重试"; exec {lk_fd}>&-; return 1; fi
+
+  # 锁内重查初态：任何已有文件或链接（含断链）都不再是首次
+  if [ -e "$target_sh" ] || [ -L "$target_sh" ] || [ -e "$target_json" ] || [ -L "$target_json" ]; then
+    team_err "init: 配置目标已存在（并发首次或已有配置，不覆盖也不切换流程）：$target_sh / $target_json"
+    flock -u "$lk_fd" 2>/dev/null || team_warn "init: 释放目录锁失败"
+    exec {lk_fd}>&-
+    return 4
+  fi
+
+  tmp_sh="$(mktemp "$tdir/.config.sh.tmp.XXXXXX")" || { team_err "init: 无法创建临时 Bash 配置"; exec {lk_fd}>&-; return 1; }
+  tmp_j="$(mktemp "$tdir/.config.json.tmp.XXXXXX")" || { rm -f -- "$tmp_sh"; team_err "init: 无法创建临时 JSON 配置"; exec {lk_fd}>&-; return 1; }
+  local project; project="$(basename "$TEAM_MAIN_ROOT")"
+  # 渲染与校验全部在临时文件上完成（不触碰目标入口）
+  tmpl="$(team_tmpl_dir)/config.sh.tmpl"
+  if ! team_render "$tmpl" \
+      "PROJECT=$project" "SESSION=$p_session" "PM_WINDOW=$p_pmwin" \
+      "DOCS_DIR=$p_docs" "AGENTS=$p_agents" "GATES=$(team_escape_dq "$p_gates")" \
+      "VCS=$p_vcs" "SKILL_DIR=$TEAM_SKILL_DIR" \
+      "DETECTED_VCS=$(team_detect_vcs)" "TODAY=$(date +%F)" \
+      "PAIR_MARKER_LINE=$marker_line" "REQUIRE_OPENSPEC=$([ "$wf" = brief ] && printf 0 || printf 1)" \
+      "CONFIG_VERSION=$TEAM_CONFIG_SHAPE_CURRENT" > "$tmp_sh"; then
+    team_err "init: 渲染临时 Bash 配置失败"
+    rc=1
+  elif ! team_config_set_in_file "$tmp_sh" TEAM_TASK_MODELS "$tm" || ! team_config_set_in_file "$tmp_sh" TEAM_PM_MODEL "$pm"; then
+    team_err "init: 临时 Bash 配置模型策略写入失败"
+    rc=1
+  elif ! bash -n "$tmp_sh" 2>/dev/null; then
+    team_err "init: 临时 Bash 配置语法校验失败（未发布任何文件）"
+    rc=1
+  elif ! printf '{"workflow":"%s"}\n' "$wf" > "$tmp_j"; then
+    team_err "init: 写临时流程 JSON 失败"
+    rc=1
+  elif [ "$(team_workflow_json_read "$tmp_j" 2>/dev/null)" != "$wf" ]; then
+    team_err "init: 临时流程 JSON 读回核对失败（未发布任何文件）"
+    rc=1
+  elif ! chmod 0644 "$tmp_sh" "$tmp_j" || ! sync "$tmp_sh" "$tmp_j"; then
+    team_err "init: 临时配置文件同步或权限设置失败（未发布）"
+    rc=1
+  fi
+
+  local json_linked=0 sh_linked=0
+  if [ "$rc" -eq 0 ]; then
+    # ln -T：目标若是已存在目录也直接失败，绝不把链接建进目录内
+    if ! ln -T -- "$tmp_j" "$target_json"; then
+      team_err "init: 首次 JSON 发布失败（并发占用、目录同名或权限问题），未发布 Bash：$target_json"
+      rc=1
+    else
+      json_linked=1
+      if ! sync "$tdir"; then
+        team_err "init: JSON 已链接但首次目录同步失败（保留已发布 JSON，停止发布 Bash）：$tdir / $target_json"
+        rc=1
+      elif ! ln -T -- "$tmp_sh" "$target_sh"; then
+        team_err "init: 流程 JSON 已发布但 Bash 发布失败（保留已发布 JSON 并停，不接手完成）：$target_json / $target_sh"
+        rc=1
+      else
+        sh_linked=1
+      fi
+    fi
+  fi
+  # 只清理本次创建的临时名（已 ln 的目标保留），收尾目录同步失败也如实非零、不打成功
+  if ! rm -f -- "$tmp_sh" "$tmp_j"; then
+    team_err "init: 临时配置文件清理失败：$tmp_sh / $tmp_j"
+    rc=1
+  fi
+  if [ "$json_linked" = 1 ] && ! sync "$tdir"; then
+    team_err "init: 发布收尾目录同步失败（请核实已落盘文件后按已有项目处理，不假称完整成功）：$tdir"
+    rc=1
+  fi
+  if ! flock -u "$lk_fd" 2>/dev/null; then team_err "init: 释放配置目录锁失败"; rc=1; fi
+  if ! exec {lk_fd}>&-; then rc=1; fi
+  if [ "$rc" -eq 0 ] && [ "$json_linked" = 1 ] && [ "$sh_linked" = 1 ]; then
+    team_ok "write $target_json + $target_sh（流程 $wf）"
+  fi
+  return "$rc"
+}
+
+# 在 config 主目标同名锁内执行：先核加载时原落点与版本未变 → 渲染/写模型/语法校验到目标目录独占临时文件 →
+# 替换前再次核原版本/原落点/JSON 未变 → 同步后原子 mv。任何失败只清理本次临时文件并返回非零，原文件不动。
+team_force_replace_main_locked() { # <主 cfg 路径> <模板> <project> <session> <pmwin> <docs> <agents> <gates> <vcs> <pair_marker> <req_openspec> <task_models> <pm_model>
+  local cfg="$1" tmpl="$2" project="$3" session="$4" pmwin="$5" docs="$6" agents="$7" gates="$8" vcs="$9"
+  local pair_marker="${10}" req_openspec="${11}" task_models="${12}" pm_model="${13}"
+  team_verify_main_unchanged_since_load || return 1
+  local fdest fdir ftmp
+  fdest="$(realpath -e -- "$cfg")" || { team_err "init: --force 无法解析主配置真实落点：$cfg"; return 1; }
+  fdir="$(dirname -- "$fdest")"
+  team_config_write_parent_check "$cfg" "$TEAM_MAIN_ROOT" || return 1
+  ftmp="$(mktemp "$fdir/.config-force.XXXXXX")" || { team_err "init: 无法在目标目录创建重建临时文件：$fdir"; return 1; }
+  if ! team_render "$tmpl" \
+      "PROJECT=$project" "SESSION=$session" "PM_WINDOW=$pmwin" \
+      "DOCS_DIR=$docs" "AGENTS=$agents" "GATES=$(team_escape_dq "$gates")" "VCS=$vcs" \
+      "SKILL_DIR=$TEAM_SKILL_DIR" \
+      "DETECTED_VCS=$(team_detect_vcs)" "TODAY=$(date +%F)" \
+      "PAIR_MARKER_LINE=$pair_marker" "REQUIRE_OPENSPEC=$req_openspec" \
+      "CONFIG_VERSION=$TEAM_CONFIG_SHAPE_CURRENT" > "$ftmp"; then
+    team_err "init: 渲染重建临时配置失败（原文件未动）"
+    rm -f -- "$ftmp" || return 1
+    return 1
+  fi
+  if ! TEAM_CONFIG_LOCKED=0 team_config_set_in_file_unlocked "$ftmp" TEAM_TASK_MODELS "$task_models" \
+     || ! TEAM_CONFIG_LOCKED=0 team_config_set_in_file_unlocked "$ftmp" TEAM_PM_MODEL "$pm_model" \
+     || ! bash -n "$ftmp"; then
+    team_err "init: 模型策略写入或语法校验失败（原文件未改动）"
+    rm -f -- "$ftmp" || return 1
+    return 1
+  fi
+  # 替换前最后一次版本/落点/JSON 核对（与 config set 共用同一把主配置锁，期间其他 config set 不会穿插）
+  if ! team_verify_main_unchanged_since_load; then
+    rm -f -- "$ftmp"
+    return 1
+  fi
+  if ! chmod --reference="$fdest" "$ftmp" || ! sync "$ftmp"; then
+    rm -f -- "$ftmp"
+    team_err "init: 临时文件权限或同步失败（原文件未替换）：$fdest"
+    return 1
+  fi
+  if ! mv -T -- "$ftmp" "$fdest"; then
+    rm -f -- "$ftmp" || team_warn "临时文件清理失败：$ftmp"
+    team_err "init: 原子替换主配置失败（原文件未更新）：$fdest"
+    return 1
+  fi
+  if ! sync "$fdir"; then team_err "init: 主配置已原子替换为本次重建内容，但目录同步失败（请核实现场并手动重读，不假称完整成功）：$fdir"; return 1; fi
+  return 0
+}
+
+team_cmd_init() { team_cmd_init_run "" "$@"; }
+
+team_cmd_init_run() { # <内部首次计划流程: ''|openspec|brief> [公开 init 参数...] —— 内部函数参数，不经环境或新 CLI 选项
+  local _first_plan_wf="$1"; shift
+  case "$_first_plan_wf" in ''|openspec|brief) ;; *) team_err "init: 内部首次流程参数无效"; return 2 ;; esac
+  local session="" agents="" vcs="" gates="" docs="" pmwin="" force=0 install_mode="" workflow="" workflow_set=0
   local task_models="" pm_model="" task_models_set=0 pm_model_set=0
   local cfg="$TEAM_MAIN_ROOT/.pi/team/config.sh"
   team_init_config_paths_check init "$cfg" || return $?
@@ -398,12 +608,70 @@ team_cmd_init() {
       --copy) install_mode="--copy"; shift ;;
       --no-skills) install_mode="--no-skills"; shift ;;
       --force) force=1; shift ;;
+      --workflow)
+        if [ "$#" -lt 2 ] || [ -z "${2:-}" ] || [ "${2#-}" != "${2:-}" ]; then
+          team_err "init: --workflow 需要一个值（仅首次可选 brief；缺省为 openspec）"; return 2
+        fi
+        [ "$workflow_set" = 0 ] || { team_err "init: --workflow 不能重复指定"; return 2; }
+        workflow="$2"; workflow_set=1; shift 2 ;;
       *) team_usage_die "init: 未知参数 $1" ;;
     esac
   done
 
   local project; project="$(basename "$TEAM_MAIN_ROOT")"
+  local cfg_json; cfg_json="$(dirname "$cfg")/config.json"
+  local cfg_existed=0; { [ -e "$cfg" ] || [ -L "$cfg" ]; } && cfg_existed=1
+  local json_existed=0; { [ -e "$cfg_json" ] || [ -L "$cfg_json" ]; } && json_existed=1
   local had_config=0; [ -f "$cfg" ] && had_config=1
+  # Explicit-only selected file without a main target: selecting it for reads never authorizes writing that
+  # external file or creating a competing config beside it. Stop before model lookup or any side effect.
+  if [ "$cfg_existed" = 0 ] && [ -n "${TEAM_CONFIG:-}" ] && [ -f "$TEAM_CONFIG" ]; then
+    team_err "init: 主目标配置 $cfg 不存在，当前读到的是所选配置 $TEAM_CONFIG；选读不授权改写外部原件或在别处另造配置"
+    team_err "  请继续用原 --config / TEAM_CONFIG_FILE 调用该部署；确需主配置须 PM 先核实目标路径与来源。"
+    return 4
+  fi
+  # Validate the first-creation choice before Pi default lookup or any setup effect.
+  if [ "$workflow_set" = 1 ]; then
+    if [ "$workflow" != brief ]; then team_err "init: --workflow 只接受 brief（默认 openspec 无需传参）；收到：$workflow"; return 2; fi
+    if [ "$force" = 1 ]; then team_err "init: --workflow 不能与 --force 同用（已有配置的重建按目标已选流程）"; return 4; fi
+    if [ "$cfg_existed" = 1 ] || [ "$json_existed" = 1 ]; then
+      team_err "init: --workflow 只用于首次创建；主配置或 JSON 已存在（$cfg / $cfg_json），不能用重复 init 切换流程"
+      return 4
+    fi
+  fi
+  if [ -n "$_first_plan_wf" ] && { [ "$workflow_set" = 1 ] || [ "$force" = 1 ]; }; then
+    team_err "init: bootstrap 首次计划调用不能与 --workflow 或 --force 混用"
+    return 2
+  fi
+  local _first_plan=0 _first_wf=""
+  if [ -n "$_first_plan_wf" ]; then _first_plan=1; _first_wf="$_first_plan_wf"; fi
+  if [ "$_first_plan" = 1 ]; then
+    # 来自直接 bootstrap 的首次计划：绝不因并发已写入而降级为普通 skip；必须在加锁成对发布器内确认本次计划胜出
+    if [ "$force" = 1 ] || [ -n "${TEAM_CONFIG:-}" ] || [ "$had_config" = 1 ] || [ "$json_existed" = 1 ]; then
+      team_err "init: bootstrap 首次计划在进入初始化时配置目标已被占用或选中（并发另一写入已完成/正在进行，按已有项目核实后再入，不继续本次首次计划）：$cfg / $cfg_json"
+      return 4
+    fi
+  fi
+  local spec_workflow="openspec" req_openspec="1" pair_marker="#"
+  # 加载时文件存在状态若在进入 init 前已改变（并发另一进程写入了配置），停下请调用方重入，不中途从首次变重入
+  local _cur_cfg_st; _cur_cfg_st="$(team_path_state "$cfg")"
+  if [ -n "${TEAM_CFG_STATE_AT_LOAD:-}" ] && [ "$_cur_cfg_st" != "$TEAM_CFG_STATE_AT_LOAD" ]; then
+    team_err "init: 项目配置在加载与初始化之间发生变化（并发写入/删除：加载时 $TEAM_CFG_STATE_AT_LOAD、现在 $_cur_cfg_st；路径 $cfg），请重新运行"
+    return 4
+  fi
+  if [ "$_first_plan" = 1 ]; then
+    spec_workflow="$_first_wf"
+  elif [ "$had_config" = 1 ] || [ "$json_existed" = 1 ]; then
+    spec_workflow="${TEAM_SPEC_WORKFLOW:-openspec}"
+  else
+    spec_workflow="${workflow:-openspec}"
+  fi
+  if [ "$spec_workflow" = brief ]; then req_openspec="0"; else req_openspec="1"; fi
+  if [ "${TEAM_WORKFLOW_PAIR_STATE:-}" = paired ]; then
+    pair_marker="$TEAM_WORKFLOW_MARKER"
+  elif [ "$cfg_existed" = 0 ] && [ "$json_existed" = 0 ] && [ "$force" = 0 ] && [ -z "${TEAM_CONFIG:-}" ]; then
+    pair_marker="$TEAM_WORKFLOW_MARKER"
+  fi
   local gates_from_config=0
   # P402：既有契约（且不是 --force 重渲染）时，命令行上没给的渲染参数取**契约里的现值** —— 受管块是
   # agent 读到的「PM 在哪、有谁」的权威说明，写目录名/硬编码默认就是文档撒谎（2026-11-03 现场：
@@ -448,6 +716,12 @@ team_cmd_init() {
   fi
   pmwin="${pmwin:-pm}"
 
+  # 外部所选文件但没有主配置：init（含 --force）在模型策略解析与任何写入之前明确拒绝，不误报为缺模型或配对损坏
+  if [ ! -f "$cfg" ] && [ -n "${TEAM_CONFIG:-}" ]; then
+    team_err "init: 所选外部配置无项目主配置（init 只为项目主配置创建或重建，不把外部单文件当主页、也不另造主配置）：所选外部文件 $TEAM_CONFIG；期望主目标 $cfg"
+    return 4
+  fi
+
   # 0) 模型策略闸门（P235）：退休键 / 缺输入 / 非法值都在**任何写入之前**停住。
   #    已有合法新策略允许不带输入重入（保留策略）；退休键则连 --force 都不能当迁移捷径。
   if [ "$had_config" = "1" ]; then
@@ -490,14 +764,17 @@ team_cmd_init() {
   # 不是这次要渲染的模板值（P99 身份 note 承诺的代价：其它键回到模板值）。真正从环境继承
   # （export 过）的值仍算显式覆盖，照旧优先。
   if [ "$force" = "1" ] && [ -z "$gates" ]; then
-    local _gates_exported=0 _gates_keep="$TEAM_GATES"
-    case "$(declare -p TEAM_GATES 2>/dev/null || true)" in "declare -x"*) _gates_exported=1 ;; esac
-    if [ "$_gates_exported" = "1" ]; then
-      gates="$TEAM_GATES"
+    # 只把入口进程环境里的 TEAM_GATES（加载前 env -0 捕获，含入口 export 与显式空）当入口覆盖；
+    # 另选 B 脚本里自己 export 的 TEAM_GATES 在加载后才带 export 属性，不能写回主 A。
+    local _eg _ep _entry_gate="" _has_entry_gate=0
+    for _ep in ${_TEAM_ENTRY_ENV_PAIRS[@]+"${_TEAM_ENTRY_ENV_PAIRS[@]}"}; do
+      if [ "${_ep%%=*}" = TEAM_GATES ]; then _has_entry_gate=1; _entry_gate="${_ep#*=}"; fi
+    done
+    if [ "$_has_entry_gate" = 1 ]; then
+      gates="$_entry_gate"
     else
-      TEAM_GATES=""
-      gates="$(team_detect_gates)"
-      TEAM_GATES="$_gates_keep"
+      # 在目标主根子目录（而非所选 B 所在外置目录）探测项目检查命令，且不修改全局 TEAM_GATES
+      gates="$(cd "$TEAM_MAIN_ROOT" && TEAM_GATES="" team_detect_gates)"
     fi
   elif [ "$gates_from_config" = "1" ]; then
     :   # P402：契约现值（含空值）就是这次渲染的值，不再拿检测结果替换契约的「未配置」
@@ -521,95 +798,139 @@ team_cmd_init() {
   # 1) 配置
   TEAM_AGENTS="$agents"; TEAM_DOCS_DIR="$docs"
   local tmpl; tmpl="$(team_tmpl_dir)/config.sh.tmpl"
-  if [ -f "$cfg" ] && [ "$force" != "1" ]; then
-    team_dim "skip  $cfg（已存在，--force 覆盖）"
-  else
-    mkdir -p "$(dirname "$cfg")"
-    if ! team_render "$tmpl" \
-      "PROJECT=$project" "SESSION=$session" "PM_WINDOW=$pmwin" \
-      "DOCS_DIR=$docs" "AGENTS=$agents" "GATES=$(team_escape_dq "$gates")" "VCS=$vcs" \
-      "SKILL_DIR=$TEAM_SKILL_DIR" \
-      "DETECTED_VCS=$(team_detect_vcs)" "TODAY=$(date +%F)" \
-      "CONFIG_VERSION=$TEAM_CONFIG_SHAPE_CURRENT" > "$cfg"; then
-      team_err "init: 渲染配置失败：$tmpl"
-      rm -f "$cfg"
-      return 1
+  local pair_saved_note="" pair_rc=0
+  # 替换或首次新建主配置前的窗口来源预核：若进程入口带有属于本主根的真窗口来源标记且其会话与本次计划写入会话不同，
+  # 在替换文件之前直接拒绝（不在落盘完成后重读时才发现冲突、留下半改文件）。普通 skip 与无窗口标记的同进程重读不受影响。
+  if [ "${#_TEAM_ENTRY_LC_PAIRS[@]}" -gt 0 ] && { [ "$force" = "1" ] || { [ "$had_config" = 0 ] && [ -z "${TEAM_CONFIG:-}" ]; }; }; then
+    local _lep _in_main_p="" _in_sess_p="" _pre_main_r="" _self_r=""
+    for _lep in "${_TEAM_ENTRY_LC_PAIRS[@]}"; do
+      case "${_lep%%=*}" in
+        TEAM_LAUNCH_CFG_MAIN) _in_main_p="${_lep#*=}" ;;
+        TEAM_LAUNCH_CFG_SESSION) _in_sess_p="${_lep#*=}" ;;
+      esac
+    done
+    if [ -n "$_in_main_p" ] && [ -n "$_in_sess_p" ]; then
+      _pre_main_r="$(realpath -e -- "$_in_main_p" 2>/dev/null)" || _pre_main_r=""
+      _self_r="$(realpath -e -- "$TEAM_MAIN_ROOT" 2>/dev/null)" || _self_r=""
+      if [ -n "$_pre_main_r" ] && [ "$_pre_main_r" = "$_self_r" ] && [ "$_in_sess_p" != "$session" ]; then
+        team_err "计划写入主配置的会话 $session 与进程启动窗口交付的会话 $_in_sess_p 不一致（在替换或写入主配置前拒绝，未改动文件）"
+        return 4
+      fi
     fi
-    # 显式值、项目值和 Pi 默认值都走同一个写入器，不把模型直接插入模板。
-    # 任一步失败就删掉这次的半成品配置，绝不留下缺键的契约。
-    if ! team_config_set_in_file "$cfg" TEAM_TASK_MODELS "$task_models" \
-       || ! team_config_set_in_file "$cfg" TEAM_PM_MODEL "$pm_model"; then
-      team_err "init: 模型策略写入失败，已删除这次的半成品配置"
-      rm -f "$cfg"
-      return 1
-    fi
-    team_ok "write $cfg"
   fi
-  chmod 0644 "$cfg"
+  if [ "$force" != "1" ]; then
+    if [ "$had_config" = 1 ]; then
+      # 普通重入跳过配置写入（使用入口处已加载并核过的状态；若此刻文件消失则停止后续文档改写）
+      if [ ! -f "$cfg" ]; then
+        team_err "init: 配置在初始化前检查后消失（可能并发替换，停止后续文档改写）：$cfg"
+        return 1
+      fi
+      # 普通重入在刷新 AGENTS 前先核主配置与 JSON 自加载后未被改动（不把上次流程与变动后的主文件混拼）
+      team_verify_main_unchanged_since_load || return 1
+      team_dim "skip  $cfg（已存在，保留配置）"
+    elif [ "$cfg_existed" = 0 ] && [ "$json_existed" = 0 ] && [ -z "${TEAM_CONFIG:-}" ]; then
+      # 首次计划：始终走加锁的成对发布器在锁内重查初态；并发另一方已写入则原样返回非零，绝不转入 skip 改文档
+      team_write_first_config_pair "$cfg" "$spec_workflow" "$task_models" "$pm_model" \
+        "$session" "$pmwin" "$docs" "$agents" "$gates" "$vcs" || pair_rc=$?
+      if [ "$pair_rc" -ne 0 ]; then
+        team_err "init: 首次成对配置未发布成功（rc=$pair_rc；若另一并发写入已完成，请核实原选择后按已有项目重入）"
+        return "$pair_rc"
+      fi
+      # 核刚写入的两份文件并裸加载一次新主配置恢复全部变量；本地渲染参数 gates 保持原计划值不被首载空值覆盖
+      team_verify_written_config first "$spec_workflow" "$req_openspec" 1
+      pair_saved_note="（配置对已保存：流程 $spec_workflow，路径 $cfg_json 与 $cfg；后续失败请核实步骤后不带 --workflow 按已有项目重新进入，不改选）"
+    else
+      team_err "init: 非首次状态不得新建主配置（存在本地坏入口或仅选外部配置 $TEAM_CONFIG）"
+      return 4
+    fi
+  elif [ "$had_config" = 1 ]; then
+    # 授权 --force 重建：与 config set 用同一规范目标锁（team_config_lock_canon）；锁内写前与替换前核原版本/落点/JSON，
+    # 重建后统一走 team_verify_written_config（所选为主目标裸重读主件；外置所选只核存在/原落点/未变字节，不重新执行也不换诊断）。
+    local _force_exp_mark=0
+    [ "${TEAM_WORKFLOW_PAIR_STATE:-}" = paired ] && _force_exp_mark=1
+    local _f_lock_rc=0 _cfg_lock_id="$(team_config_lock_canon "$cfg")"
+    team_with_lock "config:$_cfg_lock_id" team_force_replace_main_locked "$cfg" "$tmpl" "$project" "$session" "$pmwin" \
+      "$docs" "$agents" "$gates" "$vcs" "$pair_marker" "$req_openspec" "$task_models" "$pm_model" || _f_lock_rc=$?
+    if [ "$_f_lock_rc" -ne 0 ]; then
+      team_err "init: --force 锁内原子重建未成功（rc=$_f_lock_rc；未覆盖未核原版本）"
+      return "$_f_lock_rc"
+    fi
+    team_verify_written_config rebuild "$spec_workflow" "$req_openspec" "$_force_exp_mark"
+    team_ok "write $cfg（重建并读回核对）"
+  else
+    team_err "init: --force 目标主配置不存在，不能另造配置或改写外置所选文件：$cfg"
+    return 4
+  fi
 
   # 2) 文档骨架
   local tdir; tdir="$(team_tmpl_dir)"
   local docs_skill_dir; docs_skill_dir="$(team_init_protocol_skill_dir "$install_mode")"
   TEAM_DOCS_ABS="$docs_abs"
-  mkdir -p "$TEAM_DOCS_ABS"/{tasks,reports,threads,inbox,reviews}
-  team_render_to "$tdir/BOARD.md.tmpl"          "$TEAM_DOCS_ABS/BOARD.md"          "$force" "PROJECT=$project" "TODAY=$(date +%F)"
-  team_render_to "$tdir/ROADMAP.md.tmpl"        "$TEAM_DOCS_ABS/ROADMAP.md"        "$force" "PROJECT=$project"
-  team_render_to "$tdir/OWNERSHIP.md.tmpl"      "$TEAM_DOCS_ABS/OWNERSHIP.md"      "$force" "PROJECT=$project"
-  team_render_to "$tdir/DECISIONS.md.tmpl"      "$TEAM_DOCS_ABS/DECISIONS.md"      "$force" "PROJECT=$project" "TODAY=$(date +%F)"
-  team_render_to "$tdir/threads-README.md"      "$TEAM_DOCS_ABS/threads/README.md" "$force" "PROJECT=$project" "AGENTS=$agents"
-  team_render_to "$tdir/PROTOCOL.md.tmpl"       "$TEAM_DOCS_ABS/PROTOCOL.md"       "$force" \
-    "PROJECT=$project" "DOCS_DIR=$docs" "WORKTREES_DIR=$(basename "${TEAM_WORKTREES_DIR:-.worktrees}")" \
-    "SKILL_DIR=$docs_skill_dir" "GATES=${gates:-<未配置>}" "SESSION=$session"
+  mkdir -p "$TEAM_DOCS_ABS"/{tasks,reports,threads,inbox,reviews} || { team_err "init: 建文档目录失败：$TEAM_DOCS_ABS${pair_saved_note}"; return 1; }
+  { team_render_to "$tdir/BOARD.md.tmpl"          "$TEAM_DOCS_ABS/BOARD.md"          "$force" "PROJECT=$project" "TODAY=$(date +%F)" \
+    && team_render_to "$tdir/ROADMAP.md.tmpl"        "$TEAM_DOCS_ABS/ROADMAP.md"        "$force" "PROJECT=$project" \
+    && team_render_to_workflow "$spec_workflow" "$tdir/OWNERSHIP.md.tmpl" "$TEAM_DOCS_ABS/OWNERSHIP.md" "$force" "PROJECT=$project" "DOCS_DIR=$docs" \
+    && team_render_to "$tdir/DECISIONS.md.tmpl"      "$TEAM_DOCS_ABS/DECISIONS.md"      "$force" "PROJECT=$project" "TODAY=$(date +%F)" \
+    && team_render_to "$tdir/threads-README.md"      "$TEAM_DOCS_ABS/threads/README.md" "$force" "PROJECT=$project" "AGENTS=$agents" \
+    && team_render_to_workflow "$spec_workflow" "$tdir/PROTOCOL.md.tmpl" "$TEAM_DOCS_ABS/PROTOCOL.md" "$force" \
+      "PROJECT=$project" "DOCS_DIR=$docs" "WORKTREES_DIR=$(basename "${TEAM_WORKTREES_DIR:-.worktrees}")" \
+      "SKILL_DIR=$docs_skill_dir" "GATES=${gates:-<未配置>}" "SESSION=$session" "PM_WINDOW=$pmwin"
+  } || { team_err "init: 文档骨架写入失败：$TEAM_DOCS_ABS${pair_saved_note}"; return 1; }
   for d in tasks reports reviews; do
-    [ -f "$TEAM_DOCS_ABS/$d/.gitkeep" ] || : > "$TEAM_DOCS_ABS/$d/.gitkeep"
+    if [ ! -f "$TEAM_DOCS_ABS/$d/.gitkeep" ]; then
+      : > "$TEAM_DOCS_ABS/$d/.gitkeep" || { team_err "init: .gitkeep 写入失败：$TEAM_DOCS_ABS/$d${pair_saved_note}"; return 1; }
+    fi
   done
-  printf '# 临时收件箱：agent 回合结束自动追加，不入库\n*\n' > "$TEAM_DOCS_ABS/inbox/.gitignore"
-  printf '# 复验日志：本地证据，不入库\n*.log\n' > "$TEAM_DOCS_ABS/reviews/.gitignore"
+  printf '# 临时收件箱：agent 回合结束自动追加，不入库\n*\n' > "$TEAM_DOCS_ABS/inbox/.gitignore" || { team_err "init: inbox/.gitignore 写入失败${pair_saved_note}"; return 1; }
+  printf '# 复验日志：本地证据，不入库\n*.log\n' > "$TEAM_DOCS_ABS/reviews/.gitignore" || { team_err "init: reviews/.gitignore 写入失败${pair_saved_note}"; return 1; }
 
   # 3) AGENTS.md 协议段落
-  # 普通项目的技能只装在主检出：worker 从 worktree 调命令时也通过 git common-dir 找同一份安装。
-  # 源仓的 skills/ 随分支检出，直接复用 PROTOCOL 的仓库相对路径；--no-skills 保留明确占位。
   local agents_skill_dir="$docs_skill_dir"
   if [ "$agents_skill_dir" = '.pi/skills/teamsmith' ]; then
     agents_skill_dir='"$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/skills/teamsmith"'
   fi
-  local section; section="$(mktemp)"
-  team_render "$tdir/AGENTS.section.md.tmpl" \
+  local section; section="$(mktemp)" || { team_err "init: mktemp 失败（AGENTS 段落）"; return 1; }
+  team_render_workflow "$spec_workflow" "$tdir/AGENTS.section.md.tmpl" \
     "PROJECT=$project" "DOCS_DIR=$docs" "SESSION=$session" "PM_WINDOW=$pmwin" \
     "SKILL_DIR=$agents_skill_dir" "AGENTS=$agents" "GATES=${gates:-<未配置>}" \
-    "WORKTREES_DIR=${TEAM_WORKTREES_DIR:-.worktrees}" "PROTECTED_BRANCH=main" > "$section"
-  # 旧名标记迁移（<=1.12 的项目 AGENTS.md 里是 pi-team:begin/end）：交给同一个写入器，按同一处
-  # 范围编辑把标记行的文字换掉（围栏外那对才动，示例里的旧标记逐字节保留）。
-  local _agents="$TEAM_MAIN_ROOT/AGENTS.md"
+    "WORKTREES_DIR=${TEAM_WORKTREES_DIR:-.worktrees}" "PROTECTED_BRANCH=main" > "$section" || { rm -f "$section"; team_err "init: AGENTS 段落渲染失败${pair_saved_note}"; return 1; }
   team_write_section "$TEAM_MAIN_ROOT/AGENTS.md" \
     "<!-- teamsmith:begin -->" "<!-- teamsmith:end -->" "$section" \
-    "<!-- pi-team:begin -->" "<!-- pi-team:end -->" || { rm -f "$section"; return 1; }
-  rm -f "$section"
+    "<!-- pi-team:begin -->" "<!-- pi-team:end -->" || { rm -f "$section"; team_err "init: AGENTS.md 段落写入失败${pair_saved_note}"; return 1; }
+  rm -f "$section" || return 1
 
   # 4) .gitignore
-  # token 文件必须默认忽略（PAT 泄漏是最容易犯的事）
   team_gitignore_add ".pi/team/state/" "$docs/inbox/" "$docs/reviews/*.log" "${TEAM_WORKTREES_DIR:-.worktrees}/" \
-    "${TEAM_TOKEN_FILE:-.gh-pat}" "${TEAM_GITLAB_TOKEN_FILE:-.gitlab-pat}"
+    "${TEAM_TOKEN_FILE:-.gh-pat}" "${TEAM_GITLAB_TOKEN_FILE:-.gitlab-pat}" || { team_err "init: .gitignore 更新失败${pair_saved_note}"; return 1; }
 
   # 5) 项目本地 skill（<main worktree>/.pi/skills/）：Pi 的项目级搜索路径。bootstrap 复用同一函数
   #    （见 cmd-init.sh）—— 一个实现，两个调用点；--copy/--no-skills 由 init 自己解析。
   local install_args=()
   [ -n "$install_mode" ] && install_args+=("$install_mode")
   [ "$force" = "1" ] && install_args+=("--force")
-  team_init_install_skills ${install_args[@]+"${install_args[@]}"} || return 1
+  team_init_install_skills ${install_args[@]+"${install_args[@]}"} || { team_err "init: 项目技能安装失败$pair_saved_note"; return 1; }
 
   if [ "$create_labels" = 1 ]; then
-    team_init_starter_labels "$docs_abs" || return $?
+    team_init_starter_labels "$docs_abs" || { local lrc=$?; team_err "init: 初始标签写入失败（标签不自动补写，需另行明确授权）$pair_saved_note"; return "$lrc"; }
   fi
 
   printf '\n'
   team_hdr "下一步"
-  printf '  1) %s doctor\n' "$TEAM_CLI"
-  printf '  2) 编辑 %s/.pi/team/config.sh（名册 TEAM_AGENTS、门禁 TEAM_GATES、任务类别映射）\n' "$project"
-  printf '     改一个类别：%s config set-task-model <category> <model>；整映射：%s config set TEAM_TASK_MODELS <完整映射> --yes\n' "$TEAM_CLI" "$TEAM_CLI"
-  printf '  3) %s task T1.1 --title "第一个任务" --category <类别> --agent dev\n' "$TEAM_CLI"
-  printf '  4) %s dispatch dev T1.1 %s/tasks/T1.1-*.md\n' "$TEAM_CLI" "$docs"
-  printf '  5) %s digest   # PM 看板\n' "$TEAM_CLI"
+  if [ "$spec_workflow" = brief ]; then
+    printf '  流程：brief（凭已批准任务书交付，不需 OpenSpec 规格或阶段命令；项目门禁按配置原样执行）\n'
+    printf '  1) %s doctor   # 先核环境与项目门禁命令是否可执行\n' "$TEAM_CLI"
+    printf '  2) 核两名已登记人员：TEAM_AGENTS 须含实施人与另一验收人；仅一人时先经授权用 %s add-agent <名字> --register 补人再继续\n' "$TEAM_CLI"
+    printf '  3) 建单后先备分支与工作树：%s task T1 --title "..." --category routine --agent dev；填批准范围/例子/检查并提交任务书、OWNERSHIP，准备任务分支与工作树\n' "$TEAM_CLI"
+    printf '  4) 确认分支/工作树与两人后再派实施：%s dispatch dev T1 %s/tasks/T1-*.md（保持 phase: -；不靠类别名当角色）\n' "$TEAM_CLI" "$docs"
+    printf '  5) 交审后另建 V1：%s task V1 --title "verify T1" --category verify --agent <非作者验收人> --deps T1，把头中 phase: - 改为 phase: verify，派给非作者对 T1 做两轮独立验收，PM 写 V1 接受记录后分别 close\n' "$TEAM_CLI"
+  else
+    printf '  1) %s doctor\n' "$TEAM_CLI"
+    printf '  2) 编辑 %s/.pi/team/config.sh（名册 TEAM_AGENTS、门禁 TEAM_GATES、任务类别映射）\n' "$project"
+    printf '     改一个类别：%s config set-task-model <category> <model>；整映射：%s config set TEAM_TASK_MODELS <完整映射> --yes\n' "$TEAM_CLI" "$TEAM_CLI"
+    printf '  3) %s task T1.1 --title "第一个任务" --category <类别> --agent dev\n' "$TEAM_CLI"
+    printf '  4) %s dispatch dev T1.1 %s/tasks/T1.1-*.md\n' "$TEAM_CLI" "$docs"
+    printf '  5) %s digest   # PM 看板\n' "$TEAM_CLI"
+  fi
 }
 
 # ---------------------------------------------------------------- doctor
@@ -826,11 +1147,14 @@ team_cmd_doctor() {
     warn "没检测到（TEAM_REQUIRE_MAGIC_CONTEXT=0 已降级）：PM 长会话只能靠 /compact + 落盘"
   fi
 
-  # 规格层（必需依赖，D10）：OpenSpec 管「为什么改/改成什么」；缺 CLI 或缺 spec 目录都算失败
+  # OpenSpec 依赖按首次选择的流程判定：brief 的 0 是不适用（不是降级警告）；
+  # brief 上临时 TEAM_REQUIRE_OPENSPEC=1 或旧流程 require=1 仍逐项检查并给原修法；旧流程 0 仍只是警告。
   check "OpenSpec CLI"
   local os_bin os_ver
   os_bin="$(team_openspec_bin_path)"
-  if command -v "$os_bin" >/dev/null 2>&1; then
+  if [ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ] && [ "${TEAM_REQUIRE_OPENSPEC:-0}" != "1" ]; then
+    pass "brief 流程不要求 OpenSpec（TEAM_REQUIRE_OPENSPEC=0 为不适用）"
+  elif command -v "$os_bin" >/dev/null 2>&1; then
     os_ver="$(team_readonly_run "$os_bin" --version 2>/dev/null | head -1)"
     pass "${os_ver:-已解析}（$os_bin）"
   elif [ "${TEAM_REQUIRE_OPENSPEC:-1}" = "1" ]; then
@@ -839,7 +1163,9 @@ team_cmd_doctor() {
     warn "找不到：$os_bin（TEAM_REQUIRE_OPENSPEC=0 已降级）"
   fi
   check "OpenSpec 规格目录"
-  if [ -d "$(team_spec_dir_abs)" ]; then
+  if [ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ] && [ "${TEAM_REQUIRE_OPENSPEC:-0}" != "1" ]; then
+    pass "brief 流程不要求规格目录"
+  elif [ -d "$(team_spec_dir_abs)" ]; then
     pass "$TEAM_SPEC_DIR"
   elif [ "${TEAM_REQUIRE_OPENSPEC:-1}" = "1" ]; then
     fail "缺 $TEAM_SPEC_DIR/：在项目里跑 openspec init --tools none"

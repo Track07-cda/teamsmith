@@ -73,7 +73,7 @@ TEAM_REPLACE_FOREIGN_PM|refuse|bool||plain|0|-|权限：只能改项目配置文
 TEAM_ALLOW_DESTRUCTIVE_TMUX|refuse|bool||plain|0|-|已退役：不再授权任何操作，只保留为不可写的记录行，只能改项目配置文件 .pi/team/config.sh||policy
 TEAM_ASSUME_YES|refuse|bool||plain|0|-|权限：只能改项目配置文件 .pi/team/config.sh（面板不给自己扩权）||policy
 TEAM_REQUIRE_JS|refuse|bool||plain|1|-|依赖要求：只能改项目配置文件 .pi/team/config.sh||policy
-TEAM_REQUIRE_OPENSPEC|refuse|bool||plain|1|-|依赖要求：只能改项目配置文件 .pi/team/config.sh||policy
+TEAM_REQUIRE_OPENSPEC|refuse|bool||plain|1|-|依赖诊断开关：只影响 doctor/提醒，不选择流程；改项目配置须手工编辑 .pi/team/config.sh||policy
 TEAM_REQUIRE_MAGIC_CONTEXT|refuse|bool||plain|1|-|依赖要求：只能改项目配置文件 .pi/team/config.sh||policy
 TEAM_PI_AGENT_DIR|refuse|path|dir,opt|plain||-|这台机器上的路径：只能改项目配置文件 .pi/team/config.sh||policy
 TEAM_PI_SETTINGS_FILE|refuse|path|file,opt|plain|$HOME/.pi/agent/settings.json|-|这台机器上的路径：只能改项目配置文件 .pi/team/config.sh||policy
@@ -275,26 +275,6 @@ team_config_flat_key() { # <KEY> → 0 = 扁平读取器的键
 
 # ---------------------------------------------------------------- 契约文件的小工具
 team_config_trim() { team_trim "${1-}"; }
-
-team_config_file_line() { # <file> <KEY> → 该键在文件里的整行（无 → 返回 1）
-  local f="$1" k="$2"
-  grep -E "^[[:space:]]*(export[[:space:]]+)?$k=" "$f" 2>/dev/null | head -1
-}
-
-team_config_file_value() { # <file> <KEY> → 文件里的字面值（去引号/行内注释；无 → 返回 1）
-  local f="$1" k="$2" line rest comment
-  line="$(team_config_file_line "$f" "$k")" || return 1
-  [ -n "$line" ] || return 1
-  rest="${line#*=}"
-  comment="$(printf '%s' "$line" | team_config_inline_comment_of_line)"
-  [ -n "$comment" ] && rest="${rest%"$comment"}"
-  rest="$(team_config_trim "$rest")"
-  case "$rest" in
-    \"*\") rest="${rest#\"}"; rest="${rest%\"}" ;;
-    \'*\') rest="${rest#\'}"; rest="${rest%\'}" ;;
-  esac
-  printf '%s\n' "$rest"
-}
 
 team_config_file_comment() { # <file> <KEY> → 行内注释（含 #；无 → 空）
   local f="$1" k="$2" line
@@ -714,6 +694,7 @@ team_config_scan() { # <file> → 填 CFG_SCAN_*（一次 awk；值/注释取首
 # P30/R1：每条记录带 `group`——schema 行的第 10 列逐字（畸形行也照实输出空串，绝不造默认组）；
 # 文件里 schema 不认识的键 group 为空串。字段是加法的：既有字段名/类型/顺序与 human 表、其它机器出口都不动。
 team_config_list_json() {
+  team_workflow_version_recheck || return 1
   local path; path="$(team_config_contract_path)" || return 1
   local fingerprint mtime
   fingerprint="$(team_config_fingerprint "$path")"
@@ -782,6 +763,8 @@ team_config_list_json() {
     f=()
     IFS='|' read -r -a f <<< "$row"
     key="${f[0]:-}"; class="${f[1]:-}"; kind="${f[2]:-}"; form="${f[4]:-}"; def="${f[5]:-}"
+    # 诊断开关缺键时有效默认值随已加载流程（brief 0 / 其它 1），与加载器和 paths 一致；显式空值仍保留空原值
+    if [ "$key" = TEAM_REQUIRE_OPENSPEC ]; then def="$([ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ] && printf 0 || printf 1)"; fi
     schema_keys="$schema_keys$key|"
     value=""; set="false"; comment=""; warning=""
     if [ -n "${CFG_SCAN_VALUE[$key]+x}" ]; then
@@ -837,10 +820,13 @@ team_config_list_json() {
   done < <(team_config_audit_tail 10)
 
   team_config_json_escape_set "$path"; local e_path="$CFG_ESC"
+  team_config_json_escape_set "${TEAM_SPEC_WORKFLOW:-openspec}"; local e_wf="$CFG_ESC"
+  team_config_json_escape_set "${TEAM_WORKFLOW_SOURCE:-legacy}"; local e_wfs="$CFG_ESC"
   team_config_json_escape_set "$policy_pm"; local e_pm="$CFG_ESC"
   team_config_json_escape_set "$(team_model_policy_issues)"; local e_diag="$CFG_ESC"
-  printf '{"path":"%s","fingerprint":"%s","mtime":"%s","keys":[%s],"models":{"policy":{"categories":[%s],"pm":"%s"},"assignments":[%s],"pm_launch":%s,"known":[%s],"diagnostic":"%s"},"audit":[%s]}\n' \
-    "$e_path" "$fingerprint" "$mtime" "$out" "$categories" "$e_pm" "$assignments" "$pm_launch" "$known_list" "$e_diag" "$audit"
+  team_workflow_version_recheck || return 1
+  printf '{"path":"%s","spec_workflow":"%s","workflow_source":"%s","fingerprint":"%s","mtime":"%s","keys":[%s],"models":{"policy":{"categories":[%s],"pm":"%s"},"assignments":[%s],"pm_launch":%s,"known":[%s],"diagnostic":"%s"},"audit":[%s]}\n' \
+    "$e_path" "$e_wf" "$e_wfs" "$fingerprint" "$mtime" "$out" "$categories" "$e_pm" "$assignments" "$pm_launch" "$known_list" "$e_diag" "$audit"
 }
 
 team_cmd_config_list() {
@@ -852,27 +838,35 @@ team_cmd_config_list() {
       *) team_usage_die "config list: 多余参数 $1" ;;
     esac
   done
+  team_workflow_version_recheck || return 1
   local path; path="$(team_config_contract_path)" || return 1
   if [ "$json" = "1" ]; then team_config_list_json; return $?; fi
 
-  local fingerprint mtime row key class kind def value set
+  local fingerprint mtime row key class kind def value set _buf="" _row_txt _iss
   fingerprint="$(team_config_fingerprint "$path")"
   mtime="$(team_config_mtime "$path")"
-  printf '契约   %s\n' "$path"
-  printf '指纹   %s\n' "$fingerprint"
-  printf 'mtime  %s\n\n' "$mtime"
-  printf '%-42s %-8s %-10s %s\n' KEY CLASS KIND VALUE
+  _buf+="契约   $path"$'\n'
+  _buf+="流程   spec_workflow=${TEAM_SPEC_WORKFLOW:-openspec} workflow_source=${TEAM_WORKFLOW_SOURCE:-legacy}"$'\n'
+  _buf+="指纹   $fingerprint"$'\n'
+  _buf+="mtime  $mtime"$'\n\n'
+  _buf+="$(printf '%-42s %-8s %-10s %s' KEY CLASS KIND VALUE)"$'\n'
   while IFS= read -r row; do
     case "$row" in \#*|'') continue ;; esac
     key="$(team_config_field "$row" 1)"; class="$(team_config_field "$row" 2)"
     kind="$(team_config_field "$row" 3)"; def="$(team_config_field "$row" 6)"
+    if [ "$key" = TEAM_REQUIRE_OPENSPEC ]; then def="$([ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ] && printf 0 || printf 1)"; fi
     if value="$(team_config_file_value "$path" "$key")"; then set=1; else value="$def"; set=0; fi
-    printf '%-42s %-8s %-10s %s%s\n' "$key" "$class" "$kind" "$value" "$([ "$set" = "0" ] && printf '  (unset · default)')"
+    _row_txt="$(printf '%-42s %-8s %-10s %s' "$key" "$class" "$kind" "$value")" || return 1
+    if [ "$set" = "0" ]; then _row_txt+='  (unset · default)'; fi
+    _buf+="$_row_txt"$'\n'
   done < <(team_config_schema)
-  local issues; issues="$(team_model_policy_issues)"
-  [ -z "$issues" ] || printf '\n%s\n' "$issues"
-  printf '\n审计   %s\n' "$(team_config_audit_file)"
-  team_config_audit_tail 5 | sed 's/^/       /'
+  _iss="$(team_model_policy_issues)"
+  [ -z "$_iss" ] || _buf+=$'\n'"$_iss"$'\n'
+  _buf+=$'\n'"审计   $(team_config_audit_file)"$'\n'
+  _buf+="$(team_config_audit_tail 5 | sed 's/^/       /')"$'\n'
+  # 输出前终核：读取指纹、各行与审计期间若配置或 JSON 又变，拒绝输出混搭快照
+  team_workflow_version_recheck || return 1
+  printf '%s' "$_buf"
 }
 
 team_cmd_config_log() {
@@ -900,7 +894,7 @@ team_config_write_checked() {
   if [ "${4:-0}" = 1 ] || [ "${TEAM_CONFIG_LOCKED:-0}" = 1 ]; then team_config_write_checked_unlocked "$@"
   else
     local path; path="$(team_config_contract_path)" || return 1
-    team_with_lock "config:$path" team_config_locked_call team_config_write_checked_unlocked "$@"
+    team_with_lock "config:$(team_config_lock_canon "$path")" team_config_locked_call team_config_write_checked_unlocked "$@"
   fi
 }
 team_config_write_checked_unlocked() { # <KEY> <value> <actor> <dry> <fp> <allow_danger>

@@ -515,12 +515,17 @@ team_dir_roots() { # <目录> → "<worktree>\t<main>"（不是 git 仓库 → �
 # 继承的四个身份变量存档进 TEAM_IDENTITY_INHERIT_*（供冲突判定），**不进**锁定值。
 # 失败（base 不在 git 仓库）→ LOCKED=0，照旧交给 team_load_config 的现有报错路径。
 team_identity_resolve() {
+  # 本次工具进程入口一次性去掉继承的 Git 定位三变量（参 tmp-hygiene.sh 先例；unset 是 shell 内建），
+  # 防外部另一仓库 GIT_DIR 把首次目录判定或后续内部 git 操作引到另一库；只在函数内清本进程 shell，
+  # 不改调用者环境、不改手动 source common.sh 的顶层环境，也不选完配置后恢复旧定位。
+  unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE
   local base="${1:-$PWD}" roots wt main
   TEAM_IDENTITY_INHERIT_ROOT="${TEAM_IDENTITY_INHERIT_ROOT-${TEAM_ROOT:-}}"
   TEAM_IDENTITY_INHERIT_MAIN_ROOT="${TEAM_IDENTITY_INHERIT_MAIN_ROOT-${TEAM_MAIN_ROOT:-}}"
   TEAM_IDENTITY_INHERIT_PROJECT="${TEAM_IDENTITY_INHERIT_PROJECT-${TEAM_PROJECT:-}}"
   TEAM_IDENTITY_INHERIT_SESSION="${TEAM_IDENTITY_INHERIT_SESSION-${TEAM_SESSION:-}}"
   TEAM_IDENTITY_INHERIT_STATE_DIR="${TEAM_IDENTITY_INHERIT_STATE_DIR-${TEAM_STATE_DIR:-}}"
+  TEAM_IDENTITY_INHERIT_CONFIG_FILE="${TEAM_IDENTITY_INHERIT_CONFIG_FILE-${TEAM_CONFIG_FILE:-}}"
   # 注意：这六个 TEAM_IDENTITY_* 一律**不 export** —— 它们是本进程内部的判定输入，
   # 泄进子进程会让子进程拿父进程的冲突档案去判自己的身份（M40 实测：panel 的 __panel-data 孩子被误拒）。
   # M50：先在父进程上下文把目录身份装进 memo（$(…) 子 shell 里的 memo 写留不下来，
@@ -774,23 +779,41 @@ team_identity_gate() { # <cmd> [args...]
 # 与它自己的 cwd 一致 —— 之后它在窗口里跑的任何 team 命令都不会看到「继承值 vs 目录」的假冲突。
 # 只带身份（+配置文件定位）；TEAM_PULSE_* / TEAM_STATE_DIR 这类旋钮照旧按窗口环境继承。
 team_identity_env_prefix() { # [<目标目录>]
-  local dir="${1:-}" v val root="${TEAM_ROOT:-}" roots wt main out
+  local dir="${1:-}" v val root="${TEAM_ROOT:-}" roots wt main out same_proj=1
   if [ -n "$dir" ]; then
     roots="$(team_dir_roots "$dir")"
     wt="${roots%%$'\t'*}"; main="${roots#*$'\t'}"
     # 只在目标确实是本项目的一棵工作树时才改根（防止调用方传一个别的项目的目录）
     if [ -n "$wt" ] && [ -n "$main" ] && [ "$(team_identity_norm_dir "$main")" = "$(team_identity_norm_dir "${TEAM_MAIN_ROOT:-$main}")" ]; then
       root="$wt"
+    else
+      same_proj=0
     fi
   fi
-  out="unset TEAM_ROOT TEAM_MAIN_ROOT TEAM_PROJECT TEAM_SESSION TEAM_SESSION_FROM TEAM_CONFIG_FILE TEAM_REMINDER_ONLY_RECOVERY"
+  out="unset TEAM_ROOT TEAM_MAIN_ROOT TEAM_PROJECT TEAM_SESSION TEAM_SESSION_FROM TEAM_CONFIG_FILE TEAM_REMINDER_ONLY_RECOVERY TEAM_SPEC_WORKFLOW TEAM_LAUNCH_CFG_MAIN TEAM_LAUNCH_CFG_FILE TEAM_LAUNCH_CFG_REAL TEAM_LAUNCH_CFG_SESSION TEAM_LAUNCH_CFG_DOCS TEAM_LAUNCH_CFG_PM"
   out="$out TEAM_IDENTITY_LOCKED TEAM_IDENTITY_ROOT TEAM_IDENTITY_MAIN_ROOT TEAM_IDENTITY_PROJECT"
   out="$out TEAM_IDENTITY_INHERIT_ROOT TEAM_IDENTITY_INHERIT_MAIN_ROOT TEAM_IDENTITY_INHERIT_PROJECT TEAM_IDENTITY_INHERIT_SESSION; "
+  local _lv
   for v in TEAM_ROOT TEAM_MAIN_ROOT TEAM_PROJECT TEAM_SESSION; do
     case "$v" in TEAM_ROOT) val="$root" ;; *) val="${!v:-}" ;; esac
     [ -n "$val" ] || continue
     out="$out""export $v=$(team_squote "$val"); "
   done
+  # The selected config was already checked against the main config's literal workflow by team_load_config.
+  # Pass that exact file across the cleaned window environment instead of inheriting a foreign pointer.
+  if [ "$same_proj" = 1 ] && [ -n "${TEAM_CONFIG:-}" ]; then
+    out="$out""export TEAM_CONFIG_FILE=$(team_squote "$TEAM_CONFIG"); "
+    # 严格 realpath -e（文件本身必须存在）：文件消失或链接改向时返回非零且不输出任何前缀片段（调用方 || return 1 停止）。
+    local _sel_r_now=""
+    _sel_r_now="$(realpath -e -- "${TEAM_CONFIG:-}" 2>/dev/null)" || _sel_r_now=""
+    if [ -n "${TEAM_LAUNCH_CFG_REAL:-}" ] && { [ -z "$_sel_r_now" ] || [ "$_sel_r_now" != "$TEAM_LAUNCH_CFG_REAL" ]; }; then
+      team_err "窗口前缀生成时所选配置已消失或链接改向（拒绝生成窗口启动命令）：${TEAM_CONFIG:-空}"
+      return 1
+    fi
+    for _lv in TEAM_LAUNCH_CFG_MAIN TEAM_LAUNCH_CFG_FILE TEAM_LAUNCH_CFG_REAL TEAM_LAUNCH_CFG_SESSION TEAM_LAUNCH_CFG_DOCS TEAM_LAUNCH_CFG_PM; do
+      [ -z "${!_lv:-}" ] || out="$out""export $_lv=$(team_squote "${!_lv}"); "
+    done
+  fi
   printf '%s' "$out"
 }
 
@@ -926,20 +949,415 @@ team_sender_resolve() { # [<显式 --from>] → stdout:<发送者>；1 = 未解�
 
 # ---------------------------------------------------------------- 配置
 # 查找顺序：$TEAM_CONFIG_FILE → 从 $TEAM_ROOT（没有就用 $PWD）向上找 .pi/team/config.sh
-team_find_config() {
-  if [ -n "${TEAM_CONFIG_FILE:-}" ]; then
-    [ -f "$TEAM_CONFIG_FILE" ] && { printf '%s\n' "$TEAM_CONFIG_FILE"; return 0; }
-    return 1
+# Main checkout's config path for THIS Git project (derived from directory/git common dir, never config text).
+team_main_config_file_path() {
+  local mr="${TEAM_IDENTITY_MAIN_ROOT:-}" gcd="" base="${TEAM_IDENTITY_ROOT:-${TEAM_CWD:-$PWD}}"
+  if [ -z "$mr" ]; then
+    gcd="$(git -C "$base" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || gcd=""
+    if [ -n "$gcd" ]; then mr="$(dirname "$gcd")"; else mr="${TEAM_MAIN_ROOT:-${TEAM_ROOT:-$base}}"; fi
   fi
-  # 锁定模式：从**目录推导出的根**找配置（继承的 TEAM_ROOT 已经不算身份）
-  local d="${TEAM_IDENTITY_ROOT:-${TEAM_ROOT:-$PWD}}"
-  d="$(cd "$d" && pwd)" || return 1
+  [ -n "$mr" ] && printf '%s/.pi/team/config.sh\n' "$mr"
+  return 0
+}
+
+team_find_config() { # stdout 路径；rc 0=找到可读普通文件，1=确实未找到（父目录可访问），2=发现同名配置路径但不可用/链接或父目录异常
+  if [ -n "${TEAM_CONFIG_FILE:-}" ]; then
+    local sel="$TEAM_CONFIG_FILE"
+    case "$sel" in /*) ;; *) sel="${TEAM_CWD:-$PWD}/$sel" ;; esac
+    if [ "$(team_path_state "$sel")" = file ]; then printf '%s\n' "$sel"; return 0; fi
+    printf '%s\n' "$sel"; return 2
+  fi
+  # 锁定模式：从目录推导出的工作树根向上查到当前 Git 工作树根为止；坏副本或坏 .pi/.pi/team 父链接判 2，不越过取主件
+  local d="${TEAM_IDENTITY_ROOT:-${TEAM_ROOT:-$PWD}}" c c_st
+  if [ ! -d "$d" ]; then return 2; fi
+  d="$(cd "$d" && pwd)" || return 2
   while :; do
-    [ -f "$d/.pi/team/config.sh" ] && { printf '%s\n' "$d/.pi/team/config.sh"; return 0; }
+    c="$d/.pi/team/config.sh"
+    c_st="$(team_path_state "$c")"
+    if [ "$c_st" = file ]; then printf '%s\n' "$c"; return 0; fi
+    if [ "$c_st" = broken ]; then printf '%s\n' "$c"; return 2; fi
     [ "$d" = "/" ] && break
+    { [ -d "$d/.git" ] || [ -f "$d/.git" ]; } && break
     d="$(dirname "$d")"
   done
+  local main_cfg; main_cfg="$(team_main_config_file_path)" || main_cfg=""
+  if [ -n "$main_cfg" ]; then
+    c_st="$(team_path_state "$main_cfg")"
+    if [ "$c_st" = file ]; then printf '%s\n' "$main_cfg"; return 0; fi
+    if [ "$c_st" = broken ]; then printf '%s\n' "$main_cfg"; return 2; fi
+  fi
   return 1
+}
+
+team_config_inline_comment_of_line() { # <line> → comment（含 #）
+  awk '
+    {
+      line = $0
+      p = index(line, "=")
+      if (p == 0) { exit 0 }
+      s = substr(line, p + 1)
+      n = length(s); q = 0; i = 1
+      while (i <= n) {
+        c = substr(s, i, 1)
+        if (q == 0) {
+          if (c == "\"") q = 2
+          else if (c == "'\''") q = 1
+          else if (c == "#") { g = i; while (g > 1 && (substr(s, g-1, 1) == " " || substr(s, g-1, 1) == "\t")) g--; print substr(s, g); exit 0 }
+        } else if (q == 1) {
+          if (c == "'\''") q = 0
+        } else if (q == 2) {
+          if (c == "\\") i++
+          else if (c == "\"") q = 0
+        }
+        i++
+      }
+      exit 0
+    }
+  '
+}
+
+team_config_file_line() { # <file> <KEY> → 该键在文件里的整行（无 → 返回 1）
+  local f="$1" k="$2"
+  grep -E "^[[:space:]]*(export[[:space:]]+)?$k=" "$f" 2>/dev/null | head -1
+}
+
+team_config_value_of_line() { # <KEY=value 行> → 字面值（去引号/行内注释；与 file_value 同一规则）
+  local line="$1" rest comment
+  rest="${line#*=}"
+  comment="$(printf '%s' "$line" | team_config_inline_comment_of_line)" || return 1
+  [ -n "$comment" ] && rest="${rest%"$comment"}"
+  rest="$(team_trim "$rest")" || return 1
+  case "$rest" in
+    \"*\")
+      rest="${rest#\"}"; rest="${rest%\"}"
+      # 只逆回 team_escape_dq 转义的四种字符（反斜杠、双引号、$、反引号）；\.、\n 等其余反斜杠序列原样保留
+      if [[ "$rest" == *\\* ]]; then
+        local _unesc="" _i=0 _n=${#rest} _c _next
+        while [ "$_i" -lt "$_n" ]; do
+          _c="${rest:$_i:1}"
+          if [ "$_c" = "\\" ] && [ $((_i + 1)) -lt "$_n" ]; then
+            _next="${rest:$((_i + 1)):1}"
+            if [ "$_next" = "\\" ] || [ "$_next" = '"' ] || [ "$_next" = '$' ] || [ "$_next" = '`' ]; then
+              _unesc+="$_next"
+            else
+              _unesc+="\\$_next"
+            fi
+            _i=$((_i + 2))
+          else
+            _unesc+="$_c"; _i=$((_i + 1))
+          fi
+        done
+        rest="$_unesc"
+      fi ;;
+    \'*\') rest="${rest#\'}"; rest="${rest%\'}" ;;
+  esac
+  printf '%s\n' "$rest"
+}
+team_config_file_value() { # <file> <KEY> → 文件里的字面值（去引号/行内注释；无 → 返回 1）
+  local f="$1" k="$2" line
+  line="$(team_config_file_line "$f" "$k")" || return 1
+  [ -n "$line" ] || return 1
+  team_config_value_of_line "$line" || return 1
+}
+
+
+# 项目流程只存于 Git 主工作树 .pi/team/config.json（design §2.1，D323）：
+# 只认 {"workflow":"openspec"} 或 {"workflow":"brief"}（允许 JSON 空白与末尾换行），不展开转义、不收额外字段或重复键。
+# 主 config.sh 里配一条完全相同的无值注释行（不含流程值，不可执行），表示两件须成对存在。
+TEAM_WORKFLOW_MARKER='# teamsmith: requires config.json'
+
+# 唯一解析辅助：目标存在时给真实落点 realpath；目标尚不存在（如首次空仓库）时从最近已存在的祖先目录解析 realpath
+# 并拼上尚未创建的后缀。父链上任一处为断链符号链接、祖先非目录或不可读/不可搜索、或目标本身是断链时返回非零（坏路径，非真缺失）。
+team_physical_candidate_path() { # <path> -> stdout 解析后的物理路径；rc 1 断链/不可访问父链
+  local p="$1" d rel="" base crd=""
+  case "$p" in /*) ;; *) p="${TEAM_CWD:-$PWD}/$p" ;; esac
+  if [ -e "$p" ]; then
+    realpath -- "$p"
+    return $?
+  fi
+  [ -L "$p" ] && return 1
+  d="$(dirname -- "$p")"; base="$(basename -- "$p")"
+  while :; do
+    if [ -L "$d" ] && [ ! -e "$d" ]; then return 1; fi
+    if [ -e "$d" ]; then break; fi
+    [ "$d" = "/" ] && return 1
+    rel="$(basename -- "$d")${rel:+/$rel}"
+    d="$(dirname -- "$d")"
+  done
+  { [ -d "$d" ] && [ -r "$d" ] && [ -x "$d" ]; } || return 1
+  crd="$(realpath -e -- "$d" 2>/dev/null)" || return 1
+  if [ -n "$rel" ]; then printf '%s/%s/%s\n' "${crd%/}" "$rel" "$base"
+  else printf '%s/%s\n' "${crd%/}" "$base"; fi
+}
+
+team_path_state() { # <path> -> file（可读普通文件）| absent（确实不存在且父目录链正常）| broken（断链/不可访问父链/非普通文件）
+  local p="$1"
+  [ -n "$p" ] || { printf 'absent'; return 0; }
+  team_physical_candidate_path "$p" >/dev/null || { printf 'broken'; return 0; }
+  if [ ! -e "$p" ]; then printf 'absent'; return 0; fi
+  if [ -f "$p" ] && [ -r "$p" ]; then printf 'file'; else printf 'broken'; fi
+}
+
+team_workflow_marker_in_file() { # <file> -> rc 0 含完整独立配对行；rc 1 不含；rc 2 读取失败
+  local f="$1"
+  awk -v m="$TEAM_WORKFLOW_MARKER" '
+    { s = $0; sub(/\r$/, "", s); gsub(/^[ \t]+|[ \t]+$/, "", s); if (s == m) found = 1 }
+    END { exit (found ? 0 : 1) }
+  ' "$f" 2>/dev/null
+}
+
+team_workflow_json_read() { # <json_path> -> stdout openspec|brief（rc 0）；rc 1 内容不支持/损坏；rc 2 读取失败
+  local f="$1" bytes out arc mbytes wf
+  if [ "$(team_path_state "$f")" != file ]; then
+    team_err "项目流程配置 JSON 不可读或不是普通文件：$f"
+    return 2
+  fi
+  bytes="$(wc -c < "$f" 2>/dev/null | tr -d ' ')" || { team_err "无法读取项目流程配置字节数：$f"; return 2; }
+  out="$(LC_ALL=C awk '
+BEGIN { RS = "\x00"; nrec = 0 }
+{ nrec++; whole = (nrec == 1 ? $0 : whole "\x00" $0) }
+END {
+  if (nrec != 1) exit 3
+  ws = "[ \t\r\n]*"
+  if (match(whole, "^" ws "\\{" ws "\"workflow\"" ws ":" ws "\"(openspec|brief)\"" ws "\\}" ws "$")) {
+    tmp = whole; gsub(/[ \t\r\n]/, "", tmp)
+    if (tmp == "{\"workflow\":\"openspec\"}") { printf "%d:openspec", length(whole); exit 0 }
+    if (tmp == "{\"workflow\":\"brief\"}") { printf "%d:brief", length(whole); exit 0 }
+  }
+  exit 1
+}
+' "$f" 2>/dev/null)"; arc=$?
+  if [ "$arc" -ne 0 ] && [ "$arc" -ne 1 ] && [ "$arc" -ne 3 ]; then
+    team_err "读取项目流程配置 JSON 时发生读取错误（非格式问题）：$f"
+    return 2
+  fi
+  if [ "$arc" -eq 0 ]; then
+    mbytes="${out%%:*}"; wf="${out#*:}"
+    if [ "$mbytes" = "$bytes" ] && { [ "$wf" = openspec ] || [ "$wf" = brief ]; }; then
+      printf '%s\n' "$wf"
+      return 0
+    fi
+  fi
+  team_err "项目流程配置 JSON 格式不支持或损坏（仅认 {\"workflow\":\"openspec\"} 或 {\"workflow\":\"brief\"} 及其空白排版；转义、附加字段、重复键、NUL 或非 ASCII 拼写均不支持，原件未改）：$f"
+  return 1
+}
+
+team_workflow_pair_eval() { # <主 config.sh 路径> <所选命令文件路径（可空）> → 设 TEAM_WF_PAIR_*；不一致/异常返回 1
+  local main_sh="$1" sel="${2:-}" mr="" json=""
+  mr="${main_sh%/.pi/team/config.sh}"; json="${main_sh%config.sh}config.json"
+  local ms js ss m_mark=0 s_mark=0 jwf="" rc_marker=0
+  TEAM_WF_PAIR_STATE="" TEAM_WF_PAIR_WORKFLOW="" TEAM_WF_PAIR_SOURCE=""
+  ms="$(team_path_state "$main_sh")"; js="$(team_path_state "$json")"
+  if [ "$ms" = broken ]; then
+    team_err "主配置路径异常（断链、目录、不可读或父目录链接异常）：$main_sh"
+    return 1
+  fi
+  if [ "$js" = broken ]; then
+    team_err "项目流程配置 JSON 路径异常（断链、目录、不可读或父目录链接异常）：$json"
+    return 1
+  fi
+  if [ -n "$sel" ]; then
+    ss="$(team_path_state "$sel")"
+    if [ "$ss" != file ]; then
+      team_err "所选命令配置不可用（不存在、不是可读普通文件或链接异常）：$sel"
+      return 1
+    fi
+    # 同一文件别名判定：符号链接 realpath 相同，或硬链接 dev:inode 相同，都拒绝把项目 JSON 当命令脚本加载
+    local sel_real="" sel_id="" j_id="" rc_marker=0
+    sel_real="$(realpath -- "$sel")" || { team_err "无法解析所选配置真实路径：$sel"; return 1; }
+    sel_id="$(stat -c '%d:%i' -- "$sel" 2>/dev/null)" || sel_id=""
+    if [ "$js" = file ]; then
+      local j_real=""
+      j_real="$(realpath -- "$json")" || { team_err "无法解析项目流程 JSON 真实路径：$json"; return 1; }
+      j_id="$(stat -c '%d:%i' -- "$json" 2>/dev/null)" || j_id=""
+      if [ "$sel_real" = "$j_real" ] || { [ -n "$sel_id" ] && [ -n "$j_id" ] && [ "$sel_id" = "$j_id" ]; }; then
+        team_err "项目流程配置 JSON 及其别名不能作为 Bash 命令文件加载：$sel（对应 JSON $json）"
+        return 1
+      fi
+    fi
+    rc_marker=0; team_workflow_marker_in_file "$sel" || rc_marker=$?
+    if [ "$rc_marker" -eq 0 ]; then s_mark=1
+    elif [ "$rc_marker" -eq 1 ]; then s_mark=0
+    else team_err "读取所选配置配对标识失败：$sel"; return 1; fi
+  fi
+  if [ "$ms" = file ]; then
+    rc_marker=0; team_workflow_marker_in_file "$main_sh" || rc_marker=$?
+    if [ "$rc_marker" -eq 0 ]; then m_mark=1
+    elif [ "$rc_marker" -eq 1 ]; then m_mark=0
+    else team_err "读取主配置配对标识失败：$main_sh"; return 1; fi
+  fi
+
+  if [ "$js" = absent ]; then
+    if [ "$m_mark" = 1 ]; then
+      team_err "主配置带配对标识但缺少配套 JSON（须成对存在，不自动补写或改选）：需要 $json（主配置 $main_sh）"
+      return 1
+    fi
+    if [ "$s_mark" = 1 ]; then
+      team_err "主配置无配对标识或无主配置，而所选副本带配对标识且无 JSON，来源不成对：$sel（主配置 $main_sh）"
+      return 1
+    fi
+    # 无 JSON 且双方均无配对标识：旧项目（有主配置）或仅有获准旧单文件 → OpenSpec；两者都无 → 未初始化
+    TEAM_WF_PAIR_WORKFLOW="openspec"
+    TEAM_WF_PAIR_SOURCE="legacy"
+    if [ "$ms" = file ]; then TEAM_WF_PAIR_STATE="legacy"
+    elif [ -n "$sel" ]; then TEAM_WF_PAIR_STATE="legacy"
+    else TEAM_WF_PAIR_STATE="fresh"; fi
+    return 0
+  fi
+
+  # js == file
+  if [ "$ms" != file ]; then
+    team_err "项目存在 JSON 但主配置文件缺失（不成对）：$json（缺少主配置 $main_sh）"
+    return 1
+  fi
+  if [ "$m_mark" = 0 ]; then
+    team_err "主配置无配对标识，旁边却存在同名 JSON（旧项目同名文件不能自动当作选择；须由 PM 核实来历）：$main_sh 与 $json"
+    return 1
+  fi
+  jwf="$(team_workflow_json_read "$json")" || return 1
+  TEAM_WF_PAIR_STATE="paired"
+  TEAM_WF_PAIR_WORKFLOW="$jwf"
+  TEAM_WF_PAIR_SOURCE="$json"
+  return 0
+}
+
+# 文件与落点版本快照（区分确实不存在与损坏；含 sha 与 realpath），用于加载前后及输出列表前一致性核对
+team_workflow_snapshot() { # <主 config.sh> <所选 Bash> -> stdout 6 个制表符分隔字段
+  local main_sh="$1" sel="${2:-}" json=""
+  json="${main_sh%config.sh}config.json"
+  local j_st m_st s_st j_fp="absent" j_real="absent" m_fp="absent" m_real="absent" s_fp="absent" s_real="absent"
+  j_st="$(team_path_state "$json")"; m_st="$(team_path_state "$main_sh")"
+  if [ -n "$sel" ]; then s_st="$(team_path_state "$sel")"; else s_st="absent"; fi
+  if [ "$j_st" = file ]; then
+    j_fp="$(sha256sum "$json" | cut -d' ' -f1)" || return 1; j_real="$(realpath -- "$json")" || return 1
+  elif [ "$j_st" = broken ]; then j_fp="broken"; j_real="broken"; fi
+  if [ "$m_st" = file ]; then
+    m_fp="$(sha256sum "$main_sh" | cut -d' ' -f1)" || return 1; m_real="$(realpath -- "$main_sh")" || return 1
+  elif [ "$m_st" = broken ]; then m_fp="broken"; m_real="broken"; fi
+  if [ "$s_st" = file ]; then
+    s_fp="$(sha256sum "$sel" | cut -d' ' -f1)" || return 1; s_real="$(realpath -- "$sel")" || return 1
+  elif [ "$s_st" = broken ]; then s_fp="broken"; s_real="broken"; fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s' "$j_fp" "$j_real" "$m_fp" "$m_real" "$s_fp" "$s_real"
+}
+
+# 首次配置写入后的真实重读：只保留进程真实环境（printenv 可见）或入口快照中的覆盖，清掉首载派生默认后再走完整加载。
+# 首次写入或 --force 重建后的磁盘读回核对（只读不执行 Bash，不再次 source 所选脚本）：
+# 用标准 JSON 读取器核 config.json，用文本读取器核主 Bash 的配对行与诊断行，并核对所选 Bash 未意外改变；
+# 全部相符后把加载快照推进到刚核过的文件版本，使后续 version_recheck / 列表指纹与已核磁盘字节一致。
+# 写前与替换前复核：主配置原路径、真实落点、sha 与主 JSON 的加载时快照字段（存在/缺失/链接落点与内容 sha）均未变化。
+# 在任何目标文件替换或主配置派生文档改写之前调用，杜绝“先覆盖后发现变化”或拿新变动当新基准。
+team_verify_main_unchanged_since_load() {
+  team_workflow_version_recheck || return 1
+  return 0
+}
+
+# 配置写入锁的目标规范身份：解析到真实文件 realpath（使经不同符号链接别名指向同一文件的 config set / 写入器 / --force 互相同步）。
+team_config_lock_canon() { # <文件路径> -> stdout 锁用规范路径（失败返回非零）
+  [ -n "${1:-}" ] || { team_err "配置写入锁规范路径失败：目标路径为空"; return 1; }
+  local r=""
+  if r="$(realpath -e -- "$1" 2>/dev/null)"; then printf '%s\n' "$r"
+  else r="$(readlink -m -- "$1")" || return 1; [ -n "$r" ] || return 1; printf '%s\n' "$r"; fi
+}
+
+team_verify_written_config() { # <mode: first|rebuild> <期望 workflow: openspec|brief> <期望诊断文本: 0|1> <期望配对标识: 0|1> -> rc 0/1
+  local mode="$1" want_wf="$2" want_req="$3" expect_marker="$4"
+  local main_sh="${TEAM_WF_MAIN_SH:-}" sel_sh="${TEAM_WF_SEL_SH:-}"
+  local main_json="" disk_req="" pair_wf="" pair_src="" pair_state="" pair_mark=0 snap_now=""
+  main_json="${main_sh%config.sh}config.json"
+  [ -n "$main_sh" ] || { team_err "读回核对缺少已加载的主配置路径"; return 1; }
+  [ "$(team_path_state "$main_sh")" = file ] || { team_err "读回核对：主配置 $main_sh 不是可读普通文件"; return 1; }
+
+  # 复用 pair_eval 的既有新旧项目判断读回主根两件（不执行 Bash；旧无 JSON 项目按 legacy openspec 返回、来源 legacy）
+  team_workflow_pair_eval "$main_sh" "" || { team_err "写入后主根配置对核对失败：$main_sh / $main_json"; return 1; }
+  pair_wf="$TEAM_WF_PAIR_WORKFLOW"
+  pair_src="$TEAM_WF_PAIR_SOURCE"
+  pair_state="$TEAM_WF_PAIR_STATE"
+  if [ "$pair_state" = paired ]; then pair_mark=1; fi
+  disk_req="$(team_config_file_value "$main_sh" TEAM_REQUIRE_OPENSPEC)" || disk_req=""
+  if [ "$pair_wf" != "$want_wf" ] || [ "$pair_mark" != "$expect_marker" ] || [ "$disk_req" != "$want_req" ]; then
+    team_err "写入后读回不一致（未重新执行配置）：流程 $pair_wf（期望 $want_wf）、配对标识 $pair_mark（期望 $expect_marker）、Bash 诊断 ${disk_req:-空}（期望 $want_req）：$main_sh / $main_json"
+    return 1
+  fi
+
+  local sel_real="" main_real=""
+  main_real="$(realpath -- "$main_sh" 2>/dev/null)" || main_real=""
+  if [ -n "$sel_sh" ]; then
+    if [ "$(team_path_state "$sel_sh")" != file ]; then
+      team_err "读回核对时发现先前所选配置文件已消失或不可读（拒绝重新选路）：$sel_sh"
+      return 1
+    fi
+    sel_real="$(realpath -e -- "$sel_sh" 2>/dev/null)" || sel_real=""
+    if [ -n "${TEAM_WF_SEL_REAL:-}" ] && [ "$sel_real" != "$TEAM_WF_SEL_REAL" ]; then
+      team_err "写入前后所选配置真实落点改变（拒绝沿用已改向来源）：原落点 $TEAM_WF_SEL_REAL，现落点 $sel_real"
+      return 1
+    fi
+  fi
+
+  # 所选在加载时即为主文件的真实落点（允许经主件的符号链接别名寻址）且现在仍解析到主件 → 固定该原所选路径裸重读一次；
+  # 所选是外部文件或外部链接中途改指主文件 → 绝不重新 source，只核存在/原落点/字节未变并推进主配置摘要与快照。
+  if [ "$mode" = first ] || [ -z "$sel_sh" ] || { [ "$sel_real" = "$main_real" ] && [ "$sel_real" = "${TEAM_WF_SEL_REAL_AT_LOAD:-}" ]; }; then
+    local _save_tcf_set="${TEAM_CONFIG_FILE+x}" _save_tcf="${TEAM_CONFIG_FILE:-}" _save_argc="${_TEAM_CONFIG_ARGV:-}" _save_tcf_exp=0
+    local _pin_target="${sel_sh:-$main_sh}"
+    case "$(declare -p TEAM_CONFIG_FILE 2>/dev/null)" in "declare -x"*) _save_tcf_exp=1 ;; esac
+    TEAM_CONFIG_FILE="$_pin_target"; _TEAM_CONFIG_ARGV=1
+    team_load_config
+    local _rl_rc=$?
+    if [ "$_save_tcf_set" = x ]; then
+      TEAM_CONFIG_FILE="$_save_tcf"
+      if [ "$_save_tcf_exp" = 1 ]; then export TEAM_CONFIG_FILE; else export -n TEAM_CONFIG_FILE; fi
+    else
+      unset TEAM_CONFIG_FILE
+    fi
+    _TEAM_CONFIG_ARGV="$_save_argc"
+    if [ "$_rl_rc" -ne 0 ]; then return "$_rl_rc"; fi
+    local _loaded_r=""
+    _loaded_r="$(realpath -e -- "${TEAM_CONFIG:-}" 2>/dev/null)" || _loaded_r=""
+    if [ -z "$_loaded_r" ] || [ "$_loaded_r" != "$main_real" ]; then
+      team_err "写后重读所选落点与刚写主配置真实目标不一致（所选 ${TEAM_CONFIG:-无}，主目标 $main_real）"
+      return 1
+    fi
+  else
+    local cur_sel_fp=""
+    cur_sel_fp="$(sha256sum "$sel_sh" 2>/dev/null | cut -d' ' -f1)" || cur_sel_fp=""
+    if [ -z "$cur_sel_fp" ] || [ "$cur_sel_fp" != "${TEAM_CONFIG_LOADED_FP:-}" ]; then
+      team_err "写入期间所选外部命令文件发生变化（未触碰但已变动，停止）：$sel_sh"
+      return 1
+    fi
+    TEAM_SPEC_WORKFLOW="$want_wf"
+    TEAM_WORKFLOW_SOURCE="$pair_src"
+    TEAM_WORKFLOW_PAIR_STATE="$pair_state"
+    TEAM_WF_MAIN_SH="$main_sh"
+    TEAM_WF_SEL_SH="$sel_sh"
+    TEAM_WF_SEL_REAL="$sel_real"
+    snap_now="$(team_workflow_snapshot "$main_sh" "$sel_sh")" || return 1
+    TEAM_WF_LOAD_SNAPSHOT="$snap_now"
+    TEAM_CONFIG_MAIN_LOADED_FP="$(sha256sum "$main_sh" | cut -d' ' -f1)"
+    TEAM_CONFIG_LOADED_FP="$cur_sel_fp"
+  fi
+
+  if [ -z "${TEAM_CONFIG:-}" ] || [ -z "${TEAM_WF_SEL_SH:-}" ]; then
+    team_err "写入后所选命令路径仍为空（状态未完整恢复）：$main_sh"
+    return 1
+  fi
+  if [ "${TEAM_SPEC_WORKFLOW:-}" != "$want_wf" ]; then
+    team_err "写入后已加载流程 ${TEAM_SPEC_WORKFLOW:-空} 与期望 $want_wf 不符"
+    return 1
+  fi
+  return 0
+}
+
+team_workflow_version_recheck() { # 与本次 team_load_config 加载时快照比对：任一主根/JSON/主 Bash/所选 Bash 改变即拒绝
+  local cur main_sh="${TEAM_WF_MAIN_SH:-}" sel="${TEAM_WF_SEL_SH:-}"
+  if [ -z "${TEAM_WF_LOAD_SNAPSHOT:-}" ] || [ -z "$main_sh" ]; then
+    team_err "尚未完成配置加载快照（不能证明显示值与文件版本一致）"
+    return 1
+  fi
+  cur="$(team_workflow_snapshot "$main_sh" "$sel")" || { team_err "读取配置对当前版本失败（不输出可能混搭的结果）：$main_sh / ${sel:-（无）}"; return 1; }
+  if [ "$cur" != "$TEAM_WF_LOAD_SNAPSHOT" ]; then
+    team_err "配置来源在加载后发生变化（项目 JSON / 主 config.sh / 所选 Bash 的存在性、落点或内容已变，请重新读取）：主配置 $main_sh；所选配置 ${sel:-（无）}；项目 JSON ${main_sh%config.sh}config.json"
+    return 1
+  fi
+  return 0
 }
 
 # 载入配置 + 填默认值。TEAM_CWD 固定为调用时的工作目录（后续 cd 不影响 git 定位）。
@@ -976,7 +1394,90 @@ team_pulse_legacy_suffix() { # → “（legacy: TEAM_WATCH_INTERVAL=17 …）�
   return 0
 }
 
+# 统一配置来源归属核对（design §2.3.1、§2.4）：用于显式 --config、继承 TEAM_CONFIG_FILE、目录发现与主根回落，
+# 只此一份判断。同时看词法路径（realpath -sm 不展开链接）与真实落点：两端各自向上找最近的 Git 仓库（嵌套库先命中内层），
+# 其 git-common-dir（主库 .git 真实目录）若与当前项目主根的 git-common-dir 不同，则属另一仓库不可作来源；
+# 同一 Git 公共目录下的外置工作树 W 及合法链接放行；不属于任何 Git 仓库的非标准外置单文件也放行。
+team_config_source_check() { # <候选配置路径> <当前项目主根（Git 推导）> -> rc 0 可用；rc 1 具名拒绝
+  local p="$1" self_root="$2" orig="" cr="" q d gcd gcd_r top self_gcd self_gcd_r side
+  [ -n "$p" ] || return 0
+  case "$p" in /*) ;; *) p="${TEAM_CWD:-$PWD}/$p" ;; esac
+  if orig="$(realpath -sm -- "$p" 2>/dev/null)"; then :; else orig=""; fi
+  if ! cr="$(team_physical_candidate_path "$p")"; then
+    team_err "配置路径是断链链接、父目录链接异常或父目录不可访问（不按缺失处理）：$p"
+    return 1
+  fi
+  local self_base="${self_root:-}"
+  if [ -z "$self_base" ]; then self_base="$(dirname "$(dirname "$(dirname "$cr")")")"; fi
+  self_gcd="$(git -C "$self_base" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || self_gcd=""
+  if [ -z "$self_gcd" ] || ! self_gcd_r="$(realpath -- "$self_gcd" 2>/dev/null)"; then
+    team_err "无法确认当前项目 Git 公共目录（Git 身份查询失败不等于没有 Git），不按未核归属配置继续：$self_base"
+    return 1
+  fi
+  for q in "$orig" "$cr"; do
+    [ -n "$q" ] || continue
+    d="$(dirname -- "$q")"
+    while :; do
+      if [ -e "$d/.git" ] || [ -L "$d/.git" ]; then
+        gcd="$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || gcd=""
+        if [ -z "$gcd" ] || ! gcd_r="$(realpath -- "$gcd" 2>/dev/null)"; then
+          team_err "配置来源所在 Git 仓库身份查询失败（不当作普通外置文件放行）：$q（目录 $d）"
+          return 1
+        fi
+        top="$(git -C "$d" rev-parse --show-toplevel 2>/dev/null)" || top=""
+        if [ -z "$top" ]; then
+          team_err "配置来源所在目录 Git 工作树查询失败：$q（目录 $d）"
+          return 1
+        fi
+        if [ "$gcd_r" != "$self_gcd_r" ]; then
+          side="词法路径"; [ "$q" = "$cr" ] && side="链接落点"
+          team_err "配置来源$side属于另一 Git 项目，不能作为本项目命令来源（显式指定、继承或目录发现均同样拒绝）："
+          team_err "  候选配置 $p（$side $q，归属仓库 $top）≠ 当前项目主根 $self_root"
+          team_err "  请先清除继承的 TEAM_CONFIG_FILE 或用 --config 显式选择同项目/非 Git 位置的获准文件。"
+          return 1
+        fi
+        break
+      fi
+      [ "$d" = "/" ] && break
+      d="$(dirname -- "$d")"
+    done
+  done
+  return 0
+}
+
+# 首次或重建写前核目标父目录归属：父目录（或 .pi/.pi/team 符号链接落点）属于另一 Git 仓库时在 mkdir/写任何字节前拒绝。
+team_config_write_parent_check() { # <目标 config.sh> <当前项目主根> -> rc 0 安全；rc 1 具名拒绝
+  local t="$1" root="$2" resolved="" d="" self_real=""
+  resolved="$(team_physical_candidate_path "$t")" || { team_err "目标路径断链或父目录链异常，拒绝创建：$t"; return 1; }
+  team_config_source_check "$t" "$root" || return 1
+  d="$(dirname -- "$resolved")"
+  while [ ! -d "$d" ]; do
+    [ -L "$d" ] && { team_err "目标父目录祖先含断链：$d"; return 1; }
+    d="$(dirname -- "$d")"
+  done
+  d="$(realpath -e -- "$d")" || return 1
+  self_real="$(realpath -e -- "$root")" || { team_err "当前项目主根不可解析：$root"; return 1; }
+  case "$d" in
+    "$self_real"|"$self_real"/*) return 0 ;;
+  esac
+  # 主根外的链接目标：只有与本项目同一 git-common-dir（如同仓另一链接工作树 W 的目录）才属合法同仓落点；
+  # 其它外部非 Git 位置或无授权跨目录写入一律拒绝（真实外库已被上方 team_config_source_check 拒绝）。
+  local d_gcd="" s_gcd="" d_rgcd="" s_rgcd=""
+  d_gcd="$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || d_gcd=""
+  s_gcd="$(git -C "$self_real" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || s_gcd=""
+  if [ -n "$d_gcd" ] && [ -n "$s_gcd" ]; then
+    d_rgcd="$(realpath -- "$d_gcd" 2>/dev/null)" || d_rgcd=""
+    s_rgcd="$(realpath -- "$s_gcd" 2>/dev/null)" || s_rgcd=""
+    [ -n "$d_rgcd" ] && [ "$d_rgcd" = "$s_rgcd" ] && return 0
+  fi
+  team_err "配置创建/写入物理父目录不在项目主根内且不属于同一 Git 仓库（拒绝写向外部未授权位置）：$t（父目录祖先 $d）"
+  return 1
+}
+
 team_load_config() {
+  # 启动来源标记区分：真入口标记只在一次性入口捕获块里从 env -0 记入 _TEAM_ENTRY_LC_PAIRS（不可变）；
+  # 本函数末尾为子窗口生成的 TEAM_LAUNCH_CFG_* 只是当前加载派生的非导出 shell 变量，不作为同进程重读的外部窗口要求。
+  local _in_lc_main="" _in_lc_file="" _in_lc_real="" _in_lc_sess="" _in_lc_docs="" _in_lc_pm=""
   TEAM_CWD="${TEAM_CWD:-$PWD}"
   TEAM_SKILL_DIR="${TEAM_SKILL_DIR:-$(team_skill_dir)}"
 
@@ -990,39 +1491,204 @@ team_load_config() {
     [ -z "${!_retired+x}" ] || TEAM_MODEL_RETIRED_ENV="${TEAM_MODEL_RETIRED_ENV:+$TEAM_MODEL_RETIRED_ENV }$_retired"
   done
   TEAM_UPGRADE_CONFIRMED="${TEAM_ASSUME_YES:-0}"
-  TEAM_CONFIG="$(team_find_config)" || TEAM_CONFIG=""
+  # 只在首次加载一次性从进程环境（env -0）捕获入口导出的真覆盖（只读环境，不用 export -p 查名字以免主动导出）。
+  if [ "${_TEAM_ENTRY_ENV_CAPTURED:-0}" != 1 ]; then
+    _TEAM_ENTRY_ENV_PAIRS=()
+    _TEAM_ENTRY_LC_PAIRS=()
+    local _kv _k
+    while IFS= read -r -d '' _kv; do
+      case "$_kv" in TEAM_*=*) ;; *) continue ;; esac
+      _k="${_kv%%=*}"
+      case "$_k" in
+        TEAM_LAUNCH_CFG_*) _TEAM_ENTRY_LC_PAIRS+=("$_kv"); continue ;;
+        TEAM_CONFIG_FILE|TEAM_ASSUME_YES|TEAM_CLI|TEAM_SPEC_WORKFLOW) continue ;;
+      esac
+      if [ "${TEAM_IDENTITY_LOCKED:-0}" = "1" ]; then
+        case "$_k" in TEAM_ROOT|TEAM_MAIN_ROOT|TEAM_PROJECT|TEAM_SESSION) continue ;; esac
+      fi
+      _TEAM_ENTRY_ENV_PAIRS+=("$_kv")
+    done < <(env -0)
+    _TEAM_ENTRY_ENV_CAPTURED=1
+  fi
+  # 从一次性入口标记数组还原不可变的真入口标记（不读当前 shell 或当下 env，避免把上次生成值或后续改动当窗口要求）
+  local _lp_kv=""
+  for _lp_kv in ${_TEAM_ENTRY_LC_PAIRS[@]+"${_TEAM_ENTRY_LC_PAIRS[@]}"}; do
+    case "${_lp_kv%%=*}" in
+      TEAM_LAUNCH_CFG_MAIN) _in_lc_main="${_lp_kv#*=}" ;;
+      TEAM_LAUNCH_CFG_FILE) _in_lc_file="${_lp_kv#*=}" ;;
+      TEAM_LAUNCH_CFG_REAL) _in_lc_real="${_lp_kv#*=}" ;;
+      TEAM_LAUNCH_CFG_SESSION) _in_lc_sess="${_lp_kv#*=}" ;;
+      TEAM_LAUNCH_CFG_DOCS) _in_lc_docs="${_lp_kv#*=}" ;;
+      TEAM_LAUNCH_CFG_PM) _in_lc_pm="${_lp_kv#*=}" ;;
+    esac
+  done
+  # 完成真入口捕获和局部快照之后才清除进程环境中的六个启动变量：既保证 env -0 首捕能读到窗口真传入值，
+  # 又保证随后 source 配置脚本时环境中不含启动标记，且 _env_pairs 不恢复它们。
+  unset TEAM_LAUNCH_CFG_MAIN TEAM_LAUNCH_CFG_FILE TEAM_LAUNCH_CFG_REAL TEAM_LAUNCH_CFG_SESSION TEAM_LAUNCH_CFG_DOCS TEAM_LAUNCH_CFG_PM
+  # 上一次成功加载在同一进程留下的所选原路径与落点（供同一进程写后重读防止目标消失后被重新选路）
+  local _prev_sel_path="${TEAM_WF_SEL_SH:-}" _prev_sel_real="${TEAM_WF_SEL_REAL:-}"
+  local _wf_explicit_ptr=0 _wf_inherited_ptr=0
+  if [ -n "${TEAM_CONFIG_FILE:-}" ]; then
+    _wf_explicit_ptr=1
+    # CLI --config 标 _TEAM_CONFIG_ARGV=1；其余非空 TEAM_CONFIG_FILE 若与入口环境快照一致则是继承指针。
+    if [ "${_TEAM_CONFIG_ARGV:-0}" != 1 ] && [ -n "${TEAM_IDENTITY_INHERIT_CONFIG_FILE:-}" ] \
+       && [ "$TEAM_CONFIG_FILE" = "${TEAM_IDENTITY_INHERIT_CONFIG_FILE}" ]; then
+      _wf_inherited_ptr=1
+    elif [ "${_TEAM_CONFIG_ARGV:-0}" != 1 ] && [ -z "${TEAM_IDENTITY_INHERIT_CONFIG_FILE+x}" ] \
+         && [[ "$(declare -p TEAM_CONFIG_FILE 2>/dev/null)" == "declare -x "* ]]; then
+      _wf_inherited_ptr=1
+    fi
+  fi
+  # 项目主根严格来自本次目录或 --root 的 Git 身份（TEAM_IDENTITY_MAIN_ROOT 由入口 team_identity_resolve 推导），
+  # 求取失败不回退相对路径、当前目录或配置自报路径，也不回退环境自报 TEAM_MAIN_ROOT。
+  local _wf_mr="${TEAM_IDENTITY_MAIN_ROOT:-}"
+  if [ -z "$_wf_mr" ]; then
+    local _wf_gbase="${_TEAM_ROOT_ARG:-${TEAM_CWD:-$PWD}}" _wf_gcd=""
+    if [ -d "$_wf_gbase" ] && _wf_gcd="$(git -C "$_wf_gbase" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" && [ -n "$_wf_gcd" ]; then
+      _wf_gcd="$(realpath -- "$_wf_gcd")" && _wf_mr="$(dirname -- "$_wf_gcd")" || _wf_mr=""
+    fi
+  fi
+  local _wf_main_cfg="" _wf_self_main="$_wf_mr"
+  if [ -z "$_wf_mr" ] || [[ "$_wf_mr" != /* ]]; then
+    team_err "无法从 Git 身份确定项目主工作树根（不在 Git 工作树或主根求取失败），不以相对路径或当前目录代替"
+    return 1
+  fi
+  _wf_main_cfg="$_wf_mr/.pi/team/config.sh"
+
+  local _wf_find_rc=0
+  # 仅在该查找点接住预期非零（1=新仓库尚无配置，2=找到路径但不是可读普通文件）：
+  # || 列表阻止顶层 set -e 在分号前退出，且保留命令替换输出的目标路径供下方按路径报错；
+  # 不把整个 team_load_config 放进条件，后续 source 配置中途失败仍由顶层 set -e / _TEAM_CONFIG_SOURCE_RC 立即终止。
+  TEAM_CONFIG="$(team_find_config)" || _wf_find_rc=$?
+  if [ "$_wf_find_rc" -eq 2 ] || { [ -n "$TEAM_CONFIG" ] && { [ ! -f "$TEAM_CONFIG" ] || [ ! -r "$TEAM_CONFIG" ]; }; }; then
+    if [ "$_wf_explicit_ptr" = 1 ]; then
+      team_err "所选配置不可用（不存在、不是普通文件或不可读）：${TEAM_CONFIG:-${TEAM_CONFIG_FILE:-}}"
+      # 仅 init / bootstrap（含预览）对显式所选配置不可用恢复既有退出码 4；其余命令落到共用 return 1
+      if [ "${CMD:-}" = init ] || [ "${CMD:-}" = bootstrap ]; then return 4; fi
+    else
+      team_err "发现的项目配置路径不是可读的普通文件（不越过它取父目录/主配置）：$TEAM_CONFIG"
+    fi
+    return 1
+  fi
+  if [ -z "$TEAM_CONFIG" ]; then
+    if [ "$_wf_explicit_ptr" = 1 ]; then
+      team_err "所选配置不可用：$TEAM_CONFIG_FILE"
+      if [ "${CMD:-}" = init ] || [ "${CMD:-}" = bootstrap ]; then return 4; fi
+      return 1
+    fi
+  fi
+  # 同一进程重载时已有所选文件：若该原路径已无法解析（被删/断链）或这次找到的文件与加载时的原路径/落点不同，
+  # 一律拒绝重新选路（不允许文件消失后悄悄退到主配置或目录里另一份配置）。
+  if [ -n "$_prev_sel_path" ]; then
+    if [ -z "$TEAM_CONFIG" ] || ! team_physical_candidate_path "$_prev_sel_path" >/dev/null 2>&1; then
+      team_err "先前所选配置文件在重读时已消失或路径不可解析（拒绝重新选择其它配置）：$_prev_sel_path"
+      return 1
+    fi
+    local _new_sel_real="" _now_prev_real=""
+    _new_sel_real="$(realpath -- "$TEAM_CONFIG" 2>/dev/null)" || _new_sel_real=""
+    _now_prev_real="$(realpath -- "$_prev_sel_path" 2>/dev/null)" || _now_prev_real=""
+    if [ -z "$_now_prev_real" ] || [ "$_now_prev_real" != "${_prev_sel_real:-$_now_prev_real}" ] || [ "$_new_sel_real" != "$_now_prev_real" ]; then
+      team_err "重读前后所选配置真实落点不一致（疑似符号链接改向，不重新选文件）：原路径 $_prev_sel_path，重读所选 ${TEAM_CONFIG:-空}"
+      return 1
+    fi
+  fi
+  # 先核所有可能读取/执行路径的 Git 归属（主 config.sh、主 JSON、所选 Bash），确认归属后才读取内容或快照；主根只取 Git 身份推导。
+  local _wf_self_mr="${_wf_main_cfg%/.pi/team/config.sh}"
+  if [ -z "$_wf_self_mr" ] || [[ "$_wf_self_mr" != /* ]]; then
+    team_err "配置主根不是绝对路径（$_wf_main_cfg），拒绝继续"
+    return 1
+  fi
+  team_config_source_check "$_wf_main_cfg" "$_wf_self_main" || return 1
+  team_config_source_check "${_wf_main_cfg%config.sh}config.json" "$_wf_self_main" || return 1
+  if [ -n "$TEAM_CONFIG" ]; then
+    team_config_source_check "$TEAM_CONFIG" "$_wf_self_main" || return 1
+  elif [ -n "${TEAM_CONFIG_FILE:-}" ]; then
+    team_config_source_check "$TEAM_CONFIG_FILE" "$_wf_self_main" || return 1
+  fi
+  local _wf_snap_before="" _wf_sel_real=""
+  TEAM_CFG_STATE_AT_LOAD="$(team_path_state "$_wf_main_cfg")"
+  _wf_snap_before="$(team_workflow_snapshot "$_wf_main_cfg" "$TEAM_CONFIG")" || { team_err "配置对版本快照读取失败"; return 1; }
+  if [ -n "$_in_lc_main" ] && [ "$(realpath -e -- "$_in_lc_main" 2>/dev/null)" = "$(realpath -e -- "$_wf_mr" 2>/dev/null)" ]; then
+    local _pre_sel_r="" _pre_orig_r=""
+    if [ -n "${TEAM_CONFIG:-}" ]; then _pre_sel_r="$(realpath -e -- "$TEAM_CONFIG" 2>/dev/null)" || _pre_sel_r=""; fi
+    if [ -n "$_in_lc_file" ]; then _pre_orig_r="$(realpath -e -- "$_in_lc_file" 2>/dev/null)" || _pre_orig_r=""; fi
+    if [ -z "$_pre_sel_r" ] || [ "$_pre_sel_r" != "${_in_lc_real:-}" ] || [ "$_pre_orig_r" != "${_in_lc_real:-}" ]; then
+      team_err "启动窗口交付的配置原路径/落点在 source 前已失效或改向（拒绝执行）：原路径 ${_in_lc_file:-空}；当前候选 ${TEAM_CONFIG:-无}"
+      return 1
+    fi
+  fi
+  if ! team_workflow_pair_eval "$_wf_main_cfg" "$TEAM_CONFIG"; then
+    return 1
+  fi
+  # 先读结果保存在本次加载私有局部变量中：后续 source 即使定义同名全局 TEAM_WF_* 也不能改变本次流程决定
+  local _wf_json_result="$TEAM_WF_PAIR_WORKFLOW" _wf_source_result="$TEAM_WF_PAIR_SOURCE" _wf_state_result="$TEAM_WF_PAIR_STATE"
+  local _wf_main_fp_at_read="" _wf_sel_fp_at_read=""
+  _wf_main_fp_at_read="$(sha256sum "$_wf_main_cfg" 2>/dev/null | cut -d' ' -f1)" || _wf_main_fp_at_read="absent"
+  if [ "$(team_path_state "$_wf_main_cfg")" != file ]; then _wf_main_fp_at_read="absent"; fi
+  if [ -n "$TEAM_CONFIG" ]; then
+    _wf_sel_fp_at_read="$(sha256sum "$TEAM_CONFIG" 2>/dev/null | cut -d' ' -f1)" || { team_err "无法读取所选配置版本摘要：$TEAM_CONFIG"; return 1; }
+    _wf_sel_real="$(realpath -- "$TEAM_CONFIG")" || { team_err "无法解析所选配置的真实路径：$TEAM_CONFIG"; return 1; }
+  fi
+  # Keep the selected path (including a legitimate symlink path). Only an explicit pointer stays exported
+  # for child team invocations; a directory-discovered config is not exported (window prefix sets it explicitly).
+  if [ -n "$TEAM_CONFIG" ]; then
+    TEAM_CONFIG_FILE="$TEAM_CONFIG"
+    if [ "$_wf_explicit_ptr" = 1 ] && [ "$_wf_inherited_ptr" = 0 ]; then export TEAM_CONFIG_FILE; else export -n TEAM_CONFIG_FILE; fi
+  fi
   _TEAM_CONFIG_SOURCE_RC=0
   # Migration must refuse dynamic relevant shapes before sourcing them. Normal config remains trusted Bash.
   if [ -n "$TEAM_CONFIG" ] && [ "${CMD:-}" = config ] && [ "${ARGS[1]:-}" = upgrade-models ]; then
     team_config_model_source_shape "$TEAM_CONFIG" || return $?
   fi
 
+  TEAM_CONFIG_MAIN_LOADED_FP="$_wf_main_fp_at_read"
   if [ -n "$TEAM_CONFIG" ]; then
-    TEAM_CONFIG_LOADED_FP="$(sha256sum "$TEAM_CONFIG" | cut -d' ' -f1)"
-    # 环境变量优先于配置文件：用户临时覆盖（TEAM_MIN_FREE_SWAP_MB=0 team dispatch …）
-    # 必须能赢过文件里的值，否则文档里的“临时绕过”根本不生效。
-    # M40 例外：锁定模式下身份四件套不进这个覆盖表（继承值不许静默赢过 cwd）。
-    local _env_pairs=() _k _team_ifs_saved="" _team_ifs_was_set=0
-    for _k in ${!TEAM_@}; do
-      case "$_k" in TEAM_CONFIG_FILE|TEAM_ASSUME_YES|TEAM_CLI) continue ;; esac
-      if [ "${TEAM_IDENTITY_LOCKED:-0}" = "1" ]; then
-        case "$_k" in TEAM_ROOT|TEAM_MAIN_ROOT|TEAM_PROJECT|TEAM_SESSION) continue ;; esac
-      fi
-      _env_pairs+=("$_k=${!_k}")
-    done
-    # 配置里的分隔符变化只限于 source 期间；返回后恢复调用方原来的 IFS（含原本未设置）。
+    TEAM_CONFIG_LOADED_FP="$_wf_sel_fp_at_read"
+    # 环境变量优先于配置文件；TEAM_SPEC_WORKFLOW 永不从 Bash 或环境恢复，只在加载后由 JSON 结果赋值。
+    # 环境覆盖只取首次从入口环境捕获的那份固定清单（含显式空值），绝不在重读时再扫当前 shell 变量。
+    local _env_pairs=(${_TEAM_ENTRY_ENV_PAIRS[@]+"${_TEAM_ENTRY_ENV_PAIRS[@]}"}) _team_ifs_saved="" _team_ifs_was_set=0
     if [ "${IFS+x}" = "x" ]; then _team_ifs_saved="$IFS"; _team_ifs_was_set=1; fi
     set +u
+    unset TEAM_SPEC_WORKFLOW TEAM_REQUIRE_OPENSPEC
     # shellcheck disable=SC1090
     . "$TEAM_CONFIG"
     _TEAM_CONFIG_SOURCE_RC=$?
+    unset TEAM_SPEC_WORKFLOW
     if [ "$_team_ifs_was_set" = "1" ]; then IFS="$_team_ifs_saved"; else unset IFS; fi
+    if [ "$_TEAM_CONFIG_SOURCE_RC" -ne 0 ]; then
+      set -u
+      team_err "配置文件执行失败（退出码 $_TEAM_CONFIG_SOURCE_RC）：$TEAM_CONFIG"
+      return "$_TEAM_CONFIG_SOURCE_RC"
+    fi
     set -u
     for _k in "${_env_pairs[@]:-}"; do
       [ -n "$_k" ] || continue
-      printf -v "${_k%%=*}" '%s' "${_k#*=}"
+      printf -v "${_k%%=*}" '%s' "${_k#*=}" || { team_err "恢复环境覆盖失败：${_k%%=*}"; return 1; }
     done
+  else
+    unset TEAM_SPEC_WORKFLOW
   fi
+
+  # 加载结束复核：主配置、JSON、所选文件及链接落点在加载前后必须完全一致，否则放弃本次决定。
+  local _wf_snap_after=""
+  _wf_snap_after="$(team_workflow_snapshot "$_wf_main_cfg" "$TEAM_CONFIG")" || { team_err "加载后配置版本快照读取失败"; return 1; }
+  if [ "$_wf_snap_after" != "$_wf_snap_before" ]; then
+    team_err "配置来源在加载期间发生变化（项目 JSON / 主配置 / 所选配置版本或链接落点改变，请重新读取）：主配置 $_wf_main_cfg；所选配置 ${TEAM_CONFIG:-（无）}；项目 JSON ${_wf_main_cfg%config.sh}config.json"
+    return 1
+  fi
+  # 上方快照已逐字节与落点证明主配置、JSON、所选文件与加载前完全一致，直接复用加载前私有局部结果（每次加载只完整读一次配对，不重复解析）
+  TEAM_WF_MAIN_SH="$_wf_main_cfg"
+  TEAM_WF_SEL_SH="${TEAM_CONFIG:-}"
+  TEAM_WF_SEL_REAL="${_wf_sel_real:-}"
+  TEAM_WF_SEL_REAL_AT_LOAD="$TEAM_WF_SEL_REAL"
+  if [ -z "$TEAM_WF_SEL_REAL" ] && [ -n "$TEAM_CONFIG" ]; then TEAM_WF_SEL_REAL="$(realpath -- "$TEAM_CONFIG" 2>/dev/null)" || TEAM_WF_SEL_REAL=""; fi
+  TEAM_WF_LOAD_SNAPSHOT="$_wf_snap_before"
+  # 流程只来自配对 JSON（或旧项目固定默认 OpenSpec）；Bash 内同名赋值或环境变量一律不参与。
+  TEAM_SPEC_WORKFLOW="$_wf_json_result"
+  TEAM_WORKFLOW_SOURCE="$_wf_source_result"
+  TEAM_WORKFLOW_PAIR_STATE="$_wf_state_result"
+  TEAM_MAIN_REAL_AT_LOAD="$(realpath -- "$_wf_main_cfg" 2>/dev/null)" || TEAM_MAIN_REAL_AT_LOAD=""
+  if [ "$(team_path_state "$_wf_main_cfg")" != file ]; then TEAM_MAIN_REAL_AT_LOAD=""; fi
 
   # M50：锁定入口已经在 team_identity_resolve 里证明过「cwd 在 git 工作树里」（那一次的
   # rev-parse 就是这次检查要的答案），同一进程不再重问。非锁定路径（测试夹具直接 source）保持原检查。
@@ -1097,7 +1763,8 @@ team_load_config() {
   TEAM_SQUASH_LOOKBACK="${TEAM_SQUASH_LOOKBACK:-200}"             # 判定「squash 已合并」时回看保护分支的提交数
   # 规格管理（依赖）：OpenSpec 负责“为什么改/改成什么”，teamsmith 不再长第二套 spec 体系。
   # 两个键分别管「CLI 能不能解析」与「项目里的 spec 根目录存不存在」。
-  TEAM_REQUIRE_OPENSPEC="${TEAM_REQUIRE_OPENSPEC:-1}"
+  # Exported environment overrides were already restored by _env_pairs above; fill default only when unset/empty.
+  TEAM_REQUIRE_OPENSPEC="${TEAM_REQUIRE_OPENSPEC:-$([ "$TEAM_SPEC_WORKFLOW" = brief ] && printf 0 || printf 1)}"
   TEAM_OPENSPEC_BIN="${TEAM_OPENSPEC_BIN:-openspec}"
   TEAM_SPEC_DIR="${TEAM_SPEC_DIR:-openspec}"
   # 巡检（pulse；D22 改名，别名期到 v2.0.0）：有效值 = TEAM_PULSE_<NAME> ＞ TEAM_WATCH_<NAME> ＞ 默认。
@@ -1184,6 +1851,23 @@ team_load_config() {
     TEAM_STATE_DIR="$TEAM_MAIN_ROOT/.pi/team/state"
   fi
   TEAM_CLI="${TEAM_CLI:-team}"
+  # 首次加载末尾按实际集合差捕获本次派生的 TEAM_* 变量名（不含入口覆盖、身份锁、启动标记、只读常量与模块常量）。
+  # 启动标记按本次实际加载结果生成为非导出 shell 变量（不 export 给普通子进程，仅窗口前缀显式导出到同项目窗口）。
+  if [ -n "$_in_lc_main" ] && [ -n "${_in_lc_sess:-}" ] \
+     && [ "$(realpath -e -- "$_in_lc_main" 2>/dev/null)" = "$(realpath -e -- "$_wf_mr" 2>/dev/null)" ] \
+     && [ "${TEAM_SESSION:-}" != "$_in_lc_sess" ]; then
+    team_err "启动窗口交付的配置会话值在加载后改变（拒绝使用）：${_in_lc_sess} ≠ ${TEAM_SESSION:-空}"
+    return 1
+  fi
+  unset TEAM_LAUNCH_CFG_MAIN TEAM_LAUNCH_CFG_FILE TEAM_LAUNCH_CFG_REAL TEAM_LAUNCH_CFG_SESSION TEAM_LAUNCH_CFG_DOCS TEAM_LAUNCH_CFG_PM
+  if [ -n "${TEAM_CONFIG:-}" ] && [ -n "${TEAM_WF_SEL_REAL:-}" ]; then
+    TEAM_LAUNCH_CFG_MAIN="$_wf_mr"
+    TEAM_LAUNCH_CFG_FILE="$TEAM_CONFIG"
+    TEAM_LAUNCH_CFG_REAL="$TEAM_WF_SEL_REAL"
+    TEAM_LAUNCH_CFG_SESSION="${TEAM_SESSION:-}"
+    TEAM_LAUNCH_CFG_DOCS="${TEAM_DOCS_DIR:-}"
+    TEAM_LAUNCH_CFG_PM="${TEAM_PM_WINDOW:-}"
+  fi
 }
 
 team_docs_abs() { printf '%s\n' "$TEAM_DOCS_ABS"; }
@@ -1245,13 +1929,15 @@ team_branch_for_agent() { # <agent> <ID> → 该 agent 在这个任务上应该�
 
 # 输出一份「可直接写进派单提示词」的路径清单（agent_adapter = 当前生效的 agent 适配器）
 team_paths_json() {
-  printf '{ "project": "%s", "main_root": "%s", "worktree": "%s", "docs": "%s", "worktrees": "%s", "session": "%s", "pm_window": "%s", "agent_adapter": "%s", "agent_bin": "%s", "openspec_bin": "%s", "spec_dir": "%s", "require_magic_context": "%s", "require_openspec": "%s", "pulse_window": "%s", "pulse_interval": "%s", "js_runner": "%s", "require_js": "%s", "flock_runner": "%s" }\n' \
+  team_workflow_version_recheck || return 1
+  printf '{ "project": "%s", "main_root": "%s", "worktree": "%s", "docs": "%s", "worktrees": "%s", "session": "%s", "pm_window": "%s", "agent_adapter": "%s", "agent_bin": "%s", "openspec_bin": "%s", "spec_dir": "%s", "require_magic_context": "%s", "require_openspec": "%s", "spec_workflow": "%s", "workflow_source": "%s", "config": "%s", "pulse_window": "%s", "pulse_interval": "%s", "js_runner": "%s", "require_js": "%s", "flock_runner": "%s" }\n' \
     "$(team_json_escape "$TEAM_PROJECT")" "$(team_json_escape "$TEAM_MAIN_ROOT")" "$(team_json_escape "$TEAM_ROOT")" \
     "$(team_json_escape "$TEAM_DOCS_ABS")" "$(team_json_escape "$TEAM_MAIN_ROOT/$TEAM_WORKTREES_DIR")" \
     "$(team_json_escape "$TEAM_SESSION")" "$(team_json_escape "$TEAM_PM_WINDOW")" \
     "$(team_json_escape "$(team_agent_adapter_label)")" "$(team_json_escape "$(team_agent_bin_path)")" \
     "$(team_json_escape "$(team_openspec_bin_path)")" "$(team_json_escape "$(team_spec_dir_abs)")" \
     "$(team_json_escape "$TEAM_REQUIRE_MAGIC_CONTEXT")" "$(team_json_escape "$TEAM_REQUIRE_OPENSPEC")" \
+    "$(team_json_escape "${TEAM_SPEC_WORKFLOW:-openspec}")" "$(team_json_escape "${TEAM_WORKFLOW_SOURCE:-legacy}")" "$(team_json_escape "${TEAM_CONFIG:-}")" \
     "$(team_json_escape "$(team_pulse_window)")" "$(team_json_escape "$TEAM_PULSE_INTERVAL")" \
     "$(team_json_escape "$(team_js_runner)")" "$(team_json_escape "$TEAM_REQUIRE_JS")" \
     "$(team_json_escape "$(team_flock_runner)")"
@@ -1670,8 +2356,16 @@ team_model_policy_guard() {
 # Fixed order: seat -> admission -> config. PID start time prevents PID-reuse theft.
 team_proc_start_identity() { [ -r "/proc/$1/stat" ] && awk '{print $22}' "/proc/$1/stat"; }
 team_lock_path() {
-  local identity="${TEAM_MAIN_ROOT:-$PWD}|$1" sum
-  sum="$(printf '%s' "$identity" | sha256sum | cut -d' ' -f1)"
+  # 配置写锁资源（config:<path>）统一在这里规范化为文件真实目标身份：原路径或符号链接别名落同一把锁；非配置锁原样。
+  local res="$1" _lc_res=""
+  case "$res" in
+    config:*)
+      _lc_res="config:$(team_config_lock_canon "${res#config:}")" || return 1
+      [ -n "$_lc_res" ] && [ "$_lc_res" != "config:" ] || return 1
+      res="$_lc_res" ;;
+  esac
+  local identity="${TEAM_MAIN_ROOT:-$PWD}|$res" sum
+  sum="$(printf '%s' "$identity" | sha256sum | cut -d' ' -f1)" || return 1
   # P309：**锁不跟着临时根搬**（与门禁锁的发布路径同一条纪律，P287）。锁是跨版本串行用的共享状态：
   # 旧版本（`/tmp/…`）与新版本（`/var/tmp/…`）会各取各的锁 = 升级窗口里多出一条静默并发写。
   # 夹具的临时目录是本变更搬的对象；锁的位置是环境里的 TMPDIR（未设则 /tmp），两件事别混。
@@ -1680,7 +2374,7 @@ team_lock_path() {
 team_with_lock() ( # <resource> <command> [args...]
   local resource="$1"; shift
   local lock owner start attempt i=0 max="${TEAM_LOCK_WAIT_TICKS:-100}" mine="$BASHPID"
-  lock="$(team_lock_path "$resource")"
+  lock="$(team_lock_path "$resource")" || { team_err "锁路径计算失败：$resource"; return 1; }
   while ! mkdir -m 700 "$lock" 2>/dev/null; do   # 留：锁/记录可能还没写（竞态），调用方按空值处理
     owner=''; start=''; read -r owner start attempt < "$lock/owner" 2>/dev/null || true   # 留：锁/记录可能还没写（竞态），调用方按空值处理
     if [[ "$owner" =~ ^[0-9]+$ ]] && [ -n "$start" ] && { [ ! -d "/proc/$owner" ] || [ "$(team_proc_start_identity "$owner")" != "$start" ]; }; then
@@ -1782,7 +2476,7 @@ team_identity_snapshot() { # One bounded DATA snapshot, for worker and PM record
 # 是不是记录」，不参与值校验；收件箱记账之类的无关键（inbox_lines 等）不在其中。
 team_assignment_field() { # <key> → 0 = 是 assignment 字段
   case "${1:-}" in
-    assignment_version|task|taskfile|category|branch|worktree|window|seat|model|model_src|selected_via|launch_via|sid|launch_nonce|started|sid_bytes|mode|identity_via) return 0 ;;
+    assignment_version|task|taskfile|category|branch|worktree|window|seat|model|model_src|selected_via|launch_via|sid|launch_nonce|started|sid_bytes|mode|identity_via|review_subject) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -1833,6 +2527,12 @@ team_assignment_parse() { # seat snapshot; also the monitor's authoritative vali
   [ -n "${TEAM_ASSIGN[sid_bytes]+x}" ] || { TEAM_ASSIGN_DIAGNOSTIC='incomplete sid_bytes'; return 1; }
   [ "${TEAM_ASSIGN[seat]}" = "$seat" ] && [ "${TEAM_ASSIGN[window]}" = "$seat" ] || { TEAM_ASSIGN_DIAGNOSTIC='seat/window mismatch'; return 1; }
   team_category_valid "${TEAM_ASSIGN[category]}" && team_config_model_shape_ok "${TEAM_ASSIGN[model]}" || { TEAM_ASSIGN_DIAGNOSTIC='malformed category/model'; return 1; }
+  if [ -n "${TEAM_ASSIGN[review_subject]+x}" ]; then
+    case "${TEAM_ASSIGN[review_subject]}" in
+      -) ;;
+      *) team_task_token_ok "${TEAM_ASSIGN[review_subject]}" || { TEAM_ASSIGN_DIAGNOSTIC='malformed review_subject'; return 1; } ;;
+    esac
+  fi
   [[ "${TEAM_ASSIGN[sid]}" =~ ^[A-Za-z0-9._-]+$ ]] && [[ "${TEAM_ASSIGN[launch_nonce]}" =~ ^[A-Za-z0-9._-]+$ ]] || { TEAM_ASSIGN_DIAGNOSTIC='malformed SID/nonce'; return 1; }
   case "${TEAM_ASSIGN[selected_via]}" in policy|explicit) ;; *) TEAM_ASSIGN_DIAGNOSTIC='malformed selected_via'; return 1 ;; esac
   case "${TEAM_ASSIGN[launch_via]}" in policy|explicit|assignment) ;; *) TEAM_ASSIGN_DIAGNOSTIC='malformed launch_via'; return 1 ;; esac
@@ -3213,9 +3913,10 @@ team_pm_prompt() { # PM 开场/恢复提示词（模板在 skill 内，可随 sk
       "$TEAM_PROJECT" "$TEAM_SKILL_DIR" "$TEAM_SKILL_DIR" "$TEAM_SKILL_DIR"
     return 0
   fi
-  team_render "$tmpl" \
+  team_render_workflow "${TEAM_SPEC_WORKFLOW:-openspec}" "$tmpl" \
     "PROJECT=$TEAM_PROJECT" "MAIN_ROOT=$TEAM_MAIN_ROOT" "SKILL_DIR=$TEAM_SKILL_DIR" \
-    "DOCS_DIR=$TEAM_DOCS_DIR" "SESSION=$TEAM_SESSION" "PM_WINDOW=$TEAM_PM_WINDOW" \
+    "DOCS_DIR=$TEAM_DOCS_DIR" "DOCS_ABS=$TEAM_DOCS_ABS" "STATE_DIR=$TEAM_STATE_DIR" "CONFIG=$TEAM_CONFIG" \
+    "SESSION=$TEAM_SESSION" "PM_WINDOW=$TEAM_PM_WINDOW" \
     "AGENTS=$(team_agents | tr '\n' ' ')" "GATES=${TEAM_GATES:-<未配置>}" \
     "PROTECTED_BRANCH=$TEAM_PROTECTED_BRANCH" "WORKTREES_DIR=$TEAM_WORKTREES_DIR"
 }
@@ -3688,19 +4389,20 @@ team_tmux_shim_exports() {
 
 team_pm_launch_cmd() { # <prompt_file> <spawn_file> → respawn-pane 的 shell-command
   team_pm_identity_guard || return 1
-  local pf="$1" spawnfile="$2" pi_bin expanded inner pm_bin exitfile tailfile
+  local pf="$1" spawnfile="$2" pi_bin expanded inner pm_bin exitfile tailfile _pl_pre=""
+  _pl_pre="$(team_identity_env_prefix "$TEAM_MAIN_ROOT")" || return 1
   # 内置 Pi（默认）：M36 起带闸门 exports 前缀；其余与历史逐字节一致 —— cd && 写 spawn pid && exec pi <args> @<prompt 文件>
   if [ -z "$(team_trim "${TEAM_PM_CMD:-}")" ]; then
     pi_bin="$(team_pm_bin_path)"
     # M40：启动前先清洗身份 env（继承的 TEAM_* 一律清掉，只写本命令推导出的身份）
     if team_pm_reminder_only; then
       printf '%s%sexport TEAM_STATE_DIR=%q TEAM_CONFIG_FILE=%q TEAM_PM_WINDOW=%q TEAM_REMINDER_ONLY_RECOVERY=1; cd %q && printf "%%s\\n" $$ > %q && exec %q %s' \
-        "$(team_identity_env_prefix "$TEAM_MAIN_ROOT")" "$(team_tmux_shim_exports)" \
+        "$_pl_pre" "$(team_tmux_shim_exports)" \
         "$TEAM_STATE_DIR" "${TEAM_CONFIG:-${TEAM_CONFIG_FILE:-}}" "$TEAM_PM_WINDOW" \
         "$TEAM_MAIN_ROOT" "$spawnfile" "$pi_bin" "$(team_pm_pi_args)"
     else
       printf '%s%sexport TEAM_STATE_DIR=%q TEAM_CONFIG_FILE=%q TEAM_PM_WINDOW=%q; cd %q && printf "%%s\\n" $$ > %q && exec %q %s @%q' \
-        "$(team_identity_env_prefix "$TEAM_MAIN_ROOT")" "$(team_tmux_shim_exports)" \
+        "$_pl_pre" "$(team_tmux_shim_exports)" \
         "$TEAM_STATE_DIR" "${TEAM_CONFIG:-${TEAM_CONFIG_FILE:-}}" "$TEAM_PM_WINDOW" \
         "$TEAM_MAIN_ROOT" "$spawnfile" "$pi_bin" "$(team_pm_pi_args)" "$pf"
     fi
@@ -3736,7 +4438,7 @@ team_pm_launch_cmd() { # <prompt_file> <spawn_file> → respawn-pane 的 shell-c
   # 而空白也是「有内容」的字节），所以抓到非空白才停（最多 ~1s，然后照抓一份，供诊断说明情况）。
   # 生成脚本里的 `capture-pane … 2>/dev/null` 是有意的：pane 可能刚消失/窗口刚关（竞态），抓不到就留空。
   inner="$(printf '%s%scd %s\n( printf "%%s\\n" "$BASHPID" > %s\nexec %s )\nrc=$?\nprintf "%%s %%s\\n" "$(date +%%s)" "$rc" > %s\nif [ -n "${TMUX_PANE:-}" ] && command -v tmux >/dev/null 2>&1; then _n=0; while [ "$_n" -lt 10 ]; do tmux capture-pane -p -t "$TMUX_PANE" -S -200 > %s 2>/dev/null; grep -q "[^[:space:]]" %s && break; _n=$((_n + 1)); sleep 0.1; done; fi\nexec bash' \
-    "$(team_identity_env_prefix "$TEAM_MAIN_ROOT")" "$(team_tmux_shim_exports)" "$(team_squote "$TEAM_MAIN_ROOT")" "$(team_squote "$spawnfile")" "$expanded" \
+    "$_pl_pre" "$(team_tmux_shim_exports)" "$(team_squote "$TEAM_MAIN_ROOT")" "$(team_squote "$spawnfile")" "$expanded" \
     "$(team_squote "$exitfile")" "$(team_squote "$tailfile")" "$(team_squote "$tailfile")")"
   printf 'exec bash -lc %s "$(cat %s)"' "$(team_squote "$inner")" "$(team_squote "$pf")"
 }
@@ -5358,6 +6060,52 @@ team_task_briefs() { # <ID> → 每行一份任务书路径（没有 → 空）
   return 0
 }
 
+# Brief workflow closed-header reader (front matter `---` or `# title` + code fence; `task:` maps to `id`).
+# Reads header ONLY — never body quotes or category names for role. Sets OB_* globals and OB_ERROR.
+team_ordinary_brief_parse() { # <任务书> → 0 with OB_* or 1 with OB_ERROR
+  local f="$1" line close="" legacy=0 opened=0 ended=0 line_no=0 k v
+  OB_ID=""; OB_AGENT=""; OB_CATEGORY=""; OB_PHASE=""; OB_CHANGE=""; OB_BRANCH=""; OB_DEPS=""
+  OB_ERROR=""
+  local -A _ob_seen=()
+  if [ ! -f "$f" ] || [ ! -r "$f" ]; then OB_ERROR="任务书不可读：$f"; return 1; fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    line_no=$((line_no + 1))
+    if [ "$opened" = 0 ]; then
+      if [ "$line_no" -eq 1 ]; then
+        if [ "$line" = "---" ]; then opened=1; close="---"; continue; fi
+        case "$line" in "# "*) legacy=1; continue ;; esac
+        OB_ERROR="任务书首行不是 --- 或 # 标题封闭头部：$f"; return 1
+      fi
+      if [ "$legacy" = 1 ]; then
+        [ -n "$line" ] || continue
+        if [ "$line" = '```' ]; then opened=1; close='```'; continue; fi
+        OB_ERROR="任务书标题后未紧接代码块围栏：$f"; return 1
+      fi
+      continue
+    fi
+    if [ "$line" = "$close" ]; then ended=1; break; fi
+    if [[ "$line" =~ ^(id|task|agent|category|branch|phase|change|specs|anchor|deltas|deps): ]]; then
+      k="${line%%:*}"; if [ "$k" = task ] && [ "$legacy" = 1 ]; then k="id"; fi
+      if [ -n "${_ob_seen[$k]:-}" ]; then OB_ERROR="任务书头部字段重复/冲突声明：$k（$f）"; return 1; fi
+      _ob_seen[$k]=1
+      v="${line#*:}"; v="$(team_trim "${v%%[[:space:]]#*}")"
+      case "$k" in
+        id) OB_ID="$v" ;; agent) OB_AGENT="$v" ;; category) OB_CATEGORY="$v" ;;
+        branch) OB_BRANCH="$v" ;; deps) OB_DEPS="$v" ;;
+        phase) OB_PHASE="$v" ;; change) OB_CHANGE="$v" ;;
+        specs) OB_ERROR="普通流程任务书不得声明 specs: 行"; return 1 ;;
+        anchor) OB_ERROR="普通流程任务书不得声明 anchor: 行"; return 1 ;;
+        deltas) OB_ERROR="普通流程任务书不得声明 deltas: 行"; return 1 ;;
+      esac
+    fi
+  done < "$f"
+  [ "$ended" = 1 ] || { OB_ERROR="任务书封闭头部未闭合：$f"; return 1; }
+  [ -n "$OB_ID" ] && [ -n "$OB_AGENT" ] || { OB_ERROR="普通任务书头部缺 task/id 或 agent：$f"; return 1; }
+  case "$OB_CHANGE" in ''|-) OB_CHANGE="-" ;; *) OB_ERROR="普通任务书 change: 只能未写或 -，收到：$OB_CHANGE"; return 1 ;; esac
+  case "$OB_PHASE" in ''|-) OB_PHASE="-" ;; verify) ;; *) OB_ERROR="普通任务书 phase: 只能未写、- 或 verify，收到：$OB_PHASE"; return 1 ;; esac
+  return 0
+}
+
 # ---- 任务书 phase 批量加载：一次 awk 扫全部 tasks/*.md（原：每个 id 一次 awk fork）。
 # 文件名 → id 的映射与 team_task_brief 逐字对齐：<ID>.md 精确形优先于 <ID>-<slug>.md（glob 序首个）。
 _team_phase_cache_load() {
@@ -5392,6 +6140,14 @@ _team_phase_cache_load() {
 }
 
 team__task_phase() { # <ID> → _R = phase（未声明 / `-` / 不认识 → 空）。M50 进程内变体
+  if [ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ]; then
+    local _all _bf
+    _all="$(team_task_briefs "$1")"
+    if [ -z "$_all" ] || [ "$(printf '%s\n' "$_all" | grep -c . || true)" -ne 1 ]; then _R=""; return 0; fi
+    _bf="$_all"
+    if team_ordinary_brief_parse "$_bf" && [ "$OB_ID" = "$1" ] && [ "$OB_PHASE" = verify ]; then _R=verify; else _R=""; fi
+    return 0
+  fi
   if team_scan_cache_on; then
     _team_phase_cache_load
     if [ -n "${_TEAM_MEMO_PHASE[$1]+x}" ]; then _R="${_TEAM_MEMO_PHASE[$1]}"; return 0; fi
@@ -5407,6 +6163,7 @@ team__task_phase() { # <ID> → _R = phase（未声明 / `-` / 不认识 → 空
 team_task_phase() { team__task_phase "$1"; [ -n "$_R" ] && printf '%s\n' "$_R"; return 0; }
 
 team_task_change() { # <ID> → 任务书 change: 行的 change id（`-`/空 → 空）
+  [ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ] && return 0
   local c
   c="$(team_brief_field "$(team_task_brief "$1")" change)"
   case "$c" in ""|-|—) return 0 ;; esac
@@ -5713,6 +6470,7 @@ team_done_phase_evidence() { # <ID> <phase> <change>
 # 拒绝时给 PM 的「阶段专属下一步」（没声明 phase → 空；调用方据此决定要不要打印 ③）
 team_done_phase_next() { # <ID>
   local id="$1" phase change
+  [ "${TEAM_SPEC_WORKFLOW:-openspec}" != brief ] || return 0
   phase="$(team_task_phase "$id")"
   [ -n "$phase" ] || return 0
   change="$(team_task_change "$id")"
@@ -5861,7 +6619,7 @@ team_done_evidence() { # <ID> [<content_merge>] → 0=有证据（stdout 一行�
   # M9.2：声明了已知 phase 的任务再给一条**阶段专属**的证据路线；phase 为空（未声明/`-`/不认识）
   # 时整段跳过 —— 旧规则逐字不变。
   phase="$(team_task_phase "$id")"
-  if [ -n "$phase" ]; then
+  if [ -n "$phase" ] && [ "${TEAM_SPEC_WORKFLOW:-openspec}" != brief ]; then
     change="$(team_task_change "$id")"
     if pev="$(team_done_phase_evidence "$id" "$phase" "$change")"; then
       printf '阶段 %s 的交付证据：%s\n' "$phase" "$pev"
@@ -6135,6 +6893,7 @@ team_done_gate() { # <ID> <命令标签>
   team_err "  ② PM 确认可以直接 done：TEAM_BOARD_DONE_FORCE=1 TEAM_BOARD_DONE_REASON=\"为什么\" $label"
   # 声明了 phase 的任务再把**阶段专属**的下一步写出来（没声明 → hint 为空，消息与以前逐字相同）
   phase="$(team_task_phase "$id")"
+  [ "${TEAM_SPEC_WORKFLOW:-openspec}" = brief ] && phase=""
   hint="$(team_done_phase_next "$id")"
   [ -n "$phase" ] && team_err "  ③ 阶段 $phase 的交付：$hint"
   return 1
@@ -6295,7 +7054,7 @@ team_render() { # <template-file> [KEY=VALUE ...]
   local tmpl="$1"; shift
   local out kv k v had_pr=0
   if shopt -q patsub_replacement 2>/dev/null; then had_pr=1; shopt -u patsub_replacement; fi   # 留：本机可能没这项能力，按回退走
-  out="$(cat "$tmpl")"
+  out="$(cat "$tmpl")" || { team_err "模板不可读：$tmpl"; return 1; }
   for kv in "$@"; do
     k="${kv%%=*}"; v="${kv#*=}"
     out="${out//\{\{$k\}\}/$v}"
@@ -6304,15 +7063,111 @@ team_render() { # <template-file> [KEY=VALUE ...]
   printf '%s\n' "$out"
 }
 
-# 渲染到目标文件；已存在且无 --force 则跳过（cat 掉 stdin，避免 SIGPIPE）
-team_render_to() { # <template> <dest> <force:0|1> [KEY=VALUE ...]
+# Select workflow-tagged blocks (`<!-- workflow:openspec:start -->` … `:end -->`) after normal {{KEY}} render.
+# Shared text outside markers is kept verbatim; marker lines themselves never reach the generated file.
+team_workflow_blocks() { # <openspec|brief>
+  local wf="$1"
+  case "$wf" in openspec|brief) ;; *) return 2 ;; esac
+  awk -v wf="$wf" '
+    /^<!-- workflow:(openspec|brief):start -->$/ {
+      tag=$0; sub(/^<!-- workflow:/,"",tag); sub(/:start -->$/,"",tag)
+      skip=(tag != wf); next
+    }
+    /^<!-- workflow:(openspec|brief):end -->$/ { skip=0; next }
+    !skip { print }
+  '
+}
+team_render_workflow() { # <openspec|brief> <template-file> [KEY=VALUE ...]
+  local wf="$1" tmpl="$2"; shift 2
+  team_render "$tmpl" "$@" | team_workflow_blocks "$wf"
+}
+# 共用落盘处理：先把渲染结果完整写到目标所在物理目录的独占临时文件，再发布到真实落点。
+# 目标为合法符号链接时写其落点文件而不替换链接本身；原先不存在时用 ln -T 发布（并发已新建则失败返回，不覆盖并发创建）；
+# 原先已存在（且 --force）时 mv -T 原子替换目标文件。任何失败只清理本次临时文件。
+team_publish_rendered_tmp() { # <目标原路径 dest> <已写好的临时文件 dtmp> <是否原不存在: 0|1>
+  local dest="$1" dtmp="$2" was_absent="$3" real_dest=""
+  real_dest="$(realpath -e -- "$dest" 2>/dev/null)" || real_dest=""
+  if [ "$was_absent" = 1 ]; then
+    if ln -T -- "$dtmp" "$dest" 2>/dev/null; then
+      rm -f -- "$dtmp" || { team_err "write 失败（临时文件清理失败）：$dtmp"; return 1; }
+      return 0
+    fi
+    rm -f -- "$dtmp" || team_warn "临时文件清理失败：$dtmp"
+    team_err "write 失败（目标在写入期间已被并发创建或链接异常，未覆盖）：$dest"
+    return 1
+  fi
+  if [ -z "$real_dest" ] || ! mv -T -- "$dtmp" "$real_dest"; then
+    rm -f -- "$dtmp" || team_warn "临时文件清理失败：$dtmp"
+    team_err "write 失败（原子替换目标失败，目标未确认更新）：$dest"
+    return 1
+  fi
+  return 0
+}
+
+team_prepare_render_tmp() { # <dest> -> stdout 同目录独占临时文件路径（调用方随后写入并负责清理）
+  local dest="$1"
+  [ ! -d "$dest" ] || { team_err "write 失败：目标是目录（$dest）"; return 1; }
+  mkdir -p "$(dirname -- "$dest")" || { team_err "write 失败（建目录）：$(dirname -- "$dest")"; return 1; }
+  mktemp "$(dirname -- "$dest")/.team-render.XXXXXX"
+}
+
+team_finish_render_tmp() { # <dest> <dtmp> <was_absent> -> 设权限并发布
+  local dest="$1" dtmp="$2" was_absent="$3" _um
+  if [ "$was_absent" = 0 ] && [ -e "$dest" ]; then
+    if ! chmod --reference="$dest" "$dtmp"; then
+      rm -f -- "$dtmp" || team_warn "临时文件清理失败：$dtmp"
+      team_err "write 失败（保留原权限失败，目标未改动）：$dest"
+      return 1
+    fi
+  else
+    _um="$(umask)"
+    if ! chmod "$(printf '%04o' "$(( 0666 & ~_um ))")" "$dtmp"; then
+      rm -f -- "$dtmp" || team_warn "临时文件清理失败：$dtmp"
+      team_err "write 失败（新文件权限设置失败）：$dest"
+      return 1
+    fi
+  fi
+  team_publish_rendered_tmp "$dest" "$dtmp" "$was_absent"
+}
+
+team_render_to_workflow() { # <wf> <template> <dest> <force:0|1> [KEY=VALUE ...] —— 与 team_render_to 共用同一套落盘处理
+  local wf="$1" tmpl="$2" dest="$3" force="$4"; shift 4
+  if [ -f "$dest" ] && [ "$force" != "1" ]; then
+    team_dim "skip  $dest（已存在）"
+    return 0
+  fi
+  local was_absent=0 dtmp="" rendered=""
+  [ -e "$dest" ] || [ -L "$dest" ] || was_absent=1
+  # 先捕获 team_render 返回码（避免管道后段成功掩盖模板读取失败），再按工作流块过滤写入临时文件
+  if ! rendered="$(team_render "$tmpl" "$@")"; then
+    team_err "write 失败（渲染模板未成功，目标未改动）：$tmpl"
+    return 1
+  fi
+  dtmp="$(team_prepare_render_tmp "$dest")" || return 1
+  if ! printf '%s\n' "$rendered" | team_workflow_blocks "$wf" > "$dtmp"; then
+    rm -f -- "$dtmp" || team_warn "临时文件清理失败：$dtmp"
+    team_err "write 失败（写入临时文件失败，目标未改动）：$dest"
+    return 1
+  fi
+  team_finish_render_tmp "$dest" "$dtmp" "$was_absent" || return 1
+  team_ok "write $dest"
+}
+
+team_render_to() { # <template> <dest> <force:0|1> [KEY=VALUE ...] —— 共用落盘处理，正文仍走原 plain 渲染器
   local tmpl="$1" dest="$2" force="$3"; shift 3
   if [ -f "$dest" ] && [ "$force" != "1" ]; then
     team_dim "skip  $dest（已存在）"
     return 0
   fi
-  mkdir -p "$(dirname "$dest")"
-  team_render "$tmpl" "$@" > "$dest"
+  local was_absent=0 dtmp=""
+  [ -e "$dest" ] || [ -L "$dest" ] || was_absent=1
+  dtmp="$(team_prepare_render_tmp "$dest")" || return 1
+  if ! team_render "$tmpl" "$@" > "$dtmp"; then
+    rm -f -- "$dtmp" || team_warn "临时文件清理失败：$dtmp"
+    team_err "write 失败（渲染模板未成功，目标未改动）：$tmpl"
+    return 1
+  fi
+  team_finish_render_tmp "$dest" "$dtmp" "$was_absent" || return 1
   team_ok "write $dest"
 }
 

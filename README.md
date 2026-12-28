@@ -44,11 +44,14 @@ project refresh.
 
 Before running `team install`, check that the invoked `team` is the installation you mean when several exist: inspect `type -a team` and the resolved executable. No project is required for that step.
 
+Workflow is chosen once at first write: omit for OpenSpec, or pass `--workflow brief` to `team init` (or first `team bootstrap`) for brief-based tasks without OpenSpec. Never ask an extra question and never switch an existing project.
+
 ```bash
 npm install -g teamsmith     # the `team` CLI: one npm bin entry, checks bash >= 5 and prints the fix if it is missing
 team install                 # optional: one user-level link to the invoked package's whole skills/ directory
 cd your-project
 team init                    # config + docs skeleton + the bundled skills into the project's .pi/skills/
+# team init --workflow brief    # alternative first-creation form for brief workflow
 ```
 
 `team install` works outside any project and creates `~/.agents/skills/teamsmith.bundle` → the invoked
@@ -57,6 +60,17 @@ A link that already resolves to that directory is skipped; any other occupant of
 unchanged. A same-path package upgrade needs no second `team install`: reload Pi and compare each selected
 page's path and actual file with the package inventory, because old direct entries, filters and project pages
 can still take precedence (see [`skills/teamsmith/references/migration.md` §6](skills/teamsmith/references/migration.md)).
+
+**Workflow choice happens once, before the first write.** Omitting the flag selects `openspec` (also the
+default when `init` ran first). Either pass `team init --workflow brief` and then plain `team bootstrap --print` /
+`team bootstrap`, or create directly with `team bootstrap --workflow brief --agents "dev verify" --print` followed
+by the same command without `--print` (direct bootstrap without `--agents` still defaults to one agent `dev`; plain
+`init` defaults to `dev verify`). Brief projects approve work in DECISIONS and task briefs, use header `change: -`
+/ `phase: -` without spec fields, and verify task T1 through a separate `phase: verify` task with `--deps T1` on a
+different worker in two independent checkouts (candidate and actual merged commit) before closing both. Existing
+projects never switch workflows; `TEAM_REQUIRE_OPENSPEC=0` alone is only a diagnostic downgrade. First installation
+on a repository with existing unfinished work, active changes or conflicting rules: the PM checks project rules,
+the actual spec root and unfinished records before writing and stops on conflict or unknown status.
 
 A new project uses the default model saved in Pi user settings for `routine`, `analysis`, `verify`, and PM.
 Use `--task-models` to replace the full task map or `--pm-model` to set just the PM model.
@@ -139,11 +153,12 @@ extension, command or hook to your own session.
 |---|---|
 | **Pi ≥ 0.76.0** | The session harness needs `--session-id`, which `team doctor` fails without; it landed in Pi 0.76.0 and is verified working on 0.85.1. Package installs work from 0.74.0 on, but 0.74.0 lacks `--session-id`, so 0.76.0 is the floor |
 | `bash` ≥ 5 | The CLI is bash (no jq/python); the npm `team` entry point checks this before running and prints the fix when it is missing. Measured: `team help` and `team init` exit 2 under bash 4.0; we test on 5.2, so 5 is what we can stand behind |
+| `flock` (`util-linux`) | First setup uses it so two processes cannot overwrite project configuration |
 | `git` ≥ 2.31 | One worktree per agent; the PM does all branching/merging |
 | `tmux` | One window per agent, the PM window, and the pulse window |
 | `node` ≥ 20 or `bun` ≥ 1.3 | Needed by the npm-installed `team` wrapper (its shebang is `node`) and by the pulse console/patrol (`scripts/panel`). The Pi-package route and `./install.sh` are bash-only and do not need it; point `TEAM_JS_BIN` at it when it is not on `PATH` |
 | **magic-context** — `pi install npm:@cortexkit/pi-magic-context` | Recommended: the PM's cross-session memory (`ctx_search` / `ctx_memory` / `ctx_note`). `team doctor` checks it |
-| **OpenSpec CLI** (`openspec`) | The spec layer and `openspec validate --all --strict` inside the gates |
+| **OpenSpec CLI** (`openspec`) | Required by default for the `openspec` workflow (spec layer and `openspec validate --all --strict` in project gates). Not required by a project explicitly created with `--workflow brief` — that choice is saved once in `.pi/team/config.json` (shown read-only as `spec_workflow`), not `TEAM_REQUIRE_OPENSPEC=0` |
 | `podman` | Optional: only for the tmux-touching tests (`skills/teamsmith/tests/container-tmux.sh`) |
 
 No forge dependency: the PM uses `git`/`gh`/`glab` directly, and cross-project contact is `team meeting`.

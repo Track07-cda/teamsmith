@@ -61,8 +61,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --root) _TEAM_ROOT_ARG="${2:?--root 需要目录}"; shift 2 ;;
     --root=*) _TEAM_ROOT_ARG="${1#*=}"; shift ;;
-    --config) TEAM_CONFIG_FILE="${2:?--config 需要文件}"; shift 2 ;;
-    --config=*) TEAM_CONFIG_FILE="${1#*=}"; shift ;;
+    --config) TEAM_CONFIG_FILE="${2:?--config 需要文件}"; _TEAM_CONFIG_ARGV=1; shift 2 ;;
+    --config=*) TEAM_CONFIG_FILE="${1#*=}"; _TEAM_CONFIG_ARGV=1; shift ;;
     --yes|-y) TEAM_ASSUME_YES=1; TEAM_YES_ARGV=1; shift ;;
     -h|--help) _TEAM_HELP_REQ=1; shift ;;   # cli-help：`team <cmd> --help` 打印那个命令自己的页
     --)
@@ -113,8 +113,11 @@ esac
 # Keep the caller's override distinct from the config loader's defaults, even when empty.
 _TEAM_INIT_DOCS_SET="${TEAM_DOCS_DIR+x}"
 _TEAM_INIT_DOCS_OVERRIDE="${TEAM_DOCS_DIR:-docs/team}"
+_TEAM_ENTRY_REQUIRE_OPENSPEC_SET="${TEAM_REQUIRE_OPENSPEC+x}"
+_TEAM_ENTRY_REQUIRE_OPENSPEC="${TEAM_REQUIRE_OPENSPEC-}"
 
 # 其余命令都需要配置 + git 仓库
+# 裸调用让顶层 set -e 在 source 配置中途失败（如缺失的导入文件）时按基线原语义立即停止，不执行后续派单/检查。
 team_load_config
 
 # M67 · 闸门身份：CLI 自己的 tmux 调用要按「本项目自己的命名对象」放行（act=allowed-owned），而 M40 的

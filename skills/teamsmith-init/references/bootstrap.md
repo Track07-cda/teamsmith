@@ -8,9 +8,16 @@ The shortest path for a new project (or a PM taking over a repository for the fi
 
 ## In one line
 
+Choose once before the first write (no extra question): omit `--workflow` for default OpenSpec, or pass `--workflow brief` on the first creation write below (with `--agents "dev verify"` for direct brief bootstrap). Both choices require a CLI that reads `config.json`. If sources differ, stop and see [migration.md §7](../../teamsmith/references/migration.md). If this repo already has project rules, an active spec root, ongoing changes, unfinished tasks/reviews or accepted-undelivered proposals, the PM checks them first and stops on any conflict or unknown rather than converting the project.
+
 ```bash
 bash <skill>/scripts/team bootstrap --print      # show the planned models or missing inputs; write nothing
 bash <skill>/scripts/team bootstrap
+# First-creation brief workflow (omit to stay on default openspec; choose before the first write):
+bash <skill>/scripts/team init --workflow brief  # then run plain `team bootstrap --print` / `team bootstrap` without --workflow
+# — or direct bootstrap without prior init, carrying --workflow brief on BOTH preview and creation:
+bash <skill>/scripts/team bootstrap --workflow brief --agents "dev verify" --print
+bash <skill>/scripts/team bootstrap --workflow brief --agents "dev verify"
 ```
 
 Or hand the contents of `templates/bootstrap-prompt.md.tmpl` (placeholders substituted) to the PM of the new project:
@@ -21,25 +28,29 @@ Or hand the contents of `templates/bootstrap-prompt.md.tmpl` (placeholders subst
 | Step | Result | Idempotence |
 |---|---|---|
 | Detect tmux | adopts the `session:window` the PM itself runs in and writes it into the config (no manual fill-in) | recomputed every run |
-| Write config | `.pi/team/config.sh` (identity/roster/**task-category model map + independent PM model**/gates/install command/forge/guards/pulse) | if it exists it is kept; only missing entries are filled in |
+| Write config | `.pi/team/config.sh` (identity/roster/**task-category model map + independent PM model**/gates/install command/forge/guards/pulse), paired on first creation with `.pi/team/config.json` and its pairing line for **both** default OpenSpec and brief; first pair write needs executable `flock` (`util-linux`) | if it exists it is kept; only missing entries are filled in |
 | Model policy | a fresh project uses the default model saved in Pi user settings for `routine`, `analysis`, `verify`, and PM; `--task-models` replaces the full map and `--pm-model` replaces only the PM model. Without a usable default, supply only the missing inputs. A valid v2 policy is kept on re-entry; a config still carrying the retired worker keys is refused **before** any install/ledger/worktree/pulse step and migrates on the next `team up` (the startup transaction) or through the explicit `team config upgrade-models` transaction | ✔ |
-| Required dependencies | checks magic-context (Pi package `@cortexkit/pi-magic-context`) and OpenSpec (CLI resolvable + the spec dir); a missing one prints its exact fix/downgrade command, and does not block the setup | ✔ |
+| Required dependencies | checks magic-context (Pi package `@cortexkit/pi-magic-context`) and — for the `openspec` workflow only — OpenSpec CLI and spec dir; `brief` saves `{"workflow":"brief"}` in `.pi/team/config.json` and writes `TEAM_REQUIRE_OPENSPEC=0` in `.pi/team/config.sh` (diagnostic only), where doctor marks OpenSpec inapplicable rather than downgraded | ✔ |
+| Workflow | `team init` and direct `bootstrap` default to `openspec`, writing `{"workflow":"openspec"}` in `config.json` and `TEAM_REQUIRE_OPENSPEC=1`; `--workflow brief` writes `{"workflow":"brief"}` and `TEAM_REQUIRE_OPENSPEC=0`, accepted only on the first creation write. Under a CLI that reads `config.json`, existing configs, repeats and `--force` are rejected and environment overrides, re-entry or `config set` do not switch it (an incompatible CLI that cannot read `config.json` is unsupported on pairs — see [migration.md §7](../../teamsmith/references/migration.md)) | ✔ |
 | Docs skeleton | `docs/team/{ROADMAP,BOARD,OWNERSHIP,DECISIONS,PROTOCOL}.md`, `tasks/`, `reports/`, `reviews/`, `threads/`, `inbox/` | skipped when present |
 | Team protocol | injects the `<!-- teamsmith:begin --> … end -->` section into `AGENTS.md` (**refreshes** it instead of appending twice) | ✔ |
 | `.gitignore` | `.pi/team/state/`, `docs/team/inbox/`, `docs/team/reviews/*.log`, `.worktrees/`, `.pi/skills/`, `.pi/extensions/` | ✔ |
 | Project skills and the `/team` extension | installs the running skill entries it carries (`teamsmith`, `teamsmith-worker`, `teamsmith-config`, `teamsmith-init` when present, plus the separately owned `handover`; a partial source installs only what it carries and says so) into the project's `.pi/skills/` and the running CLI's own `extension/team.ts` into `.pi/extensions/team.ts` — link by default, `--copy` for an ephemeral source; one line per entry; because `.pi/skills/` and `.pi/extensions/` are resources Pi asks about, the step also prints one line naming the project-trust prompt the first interactive `pi` run will show and its answers (`pi --approve` for a single run, `/trust` in Pi to save, `team init --no-skills` to skip both); a conflict is announced with its routes and never replaced silently, and an unmarked regular file is never deleted even with `--force` | a rerun `skip`s what is already right, and says the trust line again; this runs even when the config already exists (the upgrade path) |
-| Agent worktrees | one long-lived `.worktrees/<agent>` per roster member (branch `agent/<agent>`), installing dependencies when `TEAM_INSTALL_CMD` is set | skipped when present |
+| Agent worktrees | by default prints the `git worktree add` commands for the roster; `--create-worktrees` creates missing `.worktrees/<agent>` worktrees and runs `TEAM_INSTALL_CMD` when configured | with `--create-worktrees`, existing worktree directories are not recreated and a configured `TEAM_INSTALL_CMD` still runs |
 | Pulse | `team pulse up`: a `pulse` window in the same session runs the monitor (patrolling every 15 minutes by default) | skipped when already running |
 | Checklist | prints "what next" (ROADMAP/OWNERSHIP → first task → dispatch → digest) | — |
 
 ## What the PM does afterwards
 
 ```bash
-openspec init --tools none      # required dependency: create the project's spec root (TEAM_SPEC_DIR)
+openspec init --tools none      # openspec workflow only: create the project's spec root (TEAM_SPEC_DIR); brief skips this
 team pulse status               # pulse window / patrol interval / pending work / PM liveness / capacity
 team config set-task-model analysis vendor/strong-model   # change one category's model (future dispatches only)
-team task T1.1 --title "…" --agent dev --category routine
-team dispatch dev T1.1 docs/team/tasks/T1.1-*.md
+team task T1 --title "…" --agent dev --category routine
+# Commit the brief, prepare its named branch and worktree, and confirm dev + verify are registered before dispatching:
+team dispatch dev T1 docs/team/tasks/T1-*.md
+# Brief workflow verification after T1 reports and commits:
+team task V1 --title verify-filter --agent verify --category verify --deps T1   # then replace `phase: -` with `phase: verify`
 team digest                     # pending work: notifications + reports awaiting verification + board
 ```
 
@@ -65,6 +76,21 @@ team digest                     # pending work: notifications + reports awaiting
 - Changing the patrol period: edit `TEAM_PULSE_INTERVAL` in `.pi/team/config.sh`, then `team pulse restart`.
 - Do not introduce a second backend (container/systemd): the little bit of extra survivability costs another runtime,
   permission model and socket, which is not worth it.
+
+## First-creation checks and brief delivery
+
+Before choosing `brief` on an empty Teamsmith config, the PM checks the project's rules, configured/actual spec
+root, non-archived changes, unfinished tasks and reviews, and any accepted-but-unmerged proposals. Any conflict or
+unknown state stops the choice before writing (completed history alone neither blocks nor chooses). Both creation
+routes must leave two registered, available people (`dev` and `verify`, or project equivalents) in the saved and
+loaded roster; a one-person direct bootstrap (`--agents` omitted defaults to `dev`) stops before work until another
+person is authorized and added with `team add-agent <name> --register`. Brief tasks carry no `specs`/`anchor`/`deltas`;
+V1's `phase: verify` header plus single `deps: T1` identifies the verification subject, not `--category verify`.
+T1 stays in `review`; V1 is dispatched directly to a non-author of T1's implementation and corrections, reviews T1
+from its own worktree against clean independent checkouts of the candidate and then the actual merged commit, and
+preserves each round's native review record and log before the next run. After both pass and delivery requirements
+are confirmed, the PM writes `reviews/V1.md` as PM acceptance (`判定: **PASS**`) and runs `team close T1` and
+`team close V1` separately, reading back both rows and surviving records. A failed merged round keeps both pending.
 
 ## Common problems
 

@@ -3,6 +3,7 @@
 # Format: flat `TEAM_KEY="value"`, one per line, no newlines inside values.
 # Change a value through the CLI: `team config list` (classes + defaults), `team config set <KEY> <VALUE>` (validated, fingerprint-guarded, audited).
 # The notify extension reads only a few keys and does **not** source this file (it never runs project code).
+{{PAIR_MARKER_LINE}}
 
 # ---- identity ----
 TEAM_PROJECT="{{PROJECT}}"
@@ -118,7 +119,9 @@ TEAM_MONITOR_EVENTS=4                 # recent events per agent when activity is
 # dispatch only warns (a worker can still work), bootstrap prints the fix. Set a TEAM_REQUIRE_*=0 to downgrade.
 TEAM_REQUIRE_MAGIC_CONTEXT=1
 TEAM_PI_SETTINGS_FILE="$HOME/.pi/agent/settings.json"   # where the extension is detected (tests/multi-user: point it elsewhere)
-TEAM_REQUIRE_OPENSPEC=1
+# Workflow choice is stored once in .pi/team/config.json (`team init --workflow brief` or default openspec), never here.
+# TEAM_REQUIRE_OPENSPEC below is only the OpenSpec dependency diagnostic (default 1 for openspec, 0 for brief; explicit 1 on brief checks it once).
+TEAM_REQUIRE_OPENSPEC="{{REQUIRE_OPENSPEC}}"
 TEAM_OPENSPEC_BIN="openspec"                           # absolute path allowed, same pattern as TEAM_PI_BIN
 TEAM_SPEC_DIR="openspec"                              # the project's OpenSpec root (relative to the main worktree)
 TEAM_PULSE_INTERVAL=900               # patrol interval (seconds): 15 minutes by default, 300-3600 recommended

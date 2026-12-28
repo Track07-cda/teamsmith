@@ -146,6 +146,7 @@ function fail(message: string): never {
 }
 
 const root = argOf('root') || process.cwd()
+const configFile = argOf('config')
 const teamCli = argOf('team-cli') || findTeamCli(panelDirOf(import.meta.url)) || undefined
 const events = Number(argOf('events') ?? 4) || 4
 const refresh = Math.max(1, Number(argOf('refresh') ?? 3) || 3)
@@ -298,7 +299,7 @@ function scheduleRecovery(): void {
   if (patrolRun || recoveryRun || admissionRun) return
   recoveryPending = false
   recoverySeen = pendingRecoverySignature
-  recoveryRun = runReminderRecovery(teamCli, root, tickLog, 30000, pulseChildren)
+  recoveryRun = runReminderRecovery(teamCli, root, tickLog, 30000, pulseChildren, configFile)
   void recoveryRun.finally(() => {
     recoveryRun = null
     if (recoveryPending) scheduleRecovery()
@@ -307,7 +308,7 @@ function scheduleRecovery(): void {
 
 function schedulePatrol(): void {
   if (!teamCli || patrolRun || recoveryRun) return
-  patrolRun = runTick(teamCli, root, tickLog, 180000, pulseChildren)
+  patrolRun = runTick(teamCli, root, tickLog, 180000, pulseChildren, configFile)
   void patrolRun.finally(() => {
     patrolRun = null
     recoverySeen = '' // at most one recheck for the same queued IDs after each full patrol
@@ -413,7 +414,7 @@ let composeCursor: { x: number; y: number } | null = null
 
 async function main(): Promise<void> {
   if (mode === 'json') {
-    const res = await loadPanelData({ root, teamCli, activity: rawActivityOn, events, blocks: MACHINE_BLOCKS })
+    const res = await loadPanelData({ root, configFile, teamCli, activity: rawActivityOn, events, blocks: MACHINE_BLOCKS })
     out(`${JSON.stringify(buildJson(frameOrFail(res, rawActivityOn, MACHINE_BLOCKS), refresh))}\n`)
     process.exit(0)
   }
@@ -432,6 +433,7 @@ async function main(): Promise<void> {
     // only for the cursor in view, the body only while the viewer is open.
     const res = await loadPanelData({
       root,
+      configFile,
       teamCli,
       activity: rawActivityOn,
       events,
@@ -497,7 +499,7 @@ async function main(): Promise<void> {
       pageArg === '1' || pageArg === '2' || pageArg === '3' || pageArg === '4' || pageArg === '5' ? (Number(pageArg) as PageId) : 1
     if (once || wantPrint) {
       // One frame; `--once` then keeps today's tick semantics, `--print` (the observer) never ticks.
-      const frame = frameOrFail(await loadPanelData({ root, teamCli, activity: rawActivityOn, events, blocks: MACHINE_BLOCKS }), rawActivityOn, MACHINE_BLOCKS)
+      const frame = frameOrFail(await loadPanelData({ root, configFile, teamCli, activity: rawActivityOn, events, blocks: MACHINE_BLOCKS }), rawActivityOn, MACHINE_BLOCKS)
       const themed = layout({ ...frame, strings: stringsFor('zh'), view: defaultView('zh', machinePage) } as LayoutInput)
       out(`${renderPlain(themed).join('\n')}\n`)
       if (once) await runTickIfDue()
@@ -507,7 +509,7 @@ async function main(): Promise<void> {
     // tick period) with the control bytes removed — a redirected `team monitor` no longer clears the
     // caller's output. One frame per iteration, no clear, never a TUI escape sequence.
     for (;;) {
-      const frame = frameOrFail(await loadPanelData({ root, teamCli, activity: rawActivityOn, events, blocks: MACHINE_BLOCKS }), rawActivityOn, MACHINE_BLOCKS)
+      const frame = frameOrFail(await loadPanelData({ root, configFile, teamCli, activity: rawActivityOn, events, blocks: MACHINE_BLOCKS }), rawActivityOn, MACHINE_BLOCKS)
       const themed = layout({ ...frame, strings: stringsFor('zh'), view: defaultView('zh', machinePage) } as LayoutInput)
       out(`${renderPlain(themed).join('\n')}\n`)
       await runTickIfDue()
@@ -524,7 +526,7 @@ async function main(): Promise<void> {
   const palette = PALETTES[resolveTheme(settings.theme)]
   // Activity precedence inside the TUI: CLI flag > panel.conf > TEAM_MONITOR_ACTIVITY.
   const activityOn = activityPinned ? rawActivityOn : settings.activity
-  const opts: DataOptions = { root, teamCli, activity: activityOn, events, boardLabels: true }
+  const opts: DataOptions = { root, configFile, teamCli, activity: activityOn, events, boardLabels: true }
   const cache: PanelCache = createPanelCache(opts)
   const first = await cache.refresh({ force: true })
   let current = frameOrFail(first, activityOn)
@@ -616,7 +618,15 @@ async function main(): Promise<void> {
     return new Promise((resolve) => {
       let child: ReturnType<typeof spawn>
       try {
-        child = spawn('bash', argv, { cwd: root, env: cleanIdentityEnv(env), stdio: ['ignore', 'pipe', 'pipe'] })
+        const childEnv = cleanIdentityEnv(env)
+        let childArgv = argv
+        if (teamCli && argv[0] === teamCli && configFile) {
+          childArgv = [argv[0], '--config', configFile, ...argv.slice(1)]
+        } else if (bridge && argv[0] === bridge && configFile) {
+          // draft-send.sh sources config from env; set the verified pointer only on this cleaned child env.
+          childEnv.TEAM_CONFIG_FILE = configFile
+        }
+        child = spawn('bash', childArgv, { cwd: root, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] })
       } catch (e) {
         resolve({ rc: 127, out: '', err: (e as Error).message, completed: false })
         return

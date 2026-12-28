@@ -43,6 +43,11 @@ export const IDENTITY_ENV_VARS = [
   'TEAM_CONFIG_FILE',
 ] as const
 
+
+function panelConfigArgs(configFile?: string): string[] {
+  return configFile ? ['--config', configFile] : []
+}
+
 export function cleanIdentityEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = { ...env }
   for (const name of IDENTITY_ENV_VARS) delete out[name]
@@ -112,6 +117,8 @@ export const MACHINE_BLOCKS = [
 export interface DataOptions {
   boardLabels?: boolean
   root: string
+  /** Verified config source selected by the parent `team` process; passed explicitly to CLI children. */
+  configFile?: string
   /** Explicit path to the teamsmith CLI; resolved from panel.js's own location when omitted. */
   teamCli?: string
   activity: boolean
@@ -285,7 +292,7 @@ function runBlock(
 ): Promise<BlockOutcome> {
   const timeoutMs = opts.timeoutMs ?? spec.timeoutMs
   const extra = spec.extraArgs ? spec.extraArgs(opts) : []
-  const args = [cli, '--root', opts.root, '__panel-data', '--block', name, '--events', String(opts.events), ...extra]
+  const args = [cli, '--root', opts.root, ...panelConfigArgs(opts.configFile), '__panel-data', '--block', name, '--events', String(opts.events), ...extra]
   return new Promise((resolve) => {
     let child: ReturnType<typeof spawn>
     try {
@@ -665,11 +672,12 @@ export function runTick(
   tickLog: string,
   timeoutMs = 180000,
   children?: Set<ReturnType<typeof spawn>>,
+  configFile?: string,
 ): Promise<{ ok: boolean; output: string }> {
   return new Promise((resolve) => {
     let child: ReturnType<typeof spawn>
     try {
-      child = spawn('bash', [cli, '--root', root, 'watch', '--once'], {
+      child = spawn('bash', [cli, '--root', root, ...panelConfigArgs(configFile), 'watch', '--once'], {
         cwd: root,
         env: cleanIdentityEnv(),
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -775,11 +783,12 @@ export function runReminderRecovery(
   tickLog: string,
   timeoutMs = 30000,
   children?: Set<ReturnType<typeof spawn>>,
+  configFile?: string,
 ): Promise<{ ok: boolean; output: string }> {
   return new Promise((resolve) => {
     let child: ReturnType<typeof spawn>
     try {
-      child = spawn('bash', [cli, '--root', root, '__remind-recover'], {
+      child = spawn('bash', [cli, '--root', root, ...panelConfigArgs(configFile), '__remind-recover'], {
         cwd: root, env: cleanIdentityEnv(), stdio: ['ignore', 'pipe', 'pipe'], detached: true,
       })
       children?.add(child)

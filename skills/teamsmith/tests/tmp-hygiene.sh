@@ -114,7 +114,14 @@ if [ -n "$HY_CALL_CONFIG" ]; then
   fi
   TEAM_CONFIG_FILE="$HY_CALL_CONFIG"
 fi
-team_load_config || { printf 'tmp-hygiene: 项目配置加载失败；不会改用安装目录或默认配置。\n' >&2; exit 3; }
+# 同一 shell 局部开 -e 裸调 team_load_config（不在 || 左侧）：source 中途导入失败立即停，与原输出/退出码 3 一致；
+# 成功恢复原 -e 选项与原（无）EXIT trap，不做任何变量序列化或中间文件搬运。
+hy_had_e=0; case $- in *e*) hy_had_e=1 ;; esac
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then printf "tmp-hygiene: 项目配置加载失败；不会改用安装目录或默认配置。\n" >&2; exit 3; fi' EXIT
+set -e
+team_load_config
+trap - EXIT
+if [ "$hy_had_e" = "0" ]; then set +e; fi
 if [ "${_TEAM_CONFIG_SOURCE_RC:-0}" != "0" ]; then
   printf 'tmp-hygiene: 配置执行失败（rc=%s）：%s\n' "$_TEAM_CONFIG_SOURCE_RC" "${TEAM_CONFIG:-<未知>}" >&2
   exit 3

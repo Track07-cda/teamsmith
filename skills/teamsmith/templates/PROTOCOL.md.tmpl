@@ -9,7 +9,7 @@
 
 | Role | Where | Owns | Red lines |
 |---|---|---|---|
-| PM | tmux `{{SESSION}}:pm` | Milestones/board/briefs/decisions; dispatch; evidence acceptance; merging; wrap-up | Never let an agent's own account replace evidence or execute verification/archive gates; never write tokens into any artifact |
+| PM | tmux `{{SESSION}}:{{PM_WINDOW}}` | Milestones/board/briefs/decisions; dispatch; evidence acceptance; merging; wrap-up | Never let an agent's own account replace evidence or execute verification/archive gates; never write tokens into any artifact |
 | agent:<name> | `{{WORKTREES_DIR}}/<name>` | Implementation + tests + report + the branch it was given | Never push the protected branch, force-push, merge, or change directories it does not own |
 
 The PM daily page `{{SKILL_DIR}}/SKILL.md` owns the PM authorization, no-code and default standby rules. Workers
@@ -25,6 +25,7 @@ page; first setup has its own init page. Role procedures are not restated here.
    brief's scope and phase, commit in small steps, run its acceptance commands, write the report
    `{{DOCS_DIR}}/reports/<ID>-<a>.md`, and settle the branch as the prompt states. The PM is notified
    automatically when the turn ends (inbox + tmux wake-up).
+<!-- workflow:openspec:start -->
 4. **PM**: `team digest` for pending work → prepare an independent checkout and dispatch a non-implementer
    verifier. **Verifier**: `team review <ID> --dir <checkout>` runs the gates and writes the named central
    record/log; the PM reads the evidence and diff without running the gates.
@@ -43,6 +44,20 @@ page; first setup has its own init page. Role procedures are not restated here.
    route, the same verifier resumes on a clean checkout pinned to the merged SHA; the PM accepts passing evidence
    and required delivery conditions before `team board set <ID> done` → `team close <ID>`. **Fail** → send the
    concrete failure evidence back.
+<!-- workflow:openspec:end -->
+<!-- workflow:brief:start -->
+4. **PM**: keep T1 in `review`, prepare a clean independent checkout of candidate A and dispatch task V1 (`phase: verify`,
+   `deps: T1`, non-author worker). **Verifier**: from its own worktree runs `team review T1 --dir <checkout-A>
+   --branch <full-A>` on **T1** (never on V1); PM reads the evidence and diff without running gates itself.
+5. **Pass A → save originals first**: preserve `{{DOCS_DIR}}/reviews/T1.md` and `T1-verify.log` before any rerun and
+   record A in the verifier's branch report. Then apply **Development merge authority** and merge by the authorized
+   route (product conflicts stop integration and go back to authorized workers). On the **actual merge commit M**
+   (ancestry for normal merge, integrated commit + content for squash) the same verifier resumes on a new clean
+   checkout (`team review T1 --dir <checkout-M> --branch <full-M>`). Only when both rounds pass and delivery needs
+   (including any authorized push where required) are met does PM write `{{DOCS_DIR}}/reviews/V1.md` (`判定: **PASS**`)
+   and run `team close T1` and `team close V1` separately — no pre-edit of BOARD, no review of V1. **Any failed,
+   missing, skipped or unknown round** → keep both pending and hand correction back with concrete failure evidence.
+<!-- workflow:brief:end -->
 
 ## Hard rules
 
@@ -88,6 +103,7 @@ page; first setup has its own init page. Role procedures are not restated here.
   settings start at the sibling config page (`references/config.md` is the key/command reference); policy rationale is
   in `{{SKILL_DIR}}/references/protocol.md` §6.
 
+<!-- workflow:openspec:start -->
 ## Specs (OpenSpec)
 
 Specs and change proposals live in `openspec/` (required dependency). `openspec validate --all --strict` is part of the
@@ -108,11 +124,32 @@ Phase table, gates and the PM's review checklist: `{{SKILL_DIR}}/references/open
 foreign key — `change:`, `specs:`/`anchor:` and `deltas:` — and `team dispatch` refuses more than one change id, a
 change-less brief without a resolvable anchor, two unfinished tasks writing one delta file, and a verifier who
 authored the change. `team change status <id>` shows readiness and exits 0 only when every mapped task is finished.
+<!-- workflow:openspec:end -->
+<!-- workflow:brief:start -->
+## Brief workflow (no OpenSpec phases)
+
+Projects with saved workflow `brief` in `.pi/team/config.json` do not use OpenSpec proposals, five phases, spec anchors or archive.
+Approved requirements and scope decisions live in `{{DOCS_DIR}}/DECISIONS.md` and the committed task brief.
+Ordinary implementation briefs carry `change: -`, `phase: -` and no `specs`/`anchor`/`deltas`; verification of
+task T1 is task V1 with header `phase: verify` and sole dependency `deps: T1`, executed by a worker different
+from the implementation author and all correction contributors. Workers write `{{DOCS_DIR}}/reports/<ID>-<agent>.md`
+inside their own worktree/branch (never `team report` into the main checkout) and state OpenSpec assessment as
+not applicable with reason.
+
+Verification runs in two rounds from the verifier's own worktree with `team review T1 --dir <clean-checkout>
+--branch <full-commit>` on clean independent checkouts of the candidate and of the actual merged commit M,
+using the unchanged project `{{GATES}}` plus task checks. Preserve `reviews/T1.md` and `reviews/T1-verify.log`
+before any rerun; the verifier's report links both rounds' originals, revisions, commands, outputs and gaps.
+After PM accepts both rounds, confirms actual inclusion (ancestry for merge, integrated commit and content for
+squash) and any required authorized push, PM writes `{{DOCS_DIR}}/reviews/V1.md` as PM acceptance with
+`判定: **PASS**` and runs `team close T1` and `team close V1` separately (no prior board edit and no review of V1).
+Any missing, failed, skipped, unknown or merged-after-failed evidence keeps both tasks pending.
+<!-- workflow:brief:end -->
 
 ## Bootstrap and pulse
 
 ```bash
-bash {{SKILL_DIR}}/scripts/team bootstrap     # new project: config + docs skeleton + worktrees + pulse window
+bash {{SKILL_DIR}}/scripts/team bootstrap     # new project: config + docs skeleton + pulse window; prints git worktree add commands
 bash {{SKILL_DIR}}/scripts/team pulse up      # the pulse window runs the monitor and patrols
 ```
 

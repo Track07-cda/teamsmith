@@ -63,7 +63,7 @@ team_remind_recovery() { # [pulse 实例起点 ISO]
   fi
   local required
   for required in extension/team-bg.ts extension/team-inbox-watch.ts extension/team-reply.ts extension/team-remind.ts \
-                  scripts/state-authority.mjs scripts/reminder-delivery.mjs; do
+                  scripts/state-authority.mjs scripts/reminder-delivery.mjs extension/config-source.ts; do
     if [ ! -f "$TEAM_SKILL_DIR/$required" ]; then
       team_remind_recovery_log 'result=missing-extension' "path=$TEAM_SKILL_DIR/$required"
       return 0

@@ -173,6 +173,16 @@ PM guidance SHALL recommend routine for bounded ordinary implementation, analysi
 
 First `team init` or direct `team bootstrap` SHALL save one project JSON choice: `openspec` by default, `brief` only with `--workflow brief`. The Bash diagnostic defaults to 1 and 0 respectively, never selecting workflow. Legacy projects stay on OpenSpec without conversion. The PM SHALL check provenance before adoption. No environment, command file, tool availability, upgrade, refresh or rebuild SHALL switch workflows.
 
+Selected source SHALL govern startup guidance in both workflows.
+
+#### Scenario: Startup guidance follows the selected source in both workflows
+
+- **GIVEN** either a `brief` or an `openspec` project started with a default or an approved selected Bash source
+- **WHEN** Teamsmith renders shared guidance and PM/worker launch prompts (including prompts rebuilt on resume) and the roles run their normal startup
+- **THEN** the shared `AGENTS.md` managed block embeds no fixed documents directory or PM session/window target: ordinary `team init` refreshes only the main-root block, branch copies change only through authorized branch sync, and existing `PROTOCOL.md`/`OWNERSHIP.md` differences are settled manually by their owner under original authority, never by forced rebuild or startup disk writes
+- **AND** prompts distinguish main-root filesystem read paths under the selected ledger from the worker's own worktree report relative path on its branch and repository-relative paths for `git show <branch>:<path>`; notification targets stay tool-determined and path/session examples explain generated defaults only, without overriding project rules, permissions or ownership grants
+- **AND** when the selected source is confirmable and free of real rule/permission conflicts, roles proceed with the selected locations without stopping over stale default-path examples and without a forced `team paths` step; optional absent files such as a missing thread are skipped normally and no new mandatory reads are added. Only when the source cannot be confirmed or a real rule/permission conflict exists do they avoid guessing or reading the wrong place and stop only the affected part
+
 #### Scenario: Preview, creation, immediate reload and later use agree
 
 - **GIVEN** fresh projects with valid setup inputs and no explicit diagnostic overrides
@@ -241,6 +251,7 @@ First `team init` or direct `team bootstrap` SHALL save one project JSON choice:
 - **THEN** both extensions recognize that selected source. The intended live recipient registers under the selected session, the sender targets it, and the durable message and actual read agree on the selected documents directory under the main checkout
 - **AND** registration, queueing, receipt and reading the full text are evidenced separately. An alternate session, main-file default directory and worktree copy are not substitutes
 - **AND** a separate repository nested below the main directory or reached through a link is not an eligible same-project source. Failed identification or a changed selected destination cannot silently redirect a launched operation
+- **AND** where the selected file's documents directory differs from the main file's, startup reads and receipts use the selected main-root locations while default-ledger same-named files/bodies carry decoy content, verified from each role's natural read paths and returned bodies, with full-body receipt (including a preview-absent tail marker) and decoy-misread checks reported separately on this single 4.2 flow reusing its one natural resume (no extra mandatory reads or extra stop-resume rounds), never prompt string counts or directory hashes alone
 
 #### Scenario: First installation can encounter existing obligations
 
@@ -248,3 +259,13 @@ First `team init` or direct `team bootstrap` SHALL save one project JSON choice:
 - **WHEN** the PM follows first-use guidance for a requested brief setup
 - **THEN** the PM checks the project rules, actual root, ongoing changes and unfinished records before writing and stops on conflict or unknown status, preserving the work rather than converting it
 - **AND** completed historical material alone does not select either workflow, block the choice or get removed
+
+#### Scenario: First pair write needs flock without JavaScript and keeps label creation rules
+
+- **GIVEN** fresh repositories with explicit model arguments and all other prerequisites met, compared between a private `PATH` with working `flock` and no JavaScript runner and private `PATH`s where `flock` is absent or fails to lock
+- **WHEN** direct Bash `$BASH …/scripts/team` runs its first real `team init` (including `--no-skills`) or `team bootstrap --no-pulse`
+- **THEN** the first configuration pair write itself SHALL NOT require a JavaScript runner: with working `flock` and no JavaScript runner both stated direct Bash commands publish the pair under an exclusive `flock` on the main configuration directory handle (no lock file, released before later setup); this promise covers that configuration write only, not the npm wrapper (needs Node), default Pulse startup (needs JavaScript) or other later steps
+- **AND** a qualifying first pair write does not by itself qualify for starter labels: the bundled eight-label catalog is created only under its existing conditions (no project configuration existed, the selected documents directory has neither a board nor a catalog, the label step succeeds and wins concurrent publication); an existing board or catalog (including an empty or custom catalog) is never overwritten or removed, concurrent no-overwrite rules stand, and label publication itself acquires no extra `flock` while independent label editing keeps its own directory lock
+- **AND** when `flock` is missing on `PATH` the command stops non-zero naming `flock` and advising to install `util-linux` or place an executable `flock` on `PATH` and retry; when the configuration directory cannot be opened for locking it stops non-zero naming the target directory and access/permission failure and advising to fix directory access and retry; when `flock` is visible but fails to acquire the lock it stops non-zero naming `flock`, the target directory and lock failure and advising to check `flock` executability, directory permissions and whether that filesystem supports directory locks before retrying, without asserting the cause must be the filesystem or telling users with an executable tool only to reinstall
+- **AND** in each of these failure cases (directory-open failure meaning after path checks pass, when opening the directory to lock) neither `config.sh` nor `config.json` is published and no label, board, staging file, skill install, AGENTS update or later output is created; this run creates at most the missing configuration directory and its parent directories and changes no existing content
+- **AND** first preview (`bootstrap --print`) takes no lock and needs no `flock`; ordinary non-first re-entry (`init` and existing `bootstrap --no-pulse`) without `flock` on `PATH` adds no new lock restriction, converts no legacy file, adds no `config.json` to a legacy single file and neither adds nor replaces starter labels (where the configuration is usable and no commands need filling, configuration bytes also stay unchanged; existing filling of empty commands and other commands' own dependencies are unchanged)

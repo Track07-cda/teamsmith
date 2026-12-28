@@ -1,5 +1,11 @@
 # OpenSpec: the five-phase pipeline and its gates
 
+> **Scope**: this page governs projects on the `openspec` workflow (saved `"workflow":"openspec"` in `.pi/team/config.json`, or a legacy
+> project without that JSON pair). Projects created with `--workflow brief` (saved choice `brief`) do not require
+> OpenSpec, spec anchors, `change:` ids, five phases or archive; see `workflows.md` section
+> *Brief workflow (saved choice brief)* and `protocol.md` §5b. A diagnostic `TEAM_REQUIRE_OPENSPEC=0` on an
+> OpenSpec project never switches it to brief rules.
+
 OpenSpec owns **what must hold** (requirements with scenarios) and the change artifacts; teamsmith owns the
 **evidence** (briefs, reports, reviews, decisions). This document covers the part OpenSpec cannot know: **how the
 process is run here** — which phase runs, in whose hands, and what has to be true before the next one starts.
@@ -222,8 +228,11 @@ tip.
   reports the `.pi/prompts` / `.pi/skills` checks as named skips there. A project that does commit them gets those
   checks on every checkout, which is strictly more coverage.
 - Resolve the CLI and the spec root: `team paths` (and `team doctor`) print `TEAM_OPENSPEC_BIN` / `TEAM_SPEC_DIR`;
-  with `TEAM_REQUIRE_OPENSPEC=1` (the default) a missing CLI or spec directory fails the doctor. The gate needs the
-  CLI on `PATH` (or an absolute path in `TEAM_OPENSPEC_BIN`).
+  with `TEAM_REQUIRE_OPENSPEC=1` (the default under `openspec`) a missing CLI or spec directory fails `team doctor`.
+  Under `brief`, effective `TEAM_REQUIRE_OPENSPEC=0` makes both OpenSpec rows inapplicable in `doctor` (not warnings),
+  while a one-off `TEAM_REQUIRE_OPENSPEC=1` still runs both checks for that command without changing the saved
+  workflow. `team paths` reports `spec_workflow` alongside `require_openspec`. Default-workflow project gates still
+  need the CLI on `PATH` (or `TEAM_OPENSPEC_BIN`).
 
 ## 7. Escalation: stopping a change
 

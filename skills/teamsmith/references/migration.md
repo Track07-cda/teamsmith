@@ -64,7 +64,7 @@ not something this recipe overrides.
 **Write target.** Run it from the main checkout: a linked worktree resolves to the main root, so the main-root AGENTS
 is the one refreshed and no private worktree AGENTS is created.
 
-**The rest of init's writes are not skipped.** init also writes or skips config (and chmods it), creates the docs
+**The rest of init's writes are not skipped.** init also writes or skips config (keeping existing file permissions; only newly created files get mode `0644`), creates the docs
 skeleton, renders missing ledger files, overwrites the inbox/reviews `.gitignore` files, updates the root `.gitignore`,
 and — unless `--no-skills` — installs the project-local skills and the `/team` extension. `--no-skills` skips
 installation only, not the AGENTS refresh. The sequence is **not transactional**: a late install conflict can return
@@ -82,27 +82,68 @@ copy or pinned old link has no new cross-links, a reused live process or special
 and updating a shared link target changes its bytes without creating missing sibling entries or rewriting project or
 branch files.
 
+**Before adopting or switching CLI sources.** Apply the ordered configuration-shape check in [§7](#7-rolling-back): pair projects run only on a CLI and sources that read `config.json`, and incompatible old CLIs are never used to switch workflow. Fixed main-path `init` steps below apply only to a verified main config — never to a legacy external-only command file.
+
 When the owner chooses to adopt, follow the existing ordinary `team init` refresh path with these steps:
 
-1. **Verify the actual inputs first.** Confirm which CLI and source will run (`team paths`, the resolved skill
-   directory and version), the project's restrictions, and the current state of every installed entry (`.pi/skills/`
-   links or copy bytes for the four team-guidance entries and the unchanged `handover` entry; `.pi/extensions/team.ts`).
+1. **Run the §7 ordered configuration-shape check and verify provenance before `team paths` or `init`.** Do **not**
+   treat a missing `config.json` or missing main `config.sh` as proof of a legacy project. Inspect `ls -la .pi/team/`
+   and `git status --ignored`, and **for each file that actually exists** read it by hand in full: main
+   `.pi/team/config.sh` (if present, check for `# teamsmith: requires config.json` as its own standalone line
+   anywhere in the file, not just its head), `.pi/team/config.json` (if present), and any selected external command
+   file (`--config` or `TEAM_CONFIG_FILE`, including its link target and readability). Apply the first matching step
+   of the [§7](#7-rolling-back) ordered check. A legacy `config.sh` that merely contains the full pairing line inside
+   an example body alongside a stray `config.json` with `"workflow":"brief"` **will** pass the pairing check and read as
+   `brief` — neither the tool nor `team paths` can tell provenance for you. Confirm provenance **only for what
+   exists**: for a pair shape, that the JSON and pairing comment came from Teamsmith creation; for a non-paired file,
+   that the existing command file is this project's own config — never invent a missing member. If origin is
+   uncertain, stop and resolve it with the owner before running `team paths` or `init`. Only after provenance is
+   confirmed, confirm which CLI and source will run (`team paths`, the resolved skill directory and version), the
+   project's restrictions, and the current state of every installed entry (`.pi/skills/` links or copy bytes for the
+   four team-guidance entries and the unchanged `handover` entry; `.pi/extensions/team.ts`).
 2. **Preserve original bytes and rule text.** Record the original project-file bytes and exact link/copy targets;
    inventory custom text inside the Teamsmith markers and preserve it outside the markers under the owner's approval
    before refreshing. `init` replaces everything inside the markers and classifies nothing.
-3. **Rehearse in a private copy.** Run the ordinary `team init` with this project's actual parameters in a private
-   copy, with `--print` where the command supports it, and diff the result. Do not use `--force` as the refresh
-   switch.
-4. **Run only the approved invocation.** Preview the exact command and get the owner's authorization before running
-   it. `init` can also touch prerequisites/permissions, create missing files and update `.gitignore`; an install
+3. **Rehearse in a private copy (verified main config only).** For a verified main config confirmed by the §7 check
+   (target and source matching), run the ordinary `team init` with this project's actual parameters in a private copy,
+   with `--print` where supported, and diff the result. Do not use `--force` as the refresh switch. For a **legacy
+   external-only command file**, steps 3–4 and `init` refresh do not apply: never create a main `.pi/team/config.sh`
+   and never write that file via fixed main-path `init` — keep it at its selected path and use only an owner-approved
+   procedure for that external source.
+4. **Run only the approved invocation (verified main config only).** For that verified main config, preview the exact
+   command and get the owner's authorization before running it. `init` can also touch prerequisites/permissions, create missing files and update `.gitignore`; an install
    failure may occur after AGENTS has already changed. A conflict diagnostic is not permission to run `--force`:
    back up the touched entry, resolve only the identified installed entry, and retry only with authorization.
    `--no-skills` skips installation, not the AGENTS refresh.
+
+**Recovery after first pair publication fails mid-init.** On a project whose `.pi/team/config.json` and marked
+`config.sh` were both written, a later step failure (skill install conflict or interruption, missing/partial docs or
+`PROTOCOL.md`, label write failure, or pulse setup) does **not** roll back or re-select workflow. Re-running with
+`--workflow brief` is refused by design; choose `--workflow` never for retry. Recovery by step:
+
+- **Config / workflow doubt**: never delete or rewrite `config.json` to switch workflows. Check JSON via a standard
+  JSON parser and run `team paths` in a clean environment to confirm the pair still reads the intended `spec_workflow`.
+- **Docs / AGENTS / skills interrupted**: fix the concrete blocker (installed skill entry conflict, permissions,
+  directory collision — do not delete user directories blindly), then on a verified main config only (never on an
+  external-only command file) run ordinary `team init` (without `--workflow` and without `--force`) once with authorization. Non-force `init` keeps `config.sh` and `config.json` untouched and
+  re-renders the AGENTS managed section and missing ledger skeleton files via atomic temporary-file replacement.
+  Existing generated `PROTOCOL.md` or ledger documents with user content are not wiped by a non-force init; compare
+  them on a copy first if the interrupted run left a partial file.
+- **Labels**: initial labels are written only on the fresh-docs label step, never silently recreated by a re-entry.
+  If label writing failed or is partial, the owner inspects existing labels and explicitly authorizes label setup or
+  repair; a second `init` is not treated as proof that labels are complete.
+- **Pulse / tmux windows**: if first brief bootstrap deferred PM window renaming and the rename failed after config
+  publication, verify the pair first and check the window state before retrying bootstrap; never rename an arbitrary
+  same-named window without checking its session and `window_id`.
 5. **Inspect the result.** Check the installed entries and rendered instructions (the role index and the
-   `AGENTS.md`/`PROTOCOL.md` text) and confirm no missing sibling entry is silently assumed. If the source or text
-   proves wrong, stop further adoption and restore only the authorized touched files or entries from the recorded
-   originals; choose the prior known CLI for subsequent launches. Do not reset in-flight branches or roll back a
-   shared link target on behalf of other projects.
+   `AGENTS.md`/`PROTOCOL.md` text), in-flight task and board records and original authorization, and confirm no missing
+   sibling entry is silently assumed. If the source or text proves wrong, stop further adoption and restore only the
+   authorized touched files or entries from the recorded originals at their verified path (a main `config.sh` only on
+   a verified main config and still paired with `config.json` on pair projects; never write or create a main config for
+   an external-only command file). Subsequent launches follow the [§7](#7-rolling-back) shape check: pair projects keep
+   a pair-reading CLI and sources, while verified non-paired legacy main or external-only files may use a compatible
+   older CLI under the non-paired §7 rules. Do not reset in-flight branches or roll back a shared link target on
+   behalf of other projects.
 
 `bootstrap` on an existing config, `team up`, and package upgrades are not managed-text refresh, and they are not
 substitutes for this adoption. This adoption is separate from the separately approved tool-source upgrade and first
@@ -181,7 +222,10 @@ forge wrapper script. If a script of yours calls one, it will keep exiting non-z
 
 ## 4. New required dependencies (v1.19.0): magic-context and OpenSpec
 
-Before v1.19.0 both were optional; since then `team doctor` **fails** without them.
+Before v1.19.0 both were optional; since then `team doctor` **fails** without them under the `openspec` workflow.
+Projects created before workflow selection have no `.pi/team/config.json` (and no pairing marker in `.pi/team/config.sh`) and remain `openspec` (missing or
+empty `TEAM_REQUIRE_OPENSPEC` also remains `1`; an existing `0` remains a warning-only diagnostic and does **not**
+make ordinary tasks exempt from spec anchors or archive). Nothing is rewritten by upgrade or ordinary `init`.
 
 ```bash
 pi install npm:@cortexkit/pi-magic-context    # PM memory: cross-session recall (ctx_search/ctx_memory/ctx_note)
@@ -199,7 +243,20 @@ openspec init --tools none                    # the project's spec root (TEAM_SP
 - **The honest cost of the escape hatch**: with `TEAM_REQUIRE_MAGIC_CONTEXT=0` the PM loses cross-session recall and
   has to fall back to `/compact` plus files on disk (see `references/memory.md`); with `TEAM_REQUIRE_OPENSPEC=0` there
   is no spec layer at all, and any gate line still calling `openspec validate` fails on its own. Turning the
-  requirement off silences the *check*, not the *gap*.
+  requirement off silences the *check*, not the *gap*. For `brief` projects (saved `"workflow":"brief"` in `.pi/team/config.json`, created
+  only by a first `team init --workflow brief` or first `team bootstrap --workflow brief --agents "dev verify"`),
+  the written `TEAM_REQUIRE_OPENSPEC=0` marks the OpenSpec check inapplicable in `doctor` rather than degraded, and
+  `TEAM_REQUIRE_OPENSPEC` still never switches workflows.
+
+`--workflow brief` is refused on an existing config, with `--force`, and in repeated or invalid forms. An existing
+project does not migrate between workflows through `init`, `bootstrap`, `config set` or environment overrides.
+Separately authorized `init --force` rebuilds the target config from the template using the **target file's** saved
+workflow: `openspec` gets `TEAM_REQUIRE_OPENSPEC="1"`, `brief` gets `"0"`; other custom values return to template
+defaults, and another selected config file does not donate its values. This is a destructive in-place re-render,
+**not a lossless upgrade**: a symlink target is written through the link itself (the symlink stays, its target's
+bytes are replaced), custom values return to template defaults, and a rebuild **keeps the target file's previous permissions** (`chmod --reference` on the verified temporary file before atomic replacement; only a file created fresh gets `0644`), only ever writes the main checkout's config target (never the externally selected Bash file), and never creates, deletes or rewrites `config.json` (so a legacy project without `config.json` stays legacy `openspec` and does not gain the pairing comment).
+Rebuilds take the same config target lock as `config set` and verify the file's identity and version have not changed since load both before rendering and immediately before replacement, refusing rather than overwriting newer edits. `config.json` readback uses a standard single-member JSON reader and leaves it byte-identical. Inspect on a copy first. Outside `AGENTS.md` marker bytes and existing
+OpenSpec records are left intact by ordinary `init`; no OpenSpec change or spec is created for a `brief` project.
 
 ## 5. Behaviour changes that can surprise an existing project
 
@@ -299,7 +356,10 @@ promise is made for unknown consumers.
 This moves a project set up with teamsmith 0.1.x onto 0.2.0 or later. §1 still holds — `docs/team/**`,
 `.pi/team/state/**` and your own files keep their format, so there is no data conversion. What does move is the
 **tool installation** (step 1), this project's **model policy** (step 2), the PM's **launch identity** (step 3),
-the **sessions** (step 4), and the way you **prove** (step 5) and **roll back** (step 6) the result.
+the **sessions** (step 4), and the way you **prove** (step 5) and **roll back** (step 6) the result. Its fixed
+main-path backup, restore and `init` commands apply **only to a verified legacy main config** at `.pi/team/config.sh`
+confirmed by the [§7](#7-rolling-back) configuration-shape check (target and source matching) — never to a legacy
+external-only command file, and pair projects follow §7's pair rule instead.
 
 Run project commands from the project's main checkout and replace `<v>` with the version you are moving to (for
 example `0.2.0`); `team install` works from any directory.
@@ -396,6 +456,9 @@ nothing and does not prevent a valid nested page from being discovered, while a 
 its contributions. Inspect the actual file and origin per name, not just names, link count or launch arguments.
 
 ### Step 2 — per project: back up the configuration, then let the first `team up` migrate it
+
+Only when the [§7](#7-rolling-back) check confirms a **verified legacy main config** (never on a legacy external-only
+command file or a pair): the fixed main-path `cp` below and `init` refresh target main `.pi/team/config.sh` only.
 
 **Back up the configuration first.** The migration keeps its own backup, but this one is yours:
 
@@ -519,9 +582,14 @@ team up --agents        # also resume the seats that have unfinished tasks
 team resume --dry-run   # what --agents would do, without doing it
 ```
 
-Text already read into a running session does not change under it: restart each project's own agent sessions (or
-`/reload` the PM in Pi) so they read the new role pages (`SKILL.md`) and `references/**`. `team up` starts the PM and
-nothing else; the patrol window is created by `team pulse up`, and `team pulse status` shows its state.
+Text already read into a running session may not change under it: `/reload` the PM in Pi to re-read role pages
+(`SKILL.md` and `references/**`), or restart its session only when the owner authorizes a restart. Keep three actions
+distinct: updating files and links on disk, reloading a session (`/reload` or config re-read), and restarting the
+PM/worker/Pulse process itself. None of them proves by itself that a running instance is now on the new version —
+nor does `team up` or `up --fresh-pm` on a running PM. Verify the instance's actual CLI invocation path, skill and
+extension links and running source, and do not assume the new CLI governs an already-running old process (see
+[§7](#7-rolling-back)). `team up` starts the PM when it is not running; `team pulse up` creates the patrol window,
+and `team pulse status` shows its state.
 
 ### Step 5 — prove it
 
@@ -542,40 +610,121 @@ The `dispatch --print` line is the one that proves the policy is live: it must p
 
 ### Step 6 — roll back
 
+Restore this one `config.sh` backup **only on a verified legacy main config** confirmed by the [§7](#7-rolling-back)
+configuration-shape check with matching target and source (absence of `config.json` alone never proves it). Never use
+it on a pair project or a legacy external-only command file (never create or overwrite a main config for external-only).
+
 ```bash
 cp "<the backup path the migration printed>" .pi/team/config.sh    # the configuration, byte for byte
 ```
 
-Restoring the backup puts the old shape back (and `team config list` says `migration_required` again), which is
-what you want if the new policy is wrong. `--fresh-pm` needs no rollback: it never touched the Pi session
-history, so the old conversation is still there to `team up` into after you restore the configuration. Nothing
-else moved — `docs/team/**` and the rest of `.pi/team/state/**` were never rewritten. §7 covers pinning an older
-tool version, which is the other half of a rollback.
+On that verified legacy main config, restoring the backup puts the old shape back (and `team config list` says
+`migration_required` again). `--fresh-pm` needs no rollback: it never touched the Pi session history, so the old
+conversation is still there to `team up` into after restoring a verified legacy main config. Nothing else moved —
+`docs/team/**` and the rest of `.pi/team/state/**` were never rewritten. After restoring, check the generated
+instructions (`AGENTS.md`/`PROTOCOL.md`), in-flight task and board records and original authorization before
+dispatching again; [§7](#7-rolling-back) covers non-paired tool options. Pair projects use §7's authorized pair
+recovery — never delete `config.json` or run `init --force` to make an old backup fit.
 
 Do the upgrade **before** dispatching new work, and note the version in `DECISIONS.md`: a worker dispatched after
 the upgrade gets the new prompt template, one dispatched before does not.
 
 ## 7. Rolling back
 
-An upgrade is reversible and needs no data rollback, because §1 is true: the skill does not migrate project files.
+### Pair rule — read before any rollback or version switch
+
+**Configuration-shape check — apply the first step that matches, in this order (never judge by a missing `config.json`
+alone).** Inspect what actually exists (main `.pi/team/config.sh` if present, `config.json` if present, and any selected
+command file from `--config` / `TEAM_CONFIG_FILE`), confirm provenance per §1b step 1, then check top to bottom:
+
+- **A. Stop on anomalies or conflicting history first — default is stop only, and nothing unverified is authorized to proceed.**
+  - Broken or unproven pair shape (pairing line without `config.json`, `config.json` without pairing line or target,
+    stray `config.json` beside a legacy main config, or pair-shaped files whose origin is unproven/conflicting): stop.
+    Never delete `config.json` or its line or run `init --force`; recovery is possible only through point 4 below and
+    only when that branch's own condition holds (including its separate only-JSON first-interruption case).
+  - Abnormal selected or main command source (selected path missing/broken link, unreadable, non-regular or another
+    project's file): stop and resolve that exact path, link and selection with owner authorization — this is **not**
+    a pair-JSON repair and never falls back to another directory.
+  - Lost main or external config / conflicting history: a main `config.sh` or external command file that records,
+    backups or tasks show this project had is now missing (or main and JSON were deleted including the pairing line).
+    Compare existing tasks, versions, backups, generated instructions and original authorization; if unclear or
+    conflicting, keep it for owner decision — never recreate by deleting files to default. A project that never had
+    a main config and still has its selected external file is **not** missing a main config (it goes to step D).
+- **B. Main pair (complete, provenance confirmed, no step A anomaly).** Main `config.sh` has the standalone pairing line
+  and a valid sibling `config.json` (either `openspec` or `brief`) — **even if `--config` or a worktree selects an
+  external or unmarked command file**. That selected file supplies command values only and never makes this an
+  external-only legacy project. Follow the pair rule below with a pair-reading CLI and sources.
+- **C. Verified legacy main config (non-paired).** No `config.json` for main, no pairing line on main or selected
+  file, main `.pi/team/config.sh` exists and records confirm it as the original main config. Stays OpenSpec
+  (`TEAM_REQUIRE_OPENSPEC` is diagnostic only) and gains no JSON. Fixed main-path `cp`/`init` refresh/`team up` model
+  migration apply when target and source match; authorized non-paired tool options also apply.
+- **D. Verified external-only legacy command file (never had a main config).** Main `config.json` absent, no pairing
+  line on main or selected file, main `.pi/team/config.sh` absent and records confirm the project **never** had one
+  (not lost — step A already stopped lost ones), and the selected external command file is this project's own verified
+  legacy file. Stays OpenSpec at its selected path. Fixed main-path `init`/`cp` never apply: never write or create a
+  main config. Authorized non-paired compatible CLI/tool options apply.
+- **Never initialized** (neither main nor selected config exists and records show none ever existed): ordinary
+  unconfigured repository — follow normal setup authorization rather than treating it as lost history.
+
+1. **Pair rule (step B pair projects only).** Pair projects never pin, downgrade or launch a CLI that cannot read
+   `config.json` (it treats them as OpenSpec or rebuilds `config.sh` from an old template dropping the pairing line),
+   and never switch or undo workflow by deleting `config.json` or its line, changing `TEAM_REQUIRE_OPENSPEC` or running
+   `init --force`. Never repoint a shared package or skill link backwards on behalf of other projects. Steps C and D
+   non-paired legacy files are exempt **only** from the pair-reading-CLI requirement (with owner authorization they
+   may use an older compatible CLI per the non-paired recipe below) — never from the ban on changing a shared link
+   for other projects.
+2. **Older or mixed tool sources: stop and check before changing anything.** Check actual `team` invocation path and
+   resolved executable, skill/extension sources (`.pi/skills/`, `.pi/extensions/` and links), running versions and
+   windows, and approved commands. Any unresolved old/new mix stops work on the project (no dispatch, review, writing
+   `bootstrap`, `init --force` or config writes). Updating, restarting or recovering requires separate owner
+   authorization; the new CLI does not govern already-running old processes.
+3. **Disk update, session reload and process restart are distinct, and none proves the running version alone.**
+   Updating packages, checkouts or links changes files on disk; `/reload` or a config re-read refreshes what that
+   mechanism reloads; restarting PM, worker or Pulse processes starts new processes after stopping old writers.
+   None by itself proves a running instance is on the intended version — verify its actual CLI and skill/extension
+   sources per point 2 above, under separate owner authorization and orderly writer shutdown (see §9a step 1), using
+   a CLI and sources compatible with the verified configuration (for step B pairs, always one that reads `config.json`).
+4. **Pair recovery (each branch uses its own precondition — never blanket-fix anomalies).** Stop writers and
+   preserve originals (paths, link targets, digests and in-flight records) first. Without confirmed origin nothing
+   below is authorized:
+   - For an existing pair (origin confirmed and a last complete pair is verifiable): restore **only the missing or
+     wrong member** from that last complete pair plus later authorized edits — never overwrite both files wholesale
+     over later work, and never restore `config.sh` so it no longer pairs with `config.json`. Where no verifiable
+     complete pair exists (lost pair or conflicting provenance/history from step A), **do not** fabricate a pair or
+     delete JSON: stop for owner decision.
+   - Only-JSON interruption (first creation stopped after publishing `config.json` before a valid pair existed,
+     unlike §1b mid-init failures where both exist): confirm there is no other valid config and no later writes, keep
+     the original and get separate owner approval to withdraw that incomplete publication before redoing it with the
+     same approved input; otherwise keep it for investigation.
+   - Abnormal command sources from step A are **never** repaired by touching pair files: resolve only the specific
+     path, link or source permission/selection with owner approval, then run point 5 below.
+5. **After any recovery (pair or non-paired, main or external-only), check before continuing.** Verify read-only
+   (with `--workflow` omitted) that the readback workflow and selection source and the actual resolved commands match,
+   and that generated instructions (`AGENTS.md`, `PROTOCOL.md` and installed role pages), in-flight task/board records
+   and worktrees, and original owner authorization boundaries all agree with the recorded state. Continue only when
+   consistent and owner-approved, using a CLI compatible with the verified configuration (pair-reading for step B
+   pairs; non-paired options for verified step C/D legacy files).
+
+### Non-paired legacy configs (older `git checkout` recipe)
+
+For **verified non-paired legacy configs** (steps C and D above: legacy main or legacy external-only, never a step B pair
+project), pinning an older tool checkout is reversible for the tool surface.
+On an external-only command file this pins only the tool version and never writes the external file or creates a main config:
 
 ```bash
 git -C <skill checkout> tag -l                 # recent releases are tagged (e.g. v1.20.0); see what is available
-git -C <skill checkout> checkout v1.20.0       # pin the older release
+git -C <skill checkout> checkout v1.20.0       # non-paired legacy projects only: pin the older release
 git -C <skill checkout> log --oneline | head   # no tag for the version you want? use its release commit
 team mark-loaded                               # re-record what this session should compare against
 ```
 
-- Restart or `/reload` the PM session after pinning, otherwise the running session still holds the newer `SKILL.md`.
-- `team version --check` will compare against the pinned revision from then on; running `team mark-loaded` again stops
-  it from reporting a mismatch you deliberately created.
-- `openspec/`, `docs/team/**`, `.pi/team/**` and any existing review records stay exactly as they are — nothing needs
-  to be re-generated.
-- Two honest caveats: a config file written by a newer version may contain keys an older one ignores (harmless: they
-  simply have no effect), and rolling back **below v1.11.0** brings back the git/forge wrappers — the skill would touch
-  git again. Pin at v1.11.0 or later unless that is exactly what you want.
-- Rollback and re-upgrade can be repeated freely; the only state the skill keeps about versions is
-  `.pi/team/state/pm-loaded.env`.
+- After pinning, `/reload` refreshes role-page text read by the session; `team version --check` compares against
+  the pinned revision, and `team mark-loaded` again stops it reporting a mismatch you deliberately created.
+- `openspec/`, `docs/team/**`, `.pi/team/**` and existing review records stay as they are — nothing is regenerated.
+- Extra newer `TEAM_*` keys in a non-paired `config.sh` that an older version ignores have no effect, and
+  pin/re-upgrade only changes tool files and `.pi/team/state/pm-loaded.env`.
+- Rolling back **below v1.11.0** brings back the git/forge wrappers — pin at v1.11.0 or later unless that is exactly
+  what you want.
 - Since 0.3.0 the fixture/gate temp root lives on disk (`/var/tmp/teamsmith-<ns>`). Pinning an older tool sends it
   back to `/tmp` on its own; with the new tool, `TEAM_TMP_ROOT=/tmp` restores the old behaviour. Nothing under
   `/var/tmp/teamsmith-<ns>` is project data — those roots are disposable and the sweep reclaims them.
@@ -657,6 +806,13 @@ state to a filesystem that supports exclusive locks. There is no unlocked fallba
 
 ### 9b. Export and roll back
 
+**Read before running any step below.** First run the configuration-shape check in [§7](#7-rolling-back). These steps
+rebuild the fixed main-path `.pi/team/state/standby` marker for an older tool and apply **only to a verified non-paired
+legacy main project** (matching main config target and source — never to an external-only command file using fixed
+main state paths). On a pair project, broken/lost pair or uncertain provenance, **do not** run it to pin or launch a
+CLI that cannot read `config.json`: keep writers stopped and pair files untouched and follow §7's authorized recovery
+under owner approval. Never delete `config.json` or rebuild `config.sh` to fit an older binary.
+
 Stop the new PM, Pulse and writers first. Inspect outstanding Reminders and intents with
 `team remind list --all`; resolve them from their observed outcomes rather than assuming delivery.
 Then export the snapshot outside the old code's state path:
@@ -689,7 +845,8 @@ cmp "$backup/state.json" "$backup/state.restore-check.json"
 node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$backup/state.json"
 ```
 
-Pin the older tool using §7 only after the export, marker and stopped processes have been checked.
+On that verified non-paired legacy main project only, after the export, marker and stopped processes have been
+checked, pin the older tool using §7's non-paired procedure.
 There is no `team remind export`, automatic rollback helper or old-code Reminder reader. Old binaries
 cannot interpret or deliver outstanding Reminders: rollback suspends them and never auto-replays them.
 Do not copy the exported snapshot back while old writers are running.

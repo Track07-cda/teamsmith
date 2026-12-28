@@ -408,11 +408,11 @@ setup_fixture() { # <setup-id> <dir>
   case "$id" in
     task|wt|live)
       env_run "$d" task T1 --title "First task" --category code --agent dev > "$tmp/logs/$sess-task.log" 2>&1 || return 1
-      # the brief needs a resolvable anchor (the dispatch refuses a bare `-`); rewrite the line
-      # the template carries instead of adding a second one (two anchor lines are refused too)
+      # the brief needs a resolvable anchor (the dispatch refuses a bare `-`); new template has no `anchor:`
+      # placeholder line, so insert one valid infra anchor after `change:` and keep specs unchanged
       local brief="$d/docs/team/tasks/T1-first-task.md"
       if [ -f "$brief" ]; then
-        awk '{ if ($0 ~ /^anchor:/) { print "anchor: none (infra) — the probe fixture"; next } ; print }' "$brief" > "$brief.tmp" && mv "$brief.tmp" "$brief"
+        awk '{ print } /^change:/ && !done { print "anchor: none (infra) — the probe fixture"; done=1 }' "$brief" > "$brief.tmp" && mv "$brief.tmp" "$brief"
       fi
       ;;
   esac

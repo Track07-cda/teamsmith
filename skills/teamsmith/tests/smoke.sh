@@ -117,6 +117,12 @@ unset TEAM_ROOT TEAM_MAIN_ROOT TEAM_ROOT_SOURCE TEAM_ROOT_WAS TEAM_PROJECT \
       TEAM_PULSE_WINDOW TEAM_PULSE_INTERVAL TEAM_PULSE_NUDGE_GAP TEAM_PULSE_REBUILD_TMUX TEAM_PULSE_MAX_RESTARTS TEAM_PULSE_PENDING_BOARD \
       TEAM_WATCH_WINDOW TEAM_WATCH_INTERVAL TEAM_WATCH_NUDGE_GAP TEAM_WATCH_REBUILD_TMUX TEAM_WATCH_MAX_RESTARTS TEAM_WATCH_PENDING_BOARD \
       TEAM_STATE_DIR 2>/dev/null || true
+# 首次 git config/add/commit/建工作树之前去掉继承的 Git 定位三变量（测试进程准备阶段绝不写到调用者指定的另一库；
+# 有意构造的冲突只在已建好的合成库样例内部显式传参）。
+unset GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE
+# 同理一次性去掉从调用窗口继承的六项启动来源标记（按变量名前缀展开，不扫环境值；各测试刻意传入的标记在内部显式设置）。
+# 否则从项目窗口直接单选如 13 时，窗口自身的 TEAM_LAUNCH_CFG_* 会让首次加载主件被判成改向/会话不符。
+unset ${!TEAM_LAUNCH_CFG_@}
 # TEAM_STATE_DIR 也是调用者身份（P417 退回的第一轮实测）：PM 的启动命令会把它导出成外层项目的 state
 # 目录，从 PM 窗口里跑起来的门禁于是把所有夹具的 state 写进**真项目**——`team reload` 在夹具里回显
 # 「已请求重载」，而夹具的 `.pi/team/state/` 是空的。夹具要证明它写在自己的临时仓库里。
@@ -2008,15 +2014,21 @@ mkdir -p "$P24_SHIM"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "%s"\nexit 0\n' "$P24_SHIM_LOG" > "$P24_SHIM/tmux"
 chmod +x "$P24_SHIM/tmux"
 
-p24_project() { # <名字> [<agents>] → 打印项目路径（git + team init + openspec/specs + change alpha 目录）
+p24_project() { # <名字> [<agents>] → 打印项目路径（git + team init + openspec/specs + change alpha 目录）；任一步失败返回 $TMP 内不可用路径（绝不空串）
   local name="$1" agents="${2:-dev verify dev2}" p
   p="$P24_ROOT/$name"
-  rm -rf "$p"; mkdir -p "$p"
-  ( cd "$p" && git init -q -b main && git config user.email p24@smoke && git config user.name p24 \
-      && git commit -q --allow-empty -m "chore: init" ) >/dev/null 2>&1
-  ( cd "$p" && $TEAM init --session "p24-$name" --agents "$agents" --vcs local --gates "true" --docs docs/team "${P235_MODELS[@]}" ) >"$p/.init.log" 2>&1
+  local fail_target="$P24_ROOT/__FAILED_SETUP__$name"
+  rm -rf "$p" "$fail_target" || return 1; mkdir -p "$p" "$fail_target" || return 1
+  if ! ( cd "$p" && git init -q -b main && git config user.email p24@smoke && git config user.name p24 \
+      && git commit -q --allow-empty -m "chore: init" ) >"$p/.git-init.log" 2>&1; then
+    printf 'p24_project git 初始化失败：%s\n' "$name" >&2; printf '%s\n' "$fail_target"; return 1
+  fi
+  if ! ( cd "$p" && $TEAM init --session "p24-$name" --agents "$agents" --vcs local --gates "true" --docs docs/team "${P235_MODELS[@]}" ) >"$p/.init.log" 2>&1; then
+    printf 'p24_project team init 失败：%s（日志 %s/.init.log）\n' "$name" "$p" >&2; printf '%s\n' "$fail_target"; return 1
+  fi
+  [ -f "$p/.pi/team/config.sh" ] || { printf 'p24_project 配置未生成：%s\n' "$name" >&2; printf '%s\n' "$fail_target"; return 1; }
   printf 'TEAM_PI_BIN="/bin/true"\n' >> "$p/.pi/team/config.sh"
-  mkdir -p "$p/openspec/specs/panel" "$p/openspec/specs/dispatch"
+  mkdir -p "$p/openspec/specs/panel" "$p/openspec/specs/dispatch" || { printf '%s\n' "$fail_target"; return 1; }
   printf '### Requirement: The board page is a kanban over the board\x27s states\n' > "$p/openspec/specs/panel/spec.md"
   printf '### Requirement: A brief is self-contained and names its evidence\n' > "$p/openspec/specs/dispatch/spec.md"
   p24_change "$p" alpha
@@ -2092,6 +2104,127 @@ p24_read() { # <项目> <函数名> <brief> → 在项目上下文里直接驱�
   ( cd "$1" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_SKILL_DIR \
       bash -c '. "'"$SKILL_DIR"'/scripts/lib/common.sh"; for _f in "'"$SKILL_DIR"'"/scripts/lib/cmd-*.sh; do . "$_f" 2>/dev/null || true; done; team_load_config >/dev/null 2>&1; "$@"' _ "$2" "$3" ) 2>&1
 }
+
+# P585 helper: real brief project via first `team init --workflow brief` (isolated private repo under $TMP).
+# Any preparation failure prints the log path and returns 1 WITHOUT printing a path on stdout.
+w1_project() { # <name> [<agents>] → stdout project path；不给第 2 参数则不传 --agents（走 init 自身默认）
+  local name="$1" p="$TMP/w1-$1" log="$TMP/w1-$1.init.log"
+  rm -rf -- "$p" || return 1; mkdir -p "$p" || return 1
+  if ! ( cd "$p" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 \
+      && git commit -q --allow-empty -m "chore: base" ) >"$log.git" 2>&1; then
+    printf 'w1_project git init failed: %s (log %s.git)\n' "$p" "$log" >&2; return 1
+  fi
+  # Local info/exclude (not a tracked repo change): keep config on disk untracked so linked worktrees
+  # created from main have NO local config copy unless a test explicitly places one there.
+  printf '.pi/team/config.sh\n.pi/team/config.json\n' >> "$p/.git/info/exclude" || return 1
+  # args 只放 init 的子参数，绝不重复放 init 子命令名
+  local args=(--session "w1-$name" --vcs local --gates "bash gate.sh" --docs docs/team)
+  if [ "$#" -ge 2 ] && [ -n "$2" ]; then args+=(--agents "$2"); fi
+  if ! ( cd "$p" && bash "$SKILL_DIR/scripts/team" init --workflow brief "${args[@]}" "${P235_MODELS[@]}" ) >"$log" 2>&1; then
+    printf 'w1_project team init failed: %s (log %s)\n' "$p" "$log" >&2; return 1
+  fi
+  if [ ! -f "$p/.pi/team/config.sh" ]; then
+    printf 'w1_project config missing after init: %s (log %s)\n' "$p" "$log" >&2; return 1
+  fi
+  # 真实存在的门禁脚本（随仓库提交）：记录独立检出的 cwd 与完整 HEAD，日志写在仓库外的本次专属文件
+  local gl="$TMP/w1-gate-$name.log"
+  : > "$gl" || return 1
+  cat > "$p/gate.sh" <<EOF
+#!/usr/bin/env bash
+_line="GATE cwd=\$(pwd -P) head=\$(git rev-parse HEAD) args=\$*"
+printf '%s\n' "\$_line" >> "$gl"
+printf 'GATE-STDOUT %s\n' "\$_line"
+if [ -f "FAIL_GATE" ]; then printf 'GATE-FORCED-FAIL\n'; exit 7; fi
+exit 0
+EOF
+  chmod +x "$p/gate.sh" || return 1
+  printf 'TEAM_PI_BIN="/bin/true"\n' >> "$p/.pi/team/config.sh" || return 1
+  if ! ( cd "$p" && git add -A && git commit -qm "chore: brief init" ) >>"$log" 2>&1; then
+    printf 'w1_project git commit failed: %s (log %s)\n' "$p" "$log" >&2; return 1
+  fi
+  # 配置不入库（本地 info/exclude）：任何新工作树默认无本地副本；状态干净证明非忽略文件均已提交
+  if git -C "$p" ls-files --error-unmatch .pi/team/config.sh >/dev/null 2>&1 || git -C "$p" ls-files --error-unmatch .pi/team/config.json >/dev/null 2>&1 || ! git -C "$p" check-ignore -q .pi/team/config.sh || ! git -C "$p" check-ignore -q .pi/team/config.json || [ -n "$(git -C "$p" status --porcelain)" ]; then
+    printf 'w1_project local config leaked into git or dirty tree: %s\n' "$p" >&2; return 1
+  fi
+  printf '%s\n' "$p"
+}
+w1_must_project() { # <name> [<agents>] → 全局 W1_PROJ（失败直接退出真 smoke 进程，不返回空路径）
+  W1_PROJ=""
+  local out
+  if out="$(w1_project "$@")"; then W1_PROJ="$out"; else
+    bad "P585 夹具建库失败：$*（已停在该处，不在主检出继续）"; exit 1
+  fi
+}
+w1_line_count() { # <file> → 行数；文件不存在/不可读 → 打 MISSING（绝不把读不到计成 0）
+  if [ -f "$1" ] && [ -r "$1" ]; then awk 'END{print NR+0}' "$1"; else printf 'MISSING'; fi
+}
+
+w1_set_cfg_gates() { # <cfg> <command>
+  grep -v '^TEAM_GATES=' "$1" > "$1.w1tmp" || return 1
+  printf 'TEAM_GATES="%s"\n' "$2" >> "$1.w1tmp" || return 1
+  mv "$1.w1tmp" "$1"
+}
+w1_std_json_wf() { # <config.json> → 标准 JSON 解析器读回且仅 workflow 单成员（重复键拒收）时打印值，否则 INVALID_JSON
+  python3 - "$1" <<'PYJW' 2>/dev/null || printf 'INVALID_JSON'
+import json, sys
+def no_dup(pairs):
+    keys = [k for k, _ in pairs]
+    assert len(keys) == len(set(keys)), pairs
+    return dict(pairs)
+d = json.load(open(sys.argv[1], encoding="utf-8"), object_pairs_hook=no_dup)
+assert isinstance(d, dict) and set(d.keys()) == {"workflow"}, d
+print(d["workflow"])
+PYJW
+}
+
+# BOARD 列定位（前导公共助手：各段副本共享，按表头名查列号，不靠固定列号）
+w1_bd_col() { awk -F'|' -v want="$2" '/^\|/ { for(i=2;i<NF;i++){ h=$i; gsub(/^[ \t]+|[ \t]+$/,"",h); if (h==want) {print i; exit} } }' "$1/docs/team/BOARD.md"; }
+w1_make_legacy_nopair() { # <project>：移除 JSON 与配对注释行，还原成流程选择引入前的真旧配置
+  local p="$1"
+  rm -f -- "$p/.pi/team/config.json" || return 1
+  sed -i '/^# teamsmith: requires config\.json[ \t\r]*$/d' "$p/.pi/team/config.sh" || return 1
+  [ ! -e "$p/.pi/team/config.json" ] && [ "$(grep -c 'requires config\.json' "$p/.pi/team/config.sh")" = 0 ]
+}
+
+w1_make_safe_dir() { # <sd>：记录型假 tmux / 假 pi / 假 openspec 与两份带独立计数日志的 gate；全部日志在 state 外
+  local sd="$1"
+  rm -rf -- "$sd"; mkdir -p "$sd/bin" "$sd/home" "$sd/pi-agent" || return 1
+  local f; for f in tmux pi os main-gate alt-gate; do : > "$sd/$f.log" || return 1; done
+  printf '{"packages":[]}\n' > "$sd/settings.json"
+  cat > "$sd/bin/tmux" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$sd/tmux.log"
+case "\${1:-}" in
+  has-session) exit 1 ;;
+  display-message)
+    case "\$*" in *session_name*) printf 'w1-safe-sess\n' ;; *pane_pid*) printf '999999\n' ;; *) printf 'pm\n' ;; esac ;;
+  list-windows) exit 0 ;;
+  list-panes) exit 0 ;;
+  new-session|new-window)
+    case "\$*" in *-P*) printf '1\n' ;; esac ;;
+esac
+exit 0
+EOF
+  cat > "$sd/bin/pi" <<EOF
+#!/usr/bin/env bash
+case "\${1:-}" in
+  --version|-v) printf 'pi 0.0.0 (w1-safe-stub)\n'; exit 0 ;;
+  --help|-h) printf 'usage: pi [--session-id <id>]\n'; exit 0 ;;
+esac
+printf 'PI-STUB-RUN %s\n' "\$*" >> "$sd/pi.log"
+exit 0
+EOF
+  cat > "$sd/openspec" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$sd/os.log"
+if [ "\$1" = "--version" ]; then printf 'openspec 9.9.9\n'; else printf 'demo  1/2\n'; fi
+exit 0
+EOF
+  printf '#!/usr/bin/env bash\nprintf "MAIN-GATE %%s\\n" "\$PWD" >> "%s"\nexit 0\n' "$sd/main-gate.log" > "$sd/main-gate.sh"
+  printf '#!/usr/bin/env bash\nprintf "ALT-GATE %%s\\n" "\$PWD" >> "%s"\nexit 0\n' "$sd/alt-gate.log" > "$sd/alt-gate.sh"
+  chmod +x "$sd/bin/tmux" "$sd/bin/pi" "$sd/openspec" "$sd/main-gate.sh" "$sd/alt-gate.sh"
+}
+
 
 # ---------------------------------------------------------------- 0. 仓库
 # P70：从第 0 段起每段自述 + 硬预算（看门狗双重 fork，不在作业表里；trip 现场在 $TMP 之外）。
@@ -3052,8 +3185,18 @@ BSESS="teamsmith-smoke-boot-$$"
 $TEAM bootstrap --agents "dev verify" --session "$BSESS" --no-watchdog --print >"$TMP/boot-print.log" 2>&1 \
   && ok "bootstrap --print 退出码 0（--no-watchdog 旧旗标别名期仍被接受）" || bad "bootstrap --print 失败"
 assert_has "$TMP/boot-print.log" "计划步骤" "打印了计划步骤"
-assert_has "$TMP/boot-print.log" "add-agent dev" "计划里含建 worktree"
-assert_has "$TMP/boot-print.log" "pulse up" "计划里含起巡检窗口（pulse）"
+W1_BP_WT="$(awk '/worktree add/ { sub(/^[ \t]+/, ""); if (/^git /) print }' "$TMP/boot-print.log")"
+assert_eq "计划默认打印两名成员的 worktree 命令" "$W1_BP_WT" "$(printf 'git -C %s worktree add -b agent/dev %s/.worktrees/dev main\ngit -C %s worktree add -b agent/verify %s/.worktrees/verify main' "$BR" "$BR" "$BR" "$BR")"
+W1_BP_PULSE="$(awk '
+  {
+    t = $0
+    n_up += gsub(/pulse up/, "pulse up", t)
+    if ($0 ~ /(^|[ \t])跳过巡检/ && $0 ~ /不执行[ \t]+pulse up/) n_skip++
+  }
+  END { print (n_up == 1 && n_skip == 1) ? "skip-only" : "FAIL(up=" (n_up+0) ",skip=" (n_skip+0) ")" }
+' "$TMP/boot-print.log")"
+W1_BP_RC=$?
+assert_eq "--no-watchdog 计划仅不执行巡检" "$W1_BP_RC|$W1_BP_PULSE" "0|skip-only"
 [ -f "$BR/.pi/team/config.sh" ] && bad "--print 不该改任何东西" || ok "--print 确实没改东西"
 $TEAM bootstrap --agents "dev verify" --session "$BSESS" --no-pulse "${P235_MODELS[@]}" >"$TMP/boot.log" 2>&1 \
   && ok "bootstrap 退出码 0" || { bad "bootstrap 失败"; cat "$TMP/boot.log"; }
@@ -3094,7 +3237,10 @@ section "1c · bootstrap 的 PM 窗口名：约定不是现场（M11）"
 M11_SHIM="$TMP/m11-shim"; mkdir -p "$M11_SHIM"
 cat > "$M11_SHIM/tmux" <<'M11SHIM'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >> "${M11_SHIM_LOG:-/dev/null}"
+printf '%s\n' "$*" >> "$M11_SHIM_LOG" || exit 1
+sf="$M11_SHIM_LOG.window-state"
+[ -f "$sf" ] || printf '%s\n' "${M11_SHIM_WIN:-pm}" > "$sf" || exit 1
+wid="${M11_SHIM_WID:-@11}"; sess_name="${M11_SHIM_SESSION:-m11-shim}"; cur_name="$(cat "$sf")" || exit 1
 case "${1:-}" in
   display-message)
     case "$*" in
@@ -3103,12 +3249,37 @@ case "${1:-}" in
           *":${M11_SHIM_PANE_WIN:-pm}"*) printf '%s\n' "${M11_SHIM_PANE_PID:-1}" ;;
           *) printf '1\n' ;;
         esac ;;
-      *window_name*)       printf '%s\n' "${M11_SHIM_WIN:-pm}" ;;
-      *session_name*)      printf '%s\n' "${M11_SHIM_SESSION:-m11-shim}" ;;
       *pane_current_path*) printf '%s\n' "${M11_SHIM_CWD:-/tmp}" ;;
-      *)                   printf '\n' ;;
+      *)
+        if [ "$3" = "-t" ]; then tgt="$4"; fmt="$5"; else tgt=""; fmt="$3"; fi
+        case "$fmt" in
+          '#{window_id}|#{window_name}|#{session_name}')
+            case "$tgt" in %1|"$wid") ;; *) exit 1 ;; esac
+            printf '%s|%s|%s\n' "$wid" "$cur_name" "$sess_name" ;;
+          '#{window_name}'|'#W')
+            case "$tgt" in ""|%1|"$wid") ;; *) exit 1 ;; esac
+            printf '%s\n' "$cur_name" ;;
+          '#{session_name}')
+            case "$tgt" in ""|%1|"$wid") ;; *) exit 1 ;; esac
+            printf '%s\n' "$sess_name" ;;
+          *window_id*|*window_name*) exit 1 ;;
+          *) printf '\n' ;;
+        esac ;;
     esac ;;
-  list-windows) printf '%s\n' ${M11_SHIM_WINDOWS:-pm} ;;
+  list-windows)
+    [ "$2" = "-t" ] && [ "$4" = "-F" ] || exit 1
+    case "$5" in
+      '#{window_id}|#{window_name}')
+        [ "$3" = "$sess_name:" ] || exit 1
+        printf '%s|%s\n' "$wid" "$cur_name" ;;
+      '#{window_name}')
+        case "${M11_SHIM_WINDOWS:-$cur_name}" in *" "*) printf '%s\n' ${M11_SHIM_WINDOWS} ;; *) printf '%s\n' "$cur_name" ;; esac ;;
+      *) exit 1 ;;
+    esac ;;
+  rename-window)
+    [ "$2" = "-t" ] || exit 1
+    [ "$3" = "$wid" ] && [ -n "$4" ] || exit 1
+    printf '%s\n' "$4" > "$sf.tmp" && mv -f "$sf.tmp" "$sf" ;;
   # M37：共享的 pane 进程树扫描改用 list-panes（display-message 找不到窗口时会静默回退到当前窗口，
   # 不能当证据）。shim 必须回答工具真正问的查询，否则「工具下了什么命令」就无从证明。
   list-panes)
@@ -3118,7 +3289,6 @@ case "${1:-}" in
     esac ;;
   has-session)  [ "${M11_SHIM_HAS_SESSION:-1}" = "1" ] || exit 1 ;;
 esac
-exit 0
 M11SHIM
 chmod +x "$M11_SHIM/tmux"
 m11_repo() { # <目录>：一个新的 git 仓库（bootstrap 要能写配置）
@@ -3149,8 +3319,16 @@ M11B="$TMP/m11-conv-repo"; m11_repo "$M11B"
 m11_boot "$M11B" m11-conv-sess pi conv \
   && ok "M11 ②：bootstrap 退出码 0" || { bad "M11 ②：bootstrap 失败"; tail -5 "$TMP/m11-boot-conv.log"; }
 assert_has "$M11B/.pi/team/config.sh" 'TEAM_PM_WINDOW="pm"' "M11 ②：配置写的是约定 pm，不是当前窗口 pi"
-assert_has "$TMP/m11-calls-conv.log" "rename-window -t m11-conv-sess:pi pm" "M11 ②：下了确切的改名命令"
-assert_has "$TMP/m11-boot-conv.log" "当前窗口 pi → pm" "M11 ②：输出里说明改了名"
+W1_M11_SEQ="$(awk '/^rename-window/ || /window_id/ || ($0 ~ /^display-message/ && $0 ~ /-t/) { print }' "$TMP/m11-calls-conv.log")"
+W1_M11_RC=$?
+assert_eq "M11 ②：同窗口识别复核列表改名读回顺序与目标" "$(printf 'rc=%s\n%s' "$W1_M11_RC" "$W1_M11_SEQ")" "$(printf '%s\n' \
+  'rc=0' \
+  'display-message -p -t %1 #{window_id}|#{window_name}|#{session_name}' \
+  'display-message -p -t @11 #{window_id}|#{window_name}|#{session_name}' \
+  'list-windows -t m11-conv-sess: -F #{window_id}|#{window_name}' \
+  'rename-window -t @11 pm' \
+  'display-message -p -t @11 #{window_name}')"
+assert_eq "M11 ②：报告实际改名 pi → pm" "$(grep '完成改名' "$TMP/m11-boot-conv.log" | grep -c 'pi → pm')" "1"
 
 # ③ 窗口已经叫 pm：什么都不用动（幂等、不乱按键）
 M11C="$TMP/m11-same-repo"; m11_repo "$M11C"
@@ -3206,7 +3384,7 @@ elif [ "$HAVE_TMUX" = "1" ]; then
   assert_has "$M11L/.pi/team/config.sh" 'TEAM_PM_WINDOW="pm"' "M11 ⑥（真沙盒）：配置写约定 pm（不是窗口碰巧的名字）"
   assert_eq "M11 ⑥（真沙盒）：窗口真的被改名成 pm" \
     "$(tmux list-windows -t "$M11_SESS" -F '#{window_name}' 2>/dev/null | tr '\n' ' ')" "pm "
-  assert_has "$TMP/m11-live.log" "当前窗口 pi → pm" "M11 ⑥（真沙盒）：输出里说了改名"
+  assert_eq "M11 ⑥（真沙盒）：报告实际改名 pi → pm" "$(grep '完成改名' "$TMP/m11-live.log" | grep -c 'pi → pm')" "1"
   tmux kill-session -t "$M11_SESS" 2>/dev/null || true
 else
   printf '  \033[2m·\033[0m %s\n' "（无 tmux：跳过 M11 真沙盒夹具）"
@@ -3346,6 +3524,745 @@ chmod +x "$FAKE/openspec"
 
 git add -A && git commit -qm "chore: teamsmith init" && ok "提交 init 产物（PM 的文档要入库）"
 
+# ---- P585 / 1.2：首次工作流选择、两入口名册与即时重读 ----
+W1_DEF="$TMP/w1-default-init"; rm -rf "$W1_DEF"; mkdir -p "$W1_DEF" || exit 1
+( cd "$W1_DEF" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-def-git.log" 2>&1 || { bad "w1 默认夹具 git 失败"; exit 1; }
+( cd "$W1_DEF" && env TEAM_SPEC_WORKFLOW=brief bash "$SKILL_DIR/scripts/team" init --session w1-def --vcs local --gates "true" --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/w1-def-init.log" 2>&1 \
+  || { bad "P585 默认 init 失败"; exit 1; }
+ok "P585 init 默认写 OpenSpec（环境 TEAM_SPEC_WORKFLOW=brief 不能改选）"
+assert_eq "默认 init 写 config.json openspec（标准 JSON 解析器读回）" "$(w1_std_json_wf "$W1_DEF/.pi/team/config.json")" "openspec"
+assert_has "$W1_DEF/.pi/team/config.sh" '# teamsmith: requires config.json' "默认 init 主 Bash 含配对注释行"
+assert_eq "主 Bash 不写 TEAM_SPEC_WORKFLOW 键" "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_DEF/.pi/team/config.sh")" "0"
+assert_has "$W1_DEF/.pi/team/config.sh" 'TEAM_REQUIRE_OPENSPEC="1"' "默认 init Bash 写诊断 1"
+assert_eq "默认 init JSON 文件权限 0644" "$(stat -c %a "$W1_DEF/.pi/team/config.json")" "644"
+assert_has "$W1_DEF/AGENTS.md" "### Specs (OpenSpec)" "默认 init 渲染 OpenSpec 协议段"
+W1_DEF_CLEAR="$( cd "$W1_DEF" && env -i PATH="$PATH" HOME="$HOME" bash "$SKILL_DIR/scripts/team" paths )"
+assert_eq "清空环境新进程默认项目读回 spec_workflow=openspec 且来源为主 config.json 路径"   "$(python3 - "$W1_DEF/.pi/team/config.json" "$W1_DEF_CLEAR" "$W1_DEF/.pi/team/config.sh" <<'PYDC'
+import json, sys
+d = json.loads(sys.argv[2])
+print("ok" if d["spec_workflow"] == "openspec" and d["workflow_source"] == sys.argv[1] and d["config"] == sys.argv[3] else "bad")
+PYDC
+)" "ok"
+cat > "$TMP/w1-def-readback.sh" <<'RBH'
+set -euo pipefail
+. "$W1_SKILL/scripts/lib/common.sh"
+for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f"; done
+cd "$W1_DEF" || exit 91
+team_load_config >/dev/null
+builtin printf '%s|%s|%s|%s|%s\n' "$TEAM_SESSION" "$TEAM_AGENTS" "$TEAM_GATES" "$TEAM_TASK_MODELS" "$TEAM_PM_MODEL"
+RBH
+W1_DEF_RB="$( cd "$W1_DEF" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_DEF="$W1_DEF" bash "$TMP/w1-def-readback.sh" )"
+assert_eq "默认项目重读后实际生效会话/名册/门禁/任务模型映射/PM 模型与写入一致（不受 config.sh 行尾注释影响）" \
+  "$W1_DEF_RB" "w1-def|dev verify|true|routine=deepseek/deepseek-flash analysis=xai/grok-4.6 verify=kimi-coding/k3-256k|deepseek/deepseek-flash"
+assert_eq "默认项目主 Bash 不含 TEAM_SPEC_WORKFLOW 赋值行" "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_DEF/.pi/team/config.sh")" "0"
+# 双引号值读取对照两类字面（合并进默认配置读取块）：模板转义的 $/引号/反斜杠，以及手写正则/printf 的 \. \n 反斜杠
+cat > "$TMP/w1-lit-check.sh" <<'LITCHK'
+. "$W1_SKILL/scripts/lib/common.sh" || exit 90
+W1_LIT_G1='echo "$HOME" \ ok'
+W1_LIT_G2='grep -E "a\.b\n" f'
+esc() {
+  local v="$1"
+  v="${v//\\/\\\\}"; v="${v//\"/\\\"}"; v="${v//\$/\\$}"; v="${v//\`/\\\`}"
+  printf '%s' "$v"
+}
+cat "$W1_DEF_SH" | grep -v '^TEAM_GATES=' > "$W1_LIT_TMP"
+printf 'TEAM_GATES="%s"\n' "$(esc "$W1_LIT_G1")" >> "$W1_LIT_TMP"
+printf 'TEAM_GATES_B="%s"\n' "$(esc "$W1_LIT_G2")" >> "$W1_LIT_TMP"
+printf 'TEAM_GATES_C="a\\.b\\n"\n' >> "$W1_LIT_TMP"
+r1="$(team_config_file_value "$W1_LIT_TMP" TEAM_GATES)" || exit 91
+r2="$(team_config_file_value "$W1_LIT_TMP" TEAM_GATES_B)" || exit 92
+r3="$(team_config_file_value "$W1_LIT_TMP" TEAM_GATES_C)" || exit 93
+if [ "$r1" = "$W1_LIT_G1" ] && [ "$r2" = "$W1_LIT_G2" ] && [ "$r3" = 'a\.b\n' ]; then printf 'ALL-OK'; else printf 'MISMATCH:%s|%s|%s' "$r1" "$r2" "$r3"; fi
+LITCHK
+W1_LIT_CHK_OUT="$( env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_DEF_SH="$W1_DEF/.pi/team/config.sh" W1_LIT_TMP="$TMP/w1-lit-cfg.sh" bash "$TMP/w1-lit-check.sh" )"
+assert_eq "双引号读取只逆回四种转义：$/引号/反斜杠与正则 \\. \\n 两类字面全部与真实值一致" "$W1_LIT_CHK_OUT" "ALL-OK"
+
+# V260 第五轮首批行为验证样例（实施者未运行）：同一进程写前加载留下空 gates/模型/pm/诊断1 后真写，核当次有效值、写次数与新进程读回
+W1_EO_ROOT="$TMP/w1-eo-cases"; rm -rf "$W1_EO_ROOT"; mkdir -p "$W1_EO_ROOT/empty" || exit 1
+( cd "$W1_EO_ROOT/empty" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 \
+    && git commit -q --allow-empty -m base ) >"$TMP/w1-eo-git.log" 2>&1 || exit 1
+printf '{"scripts":{"test":"echo EO-PKG-TEST"}}\n' > "$W1_EO_ROOT/empty/package.json"
+cat > "$TMP/w1-eo-init.sh" <<'EIN'
+set -euo pipefail
+. "$W1_SKILL/scripts/lib/common.sh"
+for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f"; done
+cd "$W1_EO_DIR" || exit 91
+team_load_config
+team_cmd_init --workflow brief --session eo-sess --pm-window chief --agents "dev verify" --vcs local --gates 'echo A' \
+  --task-models 'routine=deepseek/deepseek-flash' --pm-model 'deepseek/deepseek-flash' >/dev/null
+builtin printf '%s|%s|%s|%s|%s\n' "$TEAM_REQUIRE_OPENSPEC" "$TEAM_GATES" "$TEAM_PM_WINDOW" "$TEAM_TASK_MODELS" "$TEAM_PM_MODEL"
+EIN
+( cd "$W1_EO_ROOT/empty" && env -i PATH="$PATH" HOME="$TMP/w1-eo-home" W1_SKILL="$SKILL_DIR" W1_EO_DIR="$W1_EO_ROOT/empty" bash "$TMP/w1-eo-init.sh" ) >"$TMP/w1-eo-init.out" 2>"$TMP/w1-eo-init.err"
+assert_eq "直接 init --workflow brief --gates echo A --pm-window chief 当次内存诊断0/门禁A/窗口chief/模型齐全（非首载默认）" \
+  "$(cat "$TMP/w1-eo-init.out")" "0|echo A|chief|routine=deepseek/deepseek-flash|deepseek/deepseek-flash"
+
+W1_EO_D2="$W1_EO_ROOT/boot-empty"; mkdir -p "$W1_EO_D2" || exit 1
+( cd "$W1_EO_D2" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-eo-d2-git.log" 2>&1 || exit 1
+printf '{"scripts":{"test":"echo EO-PKG-TEST"}}\n' > "$W1_EO_D2/package.json"
+cat > "$TMP/w1-eo-boot.sh" <<'EBO'
+set -euo pipefail
+. "$W1_SKILL/scripts/lib/common.sh"
+for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f"; done
+cd "$W1_EO_D2" || exit 91
+team_load_config
+# 记录安装步时（config.sh 写完后）的 inode：之后若 bootstrap 因内存空门禁重写 Bash，inode 会改变
+team_init_install_skills() { stat -c %i "$TEAM_MAIN_ROOT/.pi/team/config.sh" > "$W1_EO_INOF"; return 0; }
+team_init_starter_labels() { return 0; }
+export TEAM_SKILL_DIR="$W1_SKILL"
+team_cmd_bootstrap --workflow brief --no-pulse --task-models 'routine=deepseek/deepseek-flash' --pm-model 'deepseek/deepseek-flash' > "$W1_EO_LOG" 2>&1
+ino_now="$(stat -c %i "$W1_EO_DIR2_CFG")"; ino_init="$(cat "$W1_EO_INOF")"
+ops_warn="$(grep -c 'OpenSpec CLI' "$W1_EO_LOG" || true)"
+builtin printf '%s|%s|%s|%s|%s\n' "$TEAM_REQUIRE_OPENSPEC" "$([ "$ino_now" = "$ino_init" ] && echo same || echo rewritten)" "$ops_warn" "$TEAM_PM_WINDOW" "$TEAM_GATES"
+EBO
+( cd "$W1_EO_D2" && env -i PATH="$PATH" HOME="$TMP/w1-eo-home" W1_SKILL="$SKILL_DIR" W1_EO_D2="$W1_EO_D2" W1_EO_LOG="$TMP/w1-eo-boot.log" W1_EO_INOF="$TMP/w1-eo-ino.txt" W1_EO_DIR2_CFG="$W1_EO_D2/.pi/team/config.sh" bash "$TMP/w1-eo-boot.sh" ) >"$TMP/w1-eo-boot.out" 2>"$TMP/w1-eo-boot.err"
+# Expected: diagnostic in-memory 0; inode unchanged after init (no post-init gates rewrite); 0 OpenSpec warnings in log; pm window pm
+w1_eo_b_out="$(cat "$TMP/w1-eo-boot.out")"
+assert_eq "直接 brief bootstrap 在无 OpenSpec 环境下当次诊断即 0、init 后未重写 Bash 门禁、无 OpenSpec 缺工具提示、窗口 pm" \
+  "$([[ "$w1_eo_b_out" == 0\|same\|0\|pm\|* ]] && echo yes || echo no)" "yes"
+assert_eq "干净环境新进程读同一 brief 项目诊断也是 0 且命令为 package.json 检出的命令" \
+  "$( cd "$W1_EO_D2" && env -i PATH="$PATH" HOME="$TMP/w1-eo-home" bash -c '. "$1/scripts/lib/common.sh"; for f in "$1"/scripts/lib/cmd-*.sh; do . "$f"; done; team_load_config >/dev/null; printf "%s|%s" "$TEAM_REQUIRE_OPENSPEC" "$(team_required_dep_issues | grep -c OpenSpec || true)"' _ "$SKILL_DIR" )" "0|0"
+
+# 真入口环境显式覆盖 TEAM_REQUIRE_OPENSPEC=1：brief 文件仍存 0，当次有效为 1（含预览分辨保存值与当次覆盖）
+W1_EO_PV="$( cd "$W1_EO_D2" && env -i PATH="$PATH" HOME="$TMP/w1-eo-home" TEAM_REQUIRE_OPENSPEC=1 bash "$SKILL_DIR/scripts/team" bootstrap --print 2>&1 )"
+assert_has_echo "$W1_EO_PV" "brief（TEAM_REQUIRE_OPENSPEC=0；当次有效 1；" "已有 brief 项目预览区分保存诊断 0 与当次覆盖 1"
+
+w1_must_project w1-bri
+W1_BRI="$W1_PROJ"
+assert_eq "brief init 写 config.json brief（标准 JSON 解析器读回唯一成员）" "$(w1_std_json_wf "$W1_BRI/.pi/team/config.json")" "brief"
+python3 - "$W1_BRI/.pi/team/config.json" <<'PYRAW'
+import sys
+assert open(sys.argv[1], "rb").read() == b'{"workflow":"brief"}\n', "config.json 必须逐字节等于单行 brief JSON 加末尾换行"
+PYRAW
+W1_RAW_B_RC=$?
+assert_eq "生成 config.json 原始字节精确等于 brief 单行 JSON 加换行（不折叠重复键、无多余字节）" "$W1_RAW_B_RC" "0"
+assert_has "$W1_BRI/.pi/team/config.sh" '# teamsmith: requires config.json' "brief 主 Bash 含配对注释行"
+assert_eq "brief 主 Bash 不含流程键" "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_BRI/.pi/team/config.sh")" "0"
+assert_has "$W1_BRI/.pi/team/config.sh" 'TEAM_REQUIRE_OPENSPEC="0"' "brief init 写诊断 0"
+assert_eq "init 默认两人 dev verify 落盘" "$(grep -c '^TEAM_AGENTS="dev verify"$' "$W1_BRI/.pi/team/config.sh")" "1"
+assert_eq "brief init 不创建 OpenSpec 规格根" "$([ -d "$W1_BRI/openspec" ] && echo yes || echo no)" "no"
+assert_has "$W1_BRI/AGENTS.md" "Tasks and verification (brief workflow)" "brief AGENTS 渲染普通流程段"
+assert_eq "brief AGENTS 不含 OpenSpec 五阶段标题" "$(grep -c '^### Specs (OpenSpec)' "$W1_BRI/AGENTS.md" || true)" "0"
+assert_has "$W1_BRI/docs/team/PROTOCOL.md" "## Brief workflow (no OpenSpec phases)" "brief PROTOCOL 渲染普通流程段"
+assert_eq "brief PROTOCOL 不含 Specs (OpenSpec) 标题" "$(grep -c '^## Specs (OpenSpec)' "$W1_BRI/docs/team/PROTOCOL.md" || true)" "0"
+W1_PATHS_ENV="$( ( cd "$W1_BRI" && env -u TEAM_CONFIG_FILE TEAM_SPEC_WORKFLOW=openspec $TEAM paths ) 2>&1 )"
+assert_eq "环境 TEAM_SPEC_WORKFLOW 不改已存 brief 流程" "$([[ "$W1_PATHS_ENV" == *'"spec_workflow": "brief"'* && "$W1_PATHS_ENV" == *'"require_openspec": "0"'* ]] && echo yes || echo no)" "yes"
+
+# 任务书生成件（brief）：无 specs/anchor/deltas，普通 T1 与 phase: verify V1 可预览派给不同人员
+( cd "$W1_BRI" && $TEAM task T1 --title filter --category routine --agent dev --deps - ) >/dev/null 2>&1 || { bad "W1_BRI task T1 失败"; exit 1; }
+( cd "$W1_BRI" && $TEAM task V1 --title verify-filter --category verify --agent verify --deps T1 ) >/dev/null 2>&1 || { bad "W1_BRI task V1 失败"; exit 1; }
+W1_T1F="$W1_BRI/docs/team/tasks/T1-filter.md"
+W1_V1F="$W1_BRI/docs/team/tasks/V1-verify-filter.md"
+assert_file "$W1_T1F" "T1 任务书已生成"; assert_file "$W1_V1F" "V1 任务书已生成"
+sed -i 's|^phase:.*$|phase:  verify|' "$W1_V1F"
+assert_eq "普通 T1 头部含 change: - 和 phase: -" "$(grep -cE '^(change: -|phase:  -)$' "$W1_T1F")" "2"
+assert_eq "普通 T1 无 specs/anchor/deltas 行" "$(grep -cE '^(specs|anchor|deltas):' "$W1_T1F" || true)" "0"
+assert_eq "V1 头部有唯一 phase: verify 和 deps: T1" "$([[ $(grep -c '^phase:  verify$' "$W1_V1F") == 1 ]] && grep -qE '^deps:   T1$' "$W1_V1F" && echo yes || echo no)" "yes"
+( cd "$W1_BRI" && git add -A && git commit -qm "chore: T1 V1 briefs" ) >"$TMP/w1-bri-commit.log" 2>&1 || { bad "W1_BRI 提交失败"; exit 1; }
+if p24_wt "$W1_BRI" dev T1 && p24_wt "$W1_BRI" verify V1; then ok "w1 两个角色工作树就绪"; else bad "w1 工作树准备失败"; exit 1; fi
+( cd "$W1_BRI" && env TEAM_AGENT_BIN=bash $TEAM dispatch dev T1 "$W1_T1F" --print ) >"$TMP/w1-t1-print.log" 2>&1
+W1_T1P_RC=$?
+assert_eq "普通 T1 无规格目录/无锚/无覆盖预览 rc=0" "$W1_T1P_RC" "0"
+assert_has "$TMP/w1-t1-print.log" "Brief workflow ordinary task" "T1 提示词为普通实施而非验收角色"
+assert_not "$TMP/w1-t1-print.log" "with the phase table in" "T1 提示词不指向 OpenSpec 阶段表"
+( cd "$W1_BRI" && env TEAM_AGENT_BIN=bash $TEAM dispatch verify V1 "$W1_V1F" --print ) >"$TMP/w1-v1-print.log" 2>&1
+W1_V1P_RC=$?
+assert_eq "V1 验收预览在 T1 未 done 时 rc=0（派给不同人 verify）" "$W1_V1P_RC" "0"
+assert_has "$TMP/w1-v1-print.log" "Brief workflow verification" "V1 提示词为独立验收角色"
+assert_has "$TMP/w1-v1-print.log" "review T1 --dir" "V1 提示词验收对象是 T1"
+assert_has "$TMP/w1-v1-print.log" "never this verification task (V1)" "V1 提示词禁止验自己"
+# 类别不决定角色（两份临时副本，原文件不动）
+# 原位修改类别字段后立即用 git checkout 恢复（避免制造同 ID 第二份任务书）
+sed -i 's|^category:.*$|category: routine|' "$W1_V1F"
+sed -i 's|^category:.*$|category: verify|' "$W1_T1F"
+( cd "$W1_BRI" && env TEAM_AGENT_BIN=bash $TEAM dispatch verify V1 "$W1_V1F" --print ) >"$TMP/w1-v1-cat.log" 2>&1; W1_C1=$?
+( cd "$W1_BRI" && env TEAM_AGENT_BIN=bash $TEAM dispatch dev T1 "$W1_T1F" --print ) >"$TMP/w1-t1-cat.log" 2>&1; W1_C2=$?
+assert_eq "类别副本正例 dispatch --print 退出码均 0" "$W1_C1,$W1_C2" "0,0"
+assert_has "$TMP/w1-v1-cat.log" "Brief workflow verification" "category routine + phase verify 仍为验收"
+assert_has "$TMP/w1-t1-cat.log" "Brief workflow ordinary task" "category verify + phase - 仍为实施（模型类别非角色）"
+git -C "$W1_BRI" checkout -- docs/team/tasks/ >/dev/null 2>&1
+
+# 两名实际收件人的非预览派单路径（记录式 tmux shim + 配置内 /bin/true 假 pi，无真 Pi/真窗口）：请求窗口且打印对应提示
+: > "$P24_SHIM_LOG"
+P_T1_REAL="$(p24_dispatch "$W1_BRI" dev T1 "$W1_T1F")"
+assert_eq "T1 非预览派单确实向 shim 请求窗口" "$([ "$(p24_shim_windows)" -ge 1 ] && echo yes || echo no)" "yes"
+assert_file "$W1_BRI/.pi/team/state/prompt-dev-T1.md" "T1 非预览派单落盘了本次提示文件"
+assert_has "$W1_BRI/.pi/team/state/prompt-dev-T1.md" "Brief workflow ordinary task" "T1 落盘提示为普通实施角色（对应 dev 实施任务）"
+P_V1_REAL="$(p24_dispatch "$W1_BRI" verify V1 "$W1_V1F")"
+assert_eq "V1 非预览派单确实向 shim 请求窗口" "$([ "$(p24_shim_windows)" -ge 1 ] && echo yes || echo no)" "yes"
+assert_file "$W1_BRI/.pi/team/state/prompt-verify-V1.md" "V1 非预览派单落盘了本次提示文件"
+assert_has "$W1_BRI/.pi/team/state/prompt-verify-V1.md" "review T1 --dir" "V1 落盘提示指向受验任务 T1（对应 verify 验收）"
+# shim 启动证据清理（不据 shim 记录声称模型实收；真实进程启动证据由 11c 负责）
+rm -f "$W1_BRI"/.pi/team/state/{dev.env,verify.env,prompt-dev-T1.md,prompt-verify-V1.md,verify.pending,dev.pending}
+
+# doctor / 临时诊断覆盖 / config set 拒写与 config list 只读区分
+( cd "$W1_BRI" && env TEAM_PI_SETTINGS_FILE="$M51_AGENT/settings.json" TEAM_OPENSPEC_BIN=/nonexistent $TEAM doctor ) >"$TMP/w1-doc-ok.log" 2>&1 \
+  && ok "brief 无 CLI/规格根 doctor 通过" || { bad "brief doctor 不该失败"; tail -10 "$TMP/w1-doc-ok.log"; }
+assert_has "$TMP/w1-doc-ok.log" "brief 流程不要求" "brief doctor 把 OpenSpec 标为不适用而非降级警告"
+assert_not "$TMP/w1-doc-ok.log" "openspec init --tools none" "brief doctor 不给建 OpenSpec 根修法"
+W1_CFG_SHA="$(sha256sum "$W1_BRI/.pi/team/config.sh" | cut -d' ' -f1)"
+if ( cd "$W1_BRI" && env TEAM_PI_SETTINGS_FILE="$M51_AGENT/settings.json" TEAM_OPENSPEC_BIN=/nonexistent TEAM_REQUIRE_OPENSPEC=1 $TEAM doctor ) >"$TMP/w1-doc-req1.log" 2>&1; then
+  bad "brief 临时 TEAM_REQUIRE_OPENSPEC=1 应检查并因缺 CLI/根失败"
+else ok "brief 临时诊断 1 仍逐项检查并失败（不改流程）"; fi
+assert_eq "临时诊断 1 后配置文件未变" "$(sha256sum "$W1_BRI/.pi/team/config.sh" | cut -d' ' -f1)" "$W1_CFG_SHA"
+# 拆开「只缺 CLI」与「只缺规格根」：临时诊断 1 各只失败对应一项并给对应修法，不错报另一项
+W1_OS_STUB="$TMP/w1-os-present"; cat > "$W1_OS_STUB" <<'EOF'
+#!/usr/bin/env bash
+printf 'openspec 1.2.3\n'
+EOF
+chmod +x "$W1_OS_STUB"
+( cd "$W1_BRI" && env TEAM_PI_SETTINGS_FILE="$M51_AGENT/settings.json" TEAM_OPENSPEC_BIN=/nonexistent-cli TEAM_SPEC_DIR=docs TEAM_REQUIRE_OPENSPEC=1 $TEAM doctor ) >"$TMP/w1-doc-misscli.log" 2>&1
+W1_DMC=$?
+assert_eq "brief 诊断 1 只缺 CLI 时 doctor 非零" "$([ "$W1_DMC" -ne 0 ] && echo yes || echo no)" "yes"
+assert_has "$TMP/w1-doc-misscli.log" "找不到：/nonexistent-cli" "只缺 CLI 报 CLI 修法"
+assert_not "$TMP/w1-doc-misscli.log" "缺 docs/：" "只缺 CLI 时不报规格目录缺失"
+( cd "$W1_BRI" && env TEAM_PI_SETTINGS_FILE="$M51_AGENT/settings.json" TEAM_OPENSPEC_BIN="$W1_OS_STUB" TEAM_SPEC_DIR=no-such-spec-dir TEAM_REQUIRE_OPENSPEC=1 $TEAM doctor ) >"$TMP/w1-doc-missdir.log" 2>&1
+W1_DMD=$?
+assert_eq "brief 诊断 1 只缺规格根时 doctor 非零" "$([ "$W1_DMD" -ne 0 ] && echo yes || echo no)" "yes"
+assert_has "$TMP/w1-doc-missdir.log" "缺 no-such-spec-dir/：在项目里跑 openspec init --tools none" "只缺根报 openspec init 修法"
+assert_not "$TMP/w1-doc-missdir.log" "找不到：" "只缺根时不报找不到 CLI"
+assert_eq "两次临时诊断 1 后配置文件字节仍未变" "$(sha256sum "$W1_BRI/.pi/team/config.sh" | cut -d' ' -f1)" "$W1_CFG_SHA"
+W1_AFTER="$( ( cd "$W1_BRI" && env -u TEAM_CONFIG_FILE $TEAM paths ) 2>&1 )"
+assert_has_echo "$W1_AFTER" '"spec_workflow": "brief"' "临时诊断后 paths 仍 brief"
+assert_eq "brief 重读前 Bash 与 JSON 配置字节均符合初态" "$([ -n "$W1_CFG_SHA" ] && [ "$(sha256sum "$W1_BRI/.pi/team/config.sh" | cut -d' ' -f1)" = "$W1_CFG_SHA" ] && [ "$(w1_std_json_wf "$W1_BRI/.pi/team/config.json")" = brief ] && echo yes || echo no)" "yes"
+( cd "$W1_BRI" && $TEAM config list --json ) >"$TMP/w1-clist.json" 2>&1
+W1_CL_RC=$?
+( cd "$W1_BRI" && $TEAM config list ) >"$TMP/w1-clist.txt" 2>&1
+W1_CLP_RC=$?
+python3 - "$TMP/w1-clist.json" "$TMP/w1-clist.txt" "$W1_BRI/.pi/team/config.json" <<'PYBRI'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["spec_workflow"] == "brief", d["spec_workflow"]
+assert d["workflow_source"] == sys.argv[3], d["workflow_source"]
+assert not any(k.get("name") == "TEAM_SPEC_WORKFLOW" for k in d["keys"]), "schema key must be removed"
+txt = open(sys.argv[2]).read()
+assert "spec_workflow=brief" in txt and "workflow_source=" + sys.argv[3] in txt, txt[:300]
+table_part = txt.split("审计")[0]
+assert not any(l.startswith("TEAM_SPEC_WORKFLOW ") or l.startswith("TEAM_SPEC_WORKFLOW\t") for l in table_part.splitlines()), table_part
+PYBRI
+W1_CLPY_RC=$?
+assert_eq "brief 项目 JSON/plain list 顶层 spec_workflow=brief 与主 JSON 来源一致且不含旧 schema 键" "$W1_CL_RC,$W1_CLP_RC,$W1_CLPY_RC" "0,0,0"
+
+# 非法 --workflow 参数与已有配置重入：均在 Pi 默认值查找与写入前拒绝
+for w1_bad_args in "--workflow openspec" "--workflow bogus" "--workflow" "--workflow brief --workflow brief" "--workflow brief --force"; do
+  if ( cd "$W1_BRI" && env PI_CODING_AGENT_DIR="$TMP/w1-empty-pi-dir" $TEAM init $w1_bad_args ) >"$TMP/w1-badinit.log" 2>&1; then
+    bad "已有配置上不应接受 $w1_bad_args"
+  else ok "已有配置/参数组合拒绝：init $w1_bad_args"; fi
+done
+if ( cd "$W1_BRI" && $TEAM bootstrap --workflow brief --agents "dev verify" --print ) >"$TMP/w1-badboot.log" 2>&1; then
+  bad "已有配置上 bootstrap --workflow brief --print 也应拒绝"
+else ok "已有配置上 bootstrap --workflow brief（含 --print）拒绝"; fi
+assert_eq "拒绝矩阵后 brief 配置仍未变" "$(sha256sum "$W1_BRI/.pi/team/config.sh" | cut -d' ' -f1)" "$W1_CFG_SHA"
+W1_FRESHB="$TMP/w1-fresh-badopt"; rm -rf "$W1_FRESHB"; mkdir -p "$W1_FRESHB"
+( cd "$W1_FRESHB" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-fresh-git.log" 2>&1 || { bad "fresh git 失败"; exit 1; }
+if ( cd "$W1_FRESHB" && env PI_CODING_AGENT_DIR="$TMP/w1-empty-pi-dir" $TEAM init --workflow bogus ) >"$TMP/w1-fresh-bad.log" 2>&1; then
+  bad "无效 --workflow 应失败"
+else ok "新项目上无效 --workflow 失败"; fi
+assert_has "$TMP/w1-fresh-bad.log" "--workflow" "无效流程错误点名 --workflow（不是 Pi 默认模型缺失）"
+assert_not_file "$W1_FRESHB/.pi/team/config.sh" "无效流程拒绝后未写配置"
+assert_not_file "$W1_FRESHB/.pi/team/config.json" "无效流程拒绝后未写 JSON"
+# 新项目 + 显式合法模型输入（排除模型默认值未查找之外的混淆）：6 组 --workflow 参数全部在写前因流程参数拒绝
+for w1_fcase in "--workflow openspec" "--workflow bogus" "--workflow" "--workflow brief --workflow brief" "--workflow brief --force" "TEAM_SPEC_WORKFLOW=brief env-only"; do
+  W1_FJ="$TMP/w1-fresh-$(printf '%s' "$w1_fcase" | cksum | cut -d' ' -f1)"
+  rm -rf "$W1_FJ"; mkdir -p "$W1_FJ"
+  ( cd "$W1_FJ" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$W1_FJ.git.log" 2>&1 || { bad "fresh case git 失败"; exit 1; }
+  if [ "$w1_fcase" = "TEAM_SPEC_WORKFLOW=brief env-only" ]; then
+    ( cd "$W1_FJ" && env TEAM_SPEC_WORKFLOW=brief $TEAM init --session w1-fenv --vcs local --gates true --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/w1-fcase.log" 2>&1
+    W1_FC_RC=$?
+    assert_eq "新项目仅环境 TEAM_SPEC_WORKFLOW=brief 不选 brief（rc=0）" "$W1_FC_RC" "0"
+    assert_eq "新项目环境 brief 覆盖无效，config.json 落盘 openspec" "$(w1_std_json_wf "$W1_FJ/.pi/team/config.json")" "openspec"
+  else
+    ( cd "$W1_FJ" && env PI_CODING_AGENT_DIR="$TMP/w1-empty-pi-dir" $TEAM init $w1_fcase "${P235_MODELS[@]}" ) >"$TMP/w1-fcase.log" 2>&1
+    W1_FC_RC=$?
+    assert_eq "新项目带显式模型仍拒绝非法参数（$w1_fcase，非零）" "$([ "$W1_FC_RC" -ne 0 ] && echo yes || echo no)" "yes"
+    assert_has "$TMP/w1-fcase.log" "--workflow" "拒绝原因明确指向 --workflow 参数而非模型缺省"
+    if [ "$w1_fcase" = "--workflow" ]; then
+      assert_eq "新项目 init --workflow 后接模型旗标时确为 rc=2" "$W1_FC_RC" "2"
+      # 同一无值样例核 bootstrap --print 后接模型旗标：也在消费下一项前以 rc 2 拒绝且指明 --workflow
+      ( cd "$W1_FJ" && env PI_CODING_AGENT_DIR="$TMP/w1-empty-pi-dir" $TEAM bootstrap --workflow "${P235_MODELS[@]}" --print ) >"$TMP/w1-fcase-boot.out" 2>"$TMP/w1-fcase-boot.err"
+      W1_FC_B_RC=$?
+      assert_eq "新项目 bootstrap --workflow 后接模型旗标（--print）非零且 rc=2、stderr 点名 --workflow" \
+        "$([ "$W1_FC_B_RC" = 2 ] && grep -qF -- "--workflow" "$TMP/w1-fcase-boot.err" && echo yes || echo no)" "yes"
+      assert_not_file "$W1_FJ/.pi/team/config.json" "bootstrap 参数拒绝后未写 JSON（$w1_fcase）"
+    fi
+    assert_not_file "$W1_FJ/.pi/team/config.sh" "新项目参数拒绝后未写配置（$w1_fcase）"
+  fi
+done
+
+
+# init --force 无 --workflow：按目标已选 brief 重建并写模板诊断 0；旧缺键文件保留缺键与诊断原值
+W1_JSON_BEFORE_FORCE="$(sha256sum "$W1_BRI/.pi/team/config.json" | cut -d' ' -f1)"
+( cd "$W1_BRI" && $TEAM init --force ) >"$TMP/w1-force.log" 2>&1 && ok "brief 项目授权 --force 重建成功" || { bad "brief --force 重建失败"; tail -5 "$TMP/w1-force.log"; }
+assert_eq "重建后 JSON 字节未改（保留 brief 选择）" "$(sha256sum "$W1_BRI/.pi/team/config.json" | cut -d' ' -f1)" "$W1_JSON_BEFORE_FORCE"
+assert_eq "重建后配对标识保留且主 Bash 仍无流程键" "$([ "$(grep -c 'requires config\.json' "$W1_BRI/.pi/team/config.sh")" = 1 ] && [ "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_BRI/.pi/team/config.sh")" = 0 ] && echo yes || echo no)" "yes"
+assert_has "$W1_BRI/.pi/team/config.sh" 'TEAM_REQUIRE_OPENSPEC="0"' "brief 重建诊断回模板 0"
+
+# 首次并发与两件发布中途失败确定性用例（不真并发、用夹具预占/命令桩在精确时点注入）：
+# A) 锁内发现并发另一方已写入 config.sh：新目标未写时不覆盖已有原件、不另建 JSON（直接调团队内成对写入函数，隔离进程）
+W1_CC="$TMP/w1-conc-pair"; rm -rf "$W1_CC"; mkdir -p "$W1_CC/.pi/team" || exit 1
+( cd "$W1_CC" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-cc-git.log" 2>&1 || exit 1
+printf '# existing concurrent config.sh\n' > "$W1_CC/.pi/team/config.sh"
+W1_CC_OUT="$( cd "$W1_CC" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" W1_CC="$W1_CC" bash -c '
+  . "$W1_SKILL/scripts/lib/common.sh" || exit 90
+  for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f" || exit 90; done
+  TEAM_SKILL_DIR="$W1_SKILL"; TEAM_MAIN_ROOT="$W1_CC"; TEAM_CWD="$W1_CC"
+  team_write_first_config_pair "$W1_CC/.pi/team/config.sh" brief "routine=deepseek/deepseek-flash" "deepseek/deepseek-flash" sess pm docs/team "dev verify" true local >/dev/null 2>&1
+' ; printf 'PAIR_WRITE_RC=%s\n' "$?" )"
+assert_has_echo "$W1_CC_OUT" "PAIR_WRITE_RC=4" "锁内重查发现已有 config.sh 时成对写入返回精确 rc=4"
+assert_eq "输掉首次并发后已有 config.sh 原字节未改且未另写 JSON 或遗留临时文件" \
+  "$([ "$(cat "$W1_CC/.pi/team/config.sh")" = '# existing concurrent config.sh' ] && [ ! -e "$W1_CC/.pi/team/config.json" ] && [ "$(find "$W1_CC/.pi/team" -maxdepth 1 -name '.config*tmp*' | wc -l)" = 0 ] && echo yes || echo no)" "yes"
+
+# B) 第一次在 ln 后同步目录成功、第二次 ln（Bash）人为失败：JSON 已发布保留，Bash 未发布且返回非零、不打成功；核清后按原选择重入成功
+W1_IB="$TMP/w1-pair-intr"; rm -rf "$W1_IB"; mkdir -p "$W1_IB" || exit 1
+( cd "$W1_IB" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-ib-git.log" 2>&1 || exit 1
+W1_LN_SHIM="$TMP/w1-ln-shim-fail2"; rm -rf "$W1_LN_SHIM"; mkdir -p "$W1_LN_SHIM" || exit 1
+cat > "$W1_LN_SHIM/ln" <<'LNS'
+#!/usr/bin/env bash
+cntf="$W1_LN_SHIM/count"
+n=0; [ ! -f "$cntf" ] || n="$(cat "$cntf")"
+n=$((n + 1)); printf '%s' "$n" > "$cntf"
+if [ "$n" -eq 2 ]; then
+  builtin printf 'injected second ln failure\n' >&2
+  exit 1
+fi
+exec "$W1_REAL_LN" "$@"
+LNS
+chmod +x "$W1_LN_SHIM/ln" || exit 1
+W1_REAL_LN="$(command -v ln)"; [ -n "$W1_REAL_LN" ] || exit 1
+( cd "$W1_IB" && env PATH="$W1_LN_SHIM:$PATH" W1_LN_SHIM="$W1_LN_SHIM" W1_REAL_LN="$W1_REAL_LN" bash "$SKILL_DIR/scripts/team" init --workflow brief --session w1-ib --vcs local --gates true --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/w1-ib-fail.log" 2>&1
+W1_IB_RC=$?
+assert_eq "第二次发布链接注入失败时首次 brief init 非零且未报 JSON+Bash 成功" \
+  "$([ "$W1_IB_RC" -ne 0 ] && [ ! -e "$W1_IB/.pi/team/config.sh" ] && [ ! -e "$W1_IB/AGENTS.md" ] && ! grep -qF '✓ write' "$TMP/w1-ib-fail.log" && echo yes || echo no)" "yes"
+assert_eq "保留已发布 JSON 且标准 JSON 读回为原选择 brief" "$(w1_std_json_wf "$W1_IB/.pi/team/config.json")" "brief"
+# 按原选择恢复：清掉未配成对的半成品 JSON（经人工核实原因为本次未完成发布）后重跑原首次 brief init → 两件成功
+rm -f "$W1_IB/.pi/team/config.json" || exit 1
+( cd "$W1_IB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" init --workflow brief --session w1-ib --vcs local --gates true --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/w1-ib-rec.log" 2>&1
+assert_eq "核实中断原因并清理未配半成品 JSON 后按原 brief 重跑首次成功" "$([ "$?" = 0 ] && [ "$(w1_std_json_wf "$W1_IB/.pi/team/config.json")" = brief ] && [ -f "$W1_IB/.pi/team/config.sh" ] && echo yes || echo no)" "yes"
+# 两件已齐而后续文档/安装失败：预置 PROTOCOL.md 目录失败 → JSON 与 config.sh 已齐保留；去掉故障目录后不带 --workflow 普通 init 重入沿用 brief 成功
+W1_PF="$TMP/w1-pair-postfail"; rm -rf "$W1_PF"; mkdir -p "$W1_PF/docs/team/PROTOCOL.md" || exit 1
+( cd "$W1_PF" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-pf-git.log" 2>&1 || exit 1
+( cd "$W1_PF" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" init --workflow brief --session w1-pf --vcs local --gates true --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/w1-pf-fail.log" 2>&1
+W1_PF_RC=$?
+assert_eq "两件齐后文档骨架写失败返回非零并提示保留已保存配置对不改选" \
+  "$([ "$W1_PF_RC" -ne 0 ] && grep -qF '配置对已保存' "$TMP/w1-pf-fail.log" && [ "$(w1_std_json_wf "$W1_PF/.pi/team/config.json")" = brief ] && [ -f "$W1_PF/.pi/team/config.sh" ] && echo yes || echo no)" "yes"
+rmdir "$W1_PF/docs/team/PROTOCOL.md" || exit 1
+( cd "$W1_PF" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" init ) >"$TMP/w1-pf-re.log" 2>&1
+assert_eq "清除故障目录后不带 --workflow 普通 init 重入保留已存 brief 并完成" \
+  "$([ "$?" = 0 ] && [ "$(w1_std_json_wf "$W1_PF/.pi/team/config.json")" = brief ] && grep -qF 'Tasks and verification (brief workflow)' "$W1_PF/AGENTS.md" && echo yes || echo no)" "yes"
+# 真实 CLI 不接受已删的内部隐藏选项 --_first-plan-brief / --_first-plan-openspec
+for hflag in --_first-plan-brief --_first-plan-openspec; do
+  ( cd "$W1_PF" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" init "$hflag" ) >"$TMP/w1-hflag.log" 2>&1
+  assert_eq "隐藏选项 $hflag 已被删除，真 CLI 按未知参数拒绝（rc=2）" "$?" "2"
+done
+W1_LEG="$TMP/w1-legacy"; rm -rf "$W1_LEG"; mkdir -p "$W1_LEG"
+( cd "$W1_LEG" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-leg-git.log" 2>&1 || { bad "legacy git 失败"; exit 1; }
+( cd "$W1_LEG" && $TEAM init --session w1-leg --agents "dev verify" --vcs local --gates "true" --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/w1-leg-init.log" 2>&1 || { bad "legacy init 失败"; exit 1; }
+w1_make_legacy_nopair "$W1_LEG" || { bad "无法构造无配对真旧配置"; exit 1; }
+sed -i 's|^TEAM_REQUIRE_OPENSPEC=.*$|TEAM_REQUIRE_OPENSPEC="0"|' "$W1_LEG/.pi/team/config.sh" || exit 1
+( cd "$W1_LEG" && $TEAM init ) >"$TMP/w1-leg-reinit.log" 2>&1 || bad "旧配置普通 init 重入失败"
+assert_eq "旧无 JSON 配置普通 init 重入不新建 JSON 也不补标识" "$([ ! -e "$W1_LEG/.pi/team/config.json" ] && [ "$(grep -c 'requires config\.json' "$W1_LEG/.pi/team/config.sh")" = 0 ] && [ "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_LEG/.pi/team/config.sh")" = 0 ] && echo yes || echo no)" "yes"
+assert_eq "旧配置诊断 0 重入保持 0" "$(grep -c '^TEAM_REQUIRE_OPENSPEC="0"' "$W1_LEG/.pi/team/config.sh")" "1"
+W1_LEG_PATHS="$( ( cd "$W1_LEG" && $TEAM paths ) 2>&1 )"
+assert_has_echo "$W1_LEG_PATHS" '"spec_workflow": "openspec"' "旧缺键流程在 paths 仍为 openspec"
+assert_has_echo "$W1_LEG_PATHS" '"require_openspec": "0"' "旧诊断 0 在 paths 仍为 0（与 brief 的 spec_workflow 区分）"
+( cd "$W1_LEG" && env TEAM_PI_SETTINGS_FILE="$M51_AGENT/settings.json" TEAM_OPENSPEC_BIN=/nonexistent $TEAM doctor ) >"$TMP/w1-leg-doc.log" 2>&1 \
+  && ok "旧诊断 0 的 doctor 只警告退出 0" || bad "旧诊断 0 doctor 不应失败"
+assert_has "$TMP/w1-leg-doc.log" "已降级" "旧 0 的 doctor 文案是降级警告而非 brief 不适用"
+( cd "$W1_LEG" && $TEAM config list --json ) >"$TMP/w1-leg-clist.json" 2>&1
+python3 - "$TMP/w1-leg-clist.json" <<'PYCL'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["spec_workflow"] == "openspec" and d["workflow_source"] == "legacy", (d["spec_workflow"], d["workflow_source"])
+assert not any(k.get("name") == "TEAM_SPEC_WORKFLOW" for k in d["keys"]), d["keys"]
+PYCL
+W1_LEG_PY_RC=$?
+assert_eq "旧无 JSON 项目 config list --json 顶层 spec_workflow=openspec、workflow_source=legacy（rc=0）" "$W1_LEG_PY_RC" "0"
+( cd "$W1_LEG" && $TEAM config list ) >"$TMP/w1-leg-clist.txt" 2>&1
+W1_LEG_PLAIN_RC=$?
+if [ "$W1_LEG_PLAIN_RC" = "0" ] && [ -r "$TMP/w1-leg-clist.txt" ] \
+   && [ "$(grep -c 'spec_workflow=openspec workflow_source=legacy' "$TMP/w1-leg-clist.txt")" = 1 ] \
+   && [ "$(grep -c 'TEAM_SPEC_WORKFLOW' "$TMP/w1-leg-clist.txt")" = 0 ]; then
+  W1_LEG_PLAIN_CHK="0,yes"
+else
+  W1_LEG_PLAIN_CHK="$W1_LEG_PLAIN_RC,err"
+fi
+assert_eq "旧无 JSON 项目 plain config list 头行含 openspec 与 legacy 且无旧键行" "$W1_LEG_PLAIN_CHK" "0,yes"
+# Tmux shim for bootstrap previews that must not touch a real tmux server.
+W1_DTM="$TMP/w1-tmux-shim"; mkdir -p "$W1_DTM"
+cat > "$W1_DTM/tmux" <<'TMX'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${W1_TMX_LOG:-/dev/null}"
+case "${1:-}" in
+  has-session) exit 1 ;;
+  display-message) printf 'pm\n' ;;
+  list-windows) printf 'pm\n' ;;
+  *) exit 0 ;;
+esac
+exit 0
+TMX
+chmod +x "$W1_DTM/tmux"
+# 旧 0 的 bootstrap --print 预览按文件事实显示诊断 0（不因默认流程显示成 1）
+: > "$TMP/w1-leg-tmx.log"
+( cd "$W1_LEG" && env -u TMUX -u TMUX_PANE W1_TMX_LOG="$TMP/w1-leg-tmx.log" PATH="$W1_DTM:$PATH" $TEAM bootstrap --print --no-pulse ) >"$TMP/w1-leg-bootp.log" 2>&1
+assert_eq "旧 0 项目 bootstrap --print 退出 0" "$?" "0"
+assert_has "$TMP/w1-leg-bootp.log" "TEAM_REQUIRE_OPENSPEC=0" "旧 0 的 bootstrap 预览如实显示诊断 0"
+assert_eq "旧 0 项目 bootstrap --print 后文件诊断仍 0" "$(grep -c '^TEAM_REQUIRE_OPENSPEC="0"' "$W1_LEG/.pi/team/config.sh")" "1"
+assert_eq "旧 0 项目 bootstrap --print 不建新窗" "$(awk '/new-window|new-session/{n++} END{print n+0}' "$TMP/w1-leg-tmx.log")" "0"
+
+# 旧项目授权 --force 重建（不带 --workflow）：旧主文件会话/窗口改为 delta-prev-sess/desk，普通 init 不改选但刷新旧受管块；--force 刷新主配置并重建 AGENTS，AGENTS 本身不写死任何会话目标
+printf 'keep-me\n' > "$W1_LEG/unrelated-note.txt"
+sed -i 's|^TEAM_SESSION=.*$|TEAM_SESSION="delta-prev-sess"|; s|^TEAM_PM_WINDOW=.*$|TEAM_PM_WINDOW="desk"|' "$W1_LEG/.pi/team/config.sh" || exit 1
+w1_leg_put_stale_agents() { # <AGENTS.md> <旧桩哨兵>：受管区正文换为 1 行旧桩；标记不唯一/乱序非零退出
+  python3 - "$1" "$2" <<'PYLEGAG' || return 1
+import sys
+p, tag = sys.argv[1], sys.argv[2]
+lines = open(p, encoding='utf-8').read().splitlines(True)
+b = [i for i, l in enumerate(lines) if l.rstrip('\r\n') == '<!-- teamsmith:begin -->']
+e = [i for i, l in enumerate(lines) if l.rstrip('\r\n') == '<!-- teamsmith:end -->']
+if len(b) != 1 or len(e) != 1 or b[0] >= e[0]: sys.exit('受管标记异常')
+open(p, 'w', encoding='utf-8').write(''.join(lines[:b[0]+1]) + tag + '\n' + ''.join(lines[e[0]:]))
+PYLEGAG
+}
+w1_leg_ok() { # <旧桩哨兵> <期望会话> <期望窗口>：唯一有序受管对正文含适用流程标题、无旧桩/固定会话目标，且本次 paths 目标等于期望
+  local body def_sess paths
+  body="$(awk '
+    $0 == "<!-- teamsmith:begin -->" { b++; if (b == 1) bp = NR; next }
+    $0 == "<!-- teamsmith:end -->"   { e++; if (e == 1) ep = NR; next }
+    { if (bp && !ep) body = body $0 "\n" }
+    END { if (b == 1 && e == 1 && bp < ep) printf "%s", body; else exit 1 }
+  ' "$W1_LEG/AGENTS.md")" || return 1
+  def_sess="$(basename "$(realpath -e "$W1_LEG")")" || return 1
+  grep -qxF '### Specs (OpenSpec)' <<<"$body" || return 1
+  [[ "$body" != *"$1"* && "$body" != *delta-prev-sess* && "$body" != *"$def_sess"* ]] || return 1
+  paths="$( ( cd "$W1_LEG" && $TEAM paths ) 2>&1 )" || return 1
+  [[ "$paths" == *"\"session\": \"$2\""* && "$paths" == *"\"pm_window\": \"$3\""* ]]
+}
+w1_leg_put_stale_agents "$W1_LEG/AGENTS.md" 'W1-LEG-STALE-A' || exit 1
+W1_LEG_OINIT_RC=0
+( cd "$W1_LEG" && $TEAM init ) >"$TMP/w1-leg-oldinit.log" 2>&1 || W1_LEG_OINIT_RC=$?
+W1_LEG_O_AG_OK=0; if w1_leg_ok 'W1-LEG-STALE-A' 'delta-prev-sess' 'desk'; then W1_LEG_O_AG_OK=1; fi
+W1_LEG_O_CFG_OK=0
+if [ "$(grep -c '^TEAM_SESSION="delta-prev-sess"' "$W1_LEG/.pi/team/config.sh")" = 1 ] \
+  && [ "$(grep -c '^TEAM_PM_WINDOW="desk"' "$W1_LEG/.pi/team/config.sh")" = 1 ]; then W1_LEG_O_CFG_OK=1; fi
+assert_eq "旧配置改会话后普通 init 有效不改选：AGENTS 受管正文有效且不写死会话，启动目标取所选 delta-prev-sess/desk" \
+  "$W1_LEG_OINIT_RC|$W1_LEG_O_AG_OK|$W1_LEG_O_CFG_OK" "0|1|1"
+w1_leg_put_stale_agents "$W1_LEG/AGENTS.md" 'W1-LEG-STALE-B' || exit 1
+W1_LEG_FORCE_RC=0
+( cd "$W1_LEG" && $TEAM init --force ) >"$TMP/w1-leg-force.log" 2>&1 || W1_LEG_FORCE_RC=$?
+W1_LEG_NEW_SESS="$(basename "$(realpath -e "$W1_LEG")")"
+assert_eq "旧主会话 delta-prev-sess 经同进程 init --force 退出 0 且会话与窗口变为确切默认会话:pm" \
+  "$([ "$W1_LEG_FORCE_RC" = 0 ] && [ "$(grep -c "^TEAM_SESSION=\"$W1_LEG_NEW_SESS\"" "$W1_LEG/.pi/team/config.sh")" = 1 ] && [ "$(grep -c '^TEAM_PM_WINDOW="pm"' "$W1_LEG/.pi/team/config.sh")" = 1 ] && [ "$W1_LEG_NEW_SESS" != delta-prev-sess ] && echo yes || echo no)" "yes"
+assert_eq "旧无 JSON 项目 --force 后不自动建 JSON 也不补配对标识" "$([ ! -e "$W1_LEG/.pi/team/config.json" ] && [ "$(grep -c 'requires config\.json' "$W1_LEG/.pi/team/config.sh")" = 0 ] && [ "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_LEG/.pi/team/config.sh")" = 0 ] && echo yes || echo no)" "yes"
+assert_has "$W1_LEG/.pi/team/config.sh" 'TEAM_REQUIRE_OPENSPEC="1"' "旧诊断 0 在 --force 后回模板诊断 1"
+assert_eq "旧缺键 --force 后配置权限 0644（原文件权限保留）" "$(stat -c '%a' "$W1_LEG/.pi/team/config.sh")" "644"
+assert_eq "旧缺键 --force 不动无关文件内容" "$(cat "$W1_LEG/unrelated-note.txt")" "keep-me"
+W1_LEG_F_AG_OK=0; if w1_leg_ok 'W1-LEG-STALE-B' "$W1_LEG_NEW_SESS" 'pm'; then W1_LEG_F_AG_OK=1; fi
+assert_eq "--force 后 AGENTS 受管正文刷新且不写死旧/默认会话，启动目标切到所选新会话:pm" \
+  "$W1_LEG_FORCE_RC|$W1_LEG_F_AG_OK" "0|1"
+
+# 真实窗口对照（同一段内两项）：① 入口窗口标记与加载会话/落点一致时正常加载；② 窗口会话与重建计划不同则在替换前拒绝且主配置字节不变
+W1_LEG_CFG_R="$(realpath -e "$W1_LEG/.pi/team/config.sh")"
+( cd "$W1_LEG" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" \
+    TEAM_LAUNCH_CFG_MAIN="$W1_LEG" TEAM_LAUNCH_CFG_FILE="$W1_LEG/.pi/team/config.sh" TEAM_LAUNCH_CFG_REAL="$W1_LEG_CFG_R" \
+    TEAM_LAUNCH_CFG_SESSION="$W1_LEG_NEW_SESS" TEAM_LAUNCH_CFG_DOCS="docs/team" TEAM_LAUNCH_CFG_PM="pm" \
+    bash "$SKILL_DIR/scripts/team" paths ) >"$TMP/w1-leg-win-ok.json" 2>"$TMP/w1-leg-win-ok.err"
+W1_LEG_WOK_RC=$?
+assert_eq "真窗口入口标记与加载会话一致时首次读取正常通过（rc=0 且为 openspec JSON）" \
+  "$([ "$W1_LEG_WOK_RC" = 0 ] && grep -q '"spec_workflow": "openspec"' "$TMP/w1-leg-win-ok.json" && echo yes || echo no)" "yes"
+
+W1_LEG_SH_PRE_WIN="$(sha256sum "$W1_LEG/.pi/team/config.sh" | cut -d' ' -f1)"
+W1_LEG_AG_PRE_WIN="$(sha256sum "$W1_LEG/AGENTS.md" | cut -d' ' -f1)"
+# 入口窗口标记会话传「当前文件真实会话」（初读加载可正常通过）；随后 init --force --session 指定不同的新会话名 → 计划会话与窗口会话不同才走到写前预核
+( cd "$W1_LEG" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" \
+    TEAM_LAUNCH_CFG_MAIN="$W1_LEG" TEAM_LAUNCH_CFG_FILE="$W1_LEG/.pi/team/config.sh" TEAM_LAUNCH_CFG_REAL="$W1_LEG_CFG_R" \
+    TEAM_LAUNCH_CFG_SESSION="$W1_LEG_NEW_SESS" TEAM_LAUNCH_CFG_DOCS="docs/team" TEAM_LAUNCH_CFG_PM="pm" \
+    bash "$SKILL_DIR/scripts/team" init --force --session forced-plan-new-sess ) >"$TMP/w1-leg-win-ref.out" 2>"$TMP/w1-leg-win-ref.err"
+W1_LEG_WRF_RC=$?
+W1_LEG_SH_POST_WIN="$(sha256sum "$W1_LEG/.pi/team/config.sh" | cut -d' ' -f1)"
+W1_LEG_AG_POST_WIN="$(sha256sum "$W1_LEG/AGENTS.md" | cut -d' ' -f1)"
+assert_eq "入口窗口会话与 --force --session 计划会话不同时：通过初读后停在替换前预核且 config.sh 与 AGENTS 前后 sha256 完全一致" \
+  "$([ "$W1_LEG_WRF_RC" -ne 0 ] && grep -qF '在替换或写入主配置前拒绝' "$TMP/w1-leg-win-ref.err" && [ "$W1_LEG_SH_PRE_WIN" = "$W1_LEG_SH_POST_WIN" ] && [ "$W1_LEG_AG_PRE_WIN" = "$W1_LEG_AG_POST_WIN" ] && echo yes || echo no)" "yes"
+
+
+# 条件调用下 init 写入失败不被吞：把 PROTOCOL.md 位置预占为目录，经 `if team_cmd_init` 调用仍必须返回失败且停在骨架步
+W1_IF="$TMP/w1-init-fail"; rm -rf "$W1_IF"; mkdir -p "$W1_IF/docs/team/PROTOCOL.md"
+( cd "$W1_IF" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-if-git.log" 2>&1 || exit 1
+W1_IF_TM="${P235_MODELS[1]}"; W1_IF_PM="${P235_MODELS[3]}"
+cat > "$TMP/w1-if-harness.sh" <<'EOF'
+. "$W1_IF_SKILL/scripts/lib/common.sh" || { printf 'common.sh load failed\n' >&2; exit 90; }
+for _f in "$W1_IF_SKILL"/scripts/lib/cmd-*.sh; do . "$_f" || { printf 'lib load failed: %s\n' "$_f" >&2; exit 90; }; done
+cd "$W1_IF_DIR" || exit 90
+TEAM_ROOT="$W1_IF_DIR"; TEAM_MAIN_ROOT="$W1_IF_DIR"; TEAM_IDENTITY_MAIN_ROOT="$W1_IF_DIR"; TEAM_CWD="$W1_IF_DIR"
+if team_load_config >/dev/null 2>"$W1_IF_ERRF"; then
+  : # 无配置也可加载默认上下文
+else
+  [ ! -e "$W1_IF_DIR/.pi/team/config.sh" ] || { printf 'existing config load failed\n' >&2; exit 91; }
+fi
+if team_cmd_init --workflow brief --session w1-if --vcs local --gates true --docs docs/team --task-models "$W1_IF_TM" --pm-model "$W1_IF_PM" >/dev/null 2>"$W1_IF_ERRF"; then
+  printf 'COND-INIT-RESULT=OK\n'
+else
+  printf 'COND-INIT-RESULT=FAIL\n'
+fi
+EOF
+( cd "$W1_IF" && env -i PATH="$PATH" HOME="$HOME" W1_IF_SKILL="$SKILL_DIR" W1_IF_DIR="$W1_IF" W1_IF_ERRF="$TMP/w1-if.err" W1_IF_TM="$W1_IF_TM" W1_IF_PM="$W1_IF_PM" \
+    bash "$TMP/w1-if-harness.sh" ) > "$TMP/w1-if.out" 2>&1
+assert_has "$TMP/w1-if.out" "COND-INIT-RESULT=FAIL" "PROTOCOL.md 是目录时条件调用 team_cmd_init 返回失败"
+assert_not "$TMP/w1-if.out" "COND-INIT-RESULT=OK" "PROTOCOL.md 写失败未假报 init 成功"
+assert_has "$TMP/w1-if.err" "文档骨架写入失败" "条件调用失败原因确为第 2 步文档骨架写入而非其它前置错误"
+assert_eq "骨架失败后未继续第 5 步安装项目技能" "$([ ! -e "$W1_IF/.pi/skills/teamsmith" ] && echo yes || echo no)" "yes"
+
+# 固定文件名 *.tmp 不是产品契约：用户预存同名普通文件或链接在场时写入正常成功且它们原样完好
+W1_UTMP2="$TMP/w1-ag-user-tmp2"; rm -rf "$W1_UTMP2"; mkdir -p "$W1_UTMP2" || exit 1
+printf 'TARGET-KEEP-BYTES\n' > "$W1_UTMP2/victim.txt"
+printf 'USER-TMP-KEEP-BYTES\n' > "$W1_UTMP2/AGENTS.md.tmp"
+printf '<!-- teamsmith:begin -->\nOLD\n<!-- teamsmith:end -->\n' > "$W1_UTMP2/AGENTS.md"
+( cd "$W1_UTMP2" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_DOTMP="$W1_UTMP2" bash -c '
+  . "$W1_SKILL/scripts/lib/common.sh" || exit 90
+  . "$W1_SKILL/scripts/lib/cmd-project.sh" || exit 90
+  builtin printf "NEW-BODY-OK-1\n" > "$W1_DOTMP/content.md" || exit 91
+  team_write_section "$W1_DOTMP/AGENTS.md" "<!-- teamsmith:begin -->" "<!-- teamsmith:end -->" "$W1_DOTMP/content.md" >/dev/null 2>&1
+' )
+assert_eq "预存普通 .tmp 文件在场时受管段正常写入成功" "$?" "0"
+assert_eq "预存普通 .tmp 文件字节未动" "$(cat "$W1_UTMP2/AGENTS.md.tmp")" "USER-TMP-KEEP-BYTES"
+rm -f "$W1_UTMP2/AGENTS.md.tmp" && ln -s "$W1_UTMP2/victim.txt" "$W1_UTMP2/AGENTS.md.tmp" || exit 1
+( cd "$W1_UTMP2" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_DOTMP="$W1_UTMP2" bash -c '
+  . "$W1_SKILL/scripts/lib/common.sh" || exit 90; . "$W1_SKILL/scripts/lib/cmd-project.sh" || exit 90
+  builtin printf "NEW-BODY-OK-2\n" > "$W1_DOTMP/content.md" || exit 91
+  team_write_section "$W1_DOTMP/AGENTS.md" "<!-- teamsmith:begin -->" "<!-- teamsmith:end -->" "$W1_DOTMP/content.md" >/dev/null 2>&1
+' )
+W1_UTMP2_RC=$?
+assert_eq "预存 .tmp 为指向外部文件的链接时写 AGENTS.md 仍成功" "$W1_UTMP2_RC" "0"
+assert_eq "预存 .tmp 链接与外部 victim.txt 均原样未被借用/覆盖/删除" "$([ -L "$W1_UTMP2/AGENTS.md.tmp" ] && [ "$(cat "$W1_UTMP2/victim.txt")" = 'TARGET-KEEP-BYTES' ] && [ "$(cat "$W1_UTMP2/AGENTS.md.tmp")" = 'TARGET-KEEP-BYTES' ] && echo yes || echo no)" "yes"
+assert_eq "AGENTS.md 更新且目录内无遗留本次独占临时文件" "$([ "$(grep -c 'NEW-BODY-OK-2' "$W1_UTMP2/AGENTS.md")" = 1 ] && [ "$(find "$W1_UTMP2" -maxdepth 1 -name '.teamsmith-agents.*' | wc -l)" = 0 ] && echo yes || echo no)" "yes"
+
+# AGENTS.md 本身是目录时失败且不继续安装
+W1_AGDIR="$TMP/w1-ag-isdir"; rm -rf "$W1_AGDIR"; mkdir -p "$W1_AGDIR/AGENTS.md"
+( cd "$W1_AGDIR" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-ag2-git.log" 2>&1 || exit 1
+( cd "$W1_AGDIR" && $TEAM init --workflow brief --session w1-agd --vcs local --gates true --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/w1-ag2.log" 2>&1
+W1_AG2_RC=$?
+assert_eq "AGENTS.md 本身是目录时 init 非零失败且不报 append 成功" "$([ "$W1_AG2_RC" -ne 0 ] && ! grep -qF '团队协议段落）' "$TMP/w1-ag2.log" && grep -q 'AGENTS 受管段' "$TMP/w1-ag2.log" && echo yes || echo no)" "yes"
+assert_not_file "$W1_AGDIR/.pi/skills/teamsmith" "AGENTS.md 为目录失败后未继续第 5 步技能安装"
+
+# 只有结束标记：报错含结束标记真实行号（第 3 行），绝不出现「第 0 行」，原文件未改
+W1_ONLYEND="$TMP/w1-ag-only-end"; rm -rf "$W1_ONLYEND"; mkdir -p "$W1_ONLYEND"
+printf 'line1\nline2\n<!-- teamsmith:end -->\n' > "$W1_ONLYEND/AGENTS.md"
+cp "$W1_ONLYEND/AGENTS.md" "$TMP/w1-onlyend.before"
+( cd "$W1_ONLYEND" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_ONLYEND="$W1_ONLYEND" bash -c '
+  . "$W1_SKILL/scripts/lib/common.sh" || exit 90; . "$W1_SKILL/scripts/lib/cmd-project.sh" || exit 90
+  builtin printf "BODY\n" > "$W1_ONLYEND/c.md"
+  team_write_section "$W1_ONLYEND/AGENTS.md" "<!-- teamsmith:begin -->" "<!-- teamsmith:end -->" "$W1_ONLYEND/c.md"
+' ) >"$TMP/w1-onlyend.log" 2>&1
+W1_OE_RC=$?
+assert_eq "只有结束标记时非零失败且报结束标记第 3 行、无「第 0 行」、原文件未变" \
+  "$([ "$W1_OE_RC" -ne 0 ] && grep -qF '有结束标记没有开始标记（结束标记在第 3 行）' "$TMP/w1-onlyend.log" && ! grep -qF '第 0 行' "$TMP/w1-onlyend.log" && cmp -s "$W1_ONLYEND/AGENTS.md" "$TMP/w1-onlyend.before" && echo yes || echo no)" "yes"
+
+# 合法目标符号链接与 CRLF 行尾保留
+W1_SYM="$TMP/w1-ag-symlink"; rm -rf "$W1_SYM"; mkdir -p "$W1_SYM"
+printf 'H1\r\n<!-- teamsmith:begin -->\r\nOLD\r\n<!-- teamsmith:end -->\r\nH2\r\n' > "$W1_SYM/AGENTS-real.md"
+chmod 640 "$W1_SYM/AGENTS-real.md"
+ln -s AGENTS-real.md "$W1_SYM/AGENTS.md"
+( cd "$W1_SYM" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_SYM="$W1_SYM" bash -c '
+  . "$W1_SKILL/scripts/lib/common.sh" || exit 90; . "$W1_SKILL/scripts/lib/cmd-project.sh" || exit 90
+  builtin printf "NEW1\nNEW2\n" > "$W1_SYM/c.md"
+  team_write_section "$W1_SYM/AGENTS.md" "<!-- teamsmith:begin -->" "<!-- teamsmith:end -->" "$W1_SYM/c.md" >/dev/null 2>&1
+' )
+W1_SYM_RC=$?
+assert_eq "合法链接目标更新成功且链接未被 mv 替换（仍是符号链接）" "$([ "$W1_SYM_RC" = 0 ] && [ -L "$W1_SYM/AGENTS.md" ] && echo yes || echo no)" "yes"
+assert_eq "落点内容更新、CRLF 行尾与权限 640 保留（6 行均 CRLF）" "$([ "$(stat -c %a "$W1_SYM/AGENTS-real.md")" = 640 ] && [ "$(grep -c $'\r$' "$W1_SYM/AGENTS-real.md")" = 6 ] && grep -q 'NEW2' "$W1_SYM/AGENTS-real.md" && echo yes || echo no)" "yes"
+
+# Item 10 中途写失败 harness（仅调用 team_write_section 期间注入）
+# 中途写失败 harness 正文原样放在 tests/w1-ag-midwrite-harness.sh（避免 heredoc 内的 printf() 定义行被段自足扫描误判为段体函数）
+w1_ws_field() { # <field> <text>：按完整行名精确取该键值行并剥前缀（不在多行文本上做行尾通配）
+  sed -n "s/^$1=//p" <<< "$2"
+}
+for w1_ws_kind in new append replace; do
+  W1_WS_DIR="$TMP/w1-ws-partfail-$w1_ws_kind"; rm -rf "$W1_WS_DIR"; mkdir -p "$W1_WS_DIR" || exit 1
+  W1_WS_FAIL_OUT="$( cd "$W1_WS_DIR" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_WS_DIR="$W1_WS_DIR" W1_WS_MODE=failpart W1_WS_KIND="$w1_ws_kind" bash "$SKILL_DIR/tests/w1-ag-midwrite-harness.sh" )"
+  f_rc="$(w1_ws_field WS_RC "$W1_WS_FAIL_OUT")"
+  f_eb="$(w1_ws_field EXISTS_BEFORE "$W1_WS_FAIL_OUT")"
+  f_ea="$(w1_ws_field EXISTS_AFTER "$W1_WS_FAIL_OUT")"
+  f_same="$(w1_ws_field SHA_OR_ABS_SAME "$W1_WS_FAIL_OUT")"
+  f_tmp="$(w1_ws_field TMP_LEFT "$W1_WS_FAIL_OUT")"
+  f_hit="$(w1_ws_field HIT_PARTIAL_BYTES "$W1_WS_FAIL_OUT")"
+  f_err="$(w1_ws_field ERR_KIND "$W1_WS_FAIL_OUT")"
+  f_ok="$(w1_ws_field SAYS_OK "$W1_WS_FAIL_OUT")"
+  exp_err_kind="append-write"; [ "$w1_ws_kind" = replace ] && exp_err_kind="tmp-write"
+  exp_eb="1"; [ "$w1_ws_kind" = new ] && exp_eb="0"
+  exp_ea_fail="$exp_eb"
+  assert_eq "部分写失败（$w1_ws_kind）：40 字节真写出命中、原缺失仍缺失/原已有不变、无残留、走预期写入报错且无成功输出" \
+    "$([ -n "$f_rc" ] && [ "$f_rc" -ne 0 ] && [ "$f_eb" = "$exp_eb" ] && [ "$f_ea" = "$exp_ea_fail" ] && [ "$f_same" = 1 ] && [ "$f_tmp" = 0 ] && [ "$f_hit" = 40 ] && [ "$f_err" = "$exp_err_kind" ] && [ "$f_ok" = 0 ] && echo yes || echo no)" "yes"
+
+  # 正例对照：同夹具不注入失败 → 正常发布，权限与同一环境普通新文件参考一致（新文件）/保留原 600（已有文件）
+  W1_WS_OK_OUT="$( cd "$W1_WS_DIR" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_WS_DIR="$W1_WS_DIR" W1_WS_MODE=pass W1_WS_KIND="$w1_ws_kind" bash "$SKILL_DIR/tests/w1-ag-midwrite-harness.sh" )"
+  p_rc="$(w1_ws_field WS_RC "$W1_WS_OK_OUT")"
+  p_ea="$(w1_ws_field EXISTS_AFTER "$W1_WS_OK_OUT")"
+  p_tmp="$(w1_ws_field TMP_LEFT "$W1_WS_OK_OUT")"
+  p_mode="$(w1_ws_field MODE "$W1_WS_OK_OUT")"
+  p_ref="$(w1_ws_field REF_MODE "$W1_WS_OK_OUT")"
+  p_ok="$(w1_ws_field SAYS_OK "$W1_WS_OK_OUT")"
+  exp_mode="$p_ref"; [ "$w1_ws_kind" != new ] && exp_mode="600"
+  assert_eq "正例成功（$w1_ws_kind）：rc=0、目标存在、权限与期望一致（%a 同格式）、无临时残留且报成功" \
+    "$([ "$p_rc" = 0 ] && [ "$p_ea" = 1 ] && [ "$p_tmp" = 0 ] && [ "$p_mode" = "$exp_mode" ] && [ "$p_ok" = 1 ] && echo yes || echo no)" "yes"
+  c_begin="$(grep -c '^<!-- teamsmith:begin -->$' "$W1_WS_DIR/AGENTS.md")"
+  c_end="$(grep -c '^<!-- teamsmith:end -->$' "$W1_WS_DIR/AGENTS.md")"
+  c_extra=0
+  if [ "$w1_ws_kind" = new ] && [ "$(grep -c '^NEWFILE-LINE-B$' "$W1_WS_DIR/AGENTS.md")" = 1 ] && [ "$(grep -c '^INJECTED_WRITE_FAIL_LINE$' "$W1_WS_DIR/AGENTS.md")" = 1 ]; then c_extra=1; fi
+  if [ "$w1_ws_kind" = append ] && [ "$(grep -c '^ORIG-LINE-1$' "$W1_WS_DIR/AGENTS.md")" = 1 ] && [ "$(grep -c '^LINE-B$' "$W1_WS_DIR/AGENTS.md")" = 1 ]; then c_extra=1; fi
+  if [ "$w1_ws_kind" = replace ] && [ "$(grep -c '^HEAD-KEEP$' "$W1_WS_DIR/AGENTS.md")" = 1 ] && [ "$(grep -c '^TAIL-KEEP$' "$W1_WS_DIR/AGENTS.md")" = 1 ]; then c_extra=1; fi
+  assert_eq "正例落盘内容精确：标记各恰 1 次且真实正文行齐全（$w1_ws_kind）" "$([ "$c_begin" = 1 ] && [ "$c_end" = 1 ] && [ "$c_extra" = 1 ] && echo yes || echo no)" "yes"
+done
+
+# 同一进程内两次直接调用 team_write_section（不用 $(...) 包调用使全局状态留在同一 bash 进程）：
+# 第一次写带完整标记的已有文件，第二次紧接着写此前不存在的新文件。
+W1_SEQ_DIR="$TMP/w1-ag-seq-same-proc"; rm -rf "$W1_SEQ_DIR"; mkdir -p "$W1_SEQ_DIR" || exit 1
+cat > "$TMP/w1-ag-seq.sh" <<'SEQH'
+. "$W1_SKILL/scripts/lib/common.sh" || exit 90
+. "$W1_SKILL/scripts/lib/cmd-project.sh" || exit 90
+cd "$W1_SEQ_DIR" || exit 91
+builtin printf 'F-HEAD\n<!-- teamsmith:begin -->\nOLD-IN-FIRST\n<!-- teamsmith:end -->\nF-TAIL\n' > first.md || exit 92
+builtin printf 'FIRST-NEW-1\nFIRST-NEW-2\n' > c1.md || exit 92
+team_write_section first.md '<!-- teamsmith:begin -->' '<!-- teamsmith:end -->' c1.md >/dev/null 2>&1
+rc1=$?
+[ ! -e second.md ] || exit 93
+builtin printf 'SECOND-ONLY-NEW-BODY\n' > c2.md || exit 94
+team_write_section second.md '<!-- teamsmith:begin -->' '<!-- teamsmith:end -->' c2.md >/dev/null 2>&1
+rc2=$?
+builtin printf 'RC1=%s\nRC2=%s\nSECOND_NOW_EXISTS=%s\nTMP_LEFT=%s\n' \
+  "$rc1" "$rc2" "$([ -f second.md ] && echo 1 || echo 0)" \
+  "$([ "$(find "$W1_SEQ_DIR" -maxdepth 1 -name '.teamsmith-agents.*' | wc -l)" = 0 ] && echo 0 || echo 1)"
+SEQH
+SEQ_OUT="$( cd "$W1_SEQ_DIR" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_SEQ_DIR="$W1_SEQ_DIR" bash "$TMP/w1-ag-seq.sh" )"
+assert_has_echo "$SEQ_OUT" "RC1=0" "同进程第 1 次对带标记已有文件写入成功"
+assert_has_echo "$SEQ_OUT" "RC2=0" "同一进程紧接第 2 次对原先不存在新文件写入成功（不受上次 MS_KIND/MS_IDX 残留影响）"
+assert_has_echo "$SEQ_OUT" "SECOND_NOW_EXISTS=1" "同进程新文件在成功后正常发布存在"
+assert_has_echo "$SEQ_OUT" "TMP_LEFT=0" "同进程连续写入后无临时文件残留"
+assert_eq "第一次替换保留围栏外首尾行且换正文" "$(cat "$W1_SEQ_DIR/first.md")" $'F-HEAD\n<!-- teamsmith:begin -->\nFIRST-NEW-1\nFIRST-NEW-2\n<!-- teamsmith:end -->\nF-TAIL'
+assert_eq "同进程新建 second.md 为干净单块协议段（无陈旧 first.md 标记拼接、无前导空行）" "$(cat "$W1_SEQ_DIR/second.md")" $'<!-- teamsmith:begin -->\nSECOND-ONLY-NEW-BODY\n<!-- teamsmith:end -->'
+
+# team_cmd_init 条件调用：先按 CLI 入口方式初始化并证实主根/技能目录/模板都在隔离来源，再只在 AGENTS 写那一步注入失败
+# init 条件调用注入 harness 正文原样放在 tests/w1-ws-init-stop.sh（同上，不进 smoke 段体函数词法面）
+for w1_ws_imode in fail pass; do
+  W1_WS_INIT="$TMP/w1-ag-init-stop-$w1_ws_imode"; rm -rf "$W1_WS_INIT"; mkdir -p "$W1_WS_INIT" || exit 1
+  printf 'OUTER-KEEP-LINE\n<!-- teamsmith:begin -->\nOLD-INNER\n<!-- teamsmith:end -->\n' > "$W1_WS_INIT/AGENTS.md"
+  chmod 600 "$W1_WS_INIT/AGENTS.md"
+  ( cd "$W1_WS_INIT" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-ws-init-git-$w1_ws_imode.log" 2>&1 || exit 1
+  cp "$W1_WS_INIT/AGENTS.md" "$TMP/w1-ws-init-before-$w1_ws_imode.md"
+  W1_WS_INIT_OUT="$( cd "$W1_WS_INIT" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_WS_INIT="$W1_WS_INIT" W1_WS_MODE="$w1_ws_imode" W1_WS_TM="${P235_MODELS[1]}" W1_WS_PM="${P235_MODELS[3]}" bash "$SKILL_DIR/tests/w1-ws-init-stop.sh" )"
+  assert_has_echo "$W1_WS_INIT_OUT" "PRE_OK=1" "init harness 主根、技能目录与模板路径均核实正确（$w1_ws_imode）"
+  if [ "$w1_ws_imode" = fail ]; then
+    W1_WS_IRC="$(printf '%s\n' "$W1_WS_INIT_OUT" | sed -n 's/^INIT_RC=//p')"
+    assert_file "$W1_WS_INIT/inject-hit.mark" "证实注入确在 team_write_section 的 printf 写入步骤触发（inject-hit 标记存在）"
+    assert_eq "AGENTS 替换段写入那步失败时条件调用 team_cmd_init 返回非零" "$([ "${W1_WS_IRC:-0}" -ne 0 ] && echo yes || echo no)" "yes"
+    assert_has "$W1_WS_INIT/run.log" "AGENTS 受管段" "run.log 证明失败位置确在 AGENTS 受管段而非前置配置或别的模板"
+    assert_has "$W1_WS_INIT/run.log" "临时文件写入失败" "run.log 写明替换路径临时文件写入失败（与含标记目标的替换分支一致）"
+    assert_eq "AGENTS 失败后原文件字节未丢、无临时文件残留、未进 .gitignore 与技能安装步" \
+      "$(cmp -s "$W1_WS_INIT/AGENTS.md" "$TMP/w1-ws-init-before-fail.md" && [ "$(find "$W1_WS_INIT" -maxdepth 1 -name '.teamsmith-agents.*' | wc -l)" = 0 ] && ! grep -q '^\.pi/team/state/' "$W1_WS_INIT/.gitignore" 2>/dev/null && [ ! -e "$W1_WS_INIT/.pi/skills/teamsmith" ] && echo yes || echo no)" "yes"
+  else
+    assert_has_echo "$W1_WS_INIT_OUT" "INIT_RC=0" "不注入失败时同一 harness team_cmd_init 返回 0（证明失败确由注入引起）"
+    assert_eq "正例 init 后 AGENTS.md 围栏外原行保留、协议块已写入" "$([ "$(grep -c '^OUTER-KEEP-LINE$' "$W1_WS_INIT/AGENTS.md")" = 1 ] && [ "$(grep -c '^<!-- teamsmith:begin -->$' "$W1_WS_INIT/AGENTS.md")" = 1 ] && ! grep -q '^OLD-INNER$' "$W1_WS_INIT/AGENTS.md" && echo yes || echo no)" "yes"
+  fi
+done
+
+W1_DB="$TMP/w1-direct-boot"; rm -rf "$W1_DB"; mkdir -p "$W1_DB"
+( cd "$W1_DB" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-db-git.log" 2>&1 || { bad "direct git 失败"; exit 1; }
+: > "$TMP/w1-dbt-pre.tmx"
+( cd "$W1_DB" && env -u TMUX -u TMUX_PANE W1_TMX_LOG="$TMP/w1-dbt-pre.tmx" PATH="$W1_DTM:$PATH" $TEAM bootstrap --workflow brief --agents "dev verify" --session w1-db --pm-window custom-pm --no-pulse "${P235_MODELS[@]}" --print ) >"$TMP/w1-db-pre.log" 2>&1 \
+  && ok "直接 brief bootstrap --print 成功" || { bad "直接 brief bootstrap 预览失败"; tail -5 "$TMP/w1-db-pre.log"; }
+assert_has "$TMP/w1-db-pre.log" "--workflow brief" "brief bootstrap 预览的 init 命令带 --workflow brief"
+assert_not_file "$W1_DB/.pi/team/config.sh" "brief bootstrap --print 不写配置"
+assert_not_file "$W1_DB/.pi/team/config.json" "brief bootstrap --print 不写 JSON"
+assert_eq "预览没有任何建窗/建会话调用" "$(awk '/new-window|new-session/{n++} END{print n+0}' "$TMP/w1-dbt-pre.tmx")" "0"
+( cd "$W1_DB" && env -u TMUX -u TMUX_PANE W1_TMX_LOG="$TMP/w1-dbt-real.tmx" PATH="$W1_DTM:$PATH" bash "$SKILL_DIR/scripts/team" bootstrap --workflow brief --agents "dev verify" --session w1-db --pm-window custom-pm --no-pulse "${P235_MODELS[@]}" ) >"$TMP/w1-db-real.log" 2>&1 \
+  || { bad "直接 brief bootstrap 实写失败"; tail -8 "$TMP/w1-db-real.log"; exit 1; }
+ok "直接 brief bootstrap 实写成功（当次重读一致）"
+assert_eq "直接 bootstrap 实写保存 brief JSON（标准 JSON 读回）" "$(w1_std_json_wf "$W1_DB/.pi/team/config.json")" "brief"
+assert_has "$W1_DB/.pi/team/config.sh" '# teamsmith: requires config.json' "直接 bootstrap 主 Bash 含配对标识"
+assert_eq "直接 bootstrap Bash 不写流程键" "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_DB/.pi/team/config.sh")" "0"
+assert_eq "直接 bootstrap --agents 'dev verify' 保存两人" "$(grep -c '^TEAM_AGENTS="dev verify"$' "$W1_DB/.pi/team/config.sh")" "1"
+assert_not "$TMP/w1-db-real.log" "openspec init --tools none" "brief bootstrap 实写后依赖提醒不含建 OpenSpec 根命令"
+assert_has "$W1_DB/.pi/team/config.sh" 'TEAM_PM_WINDOW="custom-pm"' "非默认 --pm-window 写入文件"
+# 全新干净环境新进程读取（不带入口覆盖）：流程、门禁、PM 窗口与模型均为文件保存值
+W1_DB_FRESH="$( cd "$W1_DB" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh"; team_load_config >/dev/null 2>&1 || exit 90; printf "%s\n%s\n%s\n%s\n%s\n" "$TEAM_SPEC_WORKFLOW" "$TEAM_PM_WINDOW" "$TEAM_TASK_MODELS" "$TEAM_PM_MODEL" "$TEAM_GATES"' )"
+mapfile -t w1_db_fields <<< "$W1_DB_FRESH"
+assert_eq "新进程逐字段读出 brief 与 custom-pm（精确等值）" "${w1_db_fields[0]}|${w1_db_fields[1]}" "brief|custom-pm"
+assert_eq "新进程任务模型映射精确等于给定的两个原值之一（不经手工去引号）" "${w1_db_fields[2]}" "routine=deepseek/deepseek-flash analysis=xai/grok-4.6 verify=kimi-coding/k3-256k"
+assert_eq "新进程 PM 模型精确等于给定值" "${w1_db_fields[3]}" "deepseek/deepseek-flash"
+assert_has "$W1_DB/docs/team/PROTOCOL.md" 'w1-db:custom-pm' "PROTOCOL 角色表使用传入的 PM 窗口 custom-pm"
+assert_not "$W1_DB/docs/team/PROTOCOL.md" 'w1-db:pm' "PROTOCOL 角色表未残留硬编码 :pm 窗口"
+# 同一输入预览与实写值一致（实写后 bootstrap --print 对已有配置的保留计划显示同一流程与诊断）
+( cd "$W1_DB" && env -u TMUX -u TMUX_PANE W1_TMX_LOG="$TMP/w1-dbt-repre.tmx" PATH="$W1_DTM:$PATH" $TEAM bootstrap --print --no-pulse ) >"$TMP/w1-db-repre.log" 2>&1
+assert_eq "实写后再次 bootstrap --print rc=0 且展示 brief/0" "$([[ $? -eq 0 ]] && grep -q 'brief（TEAM_REQUIRE_OPENSPEC=0；' "$TMP/w1-db-repre.log" && echo yes || echo no)" "yes"
+# 实写后直接 bootstrap 的名册两人都能收到各自任务（建 T1/V1 并走非预览派单请求窗口）
+( cd "$W1_DB" && $TEAM task T1 --title db-filter --category routine --agent dev --deps - ) >/dev/null 2>&1 || { bad "DB task T1 失败"; exit 1; }
+( cd "$W1_DB" && $TEAM task V1 --title db-verify --category verify --agent verify --deps T1 ) >/dev/null 2>&1 || { bad "DB task V1 失败"; exit 1; }
+sed -i 's|^phase:.*$|phase:  verify|' "$W1_DB/docs/team/tasks/V1-db-verify.md"
+( cd "$W1_DB" && git add -A && git commit -qm "chore: DB T1/V1" ) >/dev/null 2>&1 || exit 1
+p24_wt "$W1_DB" dev T1 && p24_wt "$W1_DB" verify V1 || { bad "DB 工作树准备失败"; exit 1; }
+P_DB_T1="$(p24_dispatch "$W1_DB" dev T1 "$W1_DB/docs/team/tasks/T1-db-filter.md")"
+assert_eq "直接 bootstrap 项目 T1 向 shim 请求窗口（派给 dev）" "$([ "$(p24_shim_windows)" -ge 1 ] && [ -f "$W1_DB/.pi/team/state/prompt-dev-T1.md" ] && echo yes || echo no)" "yes"
+P_DB_V1="$(p24_dispatch "$W1_DB" verify V1 "$W1_DB/docs/team/tasks/V1-db-verify.md")"
+assert_eq "直接 bootstrap 项目 V1 向 shim 请求窗口并落验收提示（派给 verify）" "$([ "$(p24_shim_windows)" -ge 1 ] && grep -qF 'review T1 --dir' "$W1_DB/.pi/team/state/prompt-verify-V1.md" && echo yes || echo no)" "yes"
+rm -f "$W1_DB"/.pi/team/state/{dev.env,verify.env,prompt-dev-T1.md,prompt-verify-V1.md,verify.pending,dev.pending}
+# 普通重入保留旧权限位（不把 0600 改成 0644），与 --force 全量重建区分
+chmod 0600 "$W1_DB/.pi/team/config.sh"
+( cd "$W1_DB" && $TEAM init ) >"$TMP/w1-db-reinit.log" 2>&1
+W1_DB_REINIT_RC=$?
+assert_eq "已有配置普通 init 重入退出 0 且不改文件权限（0600 保留）" "$W1_DB_REINIT_RC,$(stat -c '%a' "$W1_DB/.pi/team/config.sh")" "0,600"
+W1_DB_JSHA_BEF="$(sha256sum "$W1_DB/.pi/team/config.json" | cut -d' ' -f1)"
+( cd "$W1_DB" && $TEAM init --force ) >"$TMP/w1-db-force.log" 2>&1
+W1_DB_FORCE_RC=$?
+assert_eq "普通 --force 退出 0、保留原 0600 权限且 config.json 字节未改" "$W1_DB_FORCE_RC,$(stat -c '%a' "$W1_DB/.pi/team/config.sh"),$([ "$(sha256sum "$W1_DB/.pi/team/config.json" | cut -d' ' -f1)" = "$W1_DB_JSHA_BEF" ] && echo 1 || echo 0)" "0,600,1"
+chmod 0644 "$W1_DB/.pi/team/config.sh"
+W1_DBD="$TMP/w1-direct-one"; rm -rf "$W1_DBD" "$TMP/w1-empty-pi-dir"; mkdir -p "$W1_DBD" "$TMP/w1-empty-pi-dir"
+( cd "$W1_DBD" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-dbd-git.log" 2>&1 || { bad "dbd git 失败"; exit 1; }
+( cd "$W1_DBD" && env -u TMUX -u TMUX_PANE PI_CODING_AGENT_DIR="$TMP/w1-empty-pi-dir" $TEAM bootstrap --print --session w1-one --no-pulse "${P235_MODELS[@]}" ) >"$TMP/w1-one-pre.log" 2>&1
+assert_eq "默认直接 bootstrap 预览退出 0（显式模型，不读宿主 Pi 默认）" "$?" "0"
+assert_match "$TMP/w1-one-pre.log" '--agents dev([[:space:]]|$)' "直接 bootstrap 不带 --agents 仍默认 dev 一人"
+# 空 Pi 默认且不给模型：真实首次 bootstrap 在写配置前拒绝；预览仍是只读退出 0 且不展示可运行命令
+( cd "$W1_DBD" && env -u TMUX -u TMUX_PANE PI_CODING_AGENT_DIR="$TMP/w1-empty-pi-dir" $TEAM bootstrap --workflow brief --no-pulse ) >"$TMP/w1-one-nomodel.log" 2>&1
+W1_DBD_NM_RC=$?
+assert_eq "缺模型且无 Pi 默认时 brief 首次 bootstrap 实写拒绝" "$([ "$W1_DBD_NM_RC" -ne 0 ] && echo yes || echo no)" "yes"
+assert_not_file "$W1_DBD/.pi/team/config.sh" "缺模型 bootstrap 拒绝后未写配置"
+
+# 默认模型来自隔离的 Pi settings.json（目录隔离，不碰用户 settings，也不缺模型）
+W1_PIO="$TMP/w1-pi-only"; rm -rf "$W1_PIO" "$TMP/w1-pio-pi"; mkdir -p "$W1_PIO" "$TMP/w1-pio-pi"
+printf '{"defaultProvider":"acme","defaultModel":"pim"}\n' > "$TMP/w1-pio-pi/settings.json"
+( cd "$W1_PIO" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-pio-git.log" 2>&1 || exit 1
+( cd "$W1_PIO" && env -u TMUX -u TMUX_PANE PI_CODING_AGENT_DIR="$TMP/w1-pio-pi" $TEAM bootstrap --workflow brief --agents "dev verify" --session w1-pio --pm-window piw --no-pulse ) >"$TMP/w1-pio-real.log" 2>&1 \
+  || { bad "隔离 Pi 默认的 brief bootstrap 失败"; tail -8 "$TMP/w1-pio-real.log"; exit 1; }
+assert_has "$W1_PIO/.pi/team/config.sh" 'acme/pim' "隔离 Pi settings 默认模型写入任务映射/PM"
+assert_has "$W1_PIO/.pi/team/config.sh" 'TEAM_PM_WINDOW="piw"' "直接 bootstrap 带非默认 --pm-window 正确落盘（首次分支）"
+
+
+# 显式单文件部署无主目标：独立空 Git 仓 + 无配对标识无 JSON 的旧外置单文件（不会先撞配对失败或缺模型）
+W1_EXT_DIR="$TMP/w1-extonly"; rm -rf "$W1_EXT_DIR"; mkdir -p "$W1_EXT_DIR/repo" || exit 1
+( cd "$W1_EXT_DIR/repo" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-extonly-git.log" 2>&1 || exit 1
+sed '/^# teamsmith: requires config\.json/d' "$W1_DB/.pi/team/config.sh" > "$W1_EXT_DIR/selected.cfg" || exit 1
+printf 'TEAM_GATES="echo EXT-SINGLE-B-GATE"
+' >> "$W1_EXT_DIR/selected.cfg" || exit 1
+if grep -q 'requires config\.json' "$W1_EXT_DIR/selected.cfg"; then bad "外置测试单文件仍带配对标识"; exit 1; fi
+W1_EXT_SHA="$(sha256sum "$W1_EXT_DIR/selected.cfg" | cut -d' ' -f1)"
+# 先证该外置单文件本身合法可读且实际取到 B 值与原路径
+( cd "$W1_EXT_DIR/repo" && env -i PATH="$PATH" HOME="$TMP/w1-eo-home" W1_SKILL="$SKILL_DIR" W1_SEL="$W1_EXT_DIR/selected.cfg" bash -c '
+  . "$W1_SKILL/scripts/lib/common.sh" || exit 90
+  TEAM_CONFIG_FILE="$W1_SEL" _TEAM_CONFIG_ARGV=1
+  team_load_config >/dev/null 2>&1 || exit 91
+  printf "%s\n%s\n" "$TEAM_CONFIG" "$TEAM_GATES"
+' ) >"$TMP/w1-ext-preload.out"
+W1_EXT_PL_RC=$?
+mapfile -t w1_ext_pl <<< "$(cat "$TMP/w1-ext-preload.out")"
+assert_eq "无主外置旧单文件预先加载成功：所选原路径与 gates=B 实收" "$W1_EXT_PL_RC|${w1_ext_pl[0]:-}|${w1_ext_pl[1]:-}" "0|$W1_EXT_DIR/selected.cfg|echo EXT-SINGLE-B-GATE"
+W1_EXT_GCD="$(git -C "$W1_EXT_DIR/repo" rev-parse --path-format=absolute --git-common-dir)"
+W1_EXT_EXP_MAIN="$(dirname "$(realpath -e "$W1_EXT_GCD")")/.pi/team/config.sh"
+W1_EXT_EXP_LINE="init: 主目标配置 $W1_EXT_EXP_MAIN 不存在，当前读到的是所选配置 $W1_EXT_DIR/selected.cfg；选读不授权改写外部原件或在别处另造配置"
+for w1_ext_force in "" "--force"; do
+  ( cd "$W1_EXT_DIR/repo" && env -i PATH="$PATH" HOME="$TMP/w1-eo-home" $TEAM --config "$W1_EXT_DIR/selected.cfg" init $w1_ext_force ) >"$TMP/w1-ext-init.log" 2>&1
+  w1_ext_rc=$?
+  assert_eq "外置单文件无主目标时 init $w1_ext_force 在 :626 分支精确 rc=4 且固定行点明主配置不存在、主路径与外置所选路径" \
+    "$([ "$w1_ext_rc" = 4 ] && grep -qF "$W1_EXT_EXP_LINE" "$TMP/w1-ext-init.log" && ! grep -qF '所选外部配置无项目主配置' "$TMP/w1-ext-init.log" && echo yes || echo no)" "yes"
+  assert_eq "拒绝后外部原件 sha 未变且主目录未建 config.sh 或 config.json（$w1_ext_force）"     "$([ "$(sha256sum "$W1_EXT_DIR/selected.cfg" | cut -d' ' -f1)" = "$W1_EXT_SHA" ] && [ ! -e "$W1_EXT_DIR/repo/.pi/team/config.sh" ] && [ ! -e "$W1_EXT_DIR/repo/.pi/team/config.json" ] && echo yes || echo no)" "yes"
+done
+cd "$REPO" || exit 1
+
 section "3 · doctor（初始化后）"
 if $TEAM doctor >"$TMP/doctor.log" 2>&1; then ok "doctor 通过"; else bad "doctor 失败"; cat "$TMP/doctor.log"; fi
 assert_has "$TMP/doctor.log" "notify 扩展" "doctor 检查了 notify 扩展"
@@ -3373,9 +4290,9 @@ assert_not "$TMP/doctor-help-stderr.log" "版本过旧" "M39：--help 走 stderr
 section "4 · task + board"
 $TEAM task T1.1 --title "Smoke task" --category routine --agent dev --deps "-" >"$TMP/task.log" 2>&1 || bad "task 失败"
 TASKFILE="$(ls "$REPO"/docs/team/tasks/T1.1-*.md 2>/dev/null | head -1)"
-# P24（B3）：派单守卫要求「没有 change 的任务书必须声明锚」。模板渲染的 `anchor: -` 是待填空，
-# 夹具在这里补上 infra 锚 —— 否则本节要测的（分支身份/脏树/容量/提示词/adapter）根本走不到守卫之后。
-sed -i 's|^anchor: -.*$|anchor: none (infra) — smoke fixture (test scaffolding, no product requirement)|' "$TASKFILE"
+# P24（B3）：派单守卫要求「没有 change 的任务书必须声明锚」。新模板不再输出 `anchor: -` 占位行，
+# 夹具在 `change:` 后插入一条合法 infra 锚（保留原 `specs:` 行）—— 否则本节守卫后内容走不到。
+sed -i '/^change:/a anchor: none (infra) — smoke fixture (test scaffolding, no product requirement)' "$TASKFILE"
 assert_file "$TASKFILE" "生成任务书"
 assert_has "$TASKFILE" "agent:  dev" "任务书含 agent 字段"
 # P140（dispatch-friction · R1）：任务书自己带 `branch:` 行 —— 名字在 worktree 存在之前就可见，
@@ -3824,6 +4741,394 @@ assert_has "$TMP/p237-lane.log" "Do not wait inside the turn" "车道段明说�
 assert_not "$TMP/p237-lane.log" "inline-wait budget" "车道段不再有内联等待预算"
 
 # ---------------------------------------------------------------- 6b. 容量守卫矩阵（D2：zram 不当额度）
+# ---- P585 / 2.1-2.2：普通头部、正式登记任务书、独立性与受验关联、相关输入末次比对 ----
+w1_must_project w1-disp
+W1_D="$W1_PROJ"
+for w1_spec in "T1 subj routine dev -" "T2 other routine dev -" "V1 verify-subj verify verify T1" "V2 verify-two verify dev T1" "HIST hist-note routine dev -"; do
+  read -r w1_id w1_title w1_cat w1_ag w1_deps <<< "$w1_spec"
+  ( cd "$W1_D" && $TEAM task "$w1_id" --title "$w1_title" --category "$w1_cat" --agent "$w1_ag" --deps "$w1_deps" ) >"$TMP/w1-task-$w1_id.log" 2>&1 \
+    || { bad "w1-disp task $w1_id 创建失败"; exit 1; }
+done
+for w1_v in V1 V2; do
+  f="$W1_D/docs/team/tasks/$(basename "$(ls "$W1_D"/docs/team/tasks/$w1_v-*.md | head -1)")"
+  sed -i 's|^phase:.*$|phase:  verify|' "$f" || exit 1
+done
+V1B="$W1_D/docs/team/tasks/V1-verify-subj.md"
+T1B="$W1_D/docs/team/tasks/T1-subj.md"
+HISTB="$W1_D/docs/team/tasks/HIST-hist-note.md"
+( cd "$W1_D" && git add -A && git commit -qm "chore: dispatch fixtures" ) >"$TMP/w1-disp-commit.log" 2>&1 || { bad "w1-disp 提交失败"; exit 1; }
+( cd "$W1_D" && $TEAM board set T1 review ) >/dev/null 2>&1 || { bad "w1-disp board set T1 review 失败"; exit 1; }
+if p24_wt "$W1_D" dev T1 && p24_wt "$W1_D" verify V1; then ok "w1-disp 两个角色工作树就绪"; else bad "w1-disp 工作树准备失败"; exit 1; fi
+cp "$V1B" "$TMP/w1-V1B.orig"; cp "$T1B" "$TMP/w1-T1B.orig"; cp "$W1_D/docs/team/BOARD.md" "$TMP/w1-BOARD.orig"; cp "$W1_D/.pi/team/config.sh" "$TMP/w1-cfg.orig"; cp "$W1_D/.pi/team/config.json" "$TMP/w1-cfg-json.orig"; cp "$HISTB" "$TMP/w1-HIST.orig"
+
+# BOARD 列位置用前导公共助手 w1_bd_col 按表头名解析，不靠盲猜固定列号
+W1_C_ID="$(w1_bd_col "$W1_D" ID)"; W1_C_AGENT="$(w1_bd_col "$W1_D" Agent)"; W1_C_DEPS="$(w1_bd_col "$W1_D" 依赖)"; W1_C_ST="$(w1_bd_col "$W1_D" 状态)"
+assert_eq "w1-disp BOARD 四个关键列都定位到非零列号" "$([ "${W1_C_ID:-0}" -gt 0 ] && [ "${W1_C_AGENT:-0}" -gt 0 ] && [ "${W1_C_DEPS:-0}" -gt 0 ] && [ "${W1_C_ST:-0}" -gt 0 ] && echo yes || echo no)" "yes"
+w1_board_cell() { # <project> <id> <awk field> <value>
+  awk -F'|' -v id="$2" -v fn="$3" -v val="$4" 'BEGIN{OFS="|"} /^\|/ { raw=$2; gsub(/^[ \t]+|[ \t]+$/,"",raw); if (raw==id) $fn=" " val " " } { print }' \
+    "$1/docs/team/BOARD.md" > "$1/docs/team/BOARD.md.w1tmp" && mv "$1/docs/team/BOARD.md.w1tmp" "$1/docs/team/BOARD.md"
+}
+w1_board_rename_col() { # <project> <old header name> <new header name>（令列解析返回 0=缺列）
+  awk -F'|' -v old="$2" -v new="$3" 'BEGIN{OFS="|"} /^\|/ { for(i=2;i<NF;i++){ h=$i; gsub(/^[ \t]+|[ \t]+$/,"",h); if(h==old){ $i=" " new " "; break } } } { print }' \
+    "$1/docs/team/BOARD.md" > "$1/docs/team/BOARD.md.w1tmp" && mv "$1/docs/team/BOARD.md.w1tmp" "$1/docs/team/BOARD.md"
+}
+w1_state_sig() { find "$W1_D/.pi/team/state" -maxdepth 1 -type f -exec sha256sum {} + 2>/dev/null | sort; }
+w1_reset_fixtures() {
+  cp "$TMP/w1-V1B.orig" "$V1B"; cp "$TMP/w1-T1B.orig" "$T1B"; cp "$TMP/w1-BOARD.orig" "$W1_D/docs/team/BOARD.md"
+  cp "$TMP/w1-cfg.orig" "$W1_D/.pi/team/config.sh"; cp "$TMP/w1-cfg-json.orig" "$W1_D/.pi/team/config.json"; cp "$TMP/w1-HIST.orig" "$HISTB"
+  rm -f "$W1_D/.pi/team/state/verify.env" "$W1_D/.pi/team/state/dev.env" "$W1_D/docs/team/tasks/V1-duplicate.md" "$W1_D/docs/team/tasks/T1-duplicate.md" "$W1_D"/docs/team/tasks/V3-*.md
+}
+w1_preview_ok() { p24_dispatch "$W1_D" verify V1 "$V1B" --print >"$TMP/w1-prev-ok.log" 2>&1; }
+w1_refuse_pair() { # <label> <expected reason in both preview & real> [extra flags...]
+  local label="$1" want="$2"; shift 2
+  local b_before s_before rc1 rc2 wn1 wn2 p_out r_out
+  b_before="$(sha256sum "$W1_D/docs/team/BOARD.md" | cut -d' ' -f1)"; s_before="$(w1_state_sig)"
+  p_out="$(p24_dispatch "$W1_D" verify V1 "$V1B" --print "$@")"; rc1=$?; wn1="$(p24_shim_windows)"
+  r_out="$(p24_dispatch "$W1_D" verify V1 "$V1B" "$@")"; rc2=$?; wn2="$(p24_shim_windows)"
+  local both_ok=0
+  if [ "$rc1" -ne 0 ] && [ "$rc2" -ne 0 ] && [ "$wn1" = 0 ] && [ "$wn2" = 0 ] \
+     && [[ "$p_out" == *"$want"* ]] && [[ "$r_out" == *"$want"* ]]; then both_ok=1; fi
+  assert_eq "$label：预览与实发均按预期原因拒绝且无窗口" "$both_ok" "1"
+  if [ "$both_ok" != 1 ]; then printf '    preview rc=%s out=%s\n    real rc=%s out=%s\n' "$rc1" "$(printf '%s' "$p_out" | tail -4)" "$rc2" "$(printf '%s' "$r_out" | tail -4)"; fi
+  assert_eq "$label：拒绝后 BOARD 与 state 未变" "$([ "$b_before" = "$(sha256sum "$W1_D/docs/team/BOARD.md" | cut -d' ' -f1)" ] && [ "$s_before" = "$(w1_state_sig)" ] && echo yes || echo no)" "yes"
+}
+
+# 基线正例：预览 rc=0 且非预览派单走到提示词与请求窗口（shim tmux + 配置内 /bin/true，无真 Pi）
+w1_preview_ok; W1_BASE_RC=$?
+assert_eq "w1 基线 V1 预览通过 rc=0" "$W1_BASE_RC" "0"
+: > "$P24_SHIM_LOG"
+P_W1_OK="$(p24_dispatch "$W1_D" verify V1 "$V1B")"
+assert_eq "w1 基线非预览派单向 shim 请求窗口并写提示文件" "$([ "$(p24_shim_windows)" -ge 1 ] && grep -qF 'review T1 --dir' "$W1_D/.pi/team/state/prompt-verify-V1.md" && echo yes || echo no)" "yes"
+rm -f "$W1_D"/.pi/team/state/{verify.env,verify.pending,prompt-verify-V1.md}
+
+# 头部规则矩阵（每例改后核具体原因；自指/重复/验指验同时把 BOARD 依赖改成相同值，证明不靠头板不一致拦截）
+for w1_m in realchange specs anchor deltas phaseapply phasedash dupphase dupagent dupdeps duptask; do
+  w1_reset_fixtures
+  case "$w1_m" in
+    realchange) sed -i 's|^change:.*$|change: alpha|' "$V1B"; w1_want="change: 只能未写或 -" ;;
+    specs) sed -i '/^phase:/i specs: -' "$V1B"; w1_want="不得声明 specs: 行" ;;
+    anchor) sed -i '/^phase:/i anchor: -' "$V1B"; w1_want="不得声明 anchor: 行" ;;
+    deltas) sed -i '/^phase:/i deltas: -' "$V1B"; w1_want="不得声明 deltas: 行" ;;
+    phaseapply) sed -i 's|^phase:.*$|phase: apply|' "$V1B"; w1_want="只能未写、- 或 verify" ;;
+    phasedash) sed -i 's|^phase:.*$|phase: —|' "$V1B"; w1_want="只能未写、- 或 verify" ;;
+    dupphase) sed -i '/^phase:/a phase: verify' "$V1B"; w1_want="字段重复/冲突声明：phase" ;;
+    dupagent) sed -i '/^agent:/a agent:  verify' "$V1B"; w1_want="字段重复/冲突声明：agent" ;;
+    dupdeps) sed -i '/^deps:/a deps: T1' "$V1B"; w1_want="字段重复/冲突声明：deps" ;;
+    duptask) sed -i '/^task:/a task: V1' "$V1B"; w1_want="字段重复/冲突声明：id" ;;
+  esac
+  w1_refuse_pair "普通头部冲突 $w1_m" "$w1_want" --force
+done
+for w1_dep_m in deps0 depsdup deps2 depself depsverify; do
+  w1_reset_fixtures
+  case "$w1_dep_m" in
+    deps0) val="-" ;; depsdup) val="T1, T1" ;; deps2) val="T1 T2" ;; depself) val="V1" ;; depsverify) val="V2" ;;
+  esac
+  sed -i "s|^deps:.*$|deps: $val|" "$V1B"
+  w1_board_cell "$W1_D" V1 "$W1_C_DEPS" "$val"
+  case "$w1_dep_m" in
+    deps0|depsdup|deps2) w1_want="头部 deps 必须且只能有一个受验任务" ;;
+    depself) w1_want="受验对象不合法或为自身" ;;
+    depsverify) w1_want="本身是验收任务" ;;
+  esac
+  w1_refuse_pair "验收依赖语义 $w1_dep_m（头板同值）" "$w1_want"
+done
+w1_reset_fixtures
+w1_board_cell "$W1_D" V1 "$W1_C_DEPS" "T2"
+w1_refuse_pair "头部与 BOARD 依赖不一致" "BOARD 依赖" --force
+w1_reset_fixtures
+sed -i 's|^agent:.*$|agent:  deev|' "$T1B"; w1_board_cell "$W1_D" T1 "$W1_C_AGENT" "deev"
+w1_refuse_pair "T1 头与板负责人同为未登记名字 deev（请求受派者仍是 verify）" "不是名册 TEAM_AGENTS"
+w1_reset_fixtures
+sed -i 's|^agent:.*$|agent:  dev verify|' "$T1B"; w1_board_cell "$W1_D" T1 "$W1_C_AGENT" "dev verify"
+w1_refuse_pair "T1 头与板负责人同为多词 dev verify（请求受派者仍是 verify）" "不是名册 TEAM_AGENTS"
+# 直接用受派者 dev 对比头部 verify 不改 brief 的拒绝
+w1_reset_fixtures
+RCPT_OUT="$(p24_dispatch "$W1_D" dev V1 "$V1B" --print)"; RCPT_RC=$?
+assert_eq "改派非指定受派者 dev 预览拒绝" "$([ "$RCPT_RC" -ne 0 ] && echo yes || echo no)" "yes"
+assert_has_echo "$RCPT_OUT" "实际受派者（dev）与任务书头部 agent（verify）不一致" "拒绝原因明确为实际受派者不符"
+
+# BOARD 缺列、占位负责人与冲突 owner（每例附恢复正例）
+w1_reset_fixtures; w1_board_rename_col "$W1_D" "依赖" "备注x"
+w1_refuse_pair "BOARD 缺依赖列" "BOARD 同时有负责人"
+w1_reset_fixtures; w1_board_rename_col "$W1_D" "Agent" "席位x"
+w1_refuse_pair "BOARD 缺负责人列" "BOARD 同时有负责人"
+w1_reset_fixtures
+sed -i 's|^agent:.*$|agent:  -|' "$V1B"; w1_board_cell "$W1_D" V1 "$W1_C_AGENT" "-"
+w1_refuse_pair "V1 头与板负责人同为占位 -" "为空或占位符"
+w1_reset_fixtures
+sed -i 's|^agent:.*$|agent:  -|' "$T1B"; w1_board_cell "$W1_D" T1 "$W1_C_AGENT" "-"
+w1_refuse_pair "T1 受验对象头与板负责人同为占位 -" "为空或占位符"
+w1_reset_fixtures
+sed -i 's|^agent:.*$|agent:  verify|' "$T1B"; w1_board_cell "$W1_D" T1 "$W1_C_AGENT" "verify"
+w1_refuse_pair "T1 负责人与验收人是同一人" "不满足独立验收"
+
+# 重叠关联：旧 done 行头部是 phase: opsx-verify 且带 specs: 行，Pulse 仍认作同对象关联 → 拒绝 V1；closed 后放行
+for w1_ov in done closed; do
+  w1_reset_fixtures
+  sed -e 's/^task:.*/task: V3/' -e 's/^agent:.*/agent:  verify/' -e 's/^phase:.*/phase: opsx-verify/' -e '/^phase:/a specs: -' "$V1B" > "$W1_D/docs/team/tasks/V3-legacy-verify.md"
+  ( cd "$W1_D" && $TEAM board add V3 "legacy verify row" verify - T1 ) >"$TMP/w1-v3-add.log" 2>&1
+  w1_board_cell "$W1_D" V3 "$W1_C_ST" "$w1_ov"
+  w1_board_cell "$W1_D" V3 "$W1_C_DEPS" "T1"
+  if [ "$w1_ov" = done ]; then
+    w1_refuse_pair "旧 done 的 opsx-verify 同对象行造成关联歧义" "受验关联不唯一"
+  else
+    w1_preview_ok
+    assert_eq "旧 closed 关联行不阻止当前 V1 预览（rc=0）" "$?" "0"
+  fi
+  rm -f "$W1_D/docs/team/tasks/V3-legacy-verify.md"
+done
+w1_reset_fixtures
+w1_preview_ok; assert_eq "所有关联矩阵恢复后基线预览恢复通过" "$?" "0"
+
+# 封闭头部一致性：--- 头中 task: 不映射 id（与 Pulse 一致），# 标题围栏头 task: 映射 id；正文 phase 引文不影响派单/状态读取
+cat > "$TMP/w1-fm-task.md" <<'FM'
+---
+task: V1
+agent: verify
+phase: verify
+---
+body
+FM
+cat > "$TMP/w1-hdr-check.sh" <<'EOF'
+. "$W1_SKILL/scripts/lib/common.sh" || exit 90
+for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f" || exit 90; done
+if team_ordinary_brief_parse "$W1_FM"; then o="OK"; else o="ERR"; fi
+if pf="$(team_pulse_brief "$W1_FM")"; then p_rc=0; else p_rc=$?; fi
+pi="${pf%%$'\x1f'*}"
+seps="$(printf '%s' "$pf" | tr -cd '\037' | wc -c | tr -d ' ')"
+printf '%s|pulse_rc=%s|id=[%s]|seps=%s' "$o" "$p_rc" "$pi" "$seps"
+EOF
+FM_CMP="$( cd "$W1_D" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_FM="$TMP/w1-fm-task.md" bash "$TMP/w1-hdr-check.sh" )"
+assert_eq "--- 头部 task: 不映射 id（普通解析拒，Pulse 输出 6 字段首字段确为空）" "$FM_CMP" "ERR|pulse_rc=0|id=[]|seps=5"
+cat > "$TMP/w1-fm-id.md" <<'FMI'
+---
+id: V1
+agent: verify
+phase: verify
+---
+body
+FMI
+FM_CMP2="$( cd "$W1_D" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_FM="$TMP/w1-fm-id.md" bash "$TMP/w1-hdr-check.sh" )"
+assert_eq "正例 id: V1：普通解析 OK 且 Pulse 首字段精确读出 V1（非空即过的假绿不存在）" "$FM_CMP2" "OK|pulse_rc=0|id=[V1]|seps=5"
+printf '\nphase: verify\n' >> "$HISTB"
+printf '\nphase: -\n' >> "$V1B"
+PH_R="$( cd "$W1_D" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" bash -c '
+  . "$W1_SKILL/scripts/lib/common.sh"; for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f" || { printf "lib load failed: %s\n" "$_f" >&2; exit 90; }; done
+  team_load_config >/dev/null 2>&1 || exit 90
+  a=$(TEAM_SCAN_CACHE=0 team_task_phase HIST); b=$(TEAM_SCAN_CACHE=1 team_task_phase HIST)
+  c=$(TEAM_SCAN_CACHE=0 team_task_phase V1); d=$(TEAM_SCAN_CACHE=1 team_task_phase V1)
+  printf "HIST=[%s/%s] V1=[%s/%s]" "${a:-none}" "${b:-none}" "${c:-none}" "${d:-none}"
+' )"
+assert_eq "正文引文 phase 不改角色且缓存开关读取一致（HIST 非验收、V1 为验收）" "$PH_R" "HIST=[none/none] V1=[verify/verify]"
+w1_reset_fixtures
+
+# V1 唯一正式登记任务书：移到项目内非 tasks 目录（副本不在 glob），预览、实发、恢复预览、恢复四态同拒；
+# 再测目录内两份同 ID 与路径别名链接正例
+w1_reset_fixtures
+V1_MOVED="$W1_D/docs/team/V1-unregistered-copy.md"
+mv "$V1B" "$V1_MOVED"
+# 写一份合法的既有 verify 记录指向 moved 路径（resume 走记录 taskfile）
+{
+  printf 'assignment_version=1\ntask=V1\ntaskfile=%s\ncategory=verify\nbranch=%s\nworktree=%s\nwindow=verify\nseat=verify\n' "$V1_MOVED" "$(p24_branch "$W1_D" verify V1)" "$(realpath "$W1_D/.worktrees/verify")"
+  printf 'model=deepseek/deepseek-flash\nselected_via=policy\nlaunch_via=assignment\nsid=sid-rec-1\nlaunch_nonce=nonce-rec\nstarted=2026-12-23T00:00:00Z\nsid_bytes=10\nmode=continued\nreview_subject=T1\n'
+} > "$W1_D/.pi/team/state/verify.env"
+b_sha_mv="$(sha256sum "$W1_D/docs/team/BOARD.md" | cut -d' ' -f1)"
+( cd "$W1_D" && env PATH="$P24_SHIM:$PATH" TEAM_PI_BIN=/bin/true $TEAM dispatch verify V1 "$V1_MOVED" --print ) >"$TMP/w1-mv-dp.log" 2>&1; W1_MV1=$?
+( cd "$W1_D" && env PATH="$P24_SHIM:$PATH" TEAM_PI_BIN=/bin/true TEAM_DISPATCH_VERIFY_SEC=1 TEAM_DISPATCH_ALIVE_SEC=0 $TEAM dispatch verify V1 "$V1_MOVED" ) >"$TMP/w1-mv-dr.log" 2>&1; W1_MV2=$?
+( cd "$W1_D" && env PATH="$P24_SHIM:$PATH" TEAM_PI_BIN=/bin/true $TEAM resume --agent verify --dry-run ) >"$TMP/w1-mv-rp.log" 2>&1; W1_MV3=$?
+( cd "$W1_D" && env PATH="$P24_SHIM:$PATH" TEAM_PI_BIN=/bin/true $TEAM resume --agent verify ) >"$TMP/w1-mv-rr.log" 2>&1; W1_MV4=$?
+for w1_pair_rc in "preview:$W1_MV1:$TMP/w1-mv-dp.log" "real:$W1_MV2:$TMP/w1-mv-dr.log" "resdry:$W1_MV3:$TMP/w1-mv-rp.log" "resume:$W1_MV4:$TMP/w1-mv-rr.log"; do
+  nm="${w1_pair_rc%%:*}"; rest="${w1_pair_rc#*:}"; rcv="${rest%%:*}"; lf="${rest#*:}"
+  assert_eq "未登记正式位置 V1 的 $nm 拒绝（非零）" "$([ "$rcv" -ne 0 ] && echo yes || echo no)" "yes"
+  assert_has "$lf" "登记任务书" "未登记 V1 的 $nm 拒绝原因是正式登记任务书"
+done
+assert_eq "未登记 V1 四态拒绝均未开窗口且 BOARD 不变" "$([ "$(p24_shim_windows)" = 0 ] && [ "$(sha256sum "$W1_D/docs/team/BOARD.md" | cut -d' ' -f1)" = "$b_sha_mv" ] && echo yes || echo no)" "yes"
+rm -f "$W1_D/.pi/team/state/verify.env"; mv "$V1_MOVED" "$V1B"
+# 同 ID 两份任务书（tasks 下多一个 V1-copy.md）也拒绝
+cp "$V1B" "$W1_D/docs/team/tasks/V1-copy.md"
+w1_preview_ok; W1_DUPB_RC=$?
+assert_eq "tasks 下两份 V1 任务书预览拒绝" "$([ "$W1_DUPB_RC" -ne 0 ] && echo yes || echo no)" "yes"
+assert_has "$TMP/w1-prev-ok.log" "登记任务书不唯一" "两份任务书拒绝点名登记任务书不唯一"
+rm -f "$W1_D/docs/team/tasks/V1-copy.md"
+# 同一实际文件的路径别名（项目内符号链接指向正式任务书）正例通过
+W1_ALIAS="$W1_D/docs/team/alias-V1.md"; ln -s "tasks/V1-verify-subj.md" "$W1_ALIAS"
+( cd "$W1_D" && $TEAM dispatch verify V1 "$W1_ALIAS" --print ) >"$TMP/w1-alias.log" 2>&1
+assert_eq "指向正式任务书的同一文件别名预览 rc=0" "$?" "0"
+rm -f "$W1_ALIAS"
+
+# review_subject 身份矩阵：全部在同一项目 cwd（W1_D）、干净 env 下驱动；与策略不同的已选模型区分保留/重选
+W1_V_WT="$(realpath "$W1_D/.worktrees/verify")"; W1_V_BR="$(p24_branch "$W1_D" verify V1)"
+W1_M="$( cd "$W1_D" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh"; team_load_config >/dev/null 2>&1; team_task_policy_model verify' )"
+[ -n "$W1_M" ] && [ "$W1_M" != "openai-codex/kept-model" ] || { bad "w1 策略模型解析异常：$W1_M"; exit 1; }
+cat > "$TMP/w1-sel-lib.sh" <<'SEL'
+. "$W1_SKILL/scripts/lib/common.sh"
+for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f" || { printf "lib load failed: %s\n" "$_f" >&2; exit 90; }; done
+team_load_config >/dev/null 2>&1 || exit 90
+if team_dispatch_select_identity verify V1 "$W1_V1B" "$W1_V_WT" "$W1_V_BR" "${3:-}" "$1" "$2" >/dev/null 2>&1; then
+  printf 'OK|%s|%s|%s|%s\n' "$TEAM_SELECTED_MODE" "$TEAM_SELECTED_SID" "$TEAM_SELECTED_MODEL" "$TEAM_SELECTED_ORIGIN"
+else
+  printf 'ERR\n'
+fi
+SEL
+w1_write_rec() { # <subject|NONE> <model> <sid>
+  local rs="$1" model="$2" sid="$3"
+  {
+    printf 'assignment_version=1\ntask=V1\ntaskfile=%s\ncategory=verify\nbranch=%s\nworktree=%s\nwindow=verify\nseat=verify\n' "$(realpath "$V1B")" "$W1_V_BR" "$W1_V_WT"
+    printf 'model=%s\nselected_via=policy\nlaunch_via=assignment\nsid=%s\nlaunch_nonce=nonce-1\nstarted=2026-12-23T00:00:00Z\nsid_bytes=10\nmode=continued\n' "$model" "$sid"
+    [ "$rs" = NONE ] || printf 'review_subject=%s\n' "$rs"
+  } > "$W1_D/.pi/team/state/verify.env"
+}
+w1_sel() { ( cd "$W1_D" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_V1B="$(realpath "$V1B")" W1_V_WT="$W1_V_WT" W1_V_BR="$W1_V_BR" bash "$TMP/w1-sel-lib.sh" "$1" "$2" "${3:-}" ) 2>&1; }
+w1_write_rec T1 "openai-codex/kept-model" "sid-keep-1"
+assert_eq "同对象普通续办精确保留历史已选模型（非当前策略值）与 SID" "$(w1_sel 0 T1)" "OK|continued|sid-keep-1|openai-codex/kept-model|policy"
+W1_F_OUT="$(w1_sel 1 T1)"
+assert_eq "有效同对象仅 --fresh 不加 --model：保留已选模型与来源只换新 SID（dispatch:1278）" "$([[ "$W1_F_OUT" == OK\|fresh\|* ]] && [ "$(printf '%s' "$W1_F_OUT" | cut -d'|' -f3)" != sid-keep-1 ] && [ -n "$(printf '%s' "$W1_F_OUT" | cut -d'|' -f3)" ] && [ "$(printf '%s' "$W1_F_OUT" | cut -d'|' -f4)" = "openai-codex/kept-model" ] && [ "$(printf '%s' "$W1_F_OUT" | cut -d'|' -f5)" = "policy" ] && echo yes || echo no)" "yes"
+W1_FO_OUT="$(w1_sel 1 T1 "openai-codex/explicit-new-model")"
+assert_eq "--fresh 加显式 --model 才改用显式模型与 explicit 来源" "$([[ "$W1_FO_OUT" == OK\|fresh\|* ]] && [ "$(printf '%s' "$W1_FO_OUT" | cut -d'|' -f3)" != sid-keep-1 ] && [ "$(printf '%s' "$W1_FO_OUT" | cut -d'|' -f4)" = "openai-codex/explicit-new-model" ] && [ "$(printf '%s' "$W1_FO_OUT" | cut -d'|' -f5)" = "explicit" ] && echo yes || echo no)" "yes"
+assert_eq "已知换受验对象普通续办拒绝" "$(w1_sel 0 T2)" "ERR"
+assert_eq "已知换受验对象 --fresh 也拒绝" "$(w1_sel 1 T2)" "ERR"
+assert_eq "已知角色改普通实施（subject=-）--fresh 也拒绝" "$(w1_sel 1 -)" "ERR"
+w1_write_rec NONE "openai-codex/kept-model" "sid-old-legacy"
+assert_eq "缺 review_subject 记录普通续办拒绝" "$(w1_sel 0 T1)" "ERR"
+W1_NRS="$(w1_sel 1 T1)"
+assert_eq "缺 review_subject 核清后 --fresh 新 SID 且用当前策略模型" "$([[ "$W1_NRS" == OK\|fresh\|* ]] && [ "$(printf '%s' "$W1_NRS" | cut -d'|' -f3)" != sid-old-legacy ] && [ "$(printf '%s' "$W1_NRS" | cut -d'|' -f4)" = "$W1_M" ] && echo yes || echo no)" "yes"
+printf 'assignment_version=1\ntask=V1\nbrokenline\n' > "$W1_D/.pi/team/state/verify.env"
+assert_eq "损坏 assignment 普通续办拒绝" "$(w1_sel 0 T1)" "ERR"
+assert_eq "损坏 assignment 显式 --fresh 允许新会话接手" "$([[ "$(w1_sel 1 T1)" == OK\|fresh\|* ]] && echo yes || echo no)" "yes"
+rm -f "$W1_D/.pi/team/state/verify.env"
+
+# prepare_record 写 review_subject 并经共享解析器读回
+cat > "$TMP/w1-prep.sh" <<'PREP'
+. "$W1_SKILL/scripts/lib/common.sh"
+for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f" || { printf "lib load failed: %s\n" "$_f" >&2; exit 90; }; done
+team_load_config >/dev/null 2>&1 || exit 90
+TEAM_DISPATCH_REVIEW_SUBJECT=T1
+team_dispatch_prepare_record verify V1 "$W1_V1B" "$W1_V_WT" "$W1_V_BR" "$W1_M" policy assignment verify sid-abc nonce-p1 10 fresh provider,model,session_id || exit 91
+team_assignment_load verify "$TEAM_ASSIGN_TMP" || exit 92
+printf 'RS=%s\n' "${TEAM_ASSIGN[review_subject]}"
+rm -f "$TEAM_ASSIGN_TMP" "$TEAM_STATE_DIR/verify.pending"
+PREP
+( cd "$W1_D" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_V1B="$(realpath "$V1B")" W1_V_WT="$W1_V_WT" W1_V_BR="$W1_V_BR" W1_M="$W1_M" bash "$TMP/w1-prep.sh" ) >"$TMP/w1-prep.out" 2>&1
+assert_eq "prepare_record 写入并读回 review_subject rc=0" "$?" "0"
+assert_has "$TMP/w1-prep.out" "RS=T1" "prepare_record 结果 RS=T1"
+
+# 真实外层入口 team_cmd_dispatch（自动设置四个锁定指纹与 _TASK_ID）：在生成启动命令时注入晚变更
+cat > "$TMP/w1-race.sh" <<'RACE'
+. "$W1_SKILL/scripts/lib/common.sh"
+for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f" || { printf "lib load failed: %s\n" "$_f" >&2; exit 90; }; done
+if [ -n "$W1_ALT_CFG" ]; then TEAM_CONFIG_FILE="$W1_ALT_CFG" _TEAM_CONFIG_ARGV=1; fi
+team_load_config >/dev/null 2>&1 || exit 90
+if [ "$W1_INJECT_MODE" = maincfg-pre ] || [ "$W1_INJECT_MODE" = link-retarget-entry ]; then
+  case "$W1_INJECT_MODE" in
+    maincfg-pre) printf '{"workflow":"openspec"}\n' > "$W1_MAIN_JSON" || exit 92 ;;
+    link-retarget-entry) ln -sfT "$W1_LR_B" "$W1_LR_LINK" || exit 92 ;;
+  esac
+  : > "$W1_INJECT_MARK" || exit 92
+fi
+eval "$(declare -f team_agent_launch_cmd | sed '1s/^team_agent_launch_cmd/w1_real_launch_cmd/')"
+team_agent_launch_cmd() {
+  w1_real_launch_cmd "$@" || return 1
+  : > "$W1_INJECT_MARK" || return 1
+  case "$W1_INJECT_MODE" in
+    link-retarget|main-link-retarget|json-link-retarget) ln -sfT "$W1_LR_B" "$W1_LR_LINK" || return 1 ;;
+    maincfg) printf '{"workflow":"openspec"}\n' > "$W1_MAIN_JSON" || return 1 ;;
+    role) sed -i '0,/^phase:/s|^phase:.*$|phase:  -|' "$W1_V1B" || return 1 ;;
+    overlap) sed -i 's|^deps:.*$|deps:   T1|' "$W1_V3B" || return 1 ;;
+    unrelated) printf '\n# unrelated historical note\nphase: verify\ndeps: T1\n' >> "$W1_HISTB" || return 1 ;;
+  esac
+  return 0
+}
+pfile="$(team_agent_prompt_file verify V1)"
+mkdir -p "$(dirname "$pfile")" || exit 91
+printf 'OLD-PROMPT\n' > "$pfile" || exit 91
+team_cmd_dispatch verify V1 "$W1_V1B" > "$W1_RACE_OUT" 2>&1
+printf 'DISPATCH_RC=%s\n' "$?"
+RACE
+grep -v '^TEAM_GATES=' "$W1_D/.pi/team/config.sh" > "$TMP/w1-alt-same.cfg"
+printf 'TEAM_GATES="bash gate.sh"\n' >> "$TMP/w1-alt-same.cfg"
+W1_SEL_LINK="$W1_D/.pi/team/sel-link.sh"
+for w1_rmode in maincfg maincfg-pre role overlap unrelated link-retarget link-retarget-entry main-link-retarget json-link-retarget; do
+  rm -f "$W1_D/.pi/team/config.sh" "$W1_D/.pi/team/config.json" \
+        "$W1_D/.pi/team/cfg-target-a.sh" "$W1_D/.pi/team/cfg-target-b.sh" \
+        "$W1_D/.pi/team/cfg-sel-a.sh" "$W1_D/.pi/team/cfg-sel-b.sh" "$W1_D/.pi/team/cfg-sel-keep.sh" \
+        "$W1_D/.pi/team/json-a.json" "$W1_D/.pi/team/json-b.json" "$W1_SEL_LINK"
+  w1_reset_fixtures
+  rm -f "$TMP/w1-inject-mark" "$W1_D"/.pi/team/state/{verify.env,verify.pending,prompt-verify-V1.md} "$W1_D"/.pi/team/state/*verify*.spawn*
+  : > "$P24_SHIM_LOG"
+  w1_alt_arg=""
+  w1_lr_link_v="$W1_D/.pi/team/cfg-target-b.sh"; w1_lr_b_v="$W1_D/.pi/team/cfg-target-b.sh"
+  if [ "$w1_rmode" = maincfg ] || [ "$w1_rmode" = maincfg-pre ]; then w1_alt_arg="$TMP/w1-alt-same.cfg"; fi
+  if [ "$w1_rmode" = link-retarget ] || [ "$w1_rmode" = link-retarget-entry ]; then
+    cp "$W1_D/.pi/team/config.sh" "$W1_D/.pi/team/cfg-sel-a.sh" || exit 1
+    cp "$W1_D/.pi/team/config.sh" "$W1_D/.pi/team/cfg-sel-b.sh" || exit 1
+    ln -s "$W1_D/.pi/team/cfg-sel-a.sh" "$W1_SEL_LINK" || exit 1
+    w1_alt_arg="$W1_SEL_LINK"; w1_lr_link_v="$W1_SEL_LINK"; w1_lr_b_v="$W1_D/.pi/team/cfg-sel-b.sh"
+  elif [ "$w1_rmode" = main-link-retarget ]; then
+    # 未选主件改向：另选稳定的所选副件文件 C（全程不改 C），主件链接在两份字节相同副本间改指 → 只变主件 realpath
+    cp "$W1_D/.pi/team/config.sh" "$W1_D/.pi/team/cfg-sel-keep.sh" || exit 1
+    cp "$W1_D/.pi/team/config.sh" "$W1_D/.pi/team/cfg-target-a.sh" || exit 1
+    cp "$W1_D/.pi/team/config.sh" "$W1_D/.pi/team/cfg-target-b.sh" || exit 1
+    rm -f "$W1_D/.pi/team/config.sh"
+    ln -s "$W1_D/.pi/team/cfg-target-a.sh" "$W1_D/.pi/team/config.sh" || exit 1
+    w1_alt_arg="$W1_D/.pi/team/cfg-sel-keep.sh"; w1_lr_link_v="$W1_D/.pi/team/config.sh"; w1_lr_b_v="$W1_D/.pi/team/cfg-target-b.sh"
+  elif [ "$w1_rmode" = json-link-retarget ]; then
+    # 未选 JSON 改向：主 JSON 路径换为字节相同副本 A/B 的链接，所选 Bash 不变 → 只变 JSON realpath
+    cp "$W1_D/.pi/team/config.json" "$W1_D/.pi/team/json-a.json" || exit 1
+    cp "$W1_D/.pi/team/config.json" "$W1_D/.pi/team/json-b.json" || exit 1
+    rm -f "$W1_D/.pi/team/config.json"
+    ln -s "$W1_D/.pi/team/json-a.json" "$W1_D/.pi/team/config.json" || exit 1
+    w1_alt_arg=""; w1_lr_link_v="$W1_D/.pi/team/config.json"; w1_lr_b_v="$W1_D/.pi/team/json-b.json"
+  fi
+  if [ "$w1_rmode" = overlap ]; then
+    sed -e 's/task:   V1/task:   V3/' -e 's/^deps:.*/deps:   T2/' "$V1B" > "$W1_D/docs/team/tasks/V3-other.md"
+    ( cd "$W1_D" && $TEAM board add V3 "other verify row" verify - T2 ) >"$TMP/w1-v3-add.log" 2>&1 || { bad "V3 看板行创建失败"; exit 1; }
+    w1_board_cell "$W1_D" V3 "$W1_C_DEPS" "T2"
+    w1_preview_ok; assert_eq "overlap 晚变更前置正对照：V3 初指 T2 时 V1 预览 rc=0" "$?" "0"
+    rm -f "$W1_D"/.pi/team/state/{verify.env,verify.pending,prompt-verify-V1.md}
+    : > "$P24_SHIM_LOG"
+  fi
+  b_before_race="$(sha256sum "$W1_D/docs/team/BOARD.md" | cut -d' ' -f1)"
+  ( cd "$W1_D" && env -i PATH="$P24_SHIM:$PATH" HOME="$HOME" \
+      W1_SKILL="$SKILL_DIR" W1_ALT_CFG="$w1_alt_arg" W1_MAIN_CFG="$W1_D/.pi/team/config.sh" W1_MAIN_JSON="$W1_D/.pi/team/config.json" W1_V1B="$V1B" W1_HISTB="$HISTB" W1_V3B="$W1_D/docs/team/tasks/V3-other.md" \
+      W1_INJECT_MODE="$w1_rmode" W1_INJECT_MARK="$TMP/w1-inject-mark" W1_RACE_OUT="$TMP/w1-race-$w1_rmode.log" W1_LR_LINK="$w1_lr_link_v" W1_LR_B="$w1_lr_b_v" \
+      TEAM_MIN_AVAIL_MB=0 TEAM_TMP_MIN_FREE_MB=0 TEAM_PI_BIN=/bin/true TEAM_AGENT_BIN=/bin/true \
+      TEAM_DISPATCH_VERIFY_SEC=1 TEAM_DISPATCH_ALIVE_SEC=0 \
+      bash "$TMP/w1-race.sh" ) >"$TMP/w1-race-$w1_rmode.outer" 2>&1
+  assert_file "$TMP/w1-inject-mark" "晚变更用例 $w1_rmode：注入确实发生（标记文件已写）"
+  if [ "$w1_rmode" = unrelated ]; then
+    assert_not "$TMP/w1-race-unrelated.log" "changed during preflight" "无关任务书正文变更（含伪造 phase/deps 引文）未引发末次快照拒绝"
+    assert_eq "无关正文变更后通过末次比对并写出新提示、走到请求窗口阶段" "$([ "$(cat "$W1_D/.pi/team/state/prompt-verify-V1.md" 2>/dev/null)" != 'OLD-PROMPT' ] && grep -qF 'review T1 --dir' "$W1_D/.pi/team/state/prompt-verify-V1.md" && [ "$(p24_shim_windows)" -ge 1 ] && echo yes || echo no)" "yes"
+  else
+    assert_eq "末次/入口比对因真实相关输入（$w1_rmode）变化拒绝" "$([ "$(grep -cE 'changed during preflight|main config changed after load|配置来源在加载后发生变化' "$TMP/w1-race-$w1_rmode.log")" -ge 1 ] && [ -f "$TMP/w1-race-$w1_rmode.outer" ] && grep -q 'DISPATCH_RC=' "$TMP/w1-race-$w1_rmode.outer" && ! grep -q 'DISPATCH_RC=0' "$TMP/w1-race-$w1_rmode.outer" && echo yes || echo no)" "yes"
+    assert_eq "拒绝后提示文件未被改写、无 assignment/待启动 pending、未请求窗口、BOARD 未变" "$([ "$(cat "$W1_D/.pi/team/state/prompt-verify-V1.md" 2>/dev/null)" = 'OLD-PROMPT' ] && [ ! -e "$W1_D/.pi/team/state/verify.env" ] && [ ! -e "$W1_D/.pi/team/state/verify.pending" ] && [ "$(p24_shim_windows)" = 0 ] && [ "$(sha256sum "$W1_D/docs/team/BOARD.md" | cut -d' ' -f1)" = "$b_before_race" ] && echo yes || echo no)" "yes"
+    if [ "$w1_rmode" = link-retarget ] || [ "$w1_rmode" = link-retarget-entry ]; then
+      assert_eq "$w1_rmode 所选链接改向目标字节与 A 完全一致且真实落点从 A 变 B" \
+        "$(cmp -s "$W1_D/.pi/team/cfg-sel-a.sh" "$W1_D/.pi/team/cfg-sel-b.sh" && [ "$(readlink -f "$W1_SEL_LINK")" = "$(realpath "$W1_D/.pi/team/cfg-sel-b.sh")" ] && [ "$(realpath "$W1_D/.pi/team/cfg-sel-a.sh")" != "$(realpath "$W1_SEL_LINK")" ] && echo yes || echo no)" "yes"
+    elif [ "$w1_rmode" = main-link-retarget ]; then
+      assert_eq "main-link-retarget 未选主件链接改指同字节 B 且所选 C 未被改动" \
+        "$(cmp -s "$W1_D/.pi/team/cfg-target-a.sh" "$W1_D/.pi/team/cfg-target-b.sh" && [ "$(readlink -f "$W1_D/.pi/team/config.sh")" = "$(realpath "$W1_D/.pi/team/cfg-target-b.sh")" ] && [ "$(realpath "$W1_D/.pi/team/cfg-sel-keep.sh")" != "$(realpath "$W1_D/.pi/team/config.sh")" ] && cmp -s "$W1_D/.pi/team/cfg-sel-keep.sh" "$W1_D/.pi/team/cfg-target-a.sh" && echo yes || echo no)" "yes"
+    elif [ "$w1_rmode" = json-link-retarget ]; then
+      assert_eq "json-link-retarget 未选主 JSON 链接改指同字节 B 且所选配置未被改动" \
+        "$(cmp -s "$W1_D/.pi/team/json-a.json" "$W1_D/.pi/team/json-b.json" && [ "$(readlink -f "$W1_D/.pi/team/config.json")" = "$(realpath "$W1_D/.pi/team/json-b.json")" ] && [ "$(w1_std_json_wf "$W1_D/.pi/team/config.json")" = brief ] && echo yes || echo no)" "yes"
+    fi
+    if [ "$w1_rmode" = overlap ]; then
+      assert_eq "V3 头部确实已从 T2 改为 T1（注入目标核对）" "$(sed -n 's/^deps:[[:space:]]*//p' "$W1_D/docs/team/tasks/V3-other.md" | head -1)" "T1"
+      sed -i 's|^deps:.*$|deps:   T2|' "$W1_D/docs/team/tasks/V3-other.md"
+      w1_preview_ok
+      assert_eq "V3 头部恢复指 T2 后同项目预览恢复通过（恢复正例）" "$?" "0"
+      rm -f "$W1_D/.pi/team/state/verify.env" "$W1_D/.pi/team/state/verify.pending"
+    fi
+    if [ "$w1_rmode" = maincfg ] || [ "$w1_rmode" = maincfg-pre ]; then
+      assert_eq "项目 JSON 流程确实被改为 openspec（注入目标核对）" "$(w1_std_json_wf "$W1_D/.pi/team/config.json")" 'openspec'
+    fi
+  fi
+done
+rm -f "$W1_D/.pi/team/config.sh" "$W1_D/.pi/team/config.json" \
+      "$W1_D/.pi/team/cfg-target-a.sh" "$W1_D/.pi/team/cfg-target-b.sh" \
+      "$W1_D/.pi/team/cfg-sel-a.sh" "$W1_D/.pi/team/cfg-sel-b.sh" "$W1_D/.pi/team/cfg-sel-keep.sh" \
+      "$W1_D/.pi/team/json-a.json" "$W1_D/.pi/team/json-b.json" "$W1_SEL_LINK"
+w1_reset_fixtures
+
 section "6b · 容量守卫矩阵（zram / 磁盘 swap 分账）"
 MEMENV="TEAM_MEMINFO_FILE=$TMP/meminfo"
 # 造 /proc/swaps 替身：zram0 近乎打满 + /var/swapfile 充足
@@ -5212,9 +6517,14 @@ M36_REF_PREFIX="export PATH=$(printf '%q' "$SKILL_DIR/scripts/shim"):\"\$PATH\";
 M36_REF_PREFIX="${M36_REF_PREFIX}export TEAM_SIGNAL_CALLS_LOG=$(printf '%q' "$REPO/.pi/team/state/signal-calls.log"); "
 [ -n "$REAL_SIGNAL" ] && M36_REF_PREFIX="${M36_REF_PREFIX}export TEAM_SIGNAL_REAL=$(printf '%q' "$REAL_SIGNAL"); "
 # M40 起再带一段**身份环境前缀**（继承的 TEAM_* 身份先清掉，只写本命令现场推导出的身份）：
-# 前缀同样字面写死（值只取夹具已知量），前缀以外的历史部分保持逐字节一致。
+# 前缀同样字面写死（值只取夹具已知量 realpath/$REPO/$SESSION/docs/team/pm，不调 team_identity_env_prefix 或产品输出）。
+# 顺序：清变量（含 TEAM_SPEC_WORKFLOW 与六项 TEAM_LAUNCH_CFG_*）→ 四项身份 → 所选 config.sh 路径 → 六项来源导出。
 m40sq() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
-M40_REF_PREFIX="unset TEAM_ROOT TEAM_MAIN_ROOT TEAM_PROJECT TEAM_SESSION TEAM_SESSION_FROM TEAM_CONFIG_FILE TEAM_REMINDER_ONLY_RECOVERY TEAM_IDENTITY_LOCKED TEAM_IDENTITY_ROOT TEAM_IDENTITY_MAIN_ROOT TEAM_IDENTITY_PROJECT TEAM_IDENTITY_INHERIT_ROOT TEAM_IDENTITY_INHERIT_MAIN_ROOT TEAM_IDENTITY_INHERIT_PROJECT TEAM_IDENTITY_INHERIT_SESSION; export TEAM_ROOT=$(m40sq "$REPO"); export TEAM_MAIN_ROOT=$(m40sq "$REPO"); export TEAM_PROJECT=$(m40sq "$(basename "$REPO")"); export TEAM_SESSION=$(m40sq "$SESSION"); "
+M40_REF_CFG="$REPO/.pi/team/config.sh"
+M40_REF_MAIN_REAL="$(realpath "$REPO")"
+M40_REF_CFG_REAL="$(realpath "$M40_REF_CFG")"
+M40_REF_PREFIX="unset TEAM_ROOT TEAM_MAIN_ROOT TEAM_PROJECT TEAM_SESSION TEAM_SESSION_FROM TEAM_CONFIG_FILE TEAM_REMINDER_ONLY_RECOVERY TEAM_SPEC_WORKFLOW TEAM_LAUNCH_CFG_MAIN TEAM_LAUNCH_CFG_FILE TEAM_LAUNCH_CFG_REAL TEAM_LAUNCH_CFG_SESSION TEAM_LAUNCH_CFG_DOCS TEAM_LAUNCH_CFG_PM TEAM_IDENTITY_LOCKED TEAM_IDENTITY_ROOT TEAM_IDENTITY_MAIN_ROOT TEAM_IDENTITY_PROJECT TEAM_IDENTITY_INHERIT_ROOT TEAM_IDENTITY_INHERIT_MAIN_ROOT TEAM_IDENTITY_INHERIT_PROJECT TEAM_IDENTITY_INHERIT_SESSION; export TEAM_ROOT=$(m40sq "$REPO"); export TEAM_MAIN_ROOT=$(m40sq "$REPO"); export TEAM_PROJECT=$(m40sq "$(basename "$REPO")"); export TEAM_SESSION=$(m40sq "$SESSION"); export TEAM_CONFIG_FILE=$(m40sq "$M40_REF_CFG"); export TEAM_LAUNCH_CFG_MAIN=$(m40sq "$M40_REF_MAIN_REAL"); export TEAM_LAUNCH_CFG_FILE=$(m40sq "$M40_REF_CFG"); export TEAM_LAUNCH_CFG_REAL=$(m40sq "$M40_REF_CFG_REAL"); export TEAM_LAUNCH_CFG_SESSION=$(m40sq "$SESSION"); export TEAM_LAUNCH_CFG_DOCS=$(m40sq "docs/team"); export TEAM_LAUNCH_CFG_PM=$(m40sq "pm"); "
+
 # P396 起命令里再固定本次解析出的 state/config/window 三段（进程局部，不新增配置键、不写 tmux global）：
 # 同样字面写死，前缀以外的历史部分保持逐字节一致。
 P396_REF_PREFIX="export TEAM_STATE_DIR=$(printf '%q' "$REPO/.pi/team/state") TEAM_CONFIG_FILE=$(printf '%q' "$REPO/.pi/team/config.sh") TEAM_PM_WINDOW=pm; "
@@ -7194,6 +8504,325 @@ elif [ "$HAVE_TMUX" = "1" ]; then
   assert_not "$TMP/close-reset0.log" "switch --detach" "TEAM_TASK_BRANCH_RESET=0 时不打复位命令"
 fi
 
+# ---- P585 / 3.1：普通任务两轮独立证据分存、真实检查计数、PM 接受记录与分别 close ----
+w1_board_status_of() { # <project> <id> → 非空状态（按表头列名定位；取列失败或值为空均非零失败，不回退固定列号）
+  local col s
+  col="$(w1_bd_col "$1" 状态)" || return 1
+  [ -n "$col" ] || { printf 'w1_board_status_of: 找不到状态列（%s）\n' "$1" >&2; return 1; }
+  s="$(awk -F'|' -v id="$2" -v c="$col" '/^\|/ {v=$2; gsub(/^[ \t]+|[ \t]+$/,"",v); if(v==id){s=$(c+0); gsub(/^[ \t]+|[ \t]+$/,"",s); print s; exit}}' "$1/docs/team/BOARD.md")" || return 1
+  [ -n "$s" ] || { printf 'w1_board_status_of: 状态为空（%s 的 %s）\n' "$1" "$2" >&2; return 1; }
+  printf '%s\n' "$s"
+}
+w1_seed_seat() { # <project> <seat> <task> <model> <sid> <wt> <br> <category> <rs>：写完整记录并用产品解析器验证有效
+  local p="$1" seat="$2" task="$3" model="$4" sid="$5" wt="$6" br="$7" cat="$8" rs="$9" tf
+  tf="$(ls "$p"/docs/team/tasks/"$task"-*.md 2>/dev/null | head -1)"
+  [ -n "$tf" ] && [ -f "$tf" ] || { printf 'w1_seed_seat missing brief for %s\n' "$task" >&2; return 1; }
+  mkdir -p "$p/.pi/team/state" || return 1
+  {
+    printf 'assignment_version=1\ntask=%s\ntaskfile=%s\ncategory=%s\nbranch=%s\nworktree=%s\nwindow=%s\nseat=%s\n' "$task" "$tf" "$cat" "$br" "$wt" "$seat" "$seat"
+    printf 'model=%s\nselected_via=policy\nlaunch_via=assignment\nsid=%s\nlaunch_nonce=nonce-%s\nstarted=2026-12-23T00:00:00Z\nsid_bytes=10\nmode=continued\nidentity_via=provider,model,session_id\nreview_subject=%s\n' "$model" "$sid" "$sid" "$rs"
+  } > "$p/.pi/team/state/$seat.env" || return 1
+  ( cd "$p" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_SEAT="$seat" bash -c '
+      . "$W1_SKILL/scripts/lib/common.sh" || exit 90
+      for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f" || exit 90; done
+      team_load_config >/dev/null 2>&1 || exit 91
+      team_assignment_load "$W1_SEAT" || { printf "invalid seeded assignment: %s\n" "$TEAM_ASSIGN_DIAGNOSTIC" >&2; exit 92; }
+    ' )
+}
+
+# Hard prerequisite check: on failure prints bad and exits the suite before any merge, PASS report or close.
+w1_two_must() { # <boolean 1/0> <label>
+  if [ "$1" = "1" ]; then ok "$2"; else bad "$2"; printf 'P585-3.1-STOP: prerequisite failed before later steps: %s\n' "$2" >&2; exit 1; fi
+}
+
+w1_must_project w1-two
+W1_2="$W1_PROJ"
+W1_2_GATE_LOG="$TMP/w1-gate-w1-two.log"
+assert_file "$W1_2/gate.sh" "w1-two 门禁脚本 gate.sh 已在 init 时创建"
+# 同一流程异命令对照（design §2.3）：主文件查 A（--cmd-A），验收工作树本地副本查 C（--cmd-C），获准命令文件查 B（--cmd-B）。
+# 三条命令字符串不同但都会成功退出——两轮均须只出现 B，证明所选来源生效而非碰巧都成功。
+w1_set_cfg_gates "$W1_2/.pi/team/config.sh" "bash gate.sh --cmd-A-main" || exit 1
+W1_2_SRC_B="$TMP/w1-2-approved-b.sh"
+sed 's|^TEAM_GATES=.*$|TEAM_GATES="bash gate.sh --cmd-B-approved"|' "$W1_2/.pi/team/config.sh" > "$W1_2_SRC_B" || exit 1
+grep -qF 'TEAM_GATES="bash gate.sh --cmd-B-approved"' "$W1_2_SRC_B" || { bad "获准命令文件 B 未含预期 --cmd-B 命令"; exit 1; }
+( cd "$W1_2" && $TEAM task T1 --title filter --category routine --agent dev --deps - ) >"$TMP/w1-2-t1task.log" 2>&1 || { bad "w1-two task T1 失败"; exit 1; }
+( cd "$W1_2" && $TEAM task V1 --title verify-filter --category verify --agent verify --deps T1 ) >"$TMP/w1-2-v1task.log" 2>&1 || { bad "w1-two task V1 失败"; exit 1; }
+W1_2_V1="$W1_2/docs/team/tasks/V1-verify-filter.md"
+sed -i 's|^phase:.*$|phase:  verify|' "$W1_2_V1" || exit 1
+( cd "$W1_2" && git add docs/team && git commit -qm "chore: T1/V1 briefs on main" ) >"$TMP/w1-2-briefcommit.log" 2>&1 || { bad "w1-two 任务提交失败"; exit 1; }
+W1_2_TBR="$(sed -n 's/^branch:[[:space:]]*//p' "$W1_2/docs/team/tasks/T1-filter.md" | head -1)"
+W1_2_VBR="$(sed -n 's/^branch:[[:space:]]*//p' "$W1_2_V1" | head -1)"
+W1_2_TWT="$W1_2/.worktrees/dev"
+git -C "$W1_2" worktree add -q -b "$W1_2_TBR" "$W1_2_TWT" main >"$TMP/w1-2-addwt.log" 2>&1 || { bad "T1 分支工作树创建失败"; exit 1; }
+printf 'date filter v1\n' > "$W1_2_TWT/product.txt" || exit 1
+printf '# T1 dev report\n\nreport-token: t1-report-a-ok\n' > "$W1_2_TWT/docs/team/reports/T1-dev.md" || exit 1
+( cd "$W1_2_TWT" && git add -A && git commit -qm "feat: T1 filter" ) >"$TMP/w1-2-commit.log" 2>&1 || { bad "T1 代码/报告提交失败"; exit 1; }
+W1_A_SHA="$(git -C "$W1_2_TWT" rev-parse HEAD)"
+W1_MAIN_BASE="$(git -C "$W1_2" rev-parse main)"
+assert_eq "候选 A 与主线基线不同且在 T1 分支 tip" "$([ "$W1_A_SHA" != "$W1_MAIN_BASE" ] && [ "$(git -C "$W1_2" rev-parse "$W1_2_TBR")" = "$W1_A_SHA" ] && echo yes || echo no)" "yes"
+git -C "$W1_2" worktree add -q -b "$W1_2_VBR" "$W1_2/.worktrees/verify" main >"$TMP/w1-2-vwt.log" 2>&1 || { bad "V1 工作树创建失败"; exit 1; }
+W1_2_VWT="$W1_2/.worktrees/verify"
+assert_eq "V1 工作树实际分支与 V1 任务书 branch 一致" "$(git -C "$W1_2_VWT" rev-parse --abbrev-ref HEAD)" "$W1_2_VBR"
+W1_2_CK_A="$TMP/w1-2-ck-a"; W1_2_CK_B="$TMP/w1-2-ck-b"
+git -C "$W1_2" worktree add -q --detach "$W1_2_CK_A" "$W1_A_SHA" >"$TMP/w1-2-cka.log" 2>&1 || { bad "候选独立检出失败"; exit 1; }
+w1_two_must "$([ "$(git -C "$W1_2_CK_A" rev-parse HEAD)" = "$W1_A_SHA" ] && [ -z "$(git -C "$W1_2_CK_A" status --porcelain)" ] && [ -x "$W1_2_CK_A/gate.sh" ] && echo 1 || echo 0)" "候选独立检出 HEAD 精确等于 A、工作树干净且 gate.sh 可执行"
+( cd "$W1_2" && $TEAM board set T1 review ) >"$TMP/w1-2-bset.log" 2>&1 || { bad "w1-two board set T1 review 失败"; exit 1; }
+
+# Round A：验证者从本人工作目录执行，明确 --config 选获准来源 B；工作树本地放一份命令为 --cmd-C-local 的副本干扰
+mkdir -p "$W1_2_VWT/.pi/team" || exit 1
+sed 's|--cmd-A-main|--cmd-C-local|g' "$W1_2/.pi/team/config.sh" > "$W1_2_VWT/.pi/team/config.sh" || exit 1
+grep -qF -- '--cmd-C-local' "$W1_2_VWT/.pi/team/config.sh" || { bad "本地副本干扰命令未写入"; exit 1; }
+: > "$W1_2_GATE_LOG" || exit 1
+( cd "$W1_2_VWT" && env -u TEAM_GATES TEAM_SMOKE_LOCK="$W1_2/.pi/team/state/w1-review.lock" $TEAM --config "$W1_2_SRC_B" review T1 --dir "$W1_2_CK_A" --branch "$W1_A_SHA" ) >"$TMP/w1-2-revA.log" 2>&1
+W1_RA_RC=$?
+W1_CK_A_PHYS="$(cd "$W1_2_CK_A" && pwd -P)"
+w1_two_must "$([ "$W1_RA_RC" = 0 ] && echo 1 || echo 0)" "候选 A 轮 review rc=0（实际 rc=$W1_RA_RC）"
+w1_two_must "$([ -f "$W1_2/docs/team/reviews/T1.md" ] && grep -qF '判定: **PASS**' "$W1_2/docs/team/reviews/T1.md" && grep -qF '实际执行者：`verify`' "$W1_2/docs/team/reviews/T1.md" && grep -qF "HEAD: \`${W1_A_SHA:0:9}\`" "$W1_2/docs/team/reviews/T1.md" && grep -qF 't1-report-a-ok' "$W1_2/docs/team/reviews/T1.md" && grep -qF 'bash gate.sh --cmd-B-approved' "$W1_2/docs/team/reviews/T1.md" && ! grep -qF -- '--cmd-A-main' "$W1_2/docs/team/reviews/T1.md" && ! grep -qF -- '--cmd-C-local' "$W1_2/docs/team/reviews/T1.md" && echo 1 || echo 0)" "A 原生记录判定 PASS、执行者 verify、HEAD=A、命令是获准 B（不是主 A 或副本 C）且报告摘录齐全"
+w1_two_must "$([ -s "$W1_2/docs/team/reviews/T1-verify.log" ] && grep -qF "GATE-STDOUT GATE cwd=$W1_CK_A_PHYS head=$W1_A_SHA args=--cmd-B-approved" "$W1_2/docs/team/reviews/T1-verify.log" && ! grep -qF -- '--cmd-C-local' "$W1_2/docs/team/reviews/T1-verify.log" && echo 1 || echo 0)" "A 原生执行日志含 B 命令在 A 检出的 stdout，未执行 A 或 C 命令"
+w1_two_must "$([ "$(w1_line_count "$W1_2_GATE_LOG")" = 1 ] && grep -qF "GATE cwd=$W1_CK_A_PHYS head=$W1_A_SHA args=--cmd-B-approved" "$W1_2_GATE_LOG" && echo 1 || echo 0)" "A 轮批准命令 B 在 A 检出执行恰好一次（带 --cmd-B-approved 实参）"
+
+mkdir -p "$TMP/w1-2-keep/rA" "$TMP/w1-2-keep/rB" || exit 1
+cp "$W1_2/docs/team/reviews/T1.md" "$W1_2/docs/team/reviews/T1-verify.log" "$TMP/w1-2-keep/rA/" || { bad "A 轮分存复制失败"; exit 1; }
+w1_two_must "$([ -s "$TMP/w1-2-keep/rA/T1.md" ] && [ -s "$TMP/w1-2-keep/rA/T1-verify.log" ] && cmp -s "$TMP/w1-2-keep/rA/T1.md" "$W1_2/docs/team/reviews/T1.md" && cmp -s "$TMP/w1-2-keep/rA/T1-verify.log" "$W1_2/docs/team/reviews/T1-verify.log" && echo 1 || echo 0)" "A 轮分存记录与日志均非空且与当时原件逐字节一致"
+W1_RA_MD_SHA="$(sha256sum "$TMP/w1-2-keep/rA/T1.md" | cut -d' ' -f1)"
+W1_RA_LOG_SHA="$(sha256sum "$TMP/w1-2-keep/rA/T1-verify.log" | cut -d' ' -f1)"
+
+# 合并前先提交验证者本人分支报告（含已核 A 轮事实与分存件摘要，并从提交对象读回核实）
+mkdir -p "$W1_2_VWT/docs/team/reports" || exit 1
+cat > "$W1_2_VWT/docs/team/reports/V1-verify.md" <<EOF
+# V1 verify report (round A recorded before merge)
+
+verifier: verify (reviewed task T1, never V1)
+candidate A full SHA: $W1_A_SHA
+round A native verdict: PASS (executor verify, command bash gate.sh)
+round A preserved receipts: $TMP/w1-2-keep/rA/T1.md sha256=$W1_RA_MD_SHA and $TMP/w1-2-keep/rA/T1-verify.log sha256=$W1_RA_LOG_SHA
+OpenSpec assessment: N/A — brief workflow
+EOF
+( cd "$W1_2_VWT" && git add docs/team/reports/V1-verify.md && git commit -qm "test: V1 report records round A before merge" ) >"$TMP/w1-2-vrepa.log" 2>&1 || { bad "合并前验证者报告提交失败"; exit 1; }
+PRE_VREP_SHA="$(git -C "$W1_2_VWT" rev-parse HEAD)"
+PRE_VREP="$(git -C "$W1_2_VWT" show "$PRE_VREP_SHA:docs/team/reports/V1-verify.md" 2>/dev/null)"
+w1_two_must "$([ "$(git -C "$W1_2_VWT" rev-parse HEAD)" = "$PRE_VREP_SHA" ] && [[ "$PRE_VREP" == *"candidate A full SHA: $W1_A_SHA"* && "$PRE_VREP" == *"round A native verdict: PASS"* && "$PRE_VREP" == *"$TMP/w1-2-keep/rA/T1.md"* && "$PRE_VREP" == *"sha256=$W1_RA_MD_SHA"* && "$PRE_VREP" == *"$TMP/w1-2-keep/rA/T1-verify.log"* && "$PRE_VREP" == *"sha256=$W1_RA_LOG_SHA"* ]] && echo 1 || echo 0)" "合并前已提交的验证者分支报告含 A 轮结果、两份分存原件路径与两份 sha256 值"
+
+# 实际合并产生 merge commit M；先取 M，再更新 V1 书面目标到 M，检出钉在精确 M（不取后继提交）
+git -C "$W1_2" merge --no-ff --no-edit "$W1_2_TBR" >"$TMP/w1-2-merge.log" 2>&1 || { bad "w1-two 合并失败（在 A 轮通过之后执行）"; exit 1; }
+W1_M_SHA="$(git -C "$W1_2" rev-parse HEAD)"
+w1_two_must "$([ "$W1_M_SHA" != "$W1_A_SHA" ] && [ "$(git -C "$W1_2" rev-parse "$W1_M_SHA^2")" = "$W1_A_SHA" ] && echo 1 || echo 0)" "M 是真实 merge 提交、不等于 A 且第二父恰为 A"
+printf '\nRound B authorized target (actual merge commit M): %s\n' "$W1_M_SHA" >> "$W1_2_V1" || exit 1
+( cd "$W1_2" && git add docs/team/tasks/ && git commit -qm "chore: record round B target in V1 brief" ) >"$TMP/w1-2-v1upd.log" 2>&1 || { bad "V1 目标更新提交失败"; exit 1; }
+git -C "$W1_2" worktree add -q --detach "$W1_2_CK_B" "$W1_M_SHA" >"$TMP/w1-2-ckb.log" 2>&1 || { bad "合并版独立检出失败"; exit 1; }
+W1_CK_B_PHYS="$(cd "$W1_2_CK_B" && pwd -P)"
+w1_two_must "$([ "$(git -C "$W1_2_CK_B" rev-parse HEAD)" = "$W1_M_SHA" ] && [ -z "$(git -C "$W1_2_CK_B" status --porcelain)" ] && echo 1 || echo 0)" "合并版独立检出钉在精确 M 且干净"
+
+# Round B：同一 verify 从本人工作目录执行第二轮 review（不是 --post-merge 只读比对）；两轮之间把本地副本换成另一个也成功的命令 C2
+sed -i 's|--cmd-C-local|--cmd-C2-local|g' "$W1_2_VWT/.pi/team/config.sh" || exit 1
+grep -qF -- '--cmd-C2-local' "$W1_2_VWT/.pi/team/config.sh" || { bad "第二轮前本地副本改为 C2 未生效"; exit 1; }
+( cd "$W1_2_VWT" && env -u TEAM_GATES TEAM_SMOKE_LOCK="$W1_2/.pi/team/state/w1-review.lock" $TEAM --config "$W1_2_SRC_B" review T1 --dir "$W1_2_CK_B" --branch "$W1_M_SHA" ) >"$TMP/w1-2-revB.log" 2>&1
+W1_RB_RC=$?
+w1_two_must "$([ "$W1_RB_RC" = 0 ] && echo 1 || echo 0)" "实际合并目标第二轮 review rc=0（实际 rc=$W1_RB_RC）"
+w1_two_must "$([ -f "$W1_2/docs/team/reviews/T1.md" ] && grep -qF '判定: **PASS**' "$W1_2/docs/team/reviews/T1.md" && grep -qF '实际执行者：`verify`' "$W1_2/docs/team/reviews/T1.md" && grep -qF "HEAD: \`${W1_M_SHA:0:9}\`" "$W1_2/docs/team/reviews/T1.md" && grep -qF 'bash gate.sh --cmd-B-approved' "$W1_2/docs/team/reviews/T1.md" && grep -qF 't1-report-a-ok' "$W1_2/docs/team/reviews/T1.md" && ! grep -qF -- '--cmd-C2-local' "$W1_2/docs/team/reviews/T1.md" && echo 1 || echo 0)" "第二轮中央记录判定 PASS、执行者 verify、HEAD 指向 M、命令仍获准 B 而非换后的本地 C2，报告摘录齐全"
+w1_two_must "$([ -s "$W1_2/docs/team/reviews/T1-verify.log" ] && grep -qF "GATE-STDOUT GATE cwd=$W1_CK_B_PHYS head=$W1_M_SHA args=--cmd-B-approved" "$W1_2/docs/team/reviews/T1-verify.log" && ! grep -qF -- '--cmd-C2-local' "$W1_2/docs/team/reviews/T1-verify.log" && echo 1 || echo 0)" "B 轮原生日志含获准 B 在 M 检出以完整 M 执行的 stdout，未执行副本 C2"
+cp "$W1_2/docs/team/reviews/T1.md" "$W1_2/docs/team/reviews/T1-verify.log" "$TMP/w1-2-keep/rB/" || { bad "B 轮分存复制失败"; exit 1; }
+w1_two_must "$([ -s "$TMP/w1-2-keep/rB/T1.md" ] && [ -s "$TMP/w1-2-keep/rB/T1-verify.log" ] && cmp -s "$TMP/w1-2-keep/rB/T1.md" "$W1_2/docs/team/reviews/T1.md" && cmp -s "$TMP/w1-2-keep/rB/T1-verify.log" "$W1_2/docs/team/reviews/T1-verify.log" && echo 1 || echo 0)" "B 轮分存记录与日志均非空且与当前原件逐字节一致"
+w1_two_must "$([ "$(sha256sum "$TMP/w1-2-keep/rA/T1.md" | cut -d' ' -f1)" = "$W1_RA_MD_SHA" ] && [ "$(sha256sum "$TMP/w1-2-keep/rA/T1-verify.log" | cut -d' ' -f1)" = "$W1_RA_LOG_SHA" ] && grep -qF "HEAD: \`${W1_A_SHA:0:9}\`" "$TMP/w1-2-keep/rA/T1.md" && echo 1 || echo 0)" "B 轮覆盖中央原件后 A 轮分存记录与日志哈希未变（仍指 A）"
+w1_two_must "$([ "$(w1_line_count "$W1_2_GATE_LOG")" = 2 ] && grep -qF "GATE cwd=$W1_CK_A_PHYS head=$W1_A_SHA" "$W1_2_GATE_LOG" && grep -qF "GATE cwd=$W1_CK_B_PHYS head=$W1_M_SHA args=--cmd-B-approved" "$W1_2_GATE_LOG" && echo 1 || echo 0)" "两轮门禁共执行 2 次，分别在 A、M 对应独立检出且各一次"
+
+# 两轮原生与分存全部通过后才补写并提交验证者完整报告（写明两轮分存记录与日志路径及 sha256）
+W1_RB_MD_SHA="$(sha256sum "$TMP/w1-2-keep/rB/T1.md" | cut -d' ' -f1)"
+W1_RB_LOG_SHA="$(sha256sum "$TMP/w1-2-keep/rB/T1-verify.log" | cut -d' ' -f1)"
+cat >> "$W1_2_VWT/docs/team/reports/V1-verify.md" <<EOF
+
+merged M full SHA: $W1_M_SHA
+round B native verdict: PASS (executor verify, command bash gate.sh)
+round B preserved receipts: $TMP/w1-2-keep/rB/T1.md sha256=$W1_RB_MD_SHA and $TMP/w1-2-keep/rB/T1-verify.log sha256=$W1_RB_LOG_SHA
+EOF
+( cd "$W1_2_VWT" && git add docs/team/reports/V1-verify.md && git commit -qm "test: V1 report links both verified rounds" ) >"$TMP/w1-2-vrepb.log" 2>&1 || { bad "验证者报告合并轮更新提交失败"; exit 1; }
+FULL_VREP_SHA="$(git -C "$W1_2_VWT" rev-parse HEAD)"
+FULL_VREP="$(git -C "$W1_2_VWT" show "$FULL_VREP_SHA:docs/team/reports/V1-verify.md" 2>/dev/null)"
+w1_two_must "$([ "$(git -C "$W1_2_VWT" rev-parse HEAD)" = "$FULL_VREP_SHA" ] && [[ "$FULL_VREP" == *"$W1_A_SHA"* && "$FULL_VREP" == *"$W1_M_SHA"* && "$FULL_VREP" == *"round A native verdict: PASS"* && "$FULL_VREP" == *"round B native verdict: PASS"* && "$FULL_VREP" == *"$TMP/w1-2-keep/rA/T1.md"* && "$FULL_VREP" == *"$TMP/w1-2-keep/rA/T1-verify.log"* && "$FULL_VREP" == *"sha256=$W1_RA_MD_SHA"* && "$FULL_VREP" == *"sha256=$W1_RA_LOG_SHA"* && "$FULL_VREP" == *"$TMP/w1-2-keep/rB/T1.md"* && "$FULL_VREP" == *"$TMP/w1-2-keep/rB/T1-verify.log"* && "$FULL_VREP" == *"sha256=$W1_RB_MD_SHA"* && "$FULL_VREP" == *"sha256=$W1_RB_LOG_SHA"* ]] && echo 1 || echo 0)" "已提交验证者分支报告完整含两轮提交、双 PASS、四份分存路径与 sha（删任一链接即失败）"
+
+# PM 写 V1 接受记录（非 team review 运行产物），并用真实工作树/分支/类别放置有效席位记录，逐个 close 逐个读回
+cat > "$W1_2/docs/team/reviews/V1.md" <<EOF
+# V1 · PM 接受
+
+判定: **PASS**
+executor: pm (acceptance record, not a verifier run)
+implementation review record: docs/team/reviews/T1.md (latest identifies M)
+verifier branch report: $W1_2_VBR docs/team/reports/V1-verify.md
+round A preserved: $TMP/w1-2-keep/rA/T1.md sha256=$W1_RA_MD_SHA ($W1_A_SHA)
+round B preserved: $TMP/w1-2-keep/rB/T1.md and T1-verify.log ($W1_M_SHA)
+verified merge commit: $W1_M_SHA (local-only project; T1 branch is ancestor of target; no push required)
+EOF
+w1_seed_seat "$W1_2" dev T1 "deepseek/deepseek-flash" "sid-t1-live" "$W1_2_TWT" "$W1_2_TBR" routine "-" || { bad "dev 席位状态写入或解析验证失败"; exit 1; }
+w1_seed_seat "$W1_2" verify V1 "kimi-coding/k3-256k" "sid-v1-live" "$W1_2_VWT" "$W1_2_VBR" verify "T1" || { bad "verify 席位状态写入或解析验证失败"; exit 1; }
+assert_eq "close 前两名席位各有经产品解析器验证的在办记录（T1/V1）" "$(sed -n 's/^task=//p' "$W1_2/.pi/team/state/dev.env"),$(sed -n 's/^task=//p' "$W1_2/.pi/team/state/verify.env")" "T1,V1"
+( cd "$W1_2" && $TEAM close T1 ) >"$TMP/w1-2-closeT1.log" 2>&1
+W1_CT1=$?
+assert_eq "第一次 close T1 退出码 0" "$W1_CT1" "0"
+assert_eq "close T1 后立即读回：T1=done、dev 释放、verify 仍持 V1、T1 记录与 A 分存件仍在" "$([ "$(w1_board_status_of "$W1_2" T1)" = done ] && [ ! -e "$W1_2/.pi/team/state/dev.env" ] && [ -f "$W1_2/.pi/team/state/verify.env" ] && [ -f "$W1_2/docs/team/reviews/T1.md" ] && [ -f "$TMP/w1-2-keep/rA/T1.md" ] && echo yes || echo no)" "yes"
+( cd "$W1_2" && $TEAM close V1 ) >"$TMP/w1-2-closeV1.log" 2>&1
+W1_CV1=$?
+assert_eq "第二次 close V1 退出码 0" "$W1_CV1" "0"
+assert_eq "close V1 后立即读回：V1=done、verify 释放、V1 接受记录与 T1 记录留存" "$([ "$(w1_board_status_of "$W1_2" V1)" = done ] && [ ! -e "$W1_2/.pi/team/state/verify.env" ] && [ "$(grep -c '^判定: \*\*PASS\*\*$' "$W1_2/docs/team/reviews/V1.md")" = 1 ] && [ -f "$W1_2/docs/team/reviews/T1.md" ] && echo yes || echo no)" "yes"
+assert_not_file "$W1_2/docs/team/reviews/V1-verify.log" "从未对 V1 运行 team review 产生 V1 执行日志"
+rm -f "$W1_2_VWT/.pi/team/config.sh" || exit 1
+
+# ---- 失败与边界对照（同一库已知提交、可计数命令；不写假 PASS） ----
+w1_must_project w1-neg
+W1_NG="$W1_PROJ"
+W1_NG_GATE_LOG="$TMP/w1-gate-w1-neg.log"
+( cd "$W1_NG" && $TEAM task T1 --title neg --category routine --agent dev --deps - ) >"$TMP/w1-ng-t1task.log" 2>&1 || exit 1
+W1_NG_BR="$(sed -n 's/^branch:[[:space:]]*//p' "$W1_NG/docs/team/tasks/T1-neg.md" | head -1)"
+git -C "$W1_NG" worktree add -q -b "$W1_NG_BR" "$TMP/w1-ng-twt" main >"$TMP/w1-ng-wt.log" 2>&1 || exit 1
+printf 'work-c1\n' > "$TMP/w1-ng-twt/f.txt" || exit 1
+( cd "$TMP/w1-ng-twt" && git add -A && git commit -qm "feat: c1 without report" ) >"$TMP/w1-ng-c1.log" 2>&1 || exit 1
+W1_NG_C1="$(git -C "$TMP/w1-ng-twt" rev-parse HEAD)"
+printf 'work-c2\n' >> "$TMP/w1-ng-twt/f.txt" || exit 1
+( cd "$TMP/w1-ng-twt" && git add -A && git commit -qm "feat: c2 still no report" ) >"$TMP/w1-ng-c2.log" 2>&1 || exit 1
+W1_NG_C2="$(git -C "$TMP/w1-ng-twt" rev-parse HEAD)"
+git -C "$W1_NG" worktree add -q --detach "$TMP/w1-ng-ck" "$W1_NG_C1" >"$TMP/w1-ng-ck.log" 2>&1 || exit 1
+git -C "$W1_NG" worktree add -q --detach "$W1_NG/.worktrees/verify" main >"$TMP/w1-ng-vwt.log" 2>&1 || exit 1
+W1_NG_CFG_SHA="$(sha256sum "$W1_NG/.pi/team/config.sh" | cut -d' ' -f1)"
+W1_NG_CK="$(cd "$TMP/w1-ng-ck" && pwd -P)"
+
+# ① 错版本：同库已知 C2 作 --branch，--dir HEAD 是 C1 → 早停且门禁 0 次、原中央记录不产生
+: > "$W1_NG_GATE_LOG"
+rm -f "$W1_NG/docs/team/reviews/T1.md" "$W1_NG/docs/team/reviews/T1-verify.log"
+( cd "$W1_NG/.worktrees/verify" && env -u TEAM_GATES TEAM_SMOKE_LOCK="$W1_NG/.pi/team/state/r.lock" $TEAM review T1 --dir "$W1_NG_CK" --branch "$W1_NG_C2" ) >"$TMP/w1-ng-wrongrev.log" 2>&1
+W1_WR_RC=$?
+assert_eq "错版本 review 返回非零" "$([ "$W1_WR_RC" -ne 0 ] && echo nonzero || echo zero)" "nonzero"
+assert_has "$TMP/w1-ng-wrongrev.log" "checkout 与任务分支不一致" "错版本拒绝明确说明 checkout HEAD 与指定版本不一致"
+assert_eq "错版本早停后门禁执行次数为 0 且未写中央执行记录" "$([ "$(w1_line_count "$W1_NG_GATE_LOG")" = 0 ] && [ ! -e "$W1_NG/docs/team/reviews/T1.md" ] && echo yes || echo no)" "yes"
+
+# ② 缺报告 C1 vs 有报告 C3：先核 team_committed_report 三种返回（缺失 rc=1 无输出 / 命中 rc=0 出路径 / 坏提交 strict rc=2 无输出）
+printf '# report\nmissing-report-marker-xyz\n' > "$TMP/w1-ng-twt/docs/team/reports/T1-dev.md" || exit 1
+( cd "$TMP/w1-ng-twt" && git add -A && git commit -qm "docs: add report for C3" ) >"$TMP/w1-ng-c3.log" 2>&1 || exit 1
+W1_NG_C3="$(git -C "$TMP/w1-ng-twt" rev-parse HEAD)"
+W1_CK_C3="$TMP/w1-ng-ck-c3"; git -C "$W1_NG" worktree add -q --detach "$W1_CK_C3" "$W1_NG_C3" >"$TMP/w1-ng-ckc3.log" 2>&1 || exit 1
+cat > "$TMP/w1-cr-probe.sh" <<'CRP'
+. "$W1_SKILL/scripts/lib/common.sh" || exit 90
+for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f" || exit 90; done
+cd "$W1_CR_DIR" || exit 91
+team_load_config >/dev/null 2>&1 || exit 92
+o1="$(team_committed_report T1 "$W1_CR_C1" strict)"; r1=$?
+o3="$(team_committed_report T1 "$W1_CR_C3" strict)"; r3=$?
+# 预期失败：不存在提交在 git ls-tree 时 stderr 报 invalid object（已知命名失败，只看 rc 与 stdout）
+ob="$(team_committed_report T1 0000000000000000000000000000000000000000 strict 2>/dev/null)"; rb=$?
+n1=empty; [ -z "$o1" ] || n1="nonempty:$o1"
+n3=empty; [ -z "$o3" ] || n3="path:${o3##*/}"
+nb=empty; [ -z "$ob" ] || nb="unexpected:$ob"
+printf 'c1=%s/%s c3=%s/%s bad=%s/%s\n' "$r1" "$n1" "$r3" "$n3" "$rb" "$nb"
+CRP
+CR_PROBE="$( env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" W1_CR_DIR="$W1_NG" W1_CR_C1="$W1_NG_C1" W1_CR_C3="$W1_NG_C3" bash "$TMP/w1-cr-probe.sh" )"
+CR_RC=$?
+assert_eq "committed_report 探针脚本自身退出 0" "$CR_RC" "0"
+assert_eq "committed_report 区分缺报告(1/空输出)、有报告(0/报告文件名)、坏提交(2/空输出)" "$CR_PROBE" "c1=1/empty c3=0/path:T1-dev.md bad=2/empty"
+
+( cd "$W1_NG/.worktrees/verify" && env -u TEAM_GATES TEAM_SMOKE_LOCK="$W1_NG/.pi/team/state/r.lock" $TEAM review T1 --dir "$W1_NG_CK" --branch "$W1_NG_C1" ) >"$TMP/w1-ng-norep.log" 2>&1
+W1_NR_RC=$?
+assert_eq "C1 缺报告时 review 按门禁结果退出 0（工具本身不因缺报告拒绝）" "$W1_NR_RC" "0"
+assert_not "$W1_NG/docs/team/reviews/T1.md" "missing-report-marker-xyz" "C1 无报告提交的原生记录不含报告摘录标记"
+( cd "$W1_NG/.worktrees/verify" && env -u TEAM_GATES TEAM_SMOKE_LOCK="$W1_NG/.pi/team/state/r.lock" $TEAM review T1 --dir "$W1_CK_C3" --branch "$W1_NG_C3" ) >"$TMP/w1-ng-hasp.log" 2>&1
+assert_eq "有报告 C3 提交 review 正常摘录 rc=0" "$?" "0"
+assert_has "$W1_NG/docs/team/reviews/T1.md" "missing-report-marker-xyz" "C3 有报告提交的记录含报告摘录内容"
+assert_eq "C1 与 C3 两次 review 门禁各跑 1 次（外部计数共 2 行）" "$(w1_line_count "$W1_NG_GATE_LOG")" "2"
+
+# ③a 直接缺项目检查脚本 → 先删旧记录与旧日志，防第二次提前失败复用第一次原件；核新记录与新日志均对应本次具体命令错误
+rm -f "$W1_NG/docs/team/reviews/T1.md" "$W1_NG/docs/team/reviews/T1-verify.log" || exit 1
+( cd "$W1_NG/.worktrees/verify" && env TEAM_GATES="bash missing-direct-in-checkout.sh" TEAM_SMOKE_LOCK="$W1_NG/.pi/team/state/r.lock" $TEAM review T1 --dir "$W1_CK_C3" --branch "$W1_NG_C3" ) >"$TMP/w1-ng-miss.log" 2>&1
+W1_MISS_RC=$?
+assert_eq "直接缺检查脚本：新生成记录 FAIL 且含本脚本名、新原生日志非空且含本脚本名" "$([ "$W1_MISS_RC" -ne 0 ] && [ -f "$W1_NG/docs/team/reviews/T1.md" ] && grep -qF '判定: **FAIL**' "$W1_NG/docs/team/reviews/T1.md" && grep -qF 'missing-direct-in-checkout.sh' "$W1_NG/docs/team/reviews/T1.md" && [ -s "$W1_NG/docs/team/reviews/T1-verify.log" ] && grep -qF 'missing-direct-in-checkout.sh' "$W1_NG/docs/team/reviews/T1-verify.log" && echo yes || echo no)" "yes"
+
+# ③b 直接缺 OpenSpec CLI 命令本身 → 先删 ③a 的记录与日志，再跑本次；新记录与新日志须含本次 CLI 名（不能是 ③a 留下的）
+rm -f "$W1_NG/docs/team/reviews/T1.md" "$W1_NG/docs/team/reviews/T1-verify.log" || exit 1
+( cd "$W1_NG/.worktrees/verify" && env TEAM_GATES="$W1_NG/no-such-openspec-cli validate --all" TEAM_SMOKE_LOCK="$W1_NG/.pi/team/state/r.lock" $TEAM review T1 --dir "$W1_CK_C3" --branch "$W1_NG_C3" ) >"$TMP/w1-ng-nocli.log" 2>&1
+W1_NOCLI_RC=$?
+assert_eq "直接缺 OpenSpec CLI：新生成记录 FAIL 含 no-such-openspec-cli、新原生日志非空含 no-such-openspec-cli" "$([ "$W1_NOCLI_RC" -ne 0 ] && [ -f "$W1_NG/docs/team/reviews/T1.md" ] && grep -qF '判定: **FAIL**' "$W1_NG/docs/team/reviews/T1.md" && grep -qF 'no-such-openspec-cli' "$W1_NG/docs/team/reviews/T1.md" && [ -s "$W1_NG/docs/team/reviews/T1-verify.log" ] && grep -qF 'no-such-openspec-cli' "$W1_NG/docs/team/reviews/T1-verify.log" && ! grep -qF 'missing-direct-in-checkout.sh' "$W1_NG/docs/team/reviews/T1-verify.log" && echo yes || echo no)" "yes"
+
+# ④ 项目脚本间接调用缺失 OpenSpec（brief 默认 TEAM_REQUIRE_OPENSPEC=0 不豁免、不重放）→ 计数恰 1、stdout 留痕且 FAIL
+cat > "$TMP/w1-ng-indirect.sh" <<EOF
+#!/usr/bin/env bash
+printf 'INDIRECT-STDOUT marker\n'
+printf 'ran\n' >> "$TMP/w1-ng-indirect.count"
+"$W1_NG/no-such-openspec" validate
+EOF
+chmod +x "$TMP/w1-ng-indirect.sh"; : > "$TMP/w1-ng-indirect.count"
+( cd "$W1_NG/.worktrees/verify" && env TEAM_GATES="bash $TMP/w1-ng-indirect.sh" TEAM_SMOKE_LOCK="$W1_NG/.pi/team/state/r.lock" $TEAM review T1 --dir "$W1_CK_C3" --branch "$W1_NG_C3" ) >"$TMP/w1-ng-ind.log" 2>&1
+W1_IND_RC=$?
+assert_eq "间接调用缺失工具记 FAIL（review 非零）" "$([ "$W1_IND_RC" -ne 0 ] && grep -qF '判定: **FAIL**' "$W1_NG/docs/team/reviews/T1.md" && echo yes || echo no)" "yes"
+assert_eq "间接脚本恰执行 1 次且原生执行日志含 1 行脚本 stdout（可区分执行与空日志）" "$([ "$(w1_line_count "$TMP/w1-ng-indirect.count")" = 1 ] && [ "$(grep -cF 'INDIRECT-STDOUT marker' "$W1_NG/docs/team/reviews/T1-verify.log")" = 1 ] && echo yes || echo no)" "yes"
+assert_eq "多次 review 后项目配置字节未变" "$(sha256sum "$W1_NG/.pi/team/config.sh" | cut -d' ' -f1)" "$W1_NG_CFG_SHA"
+
+# ⑤ 空门禁：记录 UNKNOWN（非 PASS），核实际退出码（当前工具对 UNKNOWN 返回 0 —— PM 不能只看退出码）
+( cd "$W1_NG/.worktrees/verify" && env TEAM_GATES="" TEAM_SMOKE_LOCK="$W1_NG/.pi/team/state/r.lock" $TEAM review T1 --dir "$W1_CK_C3" --branch "$W1_NG_C3" ) >"$TMP/w1-ng-empty.log" 2>&1
+W1_EMP_RC=$?
+assert_eq "空门禁实际退出码按工具规则为 0 但判定是 UNKNOWN（非 PASS）" "$W1_EMP_RC,$(grep -cF '判定: **UNKNOWN**' "$W1_NG/docs/team/reviews/T1.md")" "0,1"
+
+# ⑥ 候选 PASS、真实合并 M 后检查 FAIL：核祖先、已提交报告、两轮门禁次数、分存 A 与最新 M 记录/日志，
+#    且不执行 close、BOARD 保持非空原状态（PM 保留两项属独立走读，不声称 CLI 拦截或已观察自主 PM）
+w1_must_project w1-mfail
+W1_MF="$W1_PROJ"
+printf 'base\n' > "$W1_MF/marker.txt" || exit 1
+cat > "$W1_MF/gate.sh" <<EOF
+#!/usr/bin/env bash
+m="\$(cat marker.txt 2>/dev/null)"
+_line="MF-GATE cwd=\$(pwd -P) head=\$(git rev-parse HEAD) marker=\$m"
+printf '%s\n' "\$_line" >> "$TMP/w1-gate-w1-mfail.log"
+printf 'MF-STDOUT %s\n' "\$_line"
+[ "\$m" != "FAIL-ME" ]
+EOF
+chmod +x "$W1_MF/gate.sh" || exit 1
+( cd "$W1_MF" && git add -A && git commit -qm "chore: marker-sensitive gate on main" ) >"$TMP/w1-mf-gcommit.log" 2>&1 || exit 1
+( cd "$W1_MF" && $TEAM task T1 --title mf --category routine --agent dev --deps - ) >/dev/null 2>&1 || exit 1
+( cd "$W1_MF" && $TEAM task V1 --title mf-verify --category verify --agent verify --deps T1 ) >/dev/null 2>&1 || exit 1
+sed -i 's|^phase:.*$|phase:  verify|' "$W1_MF/docs/team/tasks/V1-mf-verify.md" || exit 1
+( cd "$W1_MF" && git add docs/team && git commit -qm "chore: mf briefs" ) >"$TMP/w1-mf-bcommit.log" 2>&1 || exit 1
+W1_MF_BR="$(sed -n 's/^branch:[[:space:]]*//p' "$W1_MF/docs/team/tasks/T1-mf.md" | head -1)"
+git -C "$W1_MF" worktree add -q -b "$W1_MF_BR" "$TMP/w1-mf-twt" main >"$TMP/w1-mf-wt.log" 2>&1 || exit 1
+printf 'feature-by-T1\n' > "$TMP/w1-mf-twt/product.txt" || exit 1
+printf '# T1 report\n' > "$TMP/w1-mf-twt/docs/team/reports/T1-dev.md" || exit 1
+( cd "$TMP/w1-mf-twt" && git add -A && git commit -qm "feat: candidate A" ) >"$TMP/w1-mf-tc.log" 2>&1 || exit 1
+W1_MF_A="$(git -C "$TMP/w1-mf-twt" rev-parse HEAD)"
+printf 'FAIL-ME\n' > "$W1_MF/marker.txt" || exit 1
+( cd "$W1_MF" && git add marker.txt && git commit -qm "target changes marker to FAIL-ME" ) >"$TMP/w1-mf-mc.log" 2>&1 || exit 1
+git -C "$W1_MF" worktree add -q --detach "$W1_MF/.worktrees/verify" main >"$TMP/w1-mf-vwt.log" 2>&1 || exit 1
+git -C "$W1_MF" worktree add -q --detach "$TMP/w1-mf-ckA" "$W1_MF_A" >"$TMP/w1-mf-cka.log" 2>&1 || exit 1
+( cd "$W1_MF" && $TEAM board set T1 review ) >/dev/null 2>&1 || exit 1
+: > "$TMP/w1-gate-w1-mfail.log" || exit 1
+( cd "$W1_MF/.worktrees/verify" && env TEAM_SMOKE_LOCK="$W1_MF/.pi/team/state/r.lock" $TEAM review T1 --dir "$TMP/w1-mf-ckA" --branch "$W1_MF_A" ) >"$TMP/w1-mf-rA.log" 2>&1
+W1_MF_RA=$?
+W1_MF_CKA_PHYS="$(cd "$TMP/w1-mf-ckA" && pwd -P)"
+w1_two_must "$([ "$W1_MF_RA" = 0 ] && echo 1 || echo 0)" "合并失败对照：候选 A review 确实 PASS（rc=$W1_MF_RA），失败即在此停止不合并"
+w1_two_must "$([ -f "$W1_MF/docs/team/reviews/T1.md" ] && grep -qF '判定: **PASS**' "$W1_MF/docs/team/reviews/T1.md" && grep -qF '实际执行者：`verify`' "$W1_MF/docs/team/reviews/T1.md" && grep -qF "HEAD: \`${W1_MF_A:0:9}\`" "$W1_MF/docs/team/reviews/T1.md" && echo 1 || echo 0)" "合并失败对照：A 原生记录判定 PASS、执行者 verify、HEAD 为候选 A"
+w1_two_must "$([ -s "$W1_MF/docs/team/reviews/T1-verify.log" ] && grep -qF "MF-STDOUT MF-GATE cwd=$W1_MF_CKA_PHYS head=$W1_MF_A marker=base" "$W1_MF/docs/team/reviews/T1-verify.log" && [ "$(w1_line_count "$TMP/w1-gate-w1-mfail.log")" = 1 ] && echo 1 || echo 0)" "合并失败对照：A 原生日志非空且含 A 检出执行 stdout，A 门禁计数恰 1"
+mkdir -p "$TMP/w1-mf-keep" || { bad "合并失败对照分存目录创建失败"; exit 1; }
+cp "$W1_MF/docs/team/reviews/T1.md" "$W1_MF/docs/team/reviews/T1-verify.log" "$TMP/w1-mf-keep/" || { bad "合并失败对照分存复制失败（未合并）"; exit 1; }
+w1_two_must "$([ -s "$TMP/w1-mf-keep/T1.md" ] && [ -s "$TMP/w1-mf-keep/T1-verify.log" ] && cmp -s "$TMP/w1-mf-keep/T1.md" "$W1_MF/docs/team/reviews/T1.md" && cmp -s "$TMP/w1-mf-keep/T1-verify.log" "$W1_MF/docs/team/reviews/T1-verify.log" && echo 1 || echo 0)" "合并失败对照：A 分存记录与日志非空且与原件逐字节一致后才允许合并"
+git -C "$W1_MF" merge --no-ff --no-edit "$W1_MF_BR" >"$TMP/w1-mf-merge.log" 2>&1 || { bad "合并失败对照的真实 merge 失败（A 轮已核 PASS）"; exit 1; }
+W1_MF_M="$(git -C "$W1_MF" rev-parse HEAD)"
+git -C "$W1_MF" worktree add -q --detach "$TMP/w1-mf-ckM" "$W1_MF_M" >"$TMP/w1-mf-ckm.log" 2>&1 || exit 1
+( cd "$W1_MF/.worktrees/verify" && env TEAM_SMOKE_LOCK="$W1_MF/.pi/team/state/r.lock" $TEAM review T1 --dir "$TMP/w1-mf-ckM" --branch "$W1_MF_M" ) >"$TMP/w1-mf-rM.log" 2>&1
+W1_MF_M_RC=$?
+assert_eq "合并后 M 检查失败：review 非零、中央最新记录 FAIL 且最新原生日志非空" "$([ "$W1_MF_M_RC" -ne 0 ] && grep -qF '判定: **FAIL**' "$W1_MF/docs/team/reviews/T1.md" && [ -s "$W1_MF/docs/team/reviews/T1-verify.log" ] && echo yes || echo no)" "yes"
+W1_MF_CK_A_PHYS="$(cd "$TMP/w1-mf-ckA" && pwd -P)"; W1_MF_CK_M_PHYS="$(cd "$TMP/w1-mf-ckM" && pwd -P)"
+w1_two_must "$([ "$(w1_line_count "$TMP/w1-gate-w1-mfail.log")" = 2 ] && grep -qF "MF-GATE cwd=$W1_MF_CK_A_PHYS head=$W1_MF_A marker=base" "$TMP/w1-gate-w1-mfail.log" && grep -qF "MF-GATE cwd=$W1_MF_CK_M_PHYS head=$W1_MF_M marker=FAIL-ME" "$TMP/w1-gate-w1-mfail.log" && echo 1 || echo 0)" "合并失败对照门禁共 2 次：A 检出 marker=base 一次、M 检出 marker=FAIL-ME 一次"
+w1_two_must "$(grep -qF "marker=base" "$TMP/w1-mf-keep/T1-verify.log" && grep -qF "head=$W1_MF_M" "$W1_MF/docs/team/reviews/T1-verify.log" && echo 1 || echo 0)" "分存 A 原生日志仍记 A 结果而中央最新原生日志已指向 M"
+git -C "$W1_MF" merge-base --is-ancestor "$W1_MF_BR" "$W1_MF_M"; W1_MF_anc=$?
+assert_eq "误关风险前提核实：分支已合入目标（祖先成立）且带已提交报告，但最新检查为 FAIL 且分存 A PASS 仍在" "$([ "$W1_MF_anc" -eq 0 ] && [ -f "$TMP/w1-mf-ckM/docs/team/reports/T1-dev.md" ] && grep -qF '判定: **PASS**' "$TMP/w1-mf-keep/T1.md" && echo yes || echo no)" "yes"
+assert_eq "未执行 close 时两行原始非空状态确为 review 与 todo（非空串假绿）" "$(w1_board_status_of "$W1_MF" T1),$(w1_board_status_of "$W1_MF" V1)" "review,todo"
+
+# squash 与落地路线指引断言（字串按 workflows.md 实际正文核对；PM 决策本身列为独立走读项）
+W1_SQ="$TMP/w1-squash-git"; rm -rf "$W1_SQ"; mkdir -p "$W1_SQ"
+( cd "$W1_SQ" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && printf '0\n' > a.txt && git add -A && git commit -qm base \
+    && git checkout -q -b task/Tsq-x && printf '1\n' > a.txt && git add -A && git commit -qm work && git checkout -q main \
+    && git merge --squash task/Tsq-x >/dev/null && git commit -qm "squash integration" ) >"$TMP/w1-sq.log" 2>&1 || { bad "squash git 夹具失败"; exit 1; }
+git -C "$W1_SQ" merge-base --is-ancestor task/Tsq-x main; W1_SQ_anc=$?
+git -C "$W1_SQ" diff --quiet task/Tsq-x main -- a.txt; W1_SQ_diff=$?
+assert_eq "squash 分支 tip 非祖先但目标内容一致" "$W1_SQ_anc,$W1_SQ_diff" "1,0"
+assert_has "$SKILL_DIR/references/workflows.md" "No remote push is required." "本地路线指引写明不需要 push"
+assert_has "$SKILL_DIR/references/workflows.md" 'No `PASS` or local merge authorizes a push by itself' "远端推送指引要求单独授权与远端确认"
+assert_has "$SKILL_DIR/references/workflows.md" "branch tip ancestry is not expected" "squash 指引明确不用分支 tip 祖先判据"
+assert_has "$SKILL_DIR/references/workflows.md" "including **candidate PASS then merged failure**" "指引明确候选通过+合并失败保留两项待办"
+
 section "11b · 定时巡检：有待办才叫醒 PM（默认 15 分钟）"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" >> "%s"\nsleep 600\n' "$TMP/pm-args.log" > "$FAKE/pi-sleep"
 chmod +x "$FAKE/pi-sleep"
@@ -8043,6 +9672,259 @@ else
 fi
 
 # ---------------------------------------------------------------- 11d. 边界守卫（跨 session 不许打字）
+# ---- P585 / 2.2：真实 tmux 窗口下合法启动、旧进程结束后的同任务恢复与新进程证据 ----
+if [ "$FAST" = "1" ]; then
+  fast_skip "11c·P585 brief 真窗口续跑" "要真实 tmux 窗口与假 pi 进程存活证明"
+elif [ "$HAVE_TMUX" = "1" ]; then
+  live_mark
+  W1_LNAME="w1-live-$$"
+  w1_must_project "$W1_LNAME"
+  W1_L="$W1_PROJ"
+  W1_LCFG="$W1_L/.pi/team/config.sh"
+  # 模板会话行可能带行尾注释：用共享字面量读取器取值，不整行 grep -F 比对
+  W1_LSESS="$( ( cd "$W1_L" && bash -c '. "'"$SKILL_DIR"'/scripts/lib/common.sh"; team_config_file_value "$1" TEAM_SESSION' _ "$W1_LCFG" ) )"
+  [ -n "$W1_LSESS" ] && [ "$W1_LSESS" != "$SESSION" ] || { bad "11c live 会话名为空或与主测会话相同（$W1_LSESS）"; exit 1; }
+  if tmux has-session -t "$W1_LSESS" >/dev/null 2>&1; then
+    bad "11c live 目标会话 $W1_LSESS 已预先存在（不是本次创建，拒绝触碰）"; exit 1
+  fi
+  ok "11c live 确认目标会话 $W1_LSESS 事先不存在（归本次夹具独占创建）"
+  W1_OWNED_SESS=0
+  W1_L_START_EPOCH="$(date +%s)"
+  W1_L_SESSID=""
+  W1_LPI_DIR="$TMP/w1-live-pi-bin-$$"; W1_LPI="$W1_LPI_DIR/pi"
+  W1_LAGDIR="$TMP/w1-live-pi-agentdir-$$"
+  mkdir -p "$W1_LPI_DIR" "$W1_LAGDIR" || { bad "11c 假 pi 目录创建失败"; exit 1; }
+
+  # 严格清理：区分查询失败与确实无会话；只有本次已验证归属（W1_OWNED_SESS=1）且 session_id/会话名/创建时间全部匹配时才按精确 session_id kill。
+  # 未拿到归属标识前绝不按名字清理任何现存同名会话；从不按 PID 发信号。
+  w1_live_clean_session() {
+    local out rc info line sn="" created="" sid_now="" n=0
+    out="$(tmux list-sessions -F '#{session_name}|#{session_created}|#{session_id}' 2>"$TMP/w1-live-ls.err")"
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+      # 仅 stderr 明确为 'no server running'（tmux 自己报该服务器上无会话运行）时才算确实无会话；权限拒绝/连接故障等一律按查询失败返回非零
+      if grep -qF 'no server running' "$TMP/w1-live-ls.err" 2>/dev/null; then
+        return 0
+      fi
+      printf '11c cleanup：list-sessions 查询失败 rc=%s（不把查询失败当会话已退出）\n' "$rc" >&2
+      return 1
+    fi
+    while IFS='|' read -r _sn _created _sid; do
+      if [ "$_sn" = "$W1_LSESS" ]; then sn="$_sn"; created="$_created"; sid_now="$_sid"; n=$((n + 1)); fi
+    done <<< "$out"
+    [ "$n" -gt 0 ] || return 0   # 查询成功且确实无同名会话
+    if [ "$W1_OWNED_SESS" != 1 ] || [ -z "$W1_L_SESSID" ]; then
+      printf '11c cleanup 跳过：会话 %s 存在但本次未记录归属标识（不擅杀同名未确认会话）\n' "$sn" >&2
+      return 1
+    fi
+    if [ "$n" -ne 1 ] || [ "$sid_now" != "$W1_L_SESSID" ]; then
+      printf '11c cleanup 跳过：session_id %s 与本次捕获 %s 不符或行数异常（%s）\n' "$sid_now" "$W1_L_SESSID" "$n" >&2
+      return 1
+    fi
+    if [ -z "$created" ] || [ "$created" -lt $((W1_L_START_EPOCH - 2)) ] 2>/dev/null; then
+      printf '11c cleanup 跳过：会话创建时间 %s 早于本次开始\n' "$created" >&2
+      return 1
+    fi
+    tmux kill-session -t "$sid_now" >/dev/null 2>&1 || { printf '11c cleanup kill-session 失败\n' >&2; return 1; }
+    return 0
+  }
+  w1_live_abort() {
+    local msg="$1"
+    w1_live_clean_session || printf '11c cleanup 未能安全清理（已保留现场且不擅杀，请人工核 %s）\n' "$W1_LSESS" >&2
+    bad "P585 live 前置/证据不成立即停：$msg"
+    exit 1
+  }
+
+  # 清理函数的三个反向对照（在真会话创建之前，用子 shell 覆盖作用域变量/命令桩，不碰真实主会话）
+  ( W1_OWNED_SESS=0; W1_L_SESSID=""; w1_live_clean_session ) >/dev/null 2>&1
+  assert_eq "11c 清理对照①：目标会话确实不存在且查询成功时返回 0" "$?" "0"
+  ( tmux() { return 42; }; W1_OWNED_SESS=0; W1_L_SESSID=""; w1_live_clean_session ) >/dev/null 2>&1
+  assert_eq "11c 清理对照②：tmux 查询返回异常非零（无 no server 特征）时不当作已退出（返回非零）" "$?" "1"
+  # 对照②b：连接权限失败等查询故障（含 error connecting 字样但非 no server running）也不得当成会话已退出
+  ( tmux() { builtin printf 'error connecting to socket: Permission denied\n' >&2; return 1; }; W1_OWNED_SESS=0; W1_L_SESSID=""; w1_live_clean_session ) >/dev/null 2>&1
+  assert_eq "11c 清理对照②b：连接权限失败（Permission denied）不误判为无会话，清理函数返回非零" "$?" "1"
+  # 对照②c：显式 'no server running'（tmux 确认服务器不存在）按无会话返回 0
+  ( tmux() { builtin printf 'no server running on /nonexistent/socket\n' >&2; return 1; }; W1_OWNED_SESS=0; W1_L_SESSID=""; w1_live_clean_session ) >/dev/null 2>&1
+  assert_eq "11c 清理对照②c：明确 no server running 时确认无会话并返回 0" "$?" "0"
+  W1_DECOY_SESS="w1-decoy-$$"
+  tmux new-session -d -s "$W1_DECOY_SESS" -n hold >/dev/null 2>&1 || w1_live_abort "对照③ 诱饵会话创建失败"
+  W1_DECOY_SID="$(tmux display-message -p -t "$W1_DECOY_SESS" '#{session_id}' 2>/dev/null)" || W1_DECOY_SID=""
+  [ -n "$W1_DECOY_SID" ] || w1_live_abort "对照③ 诱饵 session_id 读取失败（绝不按会话名发 kill，现场交由外层报告）"
+  ( W1_LSESS="$W1_DECOY_SESS"; W1_L_SESSID=""; W1_OWNED_SESS=0; w1_live_clean_session ) >/dev/null 2>&1
+  W1_DECOY_R1=$?
+  ( W1_LSESS="$W1_DECOY_SESS"; W1_L_SESSID='$999999'; W1_OWNED_SESS=1; w1_live_clean_session ) >/dev/null 2>&1
+  W1_DECOY_R2=$?
+  assert_eq "对照③ 未持归属标识或 session_id 不匹配时同名/他名会话均不被清理且返回非零" "$([ "$W1_DECOY_R1" = 1 ] && [ "$W1_DECOY_R2" = 1 ] && tmux display-message -p -t "$W1_DECOY_SID" '#{session_name}' 2>/dev/null | grep -qxF "$W1_DECOY_SESS" && echo yes || echo no)" "yes"
+  tmux kill-session -t "$W1_DECOY_SID" >/dev/null 2>&1 && ok "对照③ 诱饵会话由测试自己按精确 session_id 清理" || bad "对照③ 诱饵会话清理失败"
+
+  # 文件名 basename=pi 走内置 Pi 模板。内置启动（common.sh:7108 与 cmd-agents.sh:1784-1790）最后一个参数
+  # 直接是提示正文本身（$0 = prompt 文本），不是 @文件路径。这里用 NUL 分隔保存完整 argv（保参数边界）。
+  cat > "$W1_LPI" <<EOF
+#!/usr/bin/env bash
+case "\${1:-}" in
+  --version|-v) printf 'pi 0.0.0 (w1-live-stub)\n'; exit 0 ;;
+  --help|-h) printf 'usage: pi [--session-id <id>]\n'; exit 0 ;;
+esac
+rd="$W1_LPI_DIR/run-\$\$"
+mkdir "\$rd" 2>/dev/null || exit 11
+printf '%s\n' "\$\$" > "\$rd/pid" || exit 12
+printf '%s\0' "\$@" > "\$rd/args.bin.tmp" || exit 13
+mv "\$rd/args.bin.tmp" "\$rd/args.bin" || exit 14
+pwd -P > "\$rd/cwd" || exit 15
+printf '%s\n' "\${TEAM_CONFIG_FILE-}" > "\$rd/config_file" || exit 16
+printf '%s\n' "\${TMUX_PANE-}" > "\$rd/tmux_pane" || exit 17
+exec sleep 120
+EOF
+  chmod +x "$W1_LPI" || w1_live_abort "假 pi 加执行权限失败"
+  printf 'TEAM_PI_BIN="%s"\nTEAM_PI_AGENT_DIR="%s"\nTEAM_AGENT_BIN=""\n' "$W1_LPI" "$W1_LAGDIR" >> "$W1_LCFG" \
+    || w1_live_abort "追加假 pi 配置失败"
+  mkdir -p "$W1_LAGDIR" || w1_live_abort "假 pi agent 目录不存在"
+
+  ( cd "$W1_L" && $TEAM task T1 --title live-one --category routine --agent dev --deps - ) >/dev/null 2>&1 || w1_live_abort "task T1 失败"
+  ( cd "$W1_L" && $TEAM task T2 --title live-two --category routine --agent dev --deps - ) >/dev/null 2>&1 || w1_live_abort "task T2 失败"
+  ( cd "$W1_L" && $TEAM task V1 --title live-verify --category verify --agent verify --deps T1 ) >/dev/null 2>&1 || w1_live_abort "task V1 失败"
+  W1_LV1="$W1_L/docs/team/tasks/V1-live-verify.md"
+  sed -i 's|^phase:.*$|phase:  verify|' "$W1_LV1" || w1_live_abort "写 V1 phase 失败"
+  ( cd "$W1_L" && git add -A && git commit -qm "chore: live briefs" ) >"$TMP/w1-l-commit.log" 2>&1 || w1_live_abort "live briefs 提交失败"
+  ( cd "$W1_L" && $TEAM board set T1 review ) >/dev/null 2>&1 || w1_live_abort "T1 置 review 失败"
+  p24_wt "$W1_L" dev T1 && p24_wt "$W1_L" verify V1 || w1_live_abort "工作树准备失败"
+
+  W1_LALT_CFG="$TMP/w1-live-alt-brief-$$.cfg"
+  cp "$W1_LCFG" "$W1_LALT_CFG" || w1_live_abort "同流程副配置文件复制失败"
+  printf '# authorized alternate source for 11c\n' >> "$W1_LALT_CFG" || w1_live_abort "副配置标记写入失败"
+  W1_L_EXPECT_CFG="$W1_LALT_CFG"
+
+  W1_L_CLEANENV=(env -u TEAM_AGENT_CMD -u TEAM_AGENT_BIN -u TEAM_PI_BIN)
+
+  # 直接读 argv 的 NUL 分隔原件：核 --session-id / --provider / --model 与最后一项提示正文里的受验对象 T1
+  w1_check_launch_argv() { # <run_dir> <expected model full provider/model>
+    python3 - "$1" "$2" <<'PYCHK'
+import sys
+from pathlib import Path
+rd=Path(sys.argv[1]); model=sys.argv[2]
+f=rd/'args.bin'
+if not f.is_file(): sys.exit(1)
+raw=f.read_bytes()
+parts=raw.split(b'\0')
+if not parts or parts[-1]!=b'': sys.exit(1)
+args=[p.decode('utf-8') for p in parts[:-1]]
+def opt(k):
+    return args[args.index(k)+1] if k in args and args.index(k)+1 < len(args) else ''
+sid=opt('--session-id'); prov=opt('--provider'); mdl=opt('--model')
+exp_prov, exp_m = model.split('/',1) if '/' in model else ('', model)
+# 最后一项就是 pi 实际收到的提示正文参数（不经落盘提示文件代替）
+prompt=args[-1] if args else ''
+ok = bool(sid) and prov==exp_prov and mdl==exp_m \
+  and 'Brief workflow verification' in prompt and 'never this verification task (V1)' in prompt \
+  and prompt.count('review T1 --dir') == 1 and prompt.count('team review ') == 1 \
+  and 'You review **T1**' in prompt \
+  and 'review V1 --dir' not in prompt and 'review T2 --dir' not in prompt and 'team review V1' not in prompt
+print(f"{(rd/'pid').read_text().strip()}|{sid}")
+sys.exit(0 if ok else 1)
+PYCHK
+  }
+
+  ( cd "$W1_L" && "${W1_L_CLEANENV[@]}" TEAM_DISPATCH_VERIFY_SEC=12 TEAM_DISPATCH_ALIVE_SEC=1 $TEAM --config "$W1_LALT_CFG" dispatch verify V1 "$W1_LV1" ) >"$TMP/w1-live-d1.log" 2>&1
+  W1_LD1=$?
+  [ "$W1_LD1" -eq 0 ] || w1_live_abort "首次真窗口派单 rc=$W1_LD1（$(tail -5 "$TMP/w1-live-d1.log" | tr '\n' ' ')）"
+  W1_L_SN="$(tmux display-message -p -t "$W1_LSESS:verify" '#{session_name}' 2>/dev/null)" || w1_live_abort "display-message 读取失败"
+  [ "$W1_L_SN" = "$W1_LSESS" ] || w1_live_abort "窗口 session 名 $W1_L_SN 与预期不符"
+  W1_L_SESSINFO="$(tmux display-message -p -t "$W1_LSESS" '#{session_name}|#{session_created}|#{session_id}' 2>/dev/null)" || w1_live_abort "读取 session 详情失败"
+  IFS='|' read -r W1_L_SN2 W1_L_CREATED2 W1_L_SESSID <<< "$W1_L_SESSINFO"
+  [ "$W1_L_SN2" = "$W1_LSESS" ] && [ -n "$W1_L_SESSID" ] && [ -n "$W1_L_CREATED2" ] && [ "$W1_L_CREATED2" -ge $((W1_L_START_EPOCH - 2)) ] 2>/dev/null || w1_live_abort "session 名/创建时间/编号与本次启动不符"
+  W1_OWNED_SESS=1   # 只有全部身份核对通过后才标记归属
+  W1_RDIR1="$(find "$W1_LPI_DIR" -maxdepth 1 -type d -name 'run-*' | head -1)"
+  [ -n "$W1_RDIR1" ] || w1_live_abort "未找到第 1 次假 pi 启动目录"
+  [ "$(find "$W1_LPI_DIR" -maxdepth 1 -type d -name 'run-*' | wc -l)" -eq 1 ] || w1_live_abort "第 1 次后假 pi 启动目录数不是 1"
+  W1_LREC="$W1_L/.pi/team/state/verify.env"
+  W1_LSID1="$(awk -F= '$1=="sid"{print substr($0,5)}' "$W1_LREC")"
+  W1_LMOD1="$(awk -F= '$1=="model"{print substr($0,7)}' "$W1_LREC")"
+  W1_LNONCE1="$(awk -F= '$1=="launch_nonce"{print substr($0,14)}' "$W1_LREC")"
+  [ -n "$W1_LSID1" ] && [ -n "$W1_LMOD1" ] && [ -n "$W1_LNONCE1" ] || w1_live_abort "首派 SID/model/nonce 为空"
+  L1_SUM="$(w1_check_launch_argv "$W1_RDIR1" "$W1_LMOD1")" || w1_live_abort "第 1 次假 pi 实收 argv/末项正文不符（SID/模型/唯一 T1 提示不匹配）"
+  W1_LPID1="${L1_SUM%%|*}"
+  assert_eq "首派实收：假 pi 的 --session-id 等于记录 SID、末项正文指向 T1 且进程存活" "$([[ "$(printf '%s' "$L1_SUM" | cut -d'|' -f2)" = "$W1_LSID1" ]] && kill -0 "$W1_LPID1" && grep -qcxF 'review_subject=T1' "$W1_LREC" && echo yes || echo no)" "yes"
+
+  # 核实际进程来源：工作目录是本项目 verify 工作树、窗口环境传来的配置是本项目主配置路径、进程窗格属于本会话 verify 窗口
+  w1_check_launch_origin() { # <run_dir> <label>：来源不符立即硬停（w1_live_abort），不带着错窗口继续下一步
+    local rd="$1" lbl="$2" exp_cwd exp_cfg pid_pane panes cfg_raw ok_origin=0
+    exp_cwd="$(cd "$W1_L/.worktrees/verify" && pwd -P)"
+    exp_cfg="$(realpath -e "$W1_L_EXPECT_CFG")"
+    [ -f "$rd/cwd" ] && [ -f "$rd/config_file" ] && [ -f "$rd/tmux_pane" ] || w1_live_abort "$lbl：假 pi 未写出 cwd/config/pane 来源记录"
+    pid_pane="$(cat "$rd/tmux_pane")"; cfg_raw="$(cat "$rd/config_file")"
+    panes="$(tmux list-panes -t "$W1_LSESS:verify" -F '#{pane_id}' 2>/dev/null)" || w1_live_abort "$lbl：查询 verify 窗格失败"
+    if [ -n "$pid_pane" ] && [ -n "$cfg_raw" ] && [ -f "$cfg_raw" ] && [ "$cfg_raw" = "$W1_L_EXPECT_CFG" ] && [ "$(realpath -e "$cfg_raw")" = "$exp_cfg" ] && [ "$exp_cfg" != "$(realpath -e "$W1_LCFG")" ] && [ "$(cat "$rd/cwd")" = "$exp_cwd" ] && printf '%s\n' "$panes" | grep -qxF "$pid_pane"; then ok_origin=1; fi
+    if [ "$ok_origin" != 1 ]; then w1_live_abort "$lbl：来源核对不符（cwd=$([ -f "$rd/cwd" ] && cat "$rd/cwd")，cfg=$cfg_raw，期望 alt 配置 $W1_L_EXPECT_CFG）"; fi
+    W1_LAST_PANE_ID="$pid_pane"
+    ok "$lbl：假 pi 实收 cwd 为 verify 工作树、TEAM_CONFIG_FILE 为明确选择的同流程副配置、窗格属于本会话 verify 窗口"
+  }
+  w1_check_launch_origin "$W1_RDIR1" "首派（经 --config 同流程副件）"
+  W1_PANE1="$W1_LAST_PANE_ID"
+
+  w1_live_stop_verify() { # <旧假 pi PID> <该假 pi 记录的 pane_id>：只停该 pane 所属、会话名匹配的精确 window_id
+    local old_pid="$1" pane_id="$2" info wid ws_name i st wlist
+    [ -n "$pane_id" ] || w1_live_abort "停窗缺少已核 pane_id（不改为按窗口名匹配关闭）"
+    info="$(tmux display-message -p -t "$pane_id" '#{window_id}|#{session_name}' 2>/dev/null)" || w1_live_abort "按 pane_id 查询窗口失败（不把查询错误当成已退出）"
+    wid="${info%%|*}"; ws_name="${info#*|}"
+    case "$wid" in @*) ;; *) w1_live_abort "pane 对应 window_id 格式异常：$wid" ;; esac
+    [ "$ws_name" = "$W1_LSESS" ] || w1_live_abort "pane 对应窗口会话名 $ws_name 非本次 $W1_LSESS"
+    tmux kill-window -t "$wid" >/dev/null 2>&1 || w1_live_abort "kill-window 指定 window_id $wid 失败"
+    i=0
+    while [ "$i" -lt 150 ]; do
+      wlist="$(tmux list-windows -t "$W1_LSESS" -F '#{window_id}' 2>/dev/null)" || w1_live_abort "等待窗口退出时 list-windows 失败（不当作已消失）"
+      if ! printf '%s\n' "$wlist" | grep -qxF "$wid"; then break; fi
+      sleep 0.2; i=$((i + 1))
+    done
+    if printf '%s\n' "$wlist" | grep -qxF "$wid"; then w1_live_abort "超时后指定 window_id $wid 仍存在"; fi
+    i=0
+    while kill -0 "$old_pid" >/dev/null 2>&1 && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+    if kill -0 "$old_pid" >/dev/null 2>&1; then
+      st="gone"; if [ -r "/proc/$old_pid/status" ]; then st="$(awk '/^State:/{print $2}' "/proc/$old_pid/status")"; fi
+      [ "$st" = Z ] || w1_live_abort "旧假 pi 进程 $old_pid 在停窗后仍在运行（state=$st）"
+    fi
+  }
+
+  w1_live_stop_verify "$W1_LPID1" "$W1_PANE1"
+  [ -f "$W1_LREC" ] || w1_live_abort "窗口结束后 assignment 记录丢失"
+  ( cd "$W1_L" && "${W1_L_CLEANENV[@]}" TEAM_DISPATCH_VERIFY_SEC=12 TEAM_DISPATCH_ALIVE_SEC=1 $TEAM --config "$W1_LALT_CFG" resume --agent verify ) >"$TMP/w1-live-res.log" 2>&1
+  W1_LRES_RC=$?
+  [ "$W1_LRES_RC" -eq 0 ] || w1_live_abort "停止旧进程后 resume rc=$W1_LRES_RC（$(tail -4 "$TMP/w1-live-res.log" | tr '\n' ' ')）"
+  mapfile -t W1_RUNS < <(find "$W1_LPI_DIR" -maxdepth 1 -type d -name 'run-*' | sort)
+  assert_eq "假 pi 实际被启动次数恰为 2（第一次与恢复各一次）" "${#W1_RUNS[@]}" "2"
+  W1_RDIR2="${W1_RUNS[0]}"; [ "$W1_RDIR2" = "$W1_RDIR1" ] && W1_RDIR2="${W1_RUNS[1]}"
+  L2_SUM="$(w1_check_launch_argv "$W1_RDIR2" "$W1_LMOD1")" || w1_live_abort "第 2 次（resume）假 pi 实收 argv/末项正文仍非原 SID/模型/唯一 T1 提示"
+  W1_LPID2="${L2_SUM%%|*}"
+  W1_LNONCE2="$(awk -F= '$1=="launch_nonce"{print substr($0,14)}' "$W1_LREC")"
+  W1_LSID2="$(awk -F= '$1=="sid"{print substr($0,5)}' "$W1_LREC")"
+  W1_LMOD2="$(awk -F= '$1=="model"{print substr($0,7)}' "$W1_LREC")"
+  assert_eq "恢复启动新 PID、新 nonce、新进程存活且实收 SID 不变" "$([ "$W1_LPID2" != "$W1_LPID1" ] && [ -n "$W1_LNONCE2" ] && [ "$W1_LNONCE2" != "$W1_LNONCE1" ] && kill -0 "$W1_LPID2" && [ "$(printf '%s' "$L2_SUM" | cut -d'|' -f2)" = "$W1_LSID1" ] && echo yes || echo no)" "yes"
+  assert_eq "恢复后记录 review_subject=T1 与原 SID/模型保持一致" "$([ "$W1_LSID2" = "$W1_LSID1" ] && [ "$W1_LMOD2" = "$W1_LMOD1" ] && [ "$(grep -cxF 'review_subject=T1' "$W1_LREC")" = 1 ] && echo yes || echo no)" "yes"
+  w1_check_launch_origin "$W1_RDIR2" "resume（经 --config 同流程副件）"
+  W1_PANE2="$W1_LAST_PANE_ID"
+
+  w1_live_stop_verify "$W1_LPID2" "$W1_PANE2"
+  sed -i 's|^deps:.*$|deps: T2|' "$W1_LV1" || w1_live_abort "改头部 deps 失败"
+  sed -i '/^| V1 /s/| T1 |/| T2 |/' "$W1_L/docs/team/BOARD.md" || w1_live_abort "改 BOARD deps 失败"
+  W1_LBD="$(awk -F'|' '/^\|[ \t]*V1[ \t]*\|/{v=$6; gsub(/^[ \t]+|[ \t]+$/,"",v); print v; exit}' "$W1_L/docs/team/BOARD.md")"
+  [ "$W1_LBD" = "T2" ] || w1_live_abort "改后 BOARD 依赖未核实为 T2（实得 $W1_LBD）"
+  [ "$(grep -cxF 'deps: T2' "$W1_LV1")" = 1 ] || w1_live_abort "头部依赖未改为唯一 T2"
+  ok "负例前置核实：旧窗口与进程均已退出，头部与 BOARD 依赖均已改为唯一 T2"
+  W1_LSHA_B="$(sha256sum "$W1_LREC" | cut -d' ' -f1)"
+  ( cd "$W1_L" && "${W1_L_CLEANENV[@]}" $TEAM --config "$W1_LALT_CFG" resume --agent verify --dry-run ) >"$TMP/w1-live-rdry.log" 2>&1; W1_LR1=$?
+  ( cd "$W1_L" && "${W1_L_CLEANENV[@]}" $TEAM --config "$W1_LALT_CFG" resume --agent verify ) >"$TMP/w1-live-rbad.log" 2>&1; W1_LR2=$?
+  ( cd "$W1_L" && "${W1_L_CLEANENV[@]}" $TEAM --config "$W1_LALT_CFG" dispatch verify V1 "$W1_LV1" --fresh ) >"$TMP/w1-live-fbad.log" 2>&1; W1_LR3=$?
+  assert_eq "改指对象后恢复预览/恢复实跑/--fresh 三者均非零" "$([ "$W1_LR1" -ne 0 ] && [ "$W1_LR2" -ne 0 ] && [ "$W1_LR3" -ne 0 ] && echo all-nonzero || echo has-zero)" "all-nonzero"
+  for w1_rl in "$TMP/w1-live-rdry.log" "$TMP/w1-live-rbad.log" "$TMP/w1-live-fbad.log"; do
+    assert_has "$w1_rl" "review_subject=T1" "拒绝原因点名原 review_subject=T1（$(basename "$w1_rl")）"
+    assert_has "$w1_rl" "改绑" "拒绝原因说明已知对象不允许改绑（排除无关预检失败）"
+  done
+  W1_VW_LEFT="$(tmux list-windows -t "$W1_LSESS" -F '#{session_name} #{window_name}' 2>/dev/null)" || w1_live_abort "负例后 list-windows 失败"
+  assert_eq "三次改绑拒绝后无新假 pi 启动（仍 2 次）、无 verify 窗口且记录未变" "$([ "$(find "$W1_LPI_DIR" -maxdepth 1 -type d -name 'run-*' | wc -l)" -eq 2 ] && [ "$(printf '%s\n' "$W1_VW_LEFT" | awk -v s="$W1_LSESS" '$1==s && $2=="verify"{n++} END{print n+0}')" = 0 ] && [ "$(sha256sum "$W1_LREC" | cut -d' ' -f1)" = "$W1_LSHA_B" ] && echo yes || echo no)" "yes"
+  w1_live_clean_session || w1_live_abort "正常收尾未确认清理本次会话"
+else
+  cond_skip "11c·P585 brief 真窗口续跑" "本机无 tmux"
+fi
+
 section "11d · 边界守卫（跨项目/跨 session 通信必须经用户）"
 if [ "$FAST" = "1" ]; then
   fast_skip "11d·边界守卫（真打字）" "要在真实 tmux 里建外部 session 并验证「拒绝打字」"
@@ -8934,8 +10816,57 @@ assert_has "$TMP/os-nobin.log" "OpenSpec CLI" "失败行点名 OpenSpec CLI"
 assert_has "$TMP/os-nobin.log" "TEAM_OPENSPEC_BIN" "失败行给出解析开关"
 if env TEAM_OPENSPEC_BIN="$FAKE/openspec" TEAM_SPEC_DIR="$TMP/m51-no-such-spec" $TEAM doctor >"$TMP/os-nodir.log" 2>&1; then bad "spec 目录缺失时 doctor 应失败"; else ok "spec 目录缺失 → doctor 失败"; fi
 assert_has "$TMP/os-nodir.log" "openspec init --tools none" "失败行给出确切的修复命令"
-# ④ 显式降级 OpenSpec → 只警告、退出码 0
+# ④ 旧流程显式降级 OpenSpec → doctor 只警告，但依据/冲突/定稿规则不豁免（替换只测降级的单点样例）
 if env TEAM_OPENSPEC_BIN=/nonexistent TEAM_REQUIRE_OPENSPEC=0 $TEAM doctor >"$TMP/os-warn.log" 2>&1; then ok "TEAM_REQUIRE_OPENSPEC=0 → 只警告（exit 0）"; else bad "OpenSpec 降级后 doctor 不该失败"; cat "$TMP/os-warn.log"; fi
+assert_has "$TMP/os-warn.log" "已降级" "旧 0 在 doctor 明示降级警告"
+W1_OLD0_PATHS="$(env TEAM_REQUIRE_OPENSPEC=0 $TEAM paths 2>&1)"
+assert_eq "旧配置诊断 0 的 paths 区分 spec_workflow=openspec 与 require=0" "$([[ "$W1_OLD0_PATHS" == *'"spec_workflow": "openspec"'* && "$W1_OLD0_PATHS" == *'"require_openspec": "0"'* ]] && echo yes || echo no)" "yes"
+cat > "$REPO/docs/team/tasks/OLD0ANCH-brief.md" <<'EOF'
+# OLD0ANCH · legacy 0 anchor check
+
+```
+task:   OLD0ANCH
+agent:  dev
+category: routine
+change: -
+specs:  -
+phase:  -
+deps:   -
+status: todo
+budget: -
+```
+
+body
+EOF
+( cd "$REPO" && env TEAM_REQUIRE_OPENSPEC=0 TEAM_AGENT_BIN=bash $TEAM dispatch dev OLD0ANCH "$REPO/docs/team/tasks/OLD0ANCH-brief.md" --print ) >"$TMP/old0-anchor.log" 2>&1
+W1_OLD0_RC=$?
+rm -f "$REPO/docs/team/tasks/OLD0ANCH-brief.md"
+assert_eq "旧流程诊断 0 不免除普通锚依据（预览仍拒）" "$W1_OLD0_RC" "1"
+assert_has "$TMP/old0-anchor.log" "specs: <capability>#<requirement>" "旧诊断 0 的锚拒绝仍给两种接受形式"
+cat > "$REPO/docs/team/tasks/OLD0CHG-brief.md" <<'EOF'
+# OLD0CHG · legacy 0 change shape check
+
+```
+task:   OLD0CHG
+agent:  dev
+category: routine
+change: alpha, beta
+specs:  -
+anchor: none (infra) — CI runner environment and test portability
+phase:  -
+deps:   -
+status: todo
+budget: -
+```
+
+body
+EOF
+( cd "$REPO" && env TEAM_REQUIRE_OPENSPEC=0 TEAM_AGENT_BIN=/bin/true $TEAM dispatch dev OLD0CHG "$REPO/docs/team/tasks/OLD0CHG-brief.md" --print ) >"$TMP/old0-change.log" 2>&1
+W1_OLD0_CRC=$?
+rm -f "$REPO/docs/team/tasks/OLD0CHG-brief.md"
+assert_eq "旧诊断 0 不免除多 change id 规则（change: alpha, beta 仍拒）" "$W1_OLD0_CRC" "1"
+assert_not "$TMP/old0-change.log" "specs: 是空的" "旧 0 多 change 拒绝不是因为缺锚而是 change 规则"
+assert_has "$TMP/old0-change.log" "change" "旧 0 多 change 拒绝点名 change 规则"
 # ⑤ paths 暴露解析结果（PM/脚本不用猜）
 $TEAM paths >"$TMP/paths-deps.log" 2>&1 || true
 assert_has "$TMP/paths-deps.log" '"openspec_bin": "' "paths 暴露 openspec_bin"
@@ -8957,15 +10888,1311 @@ assert_eq "告警每次派单只一行" "$(grep -c '依赖缺失（不阻塞派�
 env TEAM_AGENT_BIN=bash $TEAM dispatch dev T1.1 "$TASKFILE" --print >"$TMP/dispatch-deps-ok.log" 2>&1 || true
 assert_not "$TMP/dispatch-deps-ok.log" "依赖缺失" "依赖齐备时 dispatch 不告警"
 
-# 用法级不变量（verify 建议）：文档里出现 `team review <ID>` 就必须带 --dir（v1.11 起签名变了）
-USAGE_HITS="$(grep -rEn 'team review[[:space:]]+[A-Za-z0-9]' "$SKILL_DIR/SKILL.md" "$SKILL_DIR/references" "$SKILL_DIR/templates" "$SKILL_DIR/../README.md" 2>/dev/null | grep -v -- '--dir' | grep -vE '不再|已删|旧签名|v1\.11' || true)"
-if [ -n "$USAGE_HITS" ]; then bad "文档在教「没有 --dir 的 review」：$(printf '%s' "$USAGE_HITS" | head -1)"; else ok "review 用法都带 --dir"; fi
+# ---- P585 / 1.3–1.4：JSON 配对、最小格式、缺失/多余对照与同流程异命令来源 ----
+# 每个用例独立项目或备份后恢复原字节，损坏只作用于指定副本且核原件未改。
+w1_jrefuse() { # <cwd> <label> <expect_substring> <paths|listjson|list> [global team flags such as --config FILE]
+  local rdir="$1" lbl="$2" want="$3" mode="$4"; shift 4
+  local rc=0 errf="$TMP/w1-jrefuse.err" outf="$TMP/w1-jrefuse.out"
+  case "$mode" in
+    paths) ( cd "$rdir" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" "$@" paths ) >"$outf" 2>"$errf"; rc=$? ;;
+    listjson) ( cd "$rdir" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" "$@" config list --json ) >"$outf" 2>"$errf"; rc=$? ;;
+    list) ( cd "$rdir" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" "$@" config list ) >"$outf" 2>"$errf"; rc=$? ;;
+  esac
+  assert_eq "$lbl：非零拒绝（rc≠0）且 stdout 不输出配置 JSON" "$([ "$rc" -ne 0 ] && ! grep -q '"spec_workflow"' "$outf" && echo yes || echo no)" "yes"
+  assert_has "$errf" "$want" "$lbl：拒绝原因含预期子串"
+}
 
-# ---------------------------------------------------------------- 15c. harness 与插件清单（M26 建、M29 改写）
-# 用户拍板（M29）：doctor 只**告知已装插件**，永不推荐第三方功能包；名册为空是 warn 不是 fail（PM-only 开局合法）。
-# 本段钉三件事：① 全树再无「推第三方功能包安装」的字样（含翻转自测）；② 插件清单按级别列出且**不 spawn harness**
-# （doctor 在巡检面板 health 块的等待路径上，spawn 会在不响应的 TEAM_PI_BIN 上白等满超时 —— M26 实测踩过）；
-# ③ 名册为空 → warn、doctor 仍退 0。全部纯逻辑（假 pi / 假 omp / 影子 PATH），快慢都跑。
+w1_must_project w1-pairbase; W1_PB0="$W1_PROJ"
+assert_eq "w1-pairbase 前置为 brief 配对项目" "$(w1_std_json_wf "$W1_PB0/.pi/team/config.json")" "brief"
+cp "$W1_PB0/.pi/team/config.sh" "$TMP/w1-pb0-cfg.sh.bak" || exit 1
+cp "$W1_PB0/.pi/team/config.json" "$TMP/w1-pb0-json.bak" || exit 1
+w1_pb0_restore() {
+  cp "$TMP/w1-pb0-cfg.sh.bak" "$W1_PB0/.pi/team/config.sh" || return 1
+  cp "$TMP/w1-pb0-json.bak" "$W1_PB0/.pi/team/config.json" || return 1
+}
+
+# 正例：JSON 多行缩进/CRLF/制表符排版仍读 brief 与 workflow_source；Bash 前置注释与自定义设置不影响流程
+printf '\n{\r\n\t"workflow" : "brief"\n}\n' > "$W1_PB0/.pi/team/config.json" || exit 1
+{ printf '# 用户前置注释与自定义设置\nCUSTOM_USER_SETTING="keep-me"\n'; cat "$TMP/w1-pb0-cfg.sh.bak"; } > "$W1_PB0/.pi/team/config.sh" || exit 1
+W1_JB_PRETTY="$( cd "$W1_PB0" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" paths )"
+W1_JB_PRETTY_RC=$?
+W1_JB_SRC="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["workflow_source"])' <<< "$W1_JB_PRETTY" 2>/dev/null)"
+assert_eq "带空白排版的合法 JSON 与 Bash 前置自定义行仍读 brief 且来源为主 config.json（标准 JSON 读回路径值）" \
+  "$W1_JB_PRETTY_RC,$([[ "$W1_JB_PRETTY" == *'"spec_workflow": "brief"'* ]] && [ "$W1_JB_SRC" = "$W1_PB0/.pi/team/config.json" ] && [ "$(grep -c '^CUSTOM_USER_SETTING=' "$W1_PB0/.pi/team/config.sh")" = 1 ] && echo yes || echo no)" "0,yes"
+w1_pb0_restore || exit 1
+
+# 单独移走 JSON → 停止并报缺失 JSON 路径，随后放回恢复再用；--force / bootstrap --print 同样停
+mv "$W1_PB0/.pi/team/config.json" "$TMP/w1-pb0-json.moved" || exit 1
+for submode in paths listjson list; do
+  w1_jrefuse "$W1_PB0" "缺 JSON 时 $submode" "$W1_PB0/.pi/team/config.json" "$submode"
+done
+( cd "$W1_PB0" && bash "$SKILL_DIR/scripts/team" init --force ) >"$TMP/w1-pair-noforce.out" 2>&1
+W1_PNFORCE_RC=$?
+assert_eq "缺 JSON 时 init --force 非零且 JSON 仍不存在" "$([ "$W1_PNFORCE_RC" -ne 0 ] && [ ! -e "$W1_PB0/.pi/team/config.json" ] && echo yes || echo no)" "yes"
+( cd "$W1_PB0" && PATH="$W1_DTM:$PATH" bash "$SKILL_DIR/scripts/team" bootstrap --print ) >"$TMP/w1-pair-bootp.out" 2>&1
+W1_PBOOTP_RC=$?
+assert_eq "缺 JSON 时 bootstrap --print 预览同样拒绝" "$([ "$W1_PBOOTP_RC" -ne 0 ] && echo yes || echo no)" "yes"
+mv "$TMP/w1-pb0-json.moved" "$W1_PB0/.pi/team/config.json" || exit 1
+assert_eq "JSON 放回原位后恢复读取 brief（恢复正例）" "$( cd "$W1_PB0" && bash "$SKILL_DIR/scripts/team" paths | python3 -c 'import json,sys; print(json.load(sys.stdin)["spec_workflow"])' )" "brief"
+
+# 反向不成对：只有 JSON 没有主 config.sh（mv 主件）→ 拒绝且同时点名两条路径
+mv "$W1_PB0/.pi/team/config.sh" "$TMP/w1-pb0-cfg.moved" || exit 1
+w1_jrefuse "$W1_PB0" "只有 JSON 缺主 config.sh" "$W1_PB0/.pi/team/config.sh" paths
+w1_jrefuse "$W1_PB0" "只有 JSON 缺主 config.sh（list）" "$W1_PB0/.pi/team/config.json" listjson
+mv "$TMP/w1-pb0-cfg.moved" "$W1_PB0/.pi/team/config.sh" || exit 1
+
+# 旧主配置无配对标识但旁边有同名 JSON（陌生同名文件）→ 不自动采用也不改写；移除该 JSON 后按旧项目 openspec 继续
+w1_make_legacy_nopair "$W1_PB0" || exit 1
+printf '{"workflow":"brief"}\n' > "$W1_PB0/.pi/team/config.json"
+w1_jrefuse "$W1_PB0" "无标识旧主配置旁出现同名 JSON" "无配对标识" paths
+assert_eq "同名陌生 JSON 未被改动也未删" "$(cat "$W1_PB0/.pi/team/config.json")" '{"workflow":"brief"}'
+rm -f "$W1_PB0/.pi/team/config.json" || exit 1
+assert_eq "移除同名 JSON 后旧无标识配置按 legacy openspec 读取" "$( cd "$W1_PB0" && bash "$SKILL_DIR/scripts/team" paths | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["spec_workflow"]+"|"+d["workflow_source"])' )" "openspec|legacy"
+
+# 旧文件只有提及 config.json 的普通注释（非完整配对行）时程序按缺标识普通流程读；有 JSON 文件但注释非配对行则程序拒绝（程序结果与 PM 采用前走读结论分开）
+printf '# 旧注释里写到 .pi/team/config.json 文件名但不是配对标识行\n' >> "$W1_PB0/.pi/team/config.sh"
+printf 'PROSE_MENTION_NOTE="see config.json docs"\n' >> "$W1_PB0/.pi/team/config.sh"
+assert_eq "仅有提到 config.json 的普通注释/正文而实体 JSON 不存在：程序读出 legacy openspec" \
+  "$( cd "$W1_PB0" && bash "$SKILL_DIR/scripts/team" paths | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["spec_workflow"]+"|"+d["workflow_source"])' )" "openspec|legacy"
+printf '{"workflow":"brief"}\n' > "$W1_PB0/.pi/team/config.json"
+w1_jrefuse "$W1_PB0" "普通注释提及 config.json 且同名 JSON 实体存在" "无配对标识" paths
+# 走读说明（非断言）：PM 在旧项目采用前须人工核对——普通正文提及 config.json 而实体不存在时程序读 legacy；若实体 JSON 存在而主文件无完整配对行，程序直接拒绝并要求 PM 核来历，两者不可互相替代
+rm -f "$W1_PB0/.pi/team/config.json" || exit 1
+cp "$TMP/w1-pb0-cfg.sh.bak" "$W1_PB0/.pi/team/config.sh" || exit 1
+cp "$TMP/w1-pb0-json.bak" "$W1_PB0/.pi/team/config.json" || exit 1
+
+# JSON 最小格式矩阵（标准 JSON 解析器读法对比）：转义、附加字段、重复键、大小写、NUL、BOM、末尾多余内容一律拒且不改原件、不回显原文
+python3 - "$TMP/w1-jfmt-cases.txt" <<'PYGENFMT'
+import sys
+cases = {
+  "esc_key": b'{"work\\u0066low":"brief"}',
+  "esc_val": b'{"workflow":"br\\u0069ef"}',
+  "extra_field": b'{"workflow":"brief","extra":"SECRETRAWTOKEN"}',
+  "dup_key": b'{"workflow":"brief","workflow":"brief"}',
+  "upper_val": b'{"workflow":"Brief"}',
+  "num_val": b'{"workflow":1}',
+  "null_val": b'{"workflow":null}',
+  "in_str_space": b'{"work flow":"brief"}',
+  "two_objs": b'{"workflow":"brief"}{"workflow":"brief"}',
+  "trailing_junk": b'{"workflow":"brief"} # comment',
+  "bom": b'\xef\xbb\xbf{"workflow":"brief"}',
+  "nul_inside": b'{"workflow":"bri\x00ef"}',
+  "nul_tail": b'{"workflow":"brief"}\x00',
+  "array": b'[{"workflow":"brief"}]',
+}
+with open(sys.argv[1], "wb") as f:
+    for k, v in cases.items():
+        f.write(k.encode() + b"\t" + v.hex().encode() + b"\n")
+PYGENFMT
+while IFS=$'\t' read -r cname chex; do
+  [ -n "$cname" ] || continue
+  python3 - "$W1_PB0/.pi/team/config.json" "$chex" <<'PYWHEX'
+import sys
+open(sys.argv[1], "wb").write(bytes.fromhex(sys.argv[2]))
+PYWHEX
+  f_before="$(sha256sum "$W1_PB0/.pi/team/config.json" | cut -d' ' -f1)"
+  w1_jrefuse "$W1_PB0" "不支持 JSON 格式 $cname" "$W1_PB0/.pi/team/config.json" paths
+  assert_not "$TMP/w1-jrefuse.err" "SECRETRAWTOKEN" "格式错误不回显 JSON 原文内容（$cname）"
+  assert_eq "拒绝后 JSON 原件字节未改（$cname）" "$(sha256sum "$W1_PB0/.pi/team/config.json" | cut -d' ' -f1)" "$f_before"
+done < "$TMP/w1-jfmt-cases.txt"
+cp "$TMP/w1-pb0-json.bak" "$W1_PB0/.pi/team/config.json" || exit 1
+assert_eq "格式矩阵恢复正：恢复合法 JSON 后读回 brief" "$(w1_std_json_wf "$W1_PB0/.pi/team/config.json")" "brief"
+
+# 坏 JSON 对各入口统一在派单/窗口/写入前停下且两件与 AGENTS 原字节不变
+printf '{"workflow":"brief","extra":"SECRETRAWTOKEN"}\n' > "$W1_PB0/.pi/team/config.json"
+E_JSON_SHA="$(sha256sum "$W1_PB0/.pi/team/config.json" | cut -d' ' -f1)"
+E_SH_SHA="$(sha256sum "$W1_PB0/.pi/team/config.sh" | cut -d' ' -f1)"
+E_AG_SHA="$(sha256sum "$W1_PB0/AGENTS.md" | cut -d' ' -f1)"
+( cd "$W1_PB0" && $TEAM task TJ --title json-gate --category routine --agent dev --deps - ) >/dev/null 2>&1 || true
+TJ_BRIEF="$(ls "$W1_PB0"/docs/team/tasks/TJ-*.md 2>/dev/null | head -1)"
+for ecmd in "paths" "config list --json" "config list" "init" "init --force" "bootstrap --print" "dispatch dev TJ $TJ_BRIEF --print"; do
+  ( cd "$W1_PB0" && env -i PATH="$W1_DTM:$PATH" HOME="$TMP/w1-inh-home" PATH="$W1_DTM:$PATH" bash "$SKILL_DIR/scripts/team" $ecmd ) >"$TMP/w1-eentry.out" 2>"$TMP/w1-eentry.err"
+  erc=$?
+  assert_eq "坏 JSON 在入口 [$ecmd] 非零拒绝且原因点名 JSON 路径" "$([ "$erc" -ne 0 ] && grep -qF "$W1_PB0/.pi/team/config.json" "$TMP/w1-eentry.err" && echo yes || echo no)" "yes"
+done
+assert_eq "坏 JSON 全入口拒绝后 JSON、Bash、AGENTS 三者字节均未改" \
+  "$([ "$(sha256sum "$W1_PB0/.pi/team/config.json" | cut -d' ' -f1)" = "$E_JSON_SHA" ] && [ "$(sha256sum "$W1_PB0/.pi/team/config.sh" | cut -d' ' -f1)" = "$E_SH_SHA" ] && [ "$(sha256sum "$W1_PB0/AGENTS.md" | cut -d' ' -f1)" = "$E_AG_SHA" ] && echo yes || echo no)" "yes"
+if [ -n "$TJ_BRIEF" ] && [ -f "$TJ_BRIEF" ]; then rm -f "$TJ_BRIEF" || exit 1; fi
+cp "$TMP/w1-pb0-json.bak" "$W1_PB0/.pi/team/config.json" || exit 1
+
+# 把项目 JSON 或其硬链接/软链接当 --config 命令脚本：realpath 与 dev:inode 别名识别都在 source 前拒绝
+ln "$W1_PB0/.pi/team/config.json" "$TMP/w1-json-hardlink" || exit 1
+ln -s "$W1_PB0/.pi/team/config.json" "$TMP/w1-json-symlink" || exit 1
+for jptr in "$W1_PB0/.pi/team/config.json" "$TMP/w1-json-hardlink" "$TMP/w1-json-symlink"; do
+  w1_jrefuse "$W1_PB0" "JSON 别名作命令源 $jptr" "不能作为 Bash 命令文件加载" paths --config "$jptr"
+done
+rm -f "$TMP/w1-json-hardlink" "$TMP/w1-json-symlink"
+
+# 工作树本地旁放不同 workflow 的 config.json 和不同命令的 config.sh：流程仍取主根 JSON，命令按所选本地 Bash
+w1_must_project w1-wtjson; W1_WTJ="$W1_PROJ"
+git -C "$W1_WTJ" worktree add -q --detach "$TMP/w1-wtj-work" main >"$TMP/w1-wtj-wt.log" 2>&1 || exit 1
+mkdir -p "$TMP/w1-wtj-work/.pi/team" || exit 1
+printf '{"workflow":"openspec"}\n' > "$TMP/w1-wtj-work/.pi/team/config.json"
+cp "$W1_WTJ/.pi/team/config.sh" "$TMP/w1-wtj-work/.pi/team/config.sh"
+w1_set_cfg_gates "$TMP/w1-wtj-work/.pi/team/config.sh" "echo WORKTREE-LOCAL-GATE" || exit 1
+W1_WTJ_P="$( cd "$TMP/w1-wtj-work" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" paths )"
+python3 - "$W1_WTJ/.pi/team/config.json" "$W1_WTJ_P" "$TMP/w1-wtj-work/.pi/team/config.sh" <<'PYWTJ'
+import json, sys
+d = json.loads(sys.argv[2])
+assert d["spec_workflow"] == "brief" and d["workflow_source"] == sys.argv[1], d
+assert d["config"] == sys.argv[3], (d["config"], sys.argv[3])
+PYWTJ
+W1_WTJ_PY_RC=$?
+assert_eq "工作树本地 JSON 不改主流程（仍 brief 主 JSON 来源），命令取所选本地 Bash" "$W1_WTJ_PY_RC" "0"
+assert_eq "所选本地 Bash 确实带不同命令" "$(grep -c 'WORKTREE-LOCAL-GATE' "$TMP/w1-wtj-work/.pi/team/config.sh")" "1"
+rm -rf "$TMP/w1-wtj-work/.pi" || exit 1
+
+# ---- 同流程异命令来源矩阵（替代旧“两工作流冲突矩阵”，覆盖 1.3 的 §2.3 对照） ----
+w1_cf_state_sig() { find "$1/.pi/team/state" -maxdepth 1 -type f -exec sha256sum {} + 2>/dev/null | sort; }
+w1_source_matrix() { # <name> <main_wf: brief|openspec>：同流程 A/B 不同命令文件 × 指定/继承/目录发现/链接 × 坏副本/外来指针
+  local name="$1" mwf="$2" p sibdir
+  p="$(mktemp -d "$TMP/w1-src-$name.XXXXXX")" || exit 1
+  ( cd "$p" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$p.git.log" 2>&1 || exit 1
+  printf '.pi/team/config.sh\n.pi/team/config.json\n' >> "$p/.git/info/exclude" || exit 1
+  local wf_args=()
+  [ "$mwf" = brief ] && wf_args=(--workflow brief)
+  ( cd "$p" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" init "${wf_args[@]}" --session "$name" --vcs local --gates "bash $p/main-gate.sh" --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/w1-src-$name-init.log" 2>&1 || { bad "$name init 失败"; exit 1; }
+  assert_eq "$name 主 JSON 初始流程为 $mwf" "$(w1_std_json_wf "$p/.pi/team/config.json")" "$mwf"
+  local main_cfg="$p/.pi/team/config.sh" main_json="$p/.pi/team/config.json" jsha0
+  jsha0="$(sha256sum "$main_json" | cut -d' ' -f1)"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$p/main-gate.sh"; chmod +x "$p/main-gate.sh"
+  # 外置命令文件放在非 Git 目录（同流程异命令 B）
+  sibdir="$(mktemp -d "$TMP/w1-sib-$name.XXXXXX")" || { bad "$name 外部命令临时目录创建失败"; exit 1; }
+  [ -n "$sibdir" ] && [ -d "$sibdir" ] || { bad "$name 外部命令临时目录为空或不存在"; exit 1; }
+  cp "$main_cfg" "$sibdir/cmd-b.sh" || exit 1
+  w1_set_cfg_gates "$sibdir/cmd-b.sh" "bash $sibdir/cmd-b-gate.sh" || exit 1
+  printf '{"workflow":"%s"}\n' "$([ "$mwf" = brief ] && echo openspec || echo brief)" > "$sibdir/config.json"  # 旁放相反 JSON：不应干扰主流程！
+  # 1) 显式 --config 指定同流程异命令文件：采用所选文件 B 的命令，流程仍主根 JSON
+  ( cd "$p" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" --config "$sibdir/cmd-b.sh" paths ) >"$TMP/w1-sm-$name-p.json" 2>"$TMP/w1-sm-$name-p.err"
+  local prc=$?
+  python3 - "$TMP/w1-sm-$name-p.json" "$mwf" "$main_json" "$sibdir/cmd-b.sh" "$sibdir/cmd-b-gate.sh" <<'PYSM'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["spec_workflow"] == sys.argv[2], d
+assert d["workflow_source"] == sys.argv[3], d
+assert d["config"] == sys.argv[4], d["config"]
+PYSM
+  assert_eq "$name 显式 --config 同流程异命令：paths rc=0 且流程为主根 $mwf、来源主 JSON、所选路径为异命令文件" "$prc,$?" "0,0"
+  ( cd "$p" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" TEAM_CONFIG_FILE="$sibdir/cmd-b.sh" bash -c '. "$W1_SKILL/scripts/lib/common.sh" || exit 90; team_load_config >/dev/null 2>&1 || exit 91; printf "%s|%s|%s" "$TEAM_CONFIG" "$TEAM_SPEC_WORKFLOW" "$TEAM_GATES"' ) >"$TMP/w1-sm-$name-env.txt"
+  assert_eq "$name 继承同流程异命令：加载所选 B 命令与主根流程（不受旁放相反 JSON 影响）" "$(cat "$TMP/w1-sm-$name-env.txt")" "$sibdir/cmd-b.sh|$mwf|bash $sibdir/cmd-b-gate.sh"
+  # 2) 同源链接选到同一外置文件：保留链接路径，命令仍 B 的
+  ln -s "$sibdir/cmd-b.sh" "$sibdir/link-b.sh" || exit 1
+  ( cd "$p" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" bash -c 'TEAM_CONFIG_FILE="$1"; _TEAM_CONFIG_ARGV=1; . "$W1_SKILL/scripts/lib/common.sh" || exit 90; team_load_config >/dev/null 2>&1 || exit 91; printf "%s|%s" "$TEAM_CONFIG" "$TEAM_GATES"' _ "$sibdir/link-b.sh" ) >"$TMP/w1-sm-$name-lnk.txt"
+  assert_eq "$name 同源链接 --config 保留链接路径与所选命令 B" "$(cat "$TMP/w1-sm-$name-lnk.txt")" "$sibdir/link-b.sh|bash $sibdir/cmd-b-gate.sh"
+  # 3) 本仓链接工作树 W（外置目录、同 git-common-dir）：目录发现无本地副本取主配置；放本地不同命令副本则选本地命令
+  git -C "$p" worktree add -q --detach "$sibdir/wt-w" main >"$TMP/w1-sm-$name-wt.log" 2>&1 || exit 1
+  local wpaths
+  wpaths="$( cd "$sibdir/wt-w" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" paths )"
+  assert_eq "$name 同 git-common-dir 外置工作树无副本时 workflow_source 仍为项目主 JSON" \
+    "$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["spec_workflow"]+"|"+d["workflow_source"])' <<< "$wpaths")" "$mwf|$main_json"
+  mkdir -p "$sibdir/wt-w/.pi/team" || exit 1
+  cp "$main_cfg" "$sibdir/wt-w/.pi/team/config.sh"
+  w1_set_cfg_gates "$sibdir/wt-w/.pi/team/config.sh" "bash $sibdir/local-copy-gate.sh" || exit 1
+  assert_eq "$name 外置工作树放本地不同命令副本时选本地命令、主流程不变" \
+    "$( cd "$sibdir/wt-w" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh" || exit 90; team_load_config >/dev/null 2>&1 || exit 91; printf "%s|%s|%s" "$TEAM_CONFIG" "$TEAM_SPEC_WORKFLOW" "$TEAM_GATES"' )" \
+    "$sibdir/wt-w/.pi/team/config.sh|$mwf|bash $sibdir/local-copy-gate.sh"
+  # 4) 坏本地副本（文件断链、.pi/team 目录断链、.pi 父目录断链）均拒绝，绝不越过取主配置
+  rm -f "$sibdir/wt-w/.pi/team/config.sh"; ln -s "$sibdir/no-such-cfg" "$sibdir/wt-w/.pi/team/config.sh" || exit 1
+  w1_jrefuse "$sibdir/wt-w" "$name 本地 config.sh 断链不回落主配置" "$sibdir/wt-w/.pi/team/config.sh" paths
+  rm -f "$sibdir/wt-w/.pi/team/config.sh"; rm -rf "$sibdir/wt-w/.pi/team"
+  ln -s "$sibdir/no-such-team-dir" "$sibdir/wt-w/.pi/team" || exit 1
+  w1_jrefuse "$sibdir/wt-w" "$name .pi/team 父目录链接断链判异常不回落主配置" "$sibdir/wt-w/.pi/team" paths
+  rm -f "$sibdir/wt-w/.pi/team"; rm -rf "$sibdir/wt-w/.pi"
+  ln -s "$sibdir/no-such-pi-dir" "$sibdir/wt-w/.pi" || exit 1
+  w1_jrefuse "$sibdir/wt-w" "$name .pi 父目录链接断链判异常不回落主配置" "$sibdir/wt-w/.pi" paths
+  rm -f "$sibdir/wt-w/.pi"
+  # 5) 显式 --config 指定另一 Git 仓库 A 的 config.sh（不限于继承）：同样归属拒绝
+  local other="$sibdir/other-repo"
+  mkdir -p "$other" && ( cd "$other" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-sm-og.log" 2>&1 || exit 1
+  mkdir -p "$other/.pi/team" && cp "$main_cfg" "$other/.pi/team/config.sh"
+  ( cd "$p" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" --config "$other/.pi/team/config.sh" paths ) >"$TMP/w1-sm-x.out" 2>"$TMP/w1-sm-x.err"
+  assert_eq "$name 显式 --config 指向另一 Git 仓库配置也拒绝且点名两侧路径（不只拦继承指针）" \
+    "$([ "$?" -ne 0 ] && grep -qF "$other" "$TMP/w1-sm-x.err" && grep -qF "$p" "$TMP/w1-sm-x.err" && echo yes || echo no)" "yes"
+  assert_eq "$name 矩阵结束项目 JSON 字节未改" "$(sha256sum "$main_json" | cut -d' ' -f1)" "$jsha0"
+}
+w1_source_matrix src-brief brief
+w1_source_matrix src-open openspec
+
+# Finding 4 定向行为用例：同项目两个不同外部父目录的 linked worktree、无环境覆盖新调用 → 认主配置流程与主命令
+w1_must_project w1-extwf
+W1_EWF="$W1_PROJ"
+W1_EWF_GATE="bash $TMP/w1-extwf-main-marker.sh"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$TMP/w1-extwf-main-marker.sh"; chmod +x "$TMP/w1-extwf-main-marker.sh"
+w1_set_cfg_gates "$W1_EWF/.pi/team/config.sh" "$W1_EWF_GATE" || { bad "w1-extwf gate 写入失败"; exit 1; }
+# 配置已排除在 git 之外，只改配置的提交会无暂存变化中止；不提交，改为核文件不入库、状态干净、磁盘命令确已写入
+assert_eq "w1-extwf 主配置未跟踪、被忽略且工作树无待提交改动" "$([ -z "$(git -C "$W1_EWF" ls-files .pi/team/config.sh)" ] && git -C "$W1_EWF" check-ignore -q .pi/team/config.sh && [ -z "$(git -C "$W1_EWF" status --porcelain)" ] && echo yes || echo no)" "yes"
+assert_has "$W1_EWF/.pi/team/config.sh" "TEAM_GATES=\"$W1_EWF_GATE\"" "w1-extwf 磁盘主配置含预期带双引号的完整 gate 命令（新建工作树取主配置而非旧 git 副本）"
+for w1_ext_sub in "ext-parent-a/wt1" "ext-parent-b/nested/wt2"; do
+  W1_EXT_WT="$TMP/w1-$w1_ext_sub"
+  mkdir -p "$(dirname "$W1_EXT_WT")"
+  git -C "$W1_EWF" worktree add -q --detach "$W1_EXT_WT" main >"$TMP/w1-ewt.log" 2>&1 || { bad "外置 worktree 创建失败 $W1_EXT_WT"; exit 1; }
+  # 确认从该外置目录向上确实找不到 .pi/team/config.sh（不借祖先链碰巧命中）
+  [ ! -e "$(dirname "$W1_EXT_WT")/.pi/team/config.sh" ] || { bad "外置父目录意外已有配置"; exit 1; }
+  W1_EW_OUT="$( cd "$W1_EXT_WT" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" bash "$SKILL_DIR/scripts/team" paths 2>&1 )"
+  assert_eq "外置 worktree（$w1_ext_sub）干净 env paths 保持 brief/0" "$([[ "$W1_EW_OUT" == *'"spec_workflow": "brief"'* && "$W1_EW_OUT" == *'"require_openspec": "0"'* ]] && echo yes || echo no)" "yes"
+  W1_EW_LOAD="$( cd "$W1_EXT_WT" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh"; team_load_config >/dev/null 2>&1 || exit 90; printf "%s|%s|%s" "$TEAM_CONFIG" "$TEAM_SPEC_WORKFLOW" "$TEAM_GATES"' )"
+  assert_eq "外置 worktree 加载主配置路径与主项目命令未丢" "$W1_EW_LOAD" "$W1_EWF/.pi/team/config.sh|brief|$W1_EWF_GATE"
+  # 窗口前缀传入的新 shell 重读同一来源
+  ( cd "$W1_EXT_WT" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" W1_SKILL="$SKILL_DIR" bash -c '
+      . "$W1_SKILL/scripts/lib/common.sh" || exit 90
+      team_load_config >/dev/null 2>&1 || exit 91
+      team_identity_env_prefix "$(pwd)" > "$1" || exit 92
+    ' _ "$TMP/w1-ext-pre.sh" )
+  W1_EW_CHILD="$( cd "$W1_EXT_WT" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" W1_SKILL="$SKILL_DIR" bash -c '
+      . "$1" || exit 92
+      . "$W1_SKILL/scripts/lib/common.sh" || exit 93
+      team_load_config >/dev/null 2>&1 || exit 94
+      printf "%s|%s" "$TEAM_SPEC_WORKFLOW" "$TEAM_GATES"
+    ' _ "$TMP/w1-ext-pre.sh" )"
+  assert_eq "外置 worktree 清理前缀子进程仍是 brief 与主命令" "$W1_EW_CHILD" "brief|$W1_EWF_GATE"
+  # 同工作树放入显式本地合法链接指向主配置：发现本地链接仍解析到主配置命令；放入不同命令本地副本则选本地文件
+  mkdir -p "$W1_EXT_WT/.pi/team" || exit 1
+  ln -s "$W1_EWF/.pi/team/config.sh" "$W1_EXT_WT/.pi/team/config.sh" || { bad "本地链接创建失败"; exit 1; }
+  W1_EW_LNK="$( cd "$W1_EXT_WT" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh" || exit 90; team_load_config >/dev/null 2>&1 || exit 91; printf "%s|%s" "$TEAM_CONFIG" "$TEAM_GATES"' )"
+  assert_eq "外置 worktree 本地合法链接副本保留链接路径且读主命令" "$W1_EW_LNK" "$W1_EXT_WT/.pi/team/config.sh|$W1_EWF_GATE"
+  rm -f "$W1_EXT_WT/.pi/team/config.sh" || exit 1
+  cp "$W1_EWF/.pi/team/config.sh" "$W1_EXT_WT/.pi/team/config.sh" || exit 1
+  sed -i "s|^TEAM_GATES=.*$|TEAM_GATES='bash $TMP/w1-local-copy-gate.sh'|" "$W1_EXT_WT/.pi/team/config.sh" || exit 1
+  W1_EW_LCP="$( cd "$W1_EXT_WT" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh" || exit 90; team_load_config >/dev/null 2>&1 || exit 91; printf "%s|%s" "$TEAM_CONFIG" "$TEAM_GATES"' )"
+  assert_eq "外置 worktree 显式放置同流程本地副本时选本地文件与其命令" "$W1_EW_LCP" "$W1_EXT_WT/.pi/team/config.sh|bash $TMP/w1-local-copy-gate.sh"
+  rm -rf "$W1_EXT_WT/.pi" || exit 1
+done
+# OpenSpec 主项目的外置 worktree 对照：不变成 brief 也不丢主命令；无主页的显式单文件外置配置仍按所选文件
+W1_EWO="$TMP/w1-ext-open"; rm -rf "$W1_EWO"; mkdir -p "$W1_EWO"
+( cd "$W1_EWO" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-ewo-g.log" 2>&1 || exit 1
+W1_EWO_GATE="bash $TMP/w1-ext-open-gate.sh"
+( cd "$W1_EWO" && bash "$SKILL_DIR/scripts/team" init --session w1-ewo --agents "dev verify" --vcs local --gates "$W1_EWO_GATE" --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/w1-ewo-init.log" 2>&1 || { bad "w1-ext-open init 失败"; exit 1; }
+git -C "$W1_EWO" worktree add -q --detach "$TMP/w1-ext-open-wt" main >"$TMP/w1-ewowt.log" 2>&1 || exit 1
+W1_EWO_OUT="$( cd "$TMP/w1-ext-open-wt" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh"; team_load_config >/dev/null 2>&1 || exit 90; printf "%s|%s" "$TEAM_SPEC_WORKFLOW" "$TEAM_GATES"' )"
+assert_eq "OpenSpec 主项目外置 worktree 干净 env 仍为 openspec 与主命令" "$W1_EWO_OUT" "openspec|$W1_EWO_GATE"
+# 无主页的显式旧单文件（无配对标识、非 Git 外部位置）→ 固定 legacy openspec 流程 + 所选文件自身命令（design §2.1 表第 2 行）
+W1_SOLO="$TMP/w1-solo-home"; rm -rf "$W1_SOLO"; mkdir -p "$W1_SOLO/repo"
+( cd "$W1_SOLO/repo" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-solo-g.log" 2>&1 || exit 1
+sed '/^# teamsmith: requires config\.json/d' "$W1_EWF/.pi/team/config.sh" > "$W1_SOLO/only.cfg" || exit 1
+sed -i 's|w1-extwf-main-marker.sh|w1-solo-marker.sh|g' "$W1_SOLO/only.cfg"
+W1_SOLO_OUT="$( cd "$W1_SOLO/repo" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" bash "$SKILL_DIR/scripts/team" --config "$W1_SOLO/only.cfg" paths 2>&1 )"
+assert_eq "无主页的无标识旧外置单文件按 legacy openspec 读流程且 workflow_source=legacy" "$([[ "$W1_SOLO_OUT" == *'"spec_workflow": "openspec"'* && "$W1_SOLO_OUT" == *'"workflow_source": "legacy"'* ]] && echo yes || echo no)" "yes"
+W1_SOLO_LD="$( cd "$W1_SOLO/repo" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" W1_SKILL="$SKILL_DIR" TEAM_CONFIG_FILE="$W1_SOLO/only.cfg" bash -c '. "$W1_SKILL/scripts/lib/common.sh" || exit 90; team_load_config >/dev/null 2>&1 || exit 91; printf "%s|%s|%s" "$TEAM_CONFIG" "$TEAM_SPEC_WORKFLOW" "$TEAM_GATES"' )"
+W1_SOLO_LD_RC=$?
+assert_eq "无主页旧单文件干净环境实际加载所选路径、legacy openspec 与自身命令且 rc=0（不扩 paths 字段）" \
+  "$W1_SOLO_LD_RC|$W1_SOLO_LD" "0|$W1_SOLO/only.cfg|openspec|bash $TMP/w1-solo-marker.sh"
+# 对照：外置单文件若带配对标识却无 JSON（主目录无配置），属不成对副本而拒绝
+cp "$W1_EWF/.pi/team/config.sh" "$W1_SOLO/marked-only.cfg" || exit 1
+grep -q 'requires config\.json' "$W1_SOLO/marked-only.cfg" || exit 1
+w1_jrefuse "$W1_SOLO/repo" "外置单文件带配对标识但无 JSON" "配对标识" paths --config "$W1_SOLO/marked-only.cfg"
+grep -q 'TEAM_GATES="bash .*w1-solo-marker.sh"' "$W1_SOLO/only.cfg" && ok "显式单文件保留自身命令文本（未从别处移植）" || bad "显式单文件命令文本被改"
+
+cp "$W1_SOLO/only.cfg" "$W1_SOLO/only-pristine.cfg" || exit 1
+
+# A) 同一中途导入失败配置在 paths、draft-send.sh、tmp-hygiene.sh 三入口均停在导入处（各自输出含 missing-import.inc）、无标记、无队列变化、无临时日志残留
+W1_BAD_TMP="$W1_SOLO/bad-tmp"; mkdir -p "$W1_BAD_TMP" || exit 1
+W1_BAD_CFG="$W1_SOLO/bad-import.cfg"
+python3 - "$W1_SOLO/only-pristine.cfg" "$W1_BAD_CFG" "$W1_SOLO/after-bad.mark" <<'PYBAD'
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+body = '. ./missing-import.inc\nprintf "BAD-HIT\\n" >> ' + repr(sys.argv[3]) + '\nTEAM_SESSION="after-bad-sess"\n' + src
+open(sys.argv[2], "w", encoding="utf-8").write(body)
+PYBAD
+grep -q 'missing-import.inc' "$W1_BAD_CFG" || { bad "bad-import.cfg 未写入中途失败行"; exit 1; }
+W1_SOLO_STATE_SIG() { find "$W1_SOLO/repo/.pi/team" -type f -exec sha256sum {} + 2>/dev/null | sort; }
+w1_bad_state_before="$(W1_SOLO_STATE_SIG)"
+
+( cd "$W1_SOLO/repo" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" TMPDIR="$W1_BAD_TMP" bash "$SKILL_DIR/scripts/team" --config "$W1_BAD_CFG" paths ) >"$TMP/w1-bad-paths.out" 2>"$TMP/w1-bad-paths.err"
+W1_BAD_PATHS_RC=$?
+assert_eq "中途导入失败对照① CLI paths 非零且错误点名 missing-import.inc、无标记写入" \
+  "$([ "$W1_BAD_PATHS_RC" -ne 0 ] && grep -qF 'missing-import.inc' "$TMP/w1-bad-paths.err" && [ ! -e "$W1_SOLO/after-bad.mark" ] && echo yes || echo no)" "yes"
+
+W1_DRAFT_IN="$W1_SOLO/draft-input.md"; printf 'draft body that must NOT be sent\n' > "$W1_DRAFT_IN"
+grep -q '^TEAM_STATE_DIR=' "$W1_SOLO/only-pristine.cfg" && { bad "only-pristine.cfg 意外覆写 TEAM_STATE_DIR"; exit 1; }
+grep -q '^TEAM_STATE_DIR=' "$W1_SOLO/bad-import.cfg" && { bad "bad-import.cfg 意外覆写 TEAM_STATE_DIR"; exit 1; }
+
+# 一个短复用校验脚本（无 try/except，目录或文件读失败由 OSError 直接令 Python 非零退出）：
+# 核 stdout 完整唯一一行且机器 rc 等于实际退出码、stderr 含给定原错误与路径，核已知可读父目录下队列目录无文件、临时目录无本次日志残留。
+W1_DS_VERIFY_PY="$TMP/w1-ds-verify.py"
+cat > "$W1_DS_VERIFY_PY" <<'PYDSVERIFY'
+import os, re, sys
+out_p, rc_s, err_p, n1, n2, repo_dir, q_rel_s, tmp_d = sys.argv[1:]
+q_rel_parts = [p for p in q_rel_s.split("/") if p]
+raw = open(out_p, 'rb').read().decode('utf-8')
+m = re.fullmatch(r'rc=([1-9][0-9]*) outcome=[^\r\n]* result=[^\r\n]*\n', raw)
+err = open(err_p, 'r', encoding='utf-8').read()
+ok = (m is not None and int(rc_s) != 0 and int(m.group(1)) == int(rc_s)
+      and (n1 == '-' or n1 in err) and (n2 == '-' or n2 in err))
+# 从已知测试 repo 目录逐层读父目录项直到 outbox：某一层确实不在父目录项里才算未建（队列必无文件）；
+# 存在到 outbox 则直接读 outbox 目录项，须为空列表；os.listdir 读取失败抛 OSError 令 Python 非零退出。
+cur = repo_dir
+for part in q_rel_parts:
+    names = os.listdir(cur)
+    cur = os.path.join(cur, part)
+    if part not in names:
+        break
+else:
+    if os.listdir(cur):
+        ok = False
+if [n for n in os.listdir(tmp_d) if n.startswith('.teamsmith-panel-draft-send')]:
+    ok = False
+sys.exit(0 if ok else 1)
+PYDSVERIFY
+
+# ① 原中途导入失败对照（沿用原准备）
+( cd "$W1_SOLO/repo" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" TMPDIR="$W1_BAD_TMP" TEAM_CONFIG_FILE="$W1_BAD_CFG" \
+    bash "$SKILL_DIR/scripts/panel/draft-send.sh" "$W1_DRAFT_IN" ) >"$TMP/w1-bad-ds.out" 2>"$TMP/w1-bad-ds.err"
+W1_BAD_DS_RC=$?
+assert_eq "中途导入失败对照② draft-send 非零且机器 rc 等于退出码、stdout 完整一行、stderr 原错误、队列与临时目录干净" \
+  "$([ "$W1_BAD_DS_RC" -ne 0 ] && [ ! -e "$W1_SOLO/after-bad.mark" ] && python3 "$W1_DS_VERIFY_PY" "$TMP/w1-bad-ds.out" "$W1_BAD_DS_RC" "$TMP/w1-bad-ds.err" missing-import.inc "$W1_BAD_CFG" "$W1_SOLO/repo" ".pi/team/state/outbox" "$W1_BAD_TMP" && echo yes || echo no)" "yes"
+
+# ② 原空白正文对照（无导入失败的合法旧单文件）
+W1_BLANK_DRAFT="$W1_SOLO/blank-draft.md"; printf '   \n\t  \n' > "$W1_BLANK_DRAFT"
+( cd "$W1_SOLO/repo" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" TMPDIR="$W1_BAD_TMP" TEAM_CONFIG_FILE="$W1_SOLO/only-pristine.cfg" \
+    bash "$SKILL_DIR/scripts/panel/draft-send.sh" "$W1_BLANK_DRAFT" ) >"$TMP/w1-blank-ds.out" 2>"$TMP/w1-blank-ds.err"
+W1_BLANK_DS_RC=$?
+assert_eq "draft-send 空白正文 team_die 退出：非零退出码与机器 rc 一致、stdout 完整一行、原空草稿原因与路径、队列与临时目录干净" \
+  "$([ "$W1_BLANK_DS_RC" -ne 0 ] && python3 "$W1_DS_VERIFY_PY" "$TMP/w1-blank-ds.out" "$W1_BLANK_DS_RC" "$TMP/w1-blank-ds.err" "文件是空的" "$W1_BLANK_DRAFT" "$W1_SOLO/repo" ".pi/team/state/outbox" "$W1_BAD_TMP" && echo yes || echo no)" "yes"
+
+# ③ 同名 file 配置反例：配置实际执行 file 赋值（指向另一非空文本）并写独立标记，证明已加载赋值但仍只处理原空白草稿
+W1_OTHER_DRAFT="$W1_SOLO/other-nonempty-draft.md"; printf 'OTHER NONEMPTY DRAFT MUST NOT BE SENT\n' > "$W1_OTHER_DRAFT"
+W1_FILEVAR_MARK="$W1_SOLO/file-var-assigned-this-run.mark"; rm -f "$W1_FILEVAR_MARK" || exit 1
+W1_FILEVAR_CFG="$W1_SOLO/file-var.cfg"
+cp "$W1_SOLO/only-pristine.cfg" "$W1_FILEVAR_CFG" || exit 1
+printf 'file=%q\nprintf "%%s\\n" "$file" > %q || exit 98\n' "$W1_OTHER_DRAFT" "$W1_FILEVAR_MARK" >> "$W1_FILEVAR_CFG" || exit 1
+grep -q '^TEAM_STATE_DIR=' "$W1_FILEVAR_CFG" && { bad "file-var.cfg 意外覆写 TEAM_STATE_DIR"; exit 1; }
+( cd "$W1_SOLO/repo" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" TMPDIR="$W1_BAD_TMP" TEAM_CONFIG_FILE="$W1_FILEVAR_CFG" \
+    bash "$SKILL_DIR/scripts/panel/draft-send.sh" "$W1_BLANK_DRAFT" ) >"$TMP/w1-filevar-ds.out" 2>"$TMP/w1-filevar-ds.err"
+W1_FILEVAR_DS_RC=$?
+assert_eq "配置实际执行 file 赋值仍不覆盖原参数：仍报原空白、另一文件未发出入队且队列与临时目录干净" \
+  "$([ "$W1_FILEVAR_DS_RC" -ne 0 ] && python3 -c 'import sys; sys.exit(0 if open(sys.argv[1], encoding="utf-8").read() == sys.argv[2] + "\n" and open(sys.argv[3], encoding="utf-8").read().strip() == "" and open(sys.argv[4], encoding="utf-8").read().strip() != "" else 1)' "$W1_FILEVAR_MARK" "$W1_OTHER_DRAFT" "$W1_BLANK_DRAFT" "$W1_OTHER_DRAFT" && python3 "$W1_DS_VERIFY_PY" "$TMP/w1-filevar-ds.out" "$W1_FILEVAR_DS_RC" "$TMP/w1-filevar-ds.err" "文件是空的" "$W1_BLANK_DRAFT" "$W1_SOLO/repo" ".pi/team/state/outbox" "$W1_BAD_TMP" && echo yes || echo no)" "yes"
+
+( cd "$W1_SOLO/repo" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" TMPDIR="$W1_BAD_TMP" \
+    bash "$SKILL_DIR/tests/tmp-hygiene.sh" --root "$W1_SOLO/repo" --config "$W1_BAD_CFG" --status ) >"$TMP/w1-bad-hy.out" 2>"$TMP/w1-bad-hy.err"
+W1_BAD_HY_RC=$?
+assert_eq "中途导入失败对照③ tmp-hygiene.sh --status 退出 3、含 missing-import.inc 与原失败原因、无标记写入" \
+  "$([ "$W1_BAD_HY_RC" = 3 ] && grep -qF 'missing-import.inc' "$TMP/w1-bad-hy.err" && grep -qF 'tmp-hygiene: 项目配置加载失败；不会改用安装目录或默认配置。' "$TMP/w1-bad-hy.err" && [ ! -e "$W1_SOLO/after-bad.mark" ] && echo yes || echo no)" "yes"
+assert_eq "三个中途导入失败入口运行前后项目 .pi/team 下文件 sha 完全未变（无队列变化、未清扫）" \
+  "$([ "$(W1_SOLO_STATE_SIG)" = "$w1_bad_state_before" ] && echo yes || echo no)" "yes"
+
+# B) 先一次性干净备好 docs、任务书、提交和工作树（preview 前必备好；FAST 与全量都执行，准备失败立即退出）
+[ ! -e "$W1_SOLO/repo/docs/team" ] || { bad "W1_SOLO 预期 docs/team 尚不存在但已存在（防 cp 嵌套检查失败）"; exit 1; }
+mkdir -p "$W1_SOLO/repo/docs" || exit 1
+cp -r "$W1_EWF/docs/team" "$W1_SOLO/repo/docs/team" || exit 1
+[ -d "$W1_SOLO/repo/docs/team/tasks" ] && [ ! -e "$W1_SOLO/repo/docs/team/team" ] || { bad "W1_SOLO docs 目录结构异常（出现嵌套或缺 tasks）"; exit 1; }
+rm -f "$W1_SOLO/repo/docs/team"/tasks/*.md
+( cd "$W1_SOLO/repo" && bash "$SKILL_DIR/scripts/team" --config "$W1_SOLO/only.cfg" task T1 --title solo-ext-job --category routine --agent dev --deps - ) >"$TMP/w1-solo-task.log" 2>&1 \
+  || { bad "W1_SOLO task T1 创建失败：$(tail -3 "$TMP/w1-solo-task.log")"; exit 1; }
+W1_SOLO_BRIEF="$W1_SOLO/repo/docs/team/tasks/T1-solo-ext-job.md"
+[ -f "$W1_SOLO_BRIEF" ] || { bad "W1_SOLO brief 文件不存在：$W1_SOLO_BRIEF"; exit 1; }
+python3 - "$W1_SOLO_BRIEF" <<'PYSANCHOR'
+import sys
+p = sys.argv[1]
+lines = open(p, encoding="utf-8").read().splitlines(True)
+if not any(l.startswith('anchor:') for l in lines):
+    fence_idx = [i for i, l in enumerate(lines) if l.strip() == '---']
+    pos = fence_idx[1] if len(fence_idx) >= 2 else 0
+    lines.insert(pos, 'anchor: none (infra) — legacy external single-file dispatch check\n')
+    open(p, 'w', encoding="utf-8").writelines(lines)
+PYSANCHOR
+( cd "$W1_SOLO/repo" && git add docs && git commit -qm "chore: legacy external-only brief" ) >"$TMP/w1-solo-commit.log" 2>&1 \
+  || { bad "W1_SOLO docs/brief 提交失败：$(tail -3 "$TMP/w1-solo-commit.log")"; exit 1; }
+( export TEAM_CONFIG_FILE="$W1_SOLO/only.cfg"; p24_wt "$W1_SOLO/repo" dev T1 ) || { bad "W1_SOLO 预览前工作树准备失败（p24_wt）"; exit 1; }
+W1_SOLO_WT_PHYS="$(cd "$W1_SOLO/repo/.worktrees/dev" && pwd -P)" || { bad "W1_SOLO 无法解析工作树物理目录"; exit 1; }
+[ -d "$W1_SOLO_WT_PHYS" ] || { bad "W1_SOLO 工作树目录不存在：$W1_SOLO_WT_PHYS"; exit 1; }
+
+# B2) 原 dispatch --print 正例（工作树已就绪，FAST 与全量都执行）：精确 rc=0、输出提示词、无配置变化误报
+W1_SOLO_P_OUT="$( cd "$W1_SOLO/repo" && env -i PATH="$PATH" HOME="$TMP/w1-ext-home" bash "$SKILL_DIR/scripts/team" --config "$W1_SOLO/only.cfg" dispatch dev T1 "$W1_SOLO_BRIEF" --print 2>&1 )"
+W1_SOLO_P_RC=$?
+if [ "$W1_SOLO_P_RC" != 0 ] || [[ "$W1_SOLO_P_OUT" == *'changed after load'* ]] || [[ "$W1_SOLO_P_OUT" == *'配置来源在加载后'* ]] || [[ "$W1_SOLO_P_OUT" != *'提示词'* ]]; then
+  bad "保留原正例失败立即停：备好工作树后 dispatch --print 未通过（rc=$W1_SOLO_P_RC）：$(printf '%s' "$W1_SOLO_P_OUT" | tail -3)"
+  exit 1
+fi
+ok "保留原正例：旧外置单件在备好工作树后 dispatch --print 精确 rc=0 且输出提示词、无配置变化误报"
+
+# C) 受控真实成功派单与续跑（复用 M8.2 假 worker 模板 + 私有 tmux；无 tmux 时显式 SKIP，准备失败一律硬停并只清理已核实对象）
+if [ "$FAST" = "1" ] || [ "$HAVE_TMUX" != "1" ]; then
+  cond_skip "旧外置单件真实派单与真实续跑" "需非 FAST 且可用 tmux（备好工作树后的 dispatch --print 正例与三入口导入失败对照仍已运行）"
+else
+  W1_SOLO_SESS_NAME="w1-solo-$$"
+  W1_SOLO_ANCHOR_NAME="w1-solo-keep-$$"
+  W1_SOLO_S_ID=""
+  W1_SOLO_ANCHOR_ID=""
+  W1_SOLO_ANCHOR_PID=""
+  W1_SOLO_LIST_BEFORE=""
+
+  # 1) 先把 worker、假 Pi 桩、回执目录、配置项与核对函数全部准备好（任何失败时无需清理会话，直接退出）
+  W1_SOLO_WORKER="$W1_SOLO/fake-worker.sh"
+  W1_SOLO_FAKE_PI="$W1_SOLO/fake-pi-never.sh"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$W1_SOLO_FAKE_PI" || { bad "假 Pi 桩写入失败"; exit 1; }
+  chmod +x "$W1_SOLO_FAKE_PI" || { bad "假 Pi 桩 chmod 失败"; exit 1; }
+  W1_SOLO_RUN_DIR="$W1_SOLO/runs"
+  mkdir -p "$W1_SOLO_RUN_DIR" || { bad "回执目录创建失败"; exit 1; }
+  cat > "$W1_SOLO_WORKER" <<EOF
+#!/usr/bin/env bash
+pf=""; prov=""; mod=""; sid=""
+prev=""
+for a in "\$@"; do
+  case "\$prev" in
+    --pf) pf="\$a" ;; --provider) prov="\$a" ;; --model) mod="\$a" ;; --session-id) sid="\$a" ;;
+  esac
+  prev="\$a"
+done
+f="$W1_SOLO_RUN_DIR/run-\$(date +%s%N)-\$\$.txt"
+if [ -z "\$pf" ] || [ ! -r "\$pf" ]; then
+  printf 'ERR=unreadable-prompt-file\\nPF=%s\\nPID=%s\\n' "\$pf" "\$\$" > "\$f"
+  exit 41
+fi
+tline="\$(grep -m1 -F 'T1-solo-ext-job.md' "\$pf")"
+if [ "\$?" -ne 0 ] || [ -z "\$tline" ]; then
+  printf 'ERR=task-line-not-found\\nPF=%s\\nPID=%s\\n' "\$pf" "\$\$" > "\$f"
+  exit 42
+fi
+full_mod="\$prov/\$mod"
+{
+  printf 'PID=%s\\n' "\$\$"
+  printf 'CWD=%s\\n' "\$(pwd -P)"
+  printf 'SID=%s\\n' "\$sid"
+  printf 'PROVIDER=%s\\n' "\$prov"
+  printf 'MODEL_ID=%s\\n' "\$mod"
+  printf 'FULL_MODEL=%s\\n' "\$full_mod"
+  printf 'PF=%s\\n' "\$pf"
+  printf 'TASK_LINE=%s\\n' "\$tline"
+} > "\$f.tmp" && mv "\$f.tmp" "\$f"
+exec sleep 120
+EOF
+  chmod +x "$W1_SOLO_WORKER" || { bad "worker chmod 失败"; exit 1; }
+  {
+    printf 'TEAM_AGENTS="dev"\n'
+    printf 'TEAM_SESSION="%s"\n' "$W1_SOLO_SESS_NAME"
+    printf 'TEAM_PI_BIN="%s"\n' "$W1_SOLO_FAKE_PI"
+    printf 'TEAM_AGENT_CMD="%s --provider {provider} --model {model} --session-id {session_id} --pf {prompt_file}"\n' "$W1_SOLO_WORKER"
+    printf 'TEAM_AGENT_BIN="%s"\n' "$W1_SOLO_WORKER"
+    printf 'TEAM_MIN_AVAIL_MB="0"\n'
+    printf 'TEAM_TMP_MIN_FREE_MB="0"\n'
+  } >> "$W1_SOLO/only.cfg" || { bad "追加假 worker 配置失败"; exit 1; }
+  W1_SOLO_EXP_MOD="$(printf '%s' "${P235_MODELS[1]}" | sed -n 's/.*routine=\([^[:space:]]*\).*/\1/p')"
+  [ -n "$W1_SOLO_EXP_MOD" ] && [ "$W1_SOLO_EXP_MOD" != "${P235_MODELS[1]}" ] || { bad "无法解析 routine 模型"; exit 1; }
+
+  w1_solo_verify_receipts() { # <期望回执总数> <期望 SID> <期望完整模型> <期望物理 CWD> <期望提示文件路径>
+    python3 - "$W1_SOLO_RUN_DIR" "$@" <<'PYVRC'
+import sys, os, pathlib
+d = pathlib.Path(sys.argv[1]); want_n = int(sys.argv[2])
+sid, mod, cwd, pf = sys.argv[3:7]
+pf_real = os.path.realpath(pf)
+files = sorted(d.glob('run-*.txt')) if d.is_dir() else []
+if len(files) != want_n:
+    print(f'bad-file-count:{len(files)}!={want_n}'); sys.exit(1)
+rows = []
+for f in files:
+    txt = f.read_text(errors='replace')
+    if not txt.strip():
+        print(f'bad-empty:{f.name}'); sys.exit(1)
+    fields = {}
+    for line in txt.strip().split('\n'):
+        if '=' in line:
+            k, v = line.split('=', 1); fields[k] = v
+    if 'ERR' in fields:
+        print(f'bad-ERR:{f.name}:{fields.get("ERR")}'); sys.exit(1)
+    for req in ('PID', 'CWD', 'SID', 'FULL_MODEL', 'PF', 'TASK_LINE'):
+        if not fields.get(req):
+            print(f'bad-missing-{req}:{f.name}'); sys.exit(1)
+    if fields['SID'] != sid or fields['FULL_MODEL'] != mod or fields['CWD'] != cwd:
+        print(f'bad-values:{f.name}'); sys.exit(1)
+    if os.path.realpath(fields['PF']) != pf_real or 'T1-solo-ext-job.md' not in fields['TASK_LINE']:
+        print(f'bad-pf-or-task:{f.name}'); sys.exit(1)
+    rows.append(fields)
+if len({r['PID'] for r in rows}) != want_n:
+    print('bad-distinct-pids'); sys.exit(1)
+print('ok')
+PYVRC
+  }
+
+  # 2) 文件就绪后才建立本轮私有服务器上的独立陪同会话（默认空闲 shell，不靠 sleep 存活秒数；new-session 一次同取 id/name/pid）
+  W1_SOLO_ANCHOR_INFO="$(tmux new-session -d -P -F '#{session_id}|#{session_name}|#{pane_pid}' -s "$W1_SOLO_ANCHOR_NAME" -n anchor)" || { bad "陪同会话创建失败"; exit 1; }
+  IFS='|' read -r W1_SOLO_ANCHOR_ID _an_name W1_SOLO_ANCHOR_PID <<< "$W1_SOLO_ANCHOR_INFO"
+  if [[ "$W1_SOLO_ANCHOR_ID" != \$* ]] || [ "$_an_name" != "$W1_SOLO_ANCHOR_NAME" ] || [[ ! "$W1_SOLO_ANCHOR_PID" =~ ^[0-9]+$ ]]; then
+    printf 'unexpected anchor info: %s\n' "$W1_SOLO_ANCHOR_INFO" > "$W1_SOLO/cleanup-evidence.txt"
+    bad "陪同会话标识格式异常"; exit 1
+  fi
+  # 3) 正常与失败共用的收尾（全程只 list-sessions 一次并必须 rc=0，与派单前 ID|name 清单整份对比）：
+  #    只按已核 session_id 删被验会话；核 worker PID 已退出；再按已核 anchor_id 清陪同会话并核其 pane PID 退出。
+  w1_solo_cleanup() {
+    local cf=0 _wi _pid _alive _after _lrc=0 _pids="" _pids_line="" _rf _pid_files=""
+    if [ -n "$W1_SOLO_S_ID" ]; then
+      if [[ "$W1_SOLO_S_ID" == \$* ]] && [ "$(tmux display-message -p -t "$W1_SOLO_S_ID" '#{session_name}' 2>/dev/null)" = "$W1_SOLO_SESS_NAME" ]; then
+        tmux kill-session -t "$W1_SOLO_S_ID" >/dev/null 2>&1 || { cf=1; printf 'kill verified session failed: %s\n' "$W1_SOLO_S_ID" >> "$W1_SOLO/cleanup-evidence.txt"; }
+      else
+        cf=1; printf 'skip kill unverified session: %s\n' "$W1_SOLO_S_ID" >> "$W1_SOLO/cleanup-evidence.txt"
+      fi
+    fi
+    W1_SOLO_S_ID=""
+    # 核所有本例 worker 回执里的 PID 实际退出（未退出的写入证据清单，绝不杀不明进程）
+    if ! _pid_files="$(find "$W1_SOLO_RUN_DIR" -maxdepth 1 -type f -name 'run-*.txt')"; then
+      cf=1; printf 'find run receipts failed\n' >> "$W1_SOLO/cleanup-evidence.txt"
+    else
+      while IFS= read -r _rf; do
+        [ -z "$_rf" ] && continue
+        if ! _pids_line="$(sed -n 's/^PID=//p' "$_rf")"; then
+          cf=1; printf 'read PID from receipt failed: %s\n' "$_rf" >> "$W1_SOLO/cleanup-evidence.txt"
+        else
+          _pids="$_pids $_pids_line"
+        fi
+      done <<< "$_pid_files"
+    fi
+    for _wi in $(seq 1 20); do
+      _alive=""
+      for _pid in $_pids; do if kill -0 "$_pid" 2>/dev/null; then _alive="$_pid"; fi; done
+      [ -z "$_alive" ] && break
+      sleep 0.25
+    done
+    _left_pids=""
+    for _pid in $_pids; do if kill -0 "$_pid" 2>/dev/null; then _left_pids="$_left_pids $_pid"; fi; done
+    if [ -n "$_left_pids" ]; then cf=1; printf 'remaining worker pids:%s\n' "$_left_pids" >> "$W1_SOLO/cleanup-evidence.txt"; fi
+
+    # 陪同会话仍在保持服务器存活：一次成功的 ID|name 列表与派单前清单逐行比对（同时证明被验会话消失、其它会话不变）
+    if [ -n "$W1_SOLO_LIST_BEFORE" ]; then
+      _after="$(tmux list-sessions -F '#{session_id}|#{session_name}' 2>/dev/null)"; _lrc=$?
+      if [ "$_lrc" != 0 ] || [ "$_after" != "$W1_SOLO_LIST_BEFORE" ]; then
+        cf=1; printf 'list rc=%s\nbefore:\n%s\nafter:\n%s\n' "$_lrc" "$W1_SOLO_LIST_BEFORE" "$_after" >> "$W1_SOLO/cleanup-evidence.txt"
+      fi
+    fi
+
+    # 按已核 ID+name 清理本例陪同会话并核 pane PID 退出
+    if [[ "${W1_SOLO_ANCHOR_ID:-}" == \$* ]] && [ "$(tmux display-message -p -t "$W1_SOLO_ANCHOR_ID" '#{session_name}' 2>/dev/null)" = "$W1_SOLO_ANCHOR_NAME" ]; then
+      tmux kill-session -t "$W1_SOLO_ANCHOR_ID" >/dev/null 2>&1 || { cf=1; printf 'kill anchor failed\n' >> "$W1_SOLO/cleanup-evidence.txt"; }
+    fi
+    W1_SOLO_ANCHOR_ID=""
+    for _wi in $(seq 1 20); do kill -0 "$W1_SOLO_ANCHOR_PID" 2>/dev/null || break; sleep 0.25; done
+    if kill -0 "$W1_SOLO_ANCHOR_PID" 2>/dev/null; then cf=1; printf 'anchor pane pid still alive: %s\n' "$W1_SOLO_ANCHOR_PID" >> "$W1_SOLO/cleanup-evidence.txt"; fi
+    W1_SOLO_ANCHOR_PID=""
+    return "$cf"
+  }
+  w1_solo_abort() {
+    bad "W1_SOLO 失败立即收尾并停：$1"
+    printf '%s\n' "$1" >> "$W1_SOLO/cleanup-evidence.txt"
+    w1_solo_cleanup || bad "收尾核验未完全通过（证据见 $W1_SOLO/cleanup-evidence.txt）"
+    exit 1
+  }
+
+  # 陪同会话身份已核且收尾函数就绪后，再做派单前列表与同名检查；失败同样走 w1_solo_abort 释放已核陪同会话而不动原有会话
+  W1_SOLO_LIST_BEFORE="$(tmux list-sessions -F '#{session_id}|#{session_name}' 2>/dev/null)" || w1_solo_abort "派单前 list-sessions 查询失败"
+  if printf '%s\n' "$W1_SOLO_LIST_BEFORE" | awk -F'|' -v n="$W1_SOLO_SESS_NAME" '$2==n{f=1} END{exit !f}'; then
+    w1_solo_abort "派单前已存在同名会话（防误关他人会话，只释放本例陪同会话）"
+  fi
+
+  # 仿 :9802 去掉入口环境继承的启动覆盖（保留私有 tmux 路径与本次测试配置），避免加载后覆盖测试启动器去启动真实程序
+  W1_SOLO_CLEANENV=(env -u TEAM_AGENT_CMD -u TEAM_AGENT_BIN -u TEAM_PI_BIN)
+
+  # 4) 首次真实派单：先取回被验会话 ID，再核返回码、身份与日志（任何中途失败都已持有 ID 供收尾）
+  W1_SOLO_D1_LOG="$TMP/w1-solo-dispatch1.log"
+  ( cd "$W1_SOLO/repo" && "${W1_SOLO_CLEANENV[@]}" TEAM_DISPATCH_VERIFY_SEC=12 TEAM_DISPATCH_ALIVE_SEC=1 bash "$SKILL_DIR/scripts/team" --config "$W1_SOLO/only.cfg" dispatch dev T1 "$W1_SOLO_BRIEF" --fresh ) >"$W1_SOLO_D1_LOG" 2>&1
+  W1_SOLO_D1_RC=$?
+  W1_SOLO_S_ID="$(tmux display-message -p -t "$W1_SOLO_SESS_NAME" '#{session_id}' 2>/dev/null || printf '')"
+  [ "$W1_SOLO_D1_RC" = 0 ] || w1_solo_abort "首次真实派单 rc=$W1_SOLO_D1_RC：$(tail -4 "$W1_SOLO_D1_LOG" | tr '\n' ' ')"
+  [[ "$W1_SOLO_S_ID" == \$* ]] || w1_solo_abort "未取到本次会话精确 session_id"
+  [ "$(tmux display-message -p -t "$W1_SOLO_S_ID" '#{session_name}' 2>/dev/null)" = "$W1_SOLO_SESS_NAME" ] || w1_solo_abort "session_id 对应会话名不符"
+  [ "$(grep -c '含启动校验' "$W1_SOLO_D1_LOG")" -ge 1 ] || w1_solo_abort "首次派单日志缺启动证据"
+
+  W1_SOLO_ENV="$W1_SOLO/repo/.pi/team/state/dev.env"
+  [ -s "$W1_SOLO_ENV" ] || w1_solo_abort "产品未写出 dev.env"
+  W1_SOLO_SID1="$(awk -F= '$1=="sid"{print substr($0,5)}' "$W1_SOLO_ENV" | head -1)"
+  W1_SOLO_MOD1="$(awk -F= '$1=="model"{print substr($0,7)}' "$W1_SOLO_ENV" | head -1)"
+  [ -n "$W1_SOLO_SID1" ] || w1_solo_abort "dev.env SID 为空"
+  [ "$(awk -F= '$1=="task"{print substr($0,6)}' "$W1_SOLO_ENV" | head -1)" = T1 ] || w1_solo_abort "dev.env task 非 T1"
+  [ "$W1_SOLO_MOD1" = "$W1_SOLO_EXP_MOD" ] || w1_solo_abort "首次记录模型与夹具 routine 不符"
+
+  for _wi in $(seq 1 40); do [ "$(find "$W1_SOLO_RUN_DIR" -maxdepth 1 -name 'run-*.txt' | wc -l)" -ge 1 ] && break; sleep 0.25; done
+  W1_SOLO_EXP_PF="$W1_SOLO/repo/.pi/team/state/prompt-dev-T1.md"
+  w1_solo_verify_receipts 1 "$W1_SOLO_SID1" "$W1_SOLO_MOD1" "$W1_SOLO_WT_PHYS" "$W1_SOLO_EXP_PF" || w1_solo_abort "首次 worker 实收严格核对未通过"
+  W1_SOLO_PID1="$(sed -n 's/^PID=//p' "$W1_SOLO_RUN_DIR"/run-*.txt | head -1)"
+  [ -n "$W1_SOLO_PID1" ] || w1_solo_abort "首个回执 PID 为空"
+  W1_SOLO_W_ID="$(tmux list-windows -t "$W1_SOLO_S_ID" -F '#{window_id}|#{window_name}' 2>/dev/null | awk -F'|' '$2=="dev"{print $1}')"
+  [[ "$W1_SOLO_W_ID" == @* ]] && [ "$(printf '%s\n' "$W1_SOLO_W_ID" | wc -l)" = 1 ] || w1_solo_abort "dev 窗口 window_id 非法或不唯一"
+  [ "$(tmux display-message -p -t "$W1_SOLO_W_ID" '#{session_id}' 2>/dev/null)" = "$W1_SOLO_S_ID" ] || w1_solo_abort "dev window_id 不属于本次 session_id"
+
+  tmux kill-window -t "$W1_SOLO_W_ID" >/dev/null 2>&1 || w1_solo_abort "按精确 window_id 结束 dev 窗口失败"
+  for _wi in $(seq 1 40); do kill -0 "$W1_SOLO_PID1" 2>/dev/null || break; sleep 0.25; done
+  if kill -0 "$W1_SOLO_PID1" 2>/dev/null; then w1_solo_abort "旧 worker 进程未随窗口退出"; fi
+
+  # 5) 真实 resume --dry-run 与真实 resume
+  ( cd "$W1_SOLO/repo" && "${W1_SOLO_CLEANENV[@]}" TEAM_MIN_AVAIL_MB=0 TEAM_TMP_MIN_FREE_MB=0 bash "$SKILL_DIR/scripts/team" --config "$W1_SOLO/only.cfg" resume dev --dry-run ) >"$TMP/w1-solo-rdry.log" 2>&1
+  W1_SOLO_RDRY_RC=$?
+  [ "$W1_SOLO_RDRY_RC" = 0 ] && [ "$(grep -c '可续跑：T1' "$TMP/w1-solo-rdry.log")" = 1 ] || w1_solo_abort "resume --dry-run 未通过"
+
+  W1_SOLO_R2_LOG="$TMP/w1-solo-resume.log"
+  ( cd "$W1_SOLO/repo" && "${W1_SOLO_CLEANENV[@]}" TEAM_DISPATCH_VERIFY_SEC=12 TEAM_DISPATCH_ALIVE_SEC=1 bash "$SKILL_DIR/scripts/team" --config "$W1_SOLO/only.cfg" resume dev ) >"$W1_SOLO_R2_LOG" 2>&1
+  W1_SOLO_R2_RC=$?
+  [ "$W1_SOLO_R2_RC" = 0 ] || w1_solo_abort "真实 resume 非零 rc=$W1_SOLO_R2_RC"
+  W1_SOLO_SID2="$(awk -F= '$1=="sid"{print substr($0,5)}' "$W1_SOLO_ENV" | head -1)"
+  W1_SOLO_MOD2="$(awk -F= '$1=="model"{print substr($0,7)}' "$W1_SOLO_ENV" | head -1)"
+  for _wi in $(seq 1 40); do [ "$(find "$W1_SOLO_RUN_DIR" -maxdepth 1 -name 'run-*.txt' | wc -l)" -ge 2 ] && break; sleep 0.25; done
+  w1_solo_verify_receipts 2 "$W1_SOLO_SID1" "$W1_SOLO_MOD1" "$W1_SOLO_WT_PHYS" "$W1_SOLO_EXP_PF" || w1_solo_abort "续跑后 worker 实收严格核对未通过"
+  [ "$W1_SOLO_SID2" = "$W1_SOLO_SID1" ] && [ "$W1_SOLO_MOD2" = "$W1_SOLO_MOD1" ] || w1_solo_abort "resume 后记录 SID/模型被改"
+  [ ! -e "$W1_SOLO/repo/.pi/team/config.sh" ] && [ ! -e "$W1_SOLO/repo/.pi/team/config.json" ] || w1_solo_abort "主目录被创建了 config.sh 或 config.json"
+
+  # 6) 与失败路径共用同一收尾：一次 list-sessions 与派单前清单比对通过 + worker/陪同进程退出
+  if ! w1_solo_cleanup; then bad "正常收尾核验未通过（见 $W1_SOLO/cleanup-evidence.txt）"; exit 1; fi
+  ok "旧外置单件收尾核清：会话与进程实际消失、其它会话与派单前 ID|name 清单一致（list-sessions rc=0）"
+fi
+
+# 面板两类摘要：brief 有目录不启动 CLI、文件不变、详情与 change status 可读；无目录不建根；OpenSpec 默认仍 CLI-first
+w1_must_project w1-pnl; W1_PNL="$W1_PROJ"
+mkdir -p "$W1_PNL/openspec/changes/demo" "$W1_PNL/openspec/specs/demo" || exit 1
+printf '# proposal demo\n' > "$W1_PNL/openspec/changes/demo/proposal.md" || exit 1
+printf -- '- [x] 1.1 done\n' > "$W1_PNL/openspec/changes/demo/tasks.md" || exit 1
+printf '### Requirement: Demo req\n' > "$W1_PNL/openspec/specs/demo/spec.md" || exit 1
+W1_PNL_OSLOG="$TMP/w1-pnl-os-calls.log"; : > "$W1_PNL_OSLOG" || exit 1
+cat > "$W1_PNL/openspec-bin.sh" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$W1_PNL_OSLOG"
+if [ "\$1" = "--version" ]; then printf 'openspec 9.9.9\n';
+elif [ "\$*" = "list --specs" ]; then printf '  demo  requirements 5\n';
+else printf '  demo  3/9\n'; fi
+exit 0
+EOF
+chmod +x "$W1_PNL/openspec-bin.sh" || exit 1
+sed -i "s|^TEAM_OPENSPEC_BIN=.*$|TEAM_OPENSPEC_BIN=\"$W1_PNL/openspec-bin.sh\"|" "$W1_PNL/.pi/team/config.sh" || exit 1
+W1_PNL_SHA_BEFORE="$(find "$W1_PNL/openspec" -type f | sort | xargs sha256sum)"
+( cd "$W1_PNL" && $TEAM __panel-data --block changes ) >"$TMP/w1-pnl-changes.json" 2>&1; W1_PC1=$?
+( cd "$W1_PNL" && $TEAM __panel-data --block specs ) >"$TMP/w1-pnl-specs.json" 2>&1; W1_PC2=$?
+( cd "$W1_PNL" && env TEAM_SCAN_CACHE=0 $TEAM __panel-data --block changes ) >"$TMP/w1-pnl-changes-cold.json" 2>&1; W1_PC3=$?
+( cd "$W1_PNL" && $TEAM __panel-data --block detail --id demo --source change ) >"$TMP/w1-pnl-detail.json" 2>&1; W1_PC4=$?
+( cd "$W1_PNL" && $TEAM change status demo --json ) >"$TMP/w1-pnl-cstatus.json" 2>&1; W1_CS_RC=$?
+assert_eq "brief 摘要/冷读/详情块调用退出码均为 0" "$W1_PC1,$W1_PC2,$W1_PC3,$W1_PC4" "0,0,0,0"
+assert_eq "brief change status --json 无关联任务时按工具契约输出未就绪并返回 1" "$W1_CS_RC" "1"
+assert_eq "brief 摘要/冷读/详情/change status 全程 OpenSpec CLI 调用为 0" "$(w1_line_count "$W1_PNL_OSLOG")" "0"
+assert_eq "brief 摘要与详情读取前后目录文件字节不变" "$(find "$W1_PNL/openspec" -type f | sort | xargs sha256sum)" "$W1_PNL_SHA_BEFORE"
+python3 - "$TMP/w1-pnl-changes.json" "$TMP/w1-pnl-changes-cold.json" "$TMP/w1-pnl-specs.json" "$TMP/w1-pnl-cstatus.json" <<'PYCHK'
+import json, sys
+c1, c2, sp, st = (json.load(open(p)) for p in sys.argv[1:])
+assert c1.get("source") == "dir" and c2.get("source") == "dir", (c1.get("source"), c2.get("source"))
+ch1 = [x for x in c1.get("changes", []) if x.get("id") == "demo"]
+ch2 = [x for x in c2.get("changes", []) if x.get("id") == "demo"]
+assert ch1 and ch2 and ch1[0]["done"] == 1 and ch1[0]["total"] == 1 and ch2[0]["done"] == 1, (ch1, ch2)
+sps = [x for x in sp.get("specs", []) if x.get("name") == "demo"]
+assert sps and sps[0]["requirements"] == 1, sp
+assert st.get("id") == "demo" and st.get("ready") is False and isinstance(st.get("tasks"), list) and len(st.get("blockers", [])) > 0, st
+PYCHK
+assert_eq "brief changes 两列数字来自目录(1/1)非 CLI(3/9)、specs 来自目录(1)，change status JSON 结构未就绪" "$?" "0"
+assert_has "$TMP/w1-pnl-detail.json" "proposal demo" "brief 变更详情仍可读"
+
+# 1.5 子命令实收来源与运行包一致性核对：用真实团队 wrapper 记 argv 后 exec 真 team，让 panel.js 以 --config 指定外置同流程命令文件
+W1_PNL_ALT="$TMP/w1-pnl-alt-cmd.sh"
+sed 's|^TEAM_GATES=.*$|TEAM_GATES="bash pnl-alt-gate.sh"|' "$W1_PNL/.pi/team/config.sh" > "$W1_PNL_ALT" || exit 1
+grep -qF 'TEAM_GATES="bash pnl-alt-gate.sh"' "$W1_PNL_ALT" || { bad "panel alt 命令文件未写入预期 gate"; exit 1; }
+W1_PNL_WRAP="$TMP/w1-pnl-team-wrap.sh"
+W1_PNL_WRAP_LOG="$TMP/w1-pnl-wrap-argv.log"
+W1_PNL_CALLS_LOG="$TMP/w1-pnl-calls-structured.log"
+# 按 :17304 同款格式给本临时项目准备一条有效容量读数，让 capacity 块有采样可返回 0（面板保留全部子命令 rc=0 要求）
+W1_PNL_STATE="$W1_PNL/.pi/team/state"
+mkdir -p "$W1_PNL_STATE" || exit 1
+printf '2026-01-01T00:00:01Z RAM 可用 4096MB ｜ 磁盘 swap 空闲 31306MB，zram 用 50%%/物理 6145MB ｜ 估算可再加 5 个 agent\n' >> "$W1_PNL_STATE/capacity.log" || exit 1
+cat > "$W1_PNL_WRAP" <<EOF
+#!/usr/bin/env bash
+blk="non-block"; src="no-config"; prev=""
+for a in "\$@"; do
+  if [ "\$prev" = "--block" ]; then blk="\$a"; fi
+  if [ "\$prev" = "--config" ]; then src="\$a"; fi
+  prev="\$a"
+done
+printf '%s\n' "\$*" >> "$W1_PNL_WRAP_LOG"
+bash "$SKILL_DIR/scripts/team" "\$@"
+rc=\$?
+# 每次调用自己的块名、来源与退出码由同一次 printf 写进同一条记录，不把两份并发日志按行号配对
+printf '%s\t%s\t%s\n' "\$blk" "\$src" "\$rc" >> "$W1_PNL_CALLS_LOG" || exit 97
+exit "\$rc"
+EOF
+chmod +x "$W1_PNL_WRAP" || exit 1
+: > "$W1_PNL_WRAP_LOG" || exit 1
+: > "$W1_PNL_CALLS_LOG" || exit 1
+if [ -n "$JS_RUNNER" ] && [ -f "$SKILL_DIR/scripts/panel/panel.js" ]; then
+  ( cd "$TMP" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" TEAM_SPEC_WORKFLOW=openspec "$JS_RUNNER" "$SKILL_DIR/scripts/panel/panel.js" \
+      --print --root "$W1_PNL" --config "$W1_PNL_ALT" --team-cli "$W1_PNL_WRAP" ) >"$TMP/w1-pnl-frame.out" 2>"$TMP/w1-pnl-frame.err"
+  W1_PNL_F_RC=$?
+  assert_eq "panel.js --print 带获准外置 --config 运行退出 0" "$W1_PNL_F_RC" "0"
+  W1_PNL_CHILD_CNT="$(grep -c '__panel-data' "$W1_PNL_WRAP_LOG" || true)"
+  W1_PNL_CHILD_WITH_CFG="$(grep '__panel-data' "$W1_PNL_WRAP_LOG" | grep -cF -- "--config $W1_PNL_ALT" || true)"
+  assert_eq "panel 启动的数据子命令收到明确获准路径（--config $W1_PNL_ALT）且至少 1 条 __panel-data 子命令" \
+    "$([ "$W1_PNL_CHILD_CNT" -ge 1 ] && [ "$W1_PNL_CHILD_CNT" = "$W1_PNL_CHILD_WITH_CFG" ] && echo yes || echo no)" "yes"
+  W1_PNL_CALLS_CHK="$(python3 - "$W1_PNL_CALLS_LOG" "$W1_PNL_ALT" <<'PYPNLC'
+import sys
+from collections import Counter
+
+log_path, want_cfg = sys.argv[1], sys.argv[2]
+expected_blocks = ['frame', 'pm', 'pending', 'outbox', 'capacity', 'agents',
+                   'recent', 'activity', 'board', 'changes', 'specs', 'decisions']
+try:
+    with open(log_path, encoding='utf-8') as fh:
+        raw_lines = [l for l in fh.read().splitlines() if l]
+except Exception as exc:
+    print(f'read-failed:{type(exc).__name__}:{exc}')
+    sys.exit(0)
+
+errs = []
+records = []
+for idx, ln in enumerate(raw_lines, 1):
+    parts = ln.split('\t')
+    if len(parts) != 3:
+        errs.append(f'line{idx}:malformed-fields({len(parts)}):{ln!r}')
+        continue
+    blk, src, rc = parts
+    records.append((blk, src, rc))
+    if src != want_cfg:
+        errs.append(f'line{idx}:{blk}:wrong-config(src={src!r},want={want_cfg!r})')
+    if rc != '0':
+        errs.append(f'line{idx}:{blk}:rc={rc}')
+
+counts = Counter(b for b, _, _ in records)
+want_set = set(expected_blocks)
+for blk in sorted(want_set):
+    n = counts.get(blk, 0)
+    if n == 0:
+        errs.append(f'missing-block:{blk}')
+    elif n > 1:
+        errs.append(f'duplicate-block:{blk}x{n}')
+for blk in sorted(k for k in counts if k not in want_set):
+    errs.append(f'unexpected-block:{blk}x{counts[blk]}')
+if len(records) != len(expected_blocks):
+    errs.append(f'record-count={len(records)}!=expected-{len(expected_blocks)}')
+
+print('all-ok' if not errs else '\n'.join(errs))
+
+PYPNLC
+)"
+  W1_PNL_CALLS_PY_RC=$?
+  assert_eq "包装器调用与完成一一对应：12 个块各恰好一条、--config 精确等于获准外置件、全部 rc=0（缺/多/错/读写失败均拒）" \
+    "$W1_PNL_CALLS_PY_RC:$W1_PNL_CALLS_CHK" "0:all-ok"
+  assert_eq "包装器执行后 panel --print 输出非空且不含错误标记" \
+    "$([ -s "$TMP/w1-pnl-frame.out" ] && ! grep -q '✗' "$TMP/w1-pnl-frame.out" && echo yes || echo no)" "yes"
+
+  assert_eq "外来环境 TEAM_SPEC_WORKFLOW=openspec 经面板刷新后 CLI 仍 0 调用" "$(w1_line_count "$W1_PNL_OSLOG")" "0"
+else
+  cond_skip "panel.js 子命令来源实收" "无可用 JS 运行时或 panel.js 不存在"
+fi
+python3 - "$SKILL_DIR/scripts/panel/src/data.ts" "$SKILL_DIR/scripts/panel/src/main.tsx" "$SKILL_DIR/scripts/panel/panel.js" <<'PYBUN'
+import sys
+src_data = open(sys.argv[1], encoding="utf-8").read()
+src_main = open(sys.argv[2], encoding="utf-8").read()
+b_no_space = open(sys.argv[3], encoding="utf-8").read().replace(" ", "")
+assert "'--config'" in src_data and "configFile" in src_data
+assert "configFile" in src_main and "TEAM_CONFIG_FILE" in src_main
+assert '["--config",' in b_no_space
+PYBUN
+W1_PYBUN_RC=$?
+assert_eq "运行包与源码均含 --config 子命令传参片段（不以 README 自述证明来源）" "$W1_PYBUN_RC" "0"
+
+W1_PNL_NODIR="$TMP/w1-pnl-nodir"
+w1_must_project w1-pnl-nodir; W1_PNL_NODIR="$W1_PROJ"
+printf 'TEAM_OPENSPEC_BIN="%s/openspec-bin.sh"\n' "$W1_PNL" >> "$W1_PNL_NODIR/.pi/team/config.sh"
+: > "$W1_PNL_OSLOG"
+( cd "$W1_PNL_NODIR" && $TEAM __panel-data --block changes ) >"$TMP/w1-nd-c.json" 2>&1; W1_ND1=$?
+( cd "$W1_PNL_NODIR" && $TEAM __panel-data --block specs ) >"$TMP/w1-nd-s.json" 2>&1; W1_ND2=$?
+( cd "$W1_PNL_NODIR" && $TEAM __panel-data --block board ) >"$TMP/w1-pnl-nodir-board.json" 2>&1; W1_ND3=$?
+assert_eq "无目录时三类摘要块调用均退出 0" "$W1_ND1,$W1_ND2,$W1_ND3" "0,0,0"
+assert_eq "无目录时 OpenSpec CLI 仍 0 调用且未创建目录" "$([[ ! -e "$W1_PNL_NODIR/openspec" ]] && [[ "$(w1_line_count "$W1_PNL_OSLOG")" == 0 ]] && echo yes || echo no)" "yes"
+assert_has "$TMP/w1-pnl-nodir-board.json" "rows" "无规格目录时普通看板摘要仍可读"
+
+# OpenSpec 默认项目（含诊断 0）两个列表均 CLI-first，值与目录不同；specs JSON 无 source 键，按条目 requirements 与调用日志判
+W1_OPNL="$TMP/w1-pnl-open"; rm -rf "$W1_OPNL"; mkdir -p "$W1_OPNL"
+( cd "$W1_OPNL" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-opnl-git.log" 2>&1 || exit 1
+( cd "$W1_OPNL" && bash "$SKILL_DIR/scripts/team" init --session w1-opnl --agents "dev verify" --vcs local --gates "true" --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/w1-opnl-init.log" 2>&1 || { bad "OpenSpec 对照 init 失败"; exit 1; }
+mkdir -p "$W1_OPNL/openspec/changes/demo" "$W1_OPNL/openspec/specs/demo" || exit 1
+printf -- '- [ ] 1.1 todo\n' > "$W1_OPNL/openspec/changes/demo/tasks.md" || exit 1
+printf '### Requirement: Only one local req\n' > "$W1_OPNL/openspec/specs/demo/spec.md" || exit 1
+printf 'TEAM_OPENSPEC_BIN="%s/openspec-bin.sh"\n' "$W1_PNL" >> "$W1_OPNL/.pi/team/config.sh" || exit 1
+: > "$W1_PNL_OSLOG"
+( cd "$W1_OPNL" && TEAM_REQUIRE_OPENSPEC=0 $TEAM __panel-data --block changes ) >"$TMP/w1-opnl-changes.json" 2>&1; W1_OC1=$?
+( cd "$W1_OPNL" && TEAM_REQUIRE_OPENSPEC=0 $TEAM __panel-data --block specs ) >"$TMP/w1-opnl-specs.json" 2>&1; W1_OC2=$?
+assert_eq "OpenSpec 对照两个摘要块调用退出码均 0" "$W1_OC1,$W1_OC2" "0,0"
+python3 - "$TMP/w1-opnl-changes.json" "$TMP/w1-opnl-specs.json" <<'PYCHK2'
+import json, sys
+c, s = (json.load(open(p)) for p in sys.argv[1:])
+assert c.get("source") == "openspec", c.get("source")
+ch = [x for x in c.get("changes", []) if x.get("id") == "demo"]
+assert ch and ch[0]["done"] == 3 and ch[0]["total"] == 9, ch
+ss = [x for x in s.get("specs", []) if x.get("name") == "demo"]
+assert s.get("count") == 1 and s.get("requirements") == 5 and ss and ss[0]["requirements"] == 5, s
+PYCHK2
+assert_eq "OpenSpec changes 来自 CLI(done=3,total=9 非目录 0/1)、specs requirements=5 非目录 1" "$?" "0"
+assert_eq "OpenSpec 对照 list 与 list --specs 各实际调用恰好一次" "$(grep -cxF 'list' "$W1_PNL_OSLOG" || true),$(grep -cxF 'list --specs' "$W1_PNL_OSLOG" || true)" "1,1"
+
+# ---- P585 第二批新增产品防线回归（全部在干净 env 与临时夹具目录中运行，不调用真 Pi） ----
+# A) 继承的外来配置指针（另一项目主树或工作树标准 config.sh）：拒绝、不自动改选、不传播；显式选择与合法链接保留
+w1_must_project w1-projA; W1_PA="$W1_PROJ"
+w1_must_project w1-projB; W1_PB="$W1_PROJ"
+sed -i 's|^TEAM_SESSION=.*$|TEAM_SESSION="w1-sess-A"|' "$W1_PA/.pi/team/config.sh"
+sed -i 's|^TEAM_SESSION=.*$|TEAM_SESSION="w1-sess-B"|' "$W1_PB/.pi/team/config.sh"
+w1_set_cfg_gates "$W1_PA/.pi/team/config.sh" "echo A-GATE" || exit 1
+w1_set_cfg_gates "$W1_PB/.pi/team/config.sh" "echo B-GATE" || exit 1
+# A/B 此处仅改被排除的本地 config.sh：不做无暂存变化的提交，核文件不入库、状态干净、磁盘会话与命令生效
+assert_eq "A 主配置未跟踪且工作树无待提交改动" "$([ -z "$(git -C "$W1_PA" ls-files .pi/team/config.sh)" ] && [ -z "$(git -C "$W1_PA" status --porcelain)" ] && grep -qF 'TEAM_SESSION="w1-sess-A"' "$W1_PA/.pi/team/config.sh" && grep -qF 'TEAM_GATES="echo A-GATE"' "$W1_PA/.pi/team/config.sh" && echo yes || echo no)" "yes"
+assert_eq "B 主配置未跟踪且工作树无待提交改动" "$([ -z "$(git -C "$W1_PB" ls-files .pi/team/config.sh)" ] && [ -z "$(git -C "$W1_PB" status --porcelain)" ] && grep -qF 'TEAM_SESSION="w1-sess-B"' "$W1_PB/.pi/team/config.sh" && grep -qF 'TEAM_GATES="echo B-GATE"' "$W1_PB/.pi/team/config.sh" && echo yes || echo no)" "yes"
+cat > "$TMP/w1-inherit-probe.sh" <<'PRB'
+. "$W1_SKILL/scripts/lib/common.sh" || { printf 'common load failed\n' >&2; exit 90; }
+if team_load_config >/dev/null 2>"$W1_ERRF"; then
+  printf 'LOAD_OK|%s|%s|%s|%s\n' "$TEAM_CONFIG" "$TEAM_SESSION" "$TEAM_SPEC_WORKFLOW" "$TEAM_GATES"
+  team_identity_env_prefix "$TEAM_ROOT"
+else
+  rc=$?
+  printf 'LOAD_FAIL|%s\n' "$rc"
+fi
+PRB
+INH_B_OUT="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" W1_ERRF="$TMP/w1-inh-b.err" TEAM_CONFIG_FILE="$W1_PA/.pi/team/config.sh" bash "$TMP/w1-inherit-probe.sh" )"
+assert_eq "B 继承指向 A 主配置的 TEAM_CONFIG_FILE 时拒绝加载（不自动改选 B）" "$([[ "$INH_B_OUT" == LOAD_FAIL\|* ]] && [[ "$INH_B_OUT" != *LOAD_OK* ]] && echo yes || echo no)" "yes"
+assert_eq "外来继承拒绝错误点名 A 配置路径、A 所属主根、B 当前主根且未输出窗口前缀" "$([[ "$(cat "$TMP/w1-inh-b.err")" == *"$W1_PA/.pi/team/config.sh"* ]] && [[ "$(cat "$TMP/w1-inh-b.err")" == *"$W1_PA"* ]] && [[ "$(cat "$TMP/w1-inh-b.err")" == *"$W1_PB"* ]] && [[ "$INH_B_OUT" != *TEAM_CONFIG_FILE=* ]] && echo yes || echo no)" "yes"
+# 另一项目 A 的链接工作树副本路径（.git 是文件、common-dir 不等同目录）同样识别为外来继承并拒绝
+git -C "$W1_PA" worktree add -q --detach "$TMP/w1-pa-linked-wt" main >"$TMP/w1-pa-wt.log" 2>&1 || { bad "A 工作树创建失败"; exit 1; }
+mkdir -p "$TMP/w1-pa-linked-wt/.pi/team" || exit 1
+cp "$W1_PA/.pi/team/config.sh" "$TMP/w1-pa-linked-wt/.pi/team/config.sh" || exit 1
+INH_BWT_OUT="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" W1_ERRF="$TMP/w1-inh-bwt.err" TEAM_CONFIG_FILE="$TMP/w1-pa-linked-wt/.pi/team/config.sh" bash "$TMP/w1-inherit-probe.sh" )"
+assert_eq "B 继承 A 链接工作树的 .pi/team/config.sh 也判外来并拒绝（不因 .git 文件误判）" "$([[ "$INH_BWT_OUT" == LOAD_FAIL\|* ]] && [[ "$(cat "$TMP/w1-inh-bwt.err")" == *"$TMP/w1-pa-linked-wt/.pi/team/config.sh"* ]] && echo yes || echo no)" "yes"
+# 同源链接指到 A 配置再被继承：realpath 落点属 A，同样拒绝
+ln -sf "$W1_PA/.pi/team/config.sh" "$TMP/w1-pa-main-link.sh"
+INH_BLNK_OUT="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" W1_ERRF="$TMP/w1-inh-blnk.err" TEAM_CONFIG_FILE="$TMP/w1-pa-main-link.sh" bash "$TMP/w1-inherit-probe.sh" )"
+assert_has_echo "$INH_BLNK_OUT" "LOAD_FAIL|" "继承指向 A 主配置的符号链接同样拒绝（realpath 判属 A）"
+
+# 反向链接（Item 8）：A 的标准配置入口 A/.pi/team/config.sh 本身链到 A/settings/team.sh（非标准落点），仅继承原标准路径
+mkdir -p "$W1_PA/settings" || exit 1
+mv "$W1_PA/.pi/team/config.sh" "$W1_PA/settings/team.sh" || exit 1
+ln -s ../../settings/team.sh "$W1_PA/.pi/team/config.sh" || { bad "A 标准配置入口符号链接创建失败"; exit 1; }
+assert_eq "调用前确认 A 标准配置链接非断链且 realpath -e 精确指向 A/settings/team.sh" "$([ -f "$W1_PA/.pi/team/config.sh" ] && [ "$(realpath -e "$W1_PA/.pi/team/config.sh")" = "$(realpath -e "$W1_PA/settings/team.sh")" ] && [ -r "$W1_PA/settings/team.sh" ] && echo yes || echo no)" "yes"
+assert_has "$W1_PA/.pi/team/config.sh" 'TEAM_SESSION="w1-sess-A"' "A 标准链接落点内容确为 A 的配置（A 拒绝不是断链假象）"
+INH_ASELF_OUT="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" W1_ERRF="$TMP/w1-inh-aself.err" TEAM_CONFIG_FILE="$W1_PA/.pi/team/config.sh" bash "$TMP/w1-inherit-probe.sh" )"
+assert_eq "继承 A 标准路径（本身是链接到 A/settings/team.sh）也判外来拒绝" "$([[ "$INH_ASELF_OUT" == LOAD_FAIL\|* ]] && echo yes || echo no)" "yes"
+assert_eq "A 标准链接入口外来拒绝错误同时点名原标准路径与 A 项目主根" "$([[ "$(cat "$TMP/w1-inh-aself.err")" == *"$W1_PA/.pi/team/config.sh"* ]] && [[ "$(cat "$TMP/w1-inh-aself.err")" == *"$W1_PA"* ]] && echo yes || echo no)" "yes"
+( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" TEAM_CONFIG_FILE="$W1_PA/.pi/team/config.sh" bash "$SKILL_DIR/scripts/team" paths ) >"$TMP/w1-aself-cli.log" 2>&1
+W1_ASELF_RC=$?
+assert_eq "继承 A 标准链接入口真实 CLI paths 返回非零且输出不含配置 JSON" "$([ "$W1_ASELF_RC" -ne 0 ] && ! grep -q '"spec_workflow"' "$TMP/w1-aself-cli.log" && grep -qF "$W1_PA/.pi/team/config.sh" "$TMP/w1-aself-cli.log" && echo yes || echo no)" "yes"
+# 恢复 A 配置为普通文件供后续测试写入
+rm -f "$W1_PA/.pi/team/config.sh" || exit 1; mv "$W1_PA/settings/team.sh" "$W1_PA/.pi/team/config.sh" || exit 1
+
+# 正例（不误拒本项目链接）：B 自己的标准入口也做成链接指向 B/settings/team-b.sh，在 B 内继承应正常加载并保留原链接路径
+mkdir -p "$W1_PB/settings" || exit 1
+mv "$W1_PB/.pi/team/config.sh" "$W1_PB/settings/team-b.sh" || exit 1
+ln -s ../../settings/team-b.sh "$W1_PB/.pi/team/config.sh" || { bad "B 自身链接创建失败"; exit 1; }
+assert_eq "调用前确认 B 标准链接非断链且 realpath -e 精确指向 B/settings/team-b.sh" "$([ -f "$W1_PB/.pi/team/config.sh" ] && [ "$(realpath -e "$W1_PB/.pi/team/config.sh")" = "$(realpath -e "$W1_PB/settings/team-b.sh")" ] && echo yes || echo no)" "yes"
+INH_BSELF_OUT="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" W1_ERRF="$TMP/w1-inh-bself.err" TEAM_CONFIG_FILE="$W1_PB/.pi/team/config.sh" bash "$TMP/w1-inherit-probe.sh" )"
+assert_has_echo "$INH_BSELF_OUT" "LOAD_OK|$W1_PB/.pi/team/config.sh|w1-sess-B|brief|echo B-GATE" "本项目自己的标准路径链接在 B 内继承正常加载且命令仍是 B 的"
+# 外置工作树本地链接 → B 标准链接 → settings 目标（两级链接）经目录发现正常加载
+git -C "$W1_PB" worktree add -q --detach "$TMP/w1-pb-2hop-wt" main >"$TMP/w1-2hop-wt.log" 2>&1 || exit 1
+mkdir -p "$TMP/w1-pb-2hop-wt/.pi/team" || exit 1
+ln -s "$W1_PB/.pi/team/config.sh" "$TMP/w1-pb-2hop-wt/.pi/team/config.sh" || exit 1
+assert_eq "两跳外置工作树链接 realpath -e 最终落到 B/settings/team-b.sh 实体文件" "$([ -f "$TMP/w1-pb-2hop-wt/.pi/team/config.sh" ] && [ "$(realpath -e "$TMP/w1-pb-2hop-wt/.pi/team/config.sh")" = "$(realpath -e "$W1_PB/settings/team-b.sh")" ] && echo yes || echo no)" "yes"
+TWO_HOP="$( cd "$TMP/w1-pb-2hop-wt" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" paths 2>&1 )"
+assert_eq "两跳工作树链接第一跳字面指向 B 的标准配置入口（同项目 B，非 A）" "$([ "$(readlink "$TMP/w1-pb-2hop-wt/.pi/team/config.sh")" = "$W1_PB/.pi/team/config.sh" ] && echo yes || echo no)" "yes"
+assert_has_echo "$TWO_HOP" '"spec_workflow": "brief"' "两级链接（工作树链接指 B 标准链接再指 settings 文件）目录发现仍读 B 流程"
+rm -f "$W1_PB/.pi/team/config.sh" || exit 1; mv "$W1_PB/settings/team-b.sh" "$W1_PB/.pi/team/config.sh" || exit 1
+
+# 目录级链接（V260 第四轮 #6 / PM 01:21 第 6 项 + 01:25 修正）：整目录 mv 出到全新未占用目录再建链接，不用 * 搬非隐藏项、不动原有 settings
+W1_PA_MV="$W1_PA/.pi-team-dirlink-move"
+[ ! -e "$W1_PA_MV" ] || exit 1
+mv "$W1_PA/.pi/team" "$W1_PA_MV" || { bad "A .pi/team 整目录移出失败"; exit 1; }
+ln -s ../.pi-team-dirlink-move "$W1_PA/.pi/team" || { mv "$W1_PA_MV" "$W1_PA/.pi/team"; bad "A .pi/team 目录链接创建失败"; exit 1; }
+assert_eq "A .pi/team 目录链接落点有效且 realpath -e 指向移出目录内 config.sh" \
+  "$([ -L "$W1_PA/.pi/team" ] && [ "$(realpath -e "$W1_PA/.pi/team/config.sh")" = "$(realpath -e "$W1_PA_MV/config.sh")" ] && [ -f "$W1_PA_MV/config.sh" ] && echo yes || echo no)" "yes"
+sed -i 's|^TEAM_SESSION=.*$|TEAM_SESSION="w1-sess-A"|' "$W1_PA_MV/config.sh"
+w1_set_cfg_gates "$W1_PA_MV/config.sh" "echo A-DIRLINK-GATE" || exit 1
+INH_ADIR_OUT="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" W1_ERRF="$TMP/w1-inh-adir.err" TEAM_CONFIG_FILE="$W1_PA/.pi/team/config.sh" bash "$TMP/w1-inherit-probe.sh" )"
+assert_eq "继承 A 目录链接下的标准文字路径判外来拒绝（不误用 A 配置）" "$([[ "$INH_ADIR_OUT" == LOAD_FAIL\|* ]] && echo yes || echo no)" "yes"
+assert_eq "目录链接外来拒绝点名 A 原文字路径与 A 项目主根（git-common-dir 归属）" \
+  "$([[ "$(cat "$TMP/w1-inh-adir.err")" == *"$W1_PA/.pi/team/config.sh"* ]] && [[ "$(cat "$TMP/w1-inh-adir.err")" == *"$(realpath -e "$W1_PA")"* ]] && echo yes || echo no)" "yes"
+( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" TEAM_CONFIG_FILE="$W1_PA/.pi/team/config.sh" bash "$SKILL_DIR/scripts/team" paths ) >"$TMP/w1-adir-cli.log" 2>&1
+W1_ADIR_CLI_RC=$?
+assert_eq "继承目录链接外来指针经真实 CLI 拒绝：rc 非零、点名 A 路径与另一 Git 项目原因且无配置 JSON" \
+  "$([ "$W1_ADIR_CLI_RC" -ne 0 ] && grep -qF "$W1_PA/.pi/team/config.sh" "$TMP/w1-adir-cli.log" && grep -qF '属于另一 Git 项目' "$TMP/w1-adir-cli.log" && ! grep -q '"spec_workflow"' "$TMP/w1-adir-cli.log" && echo yes || echo no)" "yes"
+rm -f "$W1_PA/.pi/team" || exit 1
+mv "$W1_PA_MV" "$W1_PA/.pi/team" || { bad "A .pi/team 整目录恢复失败"; exit 1; }
+assert_eq "A .pi/team 整目录移回恢复为普通目录且配置可读" "$([ -d "$W1_PA/.pi/team" ] && [ ! -L "$W1_PA/.pi/team" ] && [ -f "$W1_PA/.pi/team/config.sh" ] && echo yes || echo no)" "yes"
+
+# 正例：B 自己的 .pi/team 也整目录移出并链到 .pi/team -> ../.pi-team-b-move，在 B 内继承正常加载并保留 B 配置与命令
+W1_PB_MV="$W1_PB/.pi-team-b-move"
+[ ! -e "$W1_PB_MV" ] || exit 1
+w1_set_cfg_gates "$W1_PB/.pi/team/config.sh" "echo B-DIRLINK-KEEP" || exit 1
+mv "$W1_PB/.pi/team" "$W1_PB_MV" || { bad "B .pi/team 整目录移出失败"; exit 1; }
+ln -s ../.pi-team-b-move "$W1_PB/.pi/team" || { mv "$W1_PB_MV" "$W1_PB/.pi/team"; bad "B 目录链接创建失败"; exit 1; }
+assert_eq "B 目录链接落点有效且 realpath -e 指向移出目录 config.sh" \
+  "$([ -L "$W1_PB/.pi/team" ] && [ "$(realpath -e "$W1_PB/.pi/team/config.sh")" = "$(realpath -e "$W1_PB_MV/config.sh")" ] && echo yes || echo no)" "yes"
+INH_BDIR_OUT="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" W1_ERRF="$TMP/w1-inh-bdir.err" TEAM_CONFIG_FILE="$W1_PB/.pi/team/config.sh" bash "$TMP/w1-inherit-probe.sh" )"
+assert_has_echo "$INH_BDIR_OUT" "LOAD_OK|$W1_PB/.pi/team/config.sh|w1-sess-B|brief|echo B-DIRLINK-KEEP" "本项目 B 目录链接标准入口正常加载并保留文字路径与 B 命令"
+rm -f "$W1_PB/.pi/team" || exit 1
+mv "$W1_PB_MV" "$W1_PB/.pi/team" || { bad "B .pi/team 整目录恢复失败"; exit 1; }
+w1_set_cfg_gates "$W1_PA/.pi/team/config.sh" "echo A-GATE" || exit 1
+w1_set_cfg_gates "$W1_PB/.pi/team/config.sh" "echo B-GATE" || exit 1
+
+
+
+# B 本地没有任何配置时，只继承 A 指针：拒绝且不退用 A 配置或默认值运行
+W1_EMPTYB="$TMP/w1-emptyB-nocfg"; rm -rf "$W1_EMPTYB"; mkdir -p "$W1_EMPTYB"
+( cd "$W1_EMPTYB" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-eb-git.log" 2>&1 || exit 1
+INH_EB_OUT="$( cd "$W1_EMPTYB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" W1_ERRF="$TMP/w1-inh-eb.err" TEAM_CONFIG_FILE="$W1_PA/.pi/team/config.sh" bash "$TMP/w1-inherit-probe.sh" )"
+assert_has_echo "$INH_EB_OUT" "LOAD_FAIL|" "无本地配置的 B 只继承 A 配置时加载失败"
+assert_has "$TMP/w1-inh-eb.err" "$W1_PA/.pi/team/config.sh" "无本地配置拒用时点名外来 A 配置路径"
+# 清除外来继承后（不带 TEAM_CONFIG_FILE）B 正常加载自身配置（正向对照）
+INH_B_CLEAN="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" W1_ERRF="$TMP/w1-inh-clean.err" bash "$TMP/w1-inherit-probe.sh" )"
+assert_has_echo "$INH_B_CLEAN" "LOAD_OK|$W1_PB/.pi/team/config.sh|w1-sess-B|brief|echo B-GATE" "清除外来继承变量后 B 正常加载 B 自身主配置/会话/命令"
+
+# 保留正例：同源链接（--config 链接到 B 主配置）、同流程外置文件（--config 指定目录外文件）、外置非标准 env 指针
+ln -sf "$W1_PB/.pi/team/config.sh" "$TMP/w1-pb-link.sh"
+P_LINK_LOAD="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" --config "$TMP/w1-pb-link.sh" paths )"
+assert_has_echo "$P_LINK_LOAD" '"spec_workflow": "brief"' "同源合法链接显式选择仍通过"
+P_LINK_SEL="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" bash -c '
+  TEAM_CONFIG_FILE="$1"; _TEAM_CONFIG_ARGV=1
+  . "$W1_SKILL/scripts/lib/common.sh" || exit 90
+  team_load_config >/dev/null 2>&1 || exit 91
+  printf "%s|%s" "$TEAM_CONFIG" "$TEAM_GATES"
+' _ "$TMP/w1-pb-link.sh" )"
+assert_eq "同源链接加载保留链接路径并采用 B 主配置命令（未换成工作树其它文件）" "$P_LINK_SEL" "$TMP/w1-pb-link.sh|echo B-GATE"
+mkdir -p "$TMP/w1-ext-custom"; cp "$W1_PB/.pi/team/config.sh" "$TMP/w1-ext-custom/team-b-custom.sh" || exit 1
+sed -i 's|echo B-GATE|echo B-EXT-GATE|' "$TMP/w1-ext-custom/team-b-custom.sh" || exit 1
+P_EXT1="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" --config "$TMP/w1-ext-custom/team-b-custom.sh" paths )"
+assert_has_echo "$P_EXT1" '"spec_workflow": "brief"' "显式 --config 选择外置获准文件通过"
+P_EXT2="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" TEAM_CONFIG_FILE="$TMP/w1-ext-custom/team-b-custom.sh" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh" || exit 90; team_load_config >/dev/null 2>&1 || exit 91; printf "%s|%s" "$TEAM_CONFIG" "$TEAM_GATES"' )"
+assert_eq "外置非标准路径 env 指针（非继承环境入口或显式 shell 变量）仍按所选文件生效" "$P_EXT2" "$TMP/w1-ext-custom/team-b-custom.sh|echo B-EXT-GATE"
+
+# B) 工作树内同名配置路径：无副本 vs 断链/目录副本（不越过取主件）vs 合法符号链接副本；外层仓库祖先不串取
+git -C "$W1_PB" worktree add -q -b task/wt-localcopy "$W1_PB/.worktrees/localcopy" main >"$TMP/wt-lc.log" 2>&1 || { bad "localcopy worktree 失败"; exit 1; }
+W1_LWT="$W1_PB/.worktrees/localcopy"
+assert_not_file "$W1_LWT/.pi/team/config.sh" "前置确认：新工作树默认没有本地配置副本（info/exclude 未提交 config）"
+W1_LB_NONE="$( cd "$W1_LWT" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh" || exit 90; team_load_config >/dev/null 2>&1 || exit 91; printf "%s|%s" "$TEAM_CONFIG" "$TEAM_GATES"' )"
+assert_eq "工作树无本地副本时取主配置与主命令" "$W1_LB_NONE" "$W1_PB/.pi/team/config.sh|echo B-GATE"
+mkdir -p "$W1_LWT/.pi/team" || exit 1
+ln -s "$TMP/w1-broken-target-none" "$W1_LWT/.pi/team/config.sh" || { bad "断链创建失败"; exit 1; }
+( cd "$W1_LWT" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" paths ) >"$TMP/wt-broken.log" 2>&1
+W1_LB_R1=$?
+assert_eq "工作树本地断链配置不越过取主配置（rc 非零）" "$([ "$W1_LB_R1" -ne 0 ] && echo yes || echo no)" "yes"
+assert_has "$TMP/wt-broken.log" "$W1_LWT/.pi/team/config.sh" "断链报错点名工作树内的断链路径而非只报主件"
+rm -f "$W1_LWT/.pi/team/config.sh" || exit 1; mkdir -p "$W1_LWT/.pi/team/config.sh" || exit 1
+( cd "$W1_LWT" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" paths ) >"$TMP/wt-dir.log" 2>&1
+W1_LB_R2=$?
+assert_eq "工作树本地 .pi/team/config.sh 是目录时拒绝（不越过取主件）" "$([ "$W1_LB_R2" -ne 0 ] && echo yes || echo no)" "yes"
+rm -rf "$W1_LWT/.pi/team/config.sh" || exit 1
+ln -s "$W1_PB/.pi/team/config.sh" "$W1_LWT/.pi/team/config.sh" || { bad "工作树主配置链接创建失败"; exit 1; }
+W1_LB_LINK="$( cd "$W1_LWT" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh" || exit 90; team_load_config >/dev/null 2>&1 || exit 91; printf "%s|%s" "$TEAM_CONFIG" "$TEAM_SPEC_WORKFLOW"' )"
+assert_eq "工作树本地合法链接指向主配置时正常加载" "$W1_LB_LINK" "$W1_LWT/.pi/team/config.sh|brief"
+rm -f "$W1_LWT/.pi/team/config.sh" || exit 1
+
+# 外层包裹 Git 仓库祖先有 .pi/team/config.sh 也不越过内层工作树根
+W1_OUTER="$TMP/w1-outer-wrap"; rm -rf "$W1_OUTER"; mkdir -p "$W1_OUTER/.pi/team" "$W1_OUTER/inner/deep"
+( cd "$W1_OUTER" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-out-git.log" 2>&1 || exit 1
+printf 'TEAM_SPEC_WORKFLOW="openspec"\n' > "$W1_OUTER/.pi/team/config.sh"
+W1_INNER="$W1_OUTER/inner"
+( cd "$W1_INNER" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-in-git.log" 2>&1 || exit 1
+mkdir -p "$W1_INNER/.pi/team"
+printf 'TEAM_SPEC_WORKFLOW="brief"\nTEAM_REQUIRE_OPENSPEC="0"\nTEAM_GATES="echo INNER-GATE"\n' > "$W1_INNER/.pi/team/config.sh"
+W1_IN_DEEP="$( cd "$W1_INNER/deep" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh" || exit 90; team_load_config >/dev/null 2>&1 || exit 91; printf "%s|%s" "$TEAM_SPEC_WORKFLOW" "$TEAM_GATES"' )"
+assert_eq "内层子目录仓库配置不被外层祖先配置顶掉；无 JSON 配对的 Bash 即使写 TEAM_SPEC_WORKFLOW=brief 文本也按旧缺省 openspec（但保留内层自己的 gate）" "$W1_IN_DEEP" "openspec|echo INNER-GATE"
+
+# C) 配置失败：return 17 在顶层 CLI 原码退出 17、在条件 team_load_config 返回 17 且打印退出码；
+#    中间缺失导入后接合法赋值时，顶层 CLI 按基线 set -e 在失败行即停，不执行后续行、不进入 paths
+W1_R17="$TMP/w1-ret17.cfg"; cp "$W1_PB/.pi/team/config.sh" "$W1_R17" || exit 1; printf '\nreturn 17\n' >> "$W1_R17"
+( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" --config "$W1_R17" paths ) >"$TMP/w1-r17-cli.log" 2>&1
+W1_R17_RC=$?
+assert_eq "顶层 CLI 遇配置 return 17 按原退出码 17 退出（与基线 set -e 一致）" "$W1_R17_RC" "17"
+R17_COND="$( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" TEAM_CONFIG_FILE="$W1_R17" _TEAM_CONFIG_ARGV=1 W1_SKILL="$SKILL_DIR" W1_R17_ERR="$TMP/w1-r17-cond.err" bash -c '
+  . "$W1_SKILL/scripts/lib/common.sh" || exit 90
+  if team_load_config >/dev/null 2>"$W1_R17_ERR"; then printf "COND-SRC-OK"; else printf "COND-SRC-FAIL-%s\n" "$?"; fi
+' )"
+assert_eq "条件调用 if team_load_config 遇 return 17 返回 17" "$R17_COND" "COND-SRC-FAIL-17"
+assert_has "$TMP/w1-r17-cond.err" "退出码 17" "条件调用报错标明退出码 17"
+
+W1_MID_MARK="$TMP/w1-mid-reached.marker"; rm -f "$W1_MID_MARK"
+W1_MID="$TMP/w1-mid-missing.cfg"
+{
+  printf 'TEAM_GATES="echo mid-start"\n'
+  printf '. ./w1-definitely-missing-import.sh\n'
+  printf 'printf "CONTINUED\n" >> "%s"\n' "$W1_MID_MARK"
+  printf 'TEAM_REQUIRE_OPENSPEC=0\n'
+} > "$W1_MID"
+( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" --config "$W1_MID" paths ) >"$TMP/w1-mid.log" 2>&1
+W1_MID_RC=$?
+assert_eq "同流程配置中间 . ./缺失文件：顶层 CLI 非零、确在缺失导入处报错且未执行后续标记行" \
+  "$([ "$W1_MID_RC" -ne 0 ] && [ ! -e "$W1_MID_MARK" ] && grep -qF 'w1-definitely-missing-import.sh' "$TMP/w1-mid.log" && grep -qF 'No such file' "$TMP/w1-mid.log" && echo yes || echo no)" "yes"
+assert_not "$TMP/w1-mid.log" "工作流冲突" "中间缺失导入反例未混入流程冲突（确为同流程 source 中途失败）"
+assert_not "$TMP/w1-mid.log" "配置文件执行失败（退出码" "set -e 在缺失导入行即终止，未继续走到记录 _TEAM_CONFIG_SOURCE_RC 的下一行"
+
+# Item 9：主/所选配置版本在决定流程前记录、加载后复核一致。用同流程副件在 source 期间写入改动，确定性制造「比较后变动」窗口。
+W1_PB_CFG_BAK="$TMP/w1-pb-cfg-item9.bak"
+cp "$W1_PB/.pi/team/config.sh" "$W1_PB_CFG_BAK" || exit 1
+[ "$(w1_std_json_wf "$W1_PB/.pi/team/config.json")" = brief ] || { bad "Item 9 前置确认 B 主流程 JSON 为 brief 失败"; exit 1; }
+W1_SIB_OK="$TMP/w1-item9-sibling-clean.cfg"; cp "$W1_PB_CFG_BAK" "$W1_SIB_OK" || exit 1
+# 正例：干净同流程副件正常加载
+( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" --config "$W1_SIB_OK" paths ) >"$TMP/w1-item9-pos.log" 2>&1
+W1_ITEM9_POS_RC=$?
+assert_eq "Item 9 干净同流程副件加载 rc=0（无版本误报）" "$W1_ITEM9_POS_RC" "0"
+
+# 负例①：主配置 workflow 读完后、在所选 source 期间被追加注释改动 → 加载末复核拒绝，点名主配置与期间变化
+W1_SIB_TOUCH_MAIN="$TMP/w1-item9-sib-touch-main.cfg"
+cp "$W1_PB_CFG_BAK" "$W1_SIB_TOUCH_MAIN" || exit 1
+printf 'printf "# mid-load main change\\n" >> "%s"\n' "$W1_PB/.pi/team/config.sh" >> "$W1_SIB_TOUCH_MAIN" || exit 1
+( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" --config "$W1_SIB_TOUCH_MAIN" paths ) >"$TMP/w1-item9-mut-main.log" 2>&1
+W1_ITEM9_MM_RC=$?
+cp "$W1_PB_CFG_BAK" "$W1_PB/.pi/team/config.sh" || exit 1   # 先恢复主件供后续用例
+assert_eq "Item 9 加载中途主配置被改：拒绝且报配置加载期间变化、点名主路径、未输出 paths" \
+  "$([ "$W1_ITEM9_MM_RC" -ne 0 ] && grep -qF '配置来源在加载期间发生变化' "$TMP/w1-item9-mut-main.log" && grep -qF "$W1_PB/.pi/team/config.sh" "$TMP/w1-item9-mut-main.log" && ! grep -q '"spec_workflow"' "$TMP/w1-item9-mut-main.log" && echo yes || echo no)" "yes"
+assert_eq "Item 9 主配置备份字节恢复完成" "$(cmp -s "$W1_PB_CFG_BAK" "$W1_PB/.pi/team/config.sh" && echo yes || echo no)" "yes"
+
+# 负例②：所选副件在 source 期间改自身字节 → 所选版本复核拒绝，同样不输出 paths
+W1_SIB_TOUCH_SELF="$TMP/w1-item9-sib-touch-self.cfg"
+cp "$W1_PB_CFG_BAK" "$W1_SIB_TOUCH_SELF" || exit 1
+printf 'printf "# self touch\\n" >> "%s"\n' "$W1_SIB_TOUCH_SELF" >> "$W1_SIB_TOUCH_SELF" || exit 1
+( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" --config "$W1_SIB_TOUCH_SELF" paths ) >"$TMP/w1-item9-mut-self.log" 2>&1
+W1_ITEM9_MS_RC=$?
+assert_eq "Item 9 加载中途所选配置被改：拒绝并报所选配置加载期间变化" \
+  "$([ "$W1_ITEM9_MS_RC" -ne 0 ] && grep -qF '配置来源在加载期间发生变化' "$TMP/w1-item9-mut-self.log" && grep -qF "$W1_SIB_TOUCH_SELF" "$TMP/w1-item9-mut-self.log" && ! grep -q '"spec_workflow"' "$TMP/w1-item9-mut-self.log" && echo yes || echo no)" "yes"
+
+# Item 9 原反例精确窗口（V260 #9：读主件流程之后、旧版首次 sha 记录之前）：
+# 用 PATH 中外部 awk 的包装器在“对主配置执行真实 awk 文本扫描返回之后”改主配置（零产品测试钩子、零 sleep 时序假设）。
+# 旧代码在此刻尚未首次 sha 主件 → 会把新文件 sha 当已核版本并在 paths 正常输出 JSON（rc=0）；新代码读前 sha + 末次复核 → 拒绝。
+W1_REAL_AWK="$(command -v awk)"; [ -n "$W1_REAL_AWK" ] || exit 1
+W1_AW_SHIM="$TMP/w1-item9-awk-shim"; rm -rf "$W1_AW_SHIM"; mkdir -p "$W1_AW_SHIM" || exit 1
+cat > "$W1_AW_SHIM/awk" <<EOF
+#!/usr/bin/env bash
+last="\${@: -1}"
+sb=""
+if [ "\$last" = "$W1_PB/.pi/team/config.sh" ]; then sb="\$(sha256sum "\$last" | cut -d' ' -f1)"; fi
+"$W1_REAL_AWK" "\$@"
+rc=\$?
+allargs="\$*"
+case "\$allargs" in
+  *"-v m="*)
+    if [ "\$last" = "$W1_PB/.pi/team/config.sh" ] && [ "\$rc" -eq 0 ] && [ ! -e "$TMP/w1-item9-awk-mark" ]; then
+      : > "$TMP/w1-item9-awk-mark" || exit 98
+      builtin printf '# mid-window-change-after-pair-marker-scan\\n' >> "$W1_PB/.pi/team/config.sh" || exit 99
+      sa="\$(sha256sum "$W1_PB/.pi/team/config.sh" | cut -d' ' -f1)"
+      builtin printf 'marker_rc=%s sha_before=%s sha_after=%s\\n' "\$rc" "\$sb" "\$sa" > "$TMP/w1-item9-awk-observed" || exit 96
+    fi ;;
+esac
+exit "\$rc"
+EOF
+chmod +x "$W1_AW_SHIM/awk" || exit 1
+rm -f "$TMP/w1-item9-awk-mark" "$TMP/w1-item9-awk-observed" || exit 1
+W1_PB_BEFORE_SHA="$(sha256sum "$W1_PB_CFG_BAK" | cut -d' ' -f1)"
+( cd "$W1_PB" && env -i PATH="$W1_AW_SHIM:$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" --config "$W1_SIB_OK" paths ) >"$TMP/w1-item9-pre-fp.log" 2>&1
+W1_ITEM9_PRE_RC=$?
+OBS_TXT=""; [ ! -f "$TMP/w1-item9-awk-observed" ] || OBS_TXT="$(cat "$TMP/w1-item9-awk-observed")"
+OBS_SB="$(sed -n 's/.*sha_before=\([^ ]*\).*/\1/p' <<< "$OBS_TXT")"
+OBS_SA="$(sed -n 's/.*sha_after=\([^ ]*\).*/\1/p' <<< "$OBS_TXT")"
+assert_eq "Item 9 包装器确实在配对标识扫描（rc=0 找到标识）返回后改了主件且修改前摘要等于基线、前后 sha 不同" \
+  "$([[ "$OBS_TXT" == marker_rc=0\ * ]] && [ -n "$OBS_SB" ] && [ "$OBS_SB" = "$W1_PB_BEFORE_SHA" ] && [ -n "$OBS_SA" ] && [ "$OBS_SB" != "$OBS_SA" ] && echo yes || echo no)" "yes"
+assert_eq "Item 9 配对标识读取后首次快照之间主件被改：拒绝且报加载期间变化、未输出 paths" \
+  "$([ "$W1_ITEM9_PRE_RC" -ne 0 ] && grep -qF '配置来源在加载期间发生变化' "$TMP/w1-item9-pre-fp.log" && ! grep -q '"spec_workflow"' "$TMP/w1-item9-pre-fp.log" && echo yes || echo no)" "yes"
+cp "$W1_PB_CFG_BAK" "$W1_PB/.pi/team/config.sh" || exit 1
+assert_eq "Item 9 包装器样例后恢复主件与修改前备份逐字节一致" "$(cmp -s "$W1_PB_CFG_BAK" "$W1_PB/.pi/team/config.sh" && echo yes || echo no)" "yes"
+( cd "$W1_PB" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" --config "$W1_SIB_OK" paths ) >"$TMP/w1-item9-restored.log" 2>&1
+assert_eq "Item 9 恢复主件后同副件再次加载 rc=0（恢复正例）" "$?" "0"
+# 边界说明：上面负例①/②（source 期间改动）覆盖的是更晚的窗口（旧版首次记摘要之后），本组 awk 包装覆盖旧版首次记摘要之前的精确窗口；两组互补。
+
+bash -c 'set +e; . "$1" >/dev/null 2>&1; printf "baseline-source-last-rc=%s\n" "$?"' _ "$W1_MID" > "$TMP/w1-mid-baseline.out"
+assert_has "$TMP/w1-mid-baseline.out" "baseline-source-last-rc=0" "对照确认无 set -e 时该配置最后一行状态为 0"
+assert_file "$W1_MID_MARK" "对照确认无 set -e 时标记行确实会执行（而 CLI 路径未执行）"
+
+# 09:18 首次无配置两个入口（init / bootstrap）与显式坏路径对照
+W1_PI_STUB="$TMP/w1-nb-pi-stub"
+printf '#!/usr/bin/env bash\ncase "${1:-}" in --version|-v) printf "pi 0.0.0\\n" ;; esac\nexit 0\n' > "$W1_PI_STUB"
+chmod +x "$W1_PI_STUB" || exit 1
+W1_FI="$TMP/w1-first-no-config-init"; rm -rf "$W1_FI"; mkdir -p "$W1_FI" || exit 1
+( cd "$W1_FI" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-fi-git.log" 2>&1 || exit 1
+assert_not_file "$W1_FI/.pi/team/config.sh" "init 首次前置确认仓库尚无配置"
+( cd "$W1_FI" && env -i PATH="$W1_DTM:$PATH" HOME="$TMP/w1-fi-home" PI_CODING_AGENT_DIR="$TMP/w1-fi-pidir" TEAM_PI_BIN="$W1_PI_STUB" \
+    bash "$SKILL_DIR/scripts/team" init --session w1-first-init --agents "dev verify" --vcs local --gates "true" "${P235_MODELS[@]}" ) >"$TMP/w1-fi-init.log" 2>&1
+W1_FI_INIT_RC=$?
+assert_eq "新库无配置直接 team init 不被 set -e 在配置查找处提前退出（rc=0 且生成配置）" "$W1_FI_INIT_RC,$([ -f "$W1_FI/.pi/team/config.sh" ] && echo yes || echo no)" "0,yes"
+( cd "$W1_FI" && env -i PATH="$PATH" HOME="$TMP/w1-fi-home" bash "$SKILL_DIR/scripts/team" paths ) >"$TMP/w1-fi-paths.json" 2>&1
+assert_eq "新库 init 后新进程 paths 读出 openspec/1" "$?" "0"
+assert_has "$TMP/w1-fi-paths.json" '"spec_workflow": "openspec"' "init 新库流程为 openspec"
+assert_has "$TMP/w1-fi-paths.json" '"require_openspec": "1"' "init 新库诊断默认为 1"
+# 同一既有首次 init 测试内核对：首次生成 JSON 后 list 显示 spec_workflow=openspec 与 JSON 路径来源，且 Bash 无流程键
+( cd "$W1_FI" && $TEAM config list --json ) >"$TMP/w1-fi-clist.json" 2>&1
+W1_FI_CL_RC=$?
+python3 - "$TMP/w1-fi-clist.json" "$W1_FI/.pi/team/config.json" <<'PYFI'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["spec_workflow"] == "openspec" and d["workflow_source"] == sys.argv[2], d
+assert not any(k.get("name") == "TEAM_SPEC_WORKFLOW" for k in d["keys"])
+PYFI
+W1_FI_PY_RC=$?
+assert_eq "init 后 config list --json 顶层读回 openspec 与主 JSON 来源且 keys 不含旧键" "$W1_FI_CL_RC,$W1_FI_PY_RC" "0,0"
+
+W1_FB="$TMP/w1-first-no-config-boot"; rm -rf "$W1_FB"; mkdir -p "$W1_FB" || exit 1
+( cd "$W1_FB" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-fb-git.log" 2>&1 || exit 1
+( cd "$W1_FB" && env -i PATH="$W1_DTM:$PATH" HOME="$TMP/w1-fb-home" PI_CODING_AGENT_DIR="$TMP/w1-fb-pidir" TEAM_PI_BIN="$W1_PI_STUB" \
+    bash "$SKILL_DIR/scripts/team" bootstrap --workflow brief --no-pulse --session w1-first-boot --agents "dev verify" "${P235_MODELS[@]}" --print ) >"$TMP/w1-fb-print.log" 2>&1
+W1_FB_PRE_RC=$?
+assert_eq "新库无配置 bootstrap --print 预览退出 0 且不写配置" "$W1_FB_PRE_RC,$([ ! -e "$W1_FB/.pi/team/config.sh" ] && echo yes || echo no)" "0,yes"
+( cd "$W1_FB" && env -i PATH="$W1_DTM:$PATH" HOME="$TMP/w1-fb-home" PI_CODING_AGENT_DIR="$TMP/w1-fb-pidir" TEAM_PI_BIN="$W1_PI_STUB" \
+    bash "$SKILL_DIR/scripts/team" bootstrap --workflow brief --no-pulse --session w1-first-boot --agents "dev verify" "${P235_MODELS[@]}" ) >"$TMP/w1-fb-run.log" 2>&1
+W1_FB_RUN_RC=$?
+assert_eq "新库无配置 bootstrap 实写退出 0 且生成 brief 配置" "$W1_FB_RUN_RC,$([ -f "$W1_FB/.pi/team/config.sh" ] && echo yes || echo no)" "0,yes"
+( cd "$W1_FB" && env -i PATH="$PATH" HOME="$TMP/w1-fb-home" bash "$SKILL_DIR/scripts/team" paths ) >"$TMP/w1-fb-paths.json" 2>&1
+W1_FB_PATHS_RC=$?
+assert_eq "新库 bootstrap 后新进程 paths rc=0 且为 brief/0" "$W1_FB_PATHS_RC,$([ "$(grep -cF '"spec_workflow": "brief"' "$TMP/w1-fb-paths.json")" = 1 ] && [ "$(grep -cF '"require_openspec": "0"' "$TMP/w1-fb-paths.json")" = 1 ] && echo yes || echo no)" "0,yes"
+assert_has "$W1_FB/.pi/team/config.sh" 'TEAM_SESSION="w1-first-boot"' "bootstrap 实写配置保留显式 --session"
+assert_eq "bootstrap 实写后 config.json 由标准 JSON 解析器读出 brief" "$(w1_std_json_wf "$W1_FB/.pi/team/config.json")" "brief"
+assert_has "$W1_FB/.pi/team/config.sh" '# teamsmith: requires config.json' "bootstrap 实写主 Bash 含配对行"
+
+W1_FBP="$TMP/w1-first-badpath"; rm -rf "$W1_FBP"; mkdir -p "$W1_FBP" || exit 1
+( cd "$W1_FBP" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-fbp-git.log" 2>&1 || exit 1
+ln -s "$TMP/w1-explicit-no-target-xyz" "$TMP/w1-explicit-broken-link.sh" || { bad "显式断链夹具创建失败"; exit 1; }
+for w1_bad_ptr in "$TMP/w1-explicit-missing-file.sh" "$TMP/w1-explicit-broken-link.sh"; do
+  ( cd "$W1_FBP" && env -i PATH="$PATH" HOME="$TMP/w1-fi-home" bash "$SKILL_DIR/scripts/team" --config "$w1_bad_ptr" paths ) >"$TMP/w1-badptr.log" 2>&1
+  W1_BP_RC=$?
+  assert_eq "无本地配置新库显式 --config 坏路径（$w1_bad_ptr）拒绝且原因精确为所选配置不可用" \
+    "$([ "$W1_BP_RC" -ne 0 ] && grep -qF '所选配置不可用' "$TMP/w1-badptr.log" && grep -qF "$w1_bad_ptr" "$TMP/w1-badptr.log" && echo yes || echo no)" "yes"
+done
+assert_not_file "$W1_FBP/.pi/team/config.sh" "坏路径拒绝后仍未创建本地配置"
+
+# D) Bash 旧流程键/同名内部变量不影响流程，paths/plain/JSON list 显示同源一致，正常 config set 不动 JSON
+w1_must_project w1-bash-imm; W1_BI="$W1_PROJ"
+assert_eq "新 brief 项目初始 JSON 为 brief" "$(w1_std_json_wf "$W1_BI/.pi/team/config.json")" "brief"
+cat >> "$W1_BI/.pi/team/config.sh" <<'BAF'
+TEAM_SPEC_WORKFLOW="openspec"
+TEAM_WF_PAIR_WORKFLOW="openspec"
+TEAM_WF_PAIR_SOURCE="forged-source"
+TEAM_NOTE_MULTI="示例文字
+TEAM_SPEC_WORKFLOW=openspec 只是正文"
+BAF
+( cd "$W1_BI" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" paths ) >"$TMP/w1-bi-paths.json" 2>"$TMP/w1-bi-paths.err"
+W1_BI_P_RC=$?
+( cd "$W1_BI" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" config list --json ) >"$TMP/w1-bi-lj.json" 2>&1
+W1_BI_LJ_RC=$?
+( cd "$W1_BI" && env -i PATH="$PATH" HOME="$TMP/w1-inh-home" bash "$SKILL_DIR/scripts/team" config list ) >"$TMP/w1-bi-lt.txt" 2>&1
+W1_BI_LT_RC=$?
+python3 - "$TMP/w1-bi-paths.json" "$TMP/w1-bi-lj.json" "$TMP/w1-bi-lt.txt" "$W1_BI/.pi/team/config.json" <<'PYIMM'
+import json, sys
+p = json.load(open(sys.argv[1]))
+l = json.load(open(sys.argv[2]))
+t = open(sys.argv[3]).read()
+jpath = sys.argv[4]
+assert p["spec_workflow"] == "brief" and l["spec_workflow"] == "brief", (p["spec_workflow"], l["spec_workflow"])
+assert p["workflow_source"] == jpath and l["workflow_source"] == jpath, (p["workflow_source"], l["workflow_source"])
+assert p["config"] == l["path"], (p["config"], l["path"])
+ts_keys = [k for k in l["keys"] if k.get("name") == "TEAM_SPEC_WORKFLOW"]
+assert len(ts_keys) >= 1 and all(k.get("known") is False for k in ts_keys), ts_keys
+table_part = t.split("审计")[0]
+assert "spec_workflow=brief" in table_part
+assert not any(l.startswith("TEAM_SPEC_WORKFLOW ") or l.startswith("TEAM_SPEC_WORKFLOW\t") for l in table_part.splitlines()), table_part
+PYIMM
+assert_eq "Bash 中写旧 TEAM_SPEC_WORKFLOW / 内部同名变量 / 多行假示例均不改流程，且 paths 与两种 list 同源同值" \
+  "$W1_BI_P_RC,$W1_BI_LJ_RC,$W1_BI_LT_RC,$?" "0,0,0,0"
+# 去掉 Bash 注入行恢复干净主 Bash，核正常配置设置写入不动 config.json
+cp "$W1_BI/.pi/team/config.sh" "$TMP/w1-bi-polluted.cfg"
+sed -i '/^TEAM_SPEC_WORKFLOW=/d; /^TEAM_WF_PAIR_WORKFLOW=/d; /^TEAM_WF_PAIR_SOURCE=/d; /^TEAM_NOTE_MULTI=/d' "$W1_BI/.pi/team/config.sh"
+BI_JSHA="$(sha256sum "$W1_BI/.pi/team/config.json" | cut -d' ' -f1)"
+( cd "$W1_BI" && $TEAM config set TEAM_GATES 'true' --yes ) >"$TMP/w1-bi-cfgset.log" 2>&1
+W1_BI_CS_RC=$?
+assert_eq "brief 项目正常 config set 成功（rc=0）且 config.json 字节不变" \
+  "$W1_BI_CS_RC,$([ "$(sha256sum "$W1_BI/.pi/team/config.json" | cut -d' ' -f1)" = "$BI_JSHA" ] && echo 1 || echo 0)" "0,1"
+# 对照：在已配对的 OpenSpec 项目（W1_OPNL）写 Bash 旧键 brief 也不改 openspec
+sed -i 's|^# teamsmith: requires config\.json.*$|# teamsmith: requires config.json\nTEAM_SPEC_WORKFLOW="brief"|' "$W1_OPNL/.pi/team/config.sh"
+assert_eq "OpenSpec JSON 项目 Bash 写旧 TEAM_SPEC_WORKFLOW=brief 不改 JSON 流程 openspec" \
+  "$( cd "$W1_OPNL" && bash "$SKILL_DIR/scripts/team" paths | python3 -c 'import json,sys; print(json.load(sys.stdin)["spec_workflow"])' )" "openspec"
+sed -i '/^TEAM_SPEC_WORKFLOW="brief"$/d' "$W1_OPNL/.pi/team/config.sh"
+
+# 继承外来 A 指针在 review/dispatch/resume/panel 各入口统一拒绝：不跑 A 或 B 的 gate、不开窗、不改记录
+W1_SDA="$TMP/w1-safeA"; W1_SDB="$TMP/w1-safeB"
+w1_make_safe_dir "$W1_SDA" || exit 1; w1_make_safe_dir "$W1_SDB" || exit 1
+w1_set_cfg_gates "$W1_PA/.pi/team/config.sh" "bash $W1_SDA/main-gate.sh" || exit 1
+w1_set_cfg_gates "$W1_PB/.pi/team/config.sh" "bash $W1_SDB/main-gate.sh" || exit 1
+( cd "$W1_PB" && $TEAM task T1 --title pb-impl --category routine --agent dev --deps - ) >"$TMP/w1-pb-t1.log" 2>&1 || { bad "PB task T1 失败"; exit 1; }
+( cd "$W1_PB" && $TEAM task V1 --title pb-ver --category verify --agent verify --deps T1 ) >"$TMP/w1-pb-v1.log" 2>&1 || { bad "PB task V1 失败"; exit 1; }
+sed -i 's|^phase:.*$|phase:  verify|' "$W1_PB/docs/team/tasks/V1-pb-ver.md" || exit 1
+printf 'pb work\n' > "$W1_PB/pb.txt" || exit 1
+( cd "$W1_PB" && git add -A && git commit -qm "chore: B T1 V1" ) >"$TMP/w1-pb-c.log" 2>&1 || exit 1
+W1_PB_BR="$(sed -n 's/^branch:[[:space:]]*//p' "$W1_PB/docs/team/tasks/T1-pb-impl.md" | head -1)"
+W1_PB_VBR="$(sed -n 's/^branch:[[:space:]]*//p' "$W1_PB/docs/team/tasks/V1-pb-ver.md" | head -1)"
+assert_eq "前置确认 B 的 .worktrees/dev 尚不存在（全新创建）" "$([ ! -e "$W1_PB/.worktrees/dev" ] && echo yes || echo no)" "yes"
+W1_PB_TWT="$W1_PB/.worktrees/dev"
+git -C "$W1_PB" worktree add -q -b "$W1_PB_BR" "$W1_PB_TWT" main >"$TMP/w1-pb-wt1.log" 2>&1 || { bad "PB T1 工作树创建失败"; exit 1; }
+printf 'body\n' >> "$W1_PB_TWT/pb.txt" || exit 1
+printf '# T1 report\nB-report-token\n' > "$W1_PB_TWT/docs/team/reports/T1-dev.md" || exit 1
+( cd "$W1_PB_TWT" && git add pb.txt docs/team/reports/T1-dev.md && git commit -qm "feat: B T1 code" ) >"$TMP/w1-pb-tc.log" 2>&1 || exit 1
+W1_PB_SHA="$(git -C "$W1_PB_TWT" rev-parse HEAD)"
+git -C "$W1_PB" worktree add -q --detach "$TMP/w1-pb-ck" "$W1_PB_SHA" >"$TMP/w1-pb-ck.log" 2>&1 || exit 1
+git -C "$W1_PB" worktree add -q -b "$W1_PB_VBR" "$W1_PB/.worktrees/verify" main >"$TMP/w1-pb-vwt.log" 2>&1 || exit 1
+assert_eq "PB T1 只有唯一工作目录、活动分支等于任务书 branch 且 HEAD 为本次真实提交" \
+  "$([ "$(git -C "$W1_PB_TWT" rev-parse --abbrev-ref HEAD)" = "$W1_PB_BR" ] && [ "$(git -C "$W1_PB_TWT" rev-parse HEAD)" = "$W1_PB_SHA" ] && [ "$(git -C "$W1_PB" worktree list --porcelain | grep -cxF "branch refs/heads/$W1_PB_BR")" = 1 ] && echo yes || echo no)" "yes"
+W1_PA_STATE0="$(find "$W1_PA/.pi/team" -type f -exec sha256sum {} + 2>/dev/null | sort)"
+W1_PB_BOARD0="$(sha256sum "$W1_PB/docs/team/BOARD.md" | cut -d' ' -f1)"
+
+foreign_refuse_check() { # <label> <run_cwd> <args...>
+  local label="$1" rdir="$2"; shift 2
+  local before_sdb out rc after_sdb
+  before_sdb="$(w1_line_count "$W1_SDB/main-gate.log")"
+  out="$( cd "$rdir" && env -i PATH="$W1_SDB/bin:$PATH" HOME="$W1_SDB/home" TEAM_CONFIG_FILE="$W1_PA/.pi/team/config.sh" TEAM_PI_BIN="$W1_SDB/bin/pi" TEAM_AGENT_BIN="$W1_SDB/bin/pi" TEAM_PI_SETTINGS_FILE="$W1_SDB/settings.json" TEAM_REQUIRE_MAGIC_CONTEXT=0 TEAM_SMOKE_LOCK="$W1_PB/.pi/team/state/r.lock" TEAM_DISPATCH_VERIFY_SEC=1 TEAM_DISPATCH_ALIVE_SEC=0 bash "$SKILL_DIR/scripts/team" "$@" 2>&1 )"
+  rc=$?
+  after_sdb="$(w1_line_count "$W1_SDB/main-gate.log")"
+  assert_eq "$label：外来继承配置拒绝（非零）且原因含 A 配置路径" "$([ "$rc" -ne 0 ] && [[ "$out" == *"$W1_PA/.pi/team/config.sh"* ]] && echo yes || echo no)" "yes"
+  assert_eq "$label：拒绝后 B/A 门禁计数与假 pi 运行计数均未增加" "$([ "$before_sdb" = "$after_sdb" ] && [ "$(w1_line_count "$W1_SDA/main-gate.log")" = 0 ] && [ "$(w1_line_count "$W1_SDB/pi.log")" = 0 ] && echo yes || echo no)" "yes"
+}
+foreign_refuse_check "B verify 目录继承 A 指针 review" "$W1_PB/.worktrees/verify" review T1 --dir "$TMP/w1-pb-ck" --branch "$W1_PB_SHA"
+foreign_refuse_check "B 继承 A 指针 dispatch 预览" "$W1_PB" dispatch verify V1 "$W1_PB/docs/team/tasks/V1-pb-ver.md" --print
+foreign_refuse_check "B 继承 A 指针 dispatch 实发" "$W1_PB" dispatch dev T1 "$W1_PB/docs/team/tasks/T1-pb-impl.md"
+foreign_refuse_check "B 继承 A 指针 resume 预览" "$W1_PB" resume --agent dev --dry-run
+foreign_refuse_check "B 继承 A 指针面板数据块" "$W1_PB" __panel-data --block board
+assert_eq "外来继承全被拒后：桩 tmux 无开窗调用、无派单记录残留、B BOARD 未变、A 文件未动" \
+  "$([ "$(awk '/^(new-window|new-session|respawn-pane)/{n++} END{print n+0}' "$W1_SDB/tmux.log")" = 0 ] && [ ! -e "$W1_PB/.pi/team/state/dev.env" ] && [ "$(sha256sum "$W1_PB/docs/team/BOARD.md" | cut -d' ' -f1)" = "$W1_PB_BOARD0" ] && [ "$(find "$W1_PA/.pi/team" -type f -exec sha256sum {} + 2>/dev/null | sort)" = "$W1_PA_STATE0" ] && echo yes || echo no)" "yes"
+
+# 正向对照（V260 R2 #1 最小复现）：B 主配置与同流程本地副本放不同命令，从 verify 工作树只继承 B 主配置路径
+# → 必须选 B 主配置并跑 B 主 gate（不是工作树本地命令），合法链接作继承指针同样成立
+printf '#!/usr/bin/env bash\nprintf "LOCAL-GATE ran\\n" >> "%s/local-gate.log"\nexit 0\n' "$W1_SDB" > "$W1_SDB/local-gate.sh"
+chmod +x "$W1_SDB/local-gate.sh" || exit 1; : > "$W1_SDB/local-gate.log"
+mkdir -p "$W1_PB/.worktrees/verify/.pi/team" || exit 1
+cp "$W1_PB/.pi/team/config.sh" "$W1_PB/.worktrees/verify/.pi/team/config.sh" || exit 1
+w1_set_cfg_gates "$W1_PB/.worktrees/verify/.pi/team/config.sh" "bash $W1_SDB/local-gate.sh" || exit 1
+ln -sf "$W1_PB/.pi/team/config.sh" "$TMP/w1-b-main-inherit-link.sh" || exit 1
+for w1_pos_ptr in "$W1_PB/.pi/team/config.sh" "$TMP/w1-b-main-inherit-link.sh"; do
+  mb0="$(w1_line_count "$W1_SDB/main-gate.log")"; lc0="$(w1_line_count "$W1_SDB/local-gate.log")"
+  ( cd "$W1_PB/.worktrees/verify" && env -i PATH="$W1_SDB/bin:$PATH" HOME="$W1_SDB/home" TEAM_CONFIG_FILE="$w1_pos_ptr" TEAM_PI_BIN="$W1_SDB/bin/pi" TEAM_AGENT_BIN="$W1_SDB/bin/pi" TEAM_PI_SETTINGS_FILE="$W1_SDB/settings.json" TEAM_REQUIRE_MAGIC_CONTEXT=0 TEAM_SMOKE_LOCK="$W1_PB/.pi/team/state/r.lock" bash "$SKILL_DIR/scripts/team" review T1 --dir "$TMP/w1-pb-ck" --branch "$W1_PB_SHA" ) >"$TMP/w1-own-inh-rev.log" 2>&1
+  W1_OIR_RC=$?
+  assert_eq "同项目继承主配置指针（$w1_pos_ptr）从带不同命令本地副本的工作树 review rc=0" "$W1_OIR_RC" "0"
+  assert_eq "选中主配置跑主 gate 1 次、本地副本 gate 0 次新增" "$(w1_line_count "$W1_SDB/main-gate.log"),$(w1_line_count "$W1_SDB/local-gate.log")" "$((mb0 + 1)),$lc0"
+  assert_not "$TMP/w1-own-inh-rev.log" "属于另一 Git 项目" "本项目自己的主配置（或同源链接）不被误判为外来项目"
+  assert_has "$W1_PB/docs/team/reviews/T1.md" "$W1_SDB/main-gate.sh" "原生 review 记录写明执行的是主配置命令而非工作树副本命令"
+done
+# 清理工作树本地副本后 resume 读取 B 自身任务与命令
+rm -f "$W1_PB/.worktrees/verify/.pi/team/config.sh" || exit 1
+w1_seed_state_min() {
+  printf 'assignment_version=1\ntask=T1\ntaskfile=%s\ncategory=routine\nbranch=%s\nworktree=%s\nwindow=dev\nseat=dev\nmodel=deepseek/deepseek-flash\nselected_via=policy\nlaunch_via=assignment\nsid=pid-s1\nlaunch_nonce=n-s1\nstarted=2026-12-23T00:00:00Z\nsid_bytes=10\nmode=continued\nreview_subject=-\n' "$W1_PB/docs/team/tasks/T1-pb-impl.md" "$W1_PB_BR" "$W1_PB/.worktrees/dev" > "$W1_PB/.pi/team/state/dev.env"
+}
+w1_seed_state_min
+( cd "$W1_PB" && env -i PATH="$W1_SDB/bin:$PATH" HOME="$W1_SDB/home" TEAM_CONFIG_FILE="$W1_PB/.pi/team/config.sh" TEAM_PI_BIN="$W1_SDB/bin/pi" TEAM_AGENT_BIN="$W1_SDB/bin/pi" TEAM_PI_SETTINGS_FILE="$W1_SDB/settings.json" TEAM_REQUIRE_MAGIC_CONTEXT=0 bash "$SKILL_DIR/scripts/team" resume --agent dev --dry-run ) >"$TMP/w1-own-rp.log" 2>&1
+assert_eq "继承 B 自身主配置时 resume --dry-run 成功且识别 B 的 T1" "$?" "0"
+assert_has "$TMP/w1-own-rp.log" "T1" "恢复预览识别 B 的在办任务 T1"
+rm -f "$W1_PB/.pi/team/state/dev.env"
+
+# OpenSpec 项目（非 brief）在诊断 0 下变更/在办/作者/定稿 blockers 与诊断 1 完全一致；诊断 0 只放宽依赖提示
+( cd "$W1_OPNL" && $TEAM task CD1 --title mapped --category routine --agent dev --deps - ) >"$TMP/w1-opnl-cd1.log" 2>&1 || exit 1
+sed -i 's|^change:.*$|change: demo|' "$W1_OPNL/docs/team/tasks/CD1-mapped.md" || exit 1
+readiness_probe() { # <0|1>
+  ( cd "$W1_OPNL" && env TEAM_REQUIRE_OPENSPEC="$1" W1_SKILL="$SKILL_DIR" bash -c '
+    . "$W1_SKILL/scripts/lib/common.sh" || exit 90
+    for _f in "$W1_SKILL"/scripts/lib/cmd-*.sh; do . "$_f" || exit 90; done
+    team_load_config >/dev/null 2>&1 || exit 91
+    o="$(team_change_blockers demo)"; rc=$?
+    printf "flow=%s req=%s rc=%s\n%s\n" "$TEAM_SPEC_WORKFLOW" "$TEAM_REQUIRE_OPENSPEC" "$rc" "$o"
+  ' )
+}
+R0_OUT="$(readiness_probe 0)"; R1_OUT="$(readiness_probe 1)"
+assert_eq "OpenSpec 项目诊断 0 与 1 的变更/定稿 blockers 输出与返回码逐字相同" "$(printf '%s' "$R0_OUT" | sed 's/req=[01]/req=X/')" "$(printf '%s' "$R1_OUT" | sed 's/req=[01]/req=X/')"
+assert_has_echo "$R0_OUT" "flow=openspec req=0" "诊断 0 运行仍处于 openspec 流程而非 brief"
+assert_has_echo "$R0_OUT" "CD1" "变更 blockers 非空且点名映射任务 CD1（不是空对空相同）"
+# 旧 OpenSpec 项目 TEAM_REQUIRE_OPENSPEC=0 下缺锚派单仍拒绝（备好干净工作树 + 合法 infra 锚正例对照，再核缺锚专属原因）
+CD1B="$W1_OPNL/docs/team/tasks/CD1-mapped.md"
+sed -i 's|^change:.*$|change: -|; s|^specs:.*$|specs: -|' "$CD1B" || exit 1
+sed -i '/^phase:/i anchor: none (infra) — CI runner environment and test portability' "$CD1B" || exit 1
+grep -q '^anchor: none (infra)' "$CD1B" || { bad "CD1 未能写入合法 infra 锚"; exit 1; }
+W1_CD1_BR="$(sed -n 's/^branch:[[:space:]]*//p' "$CD1B" | head -1)"
+git -C "$W1_OPNL" worktree add -q -b "$W1_CD1_BR" "$W1_OPNL/.worktrees/dev" main >"$TMP/w1-cd1-wt.log" 2>&1 || { bad "CD1 工作树准备失败"; exit 1; }
+( cd "$W1_OPNL/.worktrees/dev" && env TEAM_REQUIRE_OPENSPEC=0 $TEAM dispatch dev CD1 "$CD1B" --branch "$W1_CD1_BR" --print ) >"$TMP/w1-leg0-infra-ok.log" 2>&1
+W1_INFRA_OK_RC=$?
+assert_eq "诊断 0 下已备干净工作树 + 合法 infra 锚派单预览通过（排除工作树/其它前置原因）" "$W1_INFRA_OK_RC" "0"
+sed -i 's|^anchor: none (infra).*$|anchor: -|' "$CD1B" || exit 1
+( cd "$W1_OPNL/.worktrees/dev" && env TEAM_REQUIRE_OPENSPEC=0 $TEAM dispatch dev CD1 "$CD1B" --branch "$W1_CD1_BR" --print ) >"$TMP/w1-leg0-anchor.log" 2>&1
+W1_CD1_RC=$?
+assert_eq "同一工作树同一配置仅改 anchor: - 后预览拒绝（非零）" "$([ "$W1_CD1_RC" -ne 0 ] && echo yes || echo no)" "yes"
+assert_has "$TMP/w1-leg0-anchor.log" "不是可识别的锚" "拒绝原因确为 anchor 缺依据不可识别而非工作树问题"
+
+# 用法级不变量：文档里出现 `team review <ID>` 就必须带 --dir（v1.11 起签名变了）；扫描根 README.md（真实文件路径先核实）
+assert_file "$SKILL_DIR/../../README.md" "根 README.md 存在于预期路径（不是 skills/README.md）"
+USAGE_HITS="$(grep -rEn 'team review[[:space:]]+[A-Za-z0-9]' "$SKILL_DIR/SKILL.md" "$SKILL_DIR/references" "$SKILL_DIR/templates" "$SKILL_DIR/../../README.md" 2>/dev/null | grep -v -- '--dir' | grep -vE '不再|已删|旧签名|v1\.11' || true)"
+if [ -n "$USAGE_HITS" ]; then bad "文档在教「没有 --dir 的 review」：$(printf '%s' "$USAGE_HITS" | head -1)"; else ok "review 用法都带 --dir（含根 README）"; fi
+
 section "15c · harness 与插件清单：只告知、不推荐（M29）"
 
 M29_FX="$TMP/m29"; rm -rf "$M29_FX"; mkdir -p "$M29_FX/pi-bin" "$M29_FX/omp-bin" "$M29_FX/proj/openspec" "$M29_FX/proj/docs/team"
@@ -9397,6 +12624,70 @@ if (reloadMsg.opts?.triggerTurn !== true) { console.error('FAIL: reload 提示�
 if (!String(reloadMsg.msg?.content ?? '').includes('已重载')) { console.error('FAIL: reload 提示文案不对'); process.exit(15) }
 if (!registered.commands.includes('teamsmith-reload')) { console.error('FAIL: 没注册 /teamsmith-reload 命令'); process.exit(8) }
 if (!registered.tools.includes('reload_skills')) { console.error('FAIL: 没注册 reload_skills 工具'); process.exit(9) }
+// 合法旧外置单文件（无项目主 config.sh / JSON）回合结束通知：根选实际 Git 主根、命令与目录取所选外置文件；工作树与发送人限制不放松
+// 失败先由 finally 完整复原两份配置、环境变量、原收件箱并清理本次外置临时配置与私有日志，finally 跑完后才以非零退出。
+{
+  const { renameSync } = await import('node:fs')
+  const mainSh = join(root, '.pi/team/config.sh')
+  const mainJson = join(root, '.pi/team/config.json')
+  const shBak = mainSh + '.extsolo-bak', jsonBak = mainJson + '.extsolo-bak'
+  const hasJson = existsSync(mainJson)
+  const extSoloCfg = join(root, 'legacy-ext-only-solo.cfg')
+  const soloPrivLog = join(root, '.pi/team/state', 'solo-ext-private-notify.log')
+  const origInboxBytes = existsSync(inbox) ? readFileSync(inbox) : null
+  const origPrivLogBytes = existsSync(soloPrivLog) ? readFileSync(soloPrivLog, 'utf8') : null
+  const envKeys = ['TEAM_CONFIG_FILE', 'TEAM_NOTIFY_LOG', 'TEAM_LAUNCH_CFG_MAIN', 'TEAM_LAUNCH_CFG_FILE', 'TEAM_LAUNCH_CFG_REAL', 'TEAM_LAUNCH_CFG_SESSION', 'TEAM_LAUNCH_CFG_DOCS', 'TEAM_LAUNCH_CFG_PM']
+  const prevEnv = {}
+  for (const k of envKeys) prevEnv[k] = process.env[k]
+  let soloErr = ''
+  const restoreErrs = []
+  try {
+    renameSync(mainSh, shBak)
+    if (hasJson) renameSync(mainJson, jsonBak)
+    writeFileSync(extSoloCfg, [
+      'TEAM_PROJECT="iw-harness"', 'TEAM_SESSION="team"', 'TEAM_PM_WINDOW="pm"', 'TEAM_DOCS_DIR="docs/team"', 'TEAM_AGENTS="dev verify"',
+      `TEAM_NOTIFY_LOG=${JSON.stringify(soloPrivLog)}`, '',
+    ].join('\n'))
+    for (const k of ['TEAM_LAUNCH_CFG_MAIN', 'TEAM_LAUNCH_CFG_FILE', 'TEAM_LAUNCH_CFG_REAL', 'TEAM_LAUNCH_CFG_SESSION', 'TEAM_LAUNCH_CFG_DOCS', 'TEAM_LAUNCH_CFG_PM']) delete process.env[k]
+    process.env.TEAM_CONFIG_FILE = extSoloCfg
+    rmSync(inbox, { force: true })
+    await handler({}, { ...ctx, cwd: wt, sessionManager: { getEntries: () => [{ message: { role: 'assistant', stopReason: 'stop', content: [{ text: 'SOLO-EXT-SETTLE-WRITTEN' }] } }] } })
+    const afterSolo = existsSync(inbox) ? readFileSync(inbox, 'utf8') : ''
+    if (!afterSolo.includes('SOLO-EXT-SETTLE-WRITTEN') || !afterSolo.includes('agent:dev')) {
+      soloErr = 'legacy external-only settle did not write inbox via selected config: ' + afterSolo
+    } else if (!existsSync(soloPrivLog) || readFileSync(soloPrivLog, 'utf8').length === 0) {
+      soloErr = 'legacy external-only settle did not write to its configured private TEAM_NOTIFY_LOG'
+    } else {
+      rmSync(inbox, { force: true })
+      await handler({}, { ...ctx, cwd: root, sessionManager: { getEntries: () => [{ message: { role: 'assistant', stopReason: 'stop', content: [{ text: 'ROOT-MUST-NOT-NOTIFY' }] } }] } })
+      const afterRoot = existsSync(inbox) ? readFileSync(inbox, 'utf8') : ''
+      if (afterRoot.includes('ROOT-MUST-NOT-NOTIFY')) soloErr = 'root cwd must not trigger worktree settle notification'
+    }
+  } catch (e) {
+    soloErr = 'unexpected exception in legacy external-only block: ' + String((e && e.stack) || e)
+  } finally {
+    try { if (existsSync(shBak)) renameSync(shBak, mainSh) } catch (e) { restoreErrs.push('restore main config.sh: ' + String(e)) }
+    try { if (hasJson && existsSync(jsonBak)) renameSync(jsonBak, mainJson) } catch (e) { restoreErrs.push('restore main config.json: ' + String(e)) }
+    for (const k of envKeys) {
+      try { if (prevEnv[k] === undefined) delete process.env[k]; else process.env[k] = prevEnv[k] } catch (e) { restoreErrs.push(`restore env ${k}: ` + String(e)) }
+    }
+    try { if (origInboxBytes !== null) writeFileSync(inbox, origInboxBytes); else rmSync(inbox, { force: true }) } catch (e) { restoreErrs.push('restore inbox: ' + String(e)) }
+    try { rmSync(extSoloCfg, { force: true }) } catch (e) { restoreErrs.push('remove extSoloCfg: ' + String(e)) }
+    try { if (origPrivLogBytes !== null) writeFileSync(soloPrivLog, origPrivLogBytes); else rmSync(soloPrivLog, { force: true }) } catch (e) { restoreErrs.push('restore private log: ' + String(e)) }
+    // 复原后状态核验（防止未抛异常但残留备份或临时文件）
+    try {
+      if (!existsSync(mainSh) || (hasJson && !existsSync(mainJson))) restoreErrs.push('main config file missing after restore')
+      if (existsSync(shBak) || (hasJson && existsSync(jsonBak))) restoreErrs.push('backup config file still present after restore')
+      if (existsSync(extSoloCfg)) restoreErrs.push('extSoloCfg temp file still present after restore')
+      for (const k of envKeys) {
+        const cur = process.env[k]
+        if ((prevEnv[k] === undefined) !== (cur === undefined) || (prevEnv[k] !== undefined && cur !== prevEnv[k])) { restoreErrs.push(`env ${k} value mismatch after restore`); break }
+      }
+    } catch (e) { restoreErrs.push('post-restore verification threw: ' + String(e)) }
+  }
+  if (restoreErrs.length) soloErr = (soloErr ? soloErr + ' | ' : '') + 'RESTORE-FAILED: ' + restoreErrs.join('; ')
+  if (soloErr) { console.error('FAIL: ' + soloErr); process.exit(31) }
+}
 console.log('ext-ok')
 EOF
   # Node 的模块类型警告可能也在 stderr；只判定夹具的 git fatal，不能把无关警告当泄漏。
@@ -10124,11 +13415,27 @@ ob_run env OB_BOX="$OB_BOX" $TEAM digest >"$TMP/ob-digest.log" 2>&1 || true
 assert_has "$TMP/ob-status.log" "outbox 2 条待投递" "12b-g status 打印 outbox 行（含条数）"
 assert_has "$TMP/ob-digest.log" "outbox 2 条待投递" "12b-g digest 打印同一个 outbox 行"
 ob_reset
-ob_run env OB_BOX="$OB_BOX" $TEAM status >"$TMP/ob-status-empty.log" 2>&1 || true
-assert_not "$TMP/ob-status-empty.log" "outbox" "12b-g 空队列时 status 一行都不加"
-: > "$REPO/.pi/team/state/outbox/forced.log"
-ob_run env OB_BOX="$OB_BOX" $TEAM status >"$TMP/ob-status-empty2.log" 2>&1 || true
-assert_not "$TMP/ob-status-empty2.log" "outbox" "12b-g 空队列（只剩 forced.log）时也不加行"
+# ob_reset 删掉了整个 outbox 目录：先显式重建并核实真空目录（Python 不用 assert 防 PYTHONOPTIMIZE，读失败抛 OSError 非零退出）
+W1_OB_DIR="$REPO/.pi/team/state/outbox"
+w1_ob_empty_status_ok() { # <合并日志路径> <status 退出码> → 0=status 正常返回 0、日志可读全、含 AGENT 表头行且无 outbox
+  [ "$2" = "0" ] || return 1
+  [ -r "$1" ] && [ -s "$1" ] || return 1
+  grep -qE '^AGENT[[:space:]]' "$1" || return 1
+  grep -qF -- "outbox" "$1" && return 1
+  [ "$?" = "1" ]
+}
+mkdir -p "$W1_OB_DIR" || { bad "12b-g 空队列准备失败：mkdir outbox 失败"; exit 1; }
+python3 -c 'import os,sys; d=sys.argv[1]; sys.exit(0 if os.path.isdir(d) and os.listdir(d) == [] else 1)' "$W1_OB_DIR" || { bad "12b-g 空队列准备失败：目录不可读或并非空目录"; exit 1; }
+ob_run env OB_BOX="$OB_BOX" $TEAM status >"$TMP/ob-status-empty.log" 2>&1
+W1_OB_S1_RC=$?
+assert_eq "12b-g 空队列时 status 正常执行、输出含表头且读全无 outbox 行" \
+  "$(w1_ob_empty_status_ok "$TMP/ob-status-empty.log" "$W1_OB_S1_RC" && echo yes || echo no)" "yes"
+: > "$W1_OB_DIR/forced.log" || { bad "12b-g forced.log 创建失败（目录或权限异常）"; exit 1; }
+python3 -c 'import os,sys; d=sys.argv[1]; sys.exit(0 if os.listdir(d) == ["forced.log"] and os.path.isfile(os.path.join(d, "forced.log")) else 1)' "$W1_OB_DIR" || { bad "12b-g 准备失败：outbox 内容不恰好只有 forced.log"; exit 1; }
+ob_run env OB_BOX="$OB_BOX" $TEAM status >"$TMP/ob-status-empty2.log" 2>&1
+W1_OB_S2_RC=$?
+assert_eq "12b-g 空队列（确实只剩 forced.log）时 status 正常执行、输出含表头且读全无 outbox 行" \
+  "$(w1_ob_empty_status_ok "$TMP/ob-status-empty2.log" "$W1_OB_S2_RC" && echo yes || echo no)" "yes"
 
 # M17：held 条目按「框里有没有残留」分档。HOLDING.log 的 reason 是格式契约，digest / status /
 # outbox list / 面板队列块都从它读 —— 这里用两份手工落盘的 held 条目把四个出口全钉住。
@@ -11454,6 +14761,32 @@ else
     "12b-pi M46：继承的 TEAM_STATE_DIR 指向别的项目 → 拒绝（M40 的 state 面）"
   assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS M46-S17 an inherited TEAM_CONFIG_FILE pointing at another project is ignored" \
     "12b-pi M46：继承的 TEAM_CONFIG_FILE 指向别的项目 → 忽略（会话名来自本项目配置）"
+
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src same-git-common-dir external W config registers" "12b-pi S24：同仓外置工作树配置扩展端正常登记"
+# （外置配置唤醒落点与 full= 标记核对见上方真截断断言）
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src launch marks with regular non-symlink file register" "12b-pi S24：普通非链接文件经启动标记核对可登记"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src deleted launch-delivered config refuses and never falls back to main" "12b-pi S24：启动交付文件删除时拒绝且不回退主件"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src restored launch-delivered config registers again" "12b-pi S24：恢复启动交付文件后重新登记成功"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src symlink retarget to byte-identical other inode is refused" "12b-pi S24：链接改指字节相同另一文件仍被启动原落点拦下"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src duplicate literal key in selected external file refused" "12b-pi S24：重复字面声明在扩展端拒绝"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src nested independent repo inside M treated as foreign ownership" "12b-pi S24：M 内嵌套独立仓库仍判他库归属"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src external-only legacy config (no main config.sh) registers via Git root" "12b-pi S24：无主件旧外置单件项目扩展端按 Git 主根登记并收唤醒"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src unmarked external pointer registers at Git root and arbitrary TEAM_ROOT on non-git cwd is refused" "12b-pi S24：外置指针登记与任意环境根拒绝同核"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src broken main config.sh (dangling symlink) is not treated as absent and refuses without writing unverified state" "12b-pi S24：主件断链与真缺失区分且不在未核实根写状态"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src corrupt .git with proven-valid independent TEAM_ROOT refuses without switching to that valid other project" "12b-pi S24：坏 .git 查询失败不借用继承的其它项目 TEAM_ROOT"
+assert_not "$TMP/piw-harness.log" "TEAM-IW-CASE FAIL S24-src" "12b-pi S24：S24 子用例零 FAIL"
+for w1_s24_rt_v in v1-sess-only v2-docs-only v3-both v4-pm-win; do
+  assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src rt-$w1_s24_rt_v first agent_settled id chain locator line and tail verified" "12b-pi S24-src rt-$w1_s24_rt_v 第一条 agent_settled 编号链、路径行号与末尾核对通过"
+  assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src rt-$w1_s24_rt_v second long notify id chain locator line tail and real candidates unchanged" "12b-pi S24-src rt-$w1_s24_rt_v 第二条编号链、路径行号末尾与真实候选对照通过"
+done
+assert_eq "12b-pi S24-src rt 四变体共恰产出 8 条 PASS（组名统一 S24-src，单选可计满）" \
+  "$(grep -c '^TEAM-IW-CASE PASS S24-src rt-' "$TMP/piw-harness.log")" "8"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src cleanup rt matrix worktree env and files restored" "12b-pi S24：S24 收发矩阵结束后工作树、环境与文件全部复原且清理无吞错"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src rtconflict-cli paths default-cwd root and config select A not foreign B" "12b-pi S24：继承外库 GIT_DIR 时 CLI 缺省 cwd/--root/--config 都选 A 且外库配置未执行"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src long payload truncates and full= locator points to main-root docs/alt" "12b-pi S24：真超长预览截断且条目 full= 指针指向主根 docs/alt"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src log-only line without durable inbox uses sender log pointer" "12b-pi S24：无持久收件箱的日志类行走发送方日志指针分支"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src config-source.ts exports no default extension entry" "12b-pi S24：共用模块无默认扩展入口"
+assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S24-src regular file and hardlink alias read same literal and pass ownership" "12b-pi S24：普通文件与硬链接别名同值同归属、删除判失败"
   # P28：字节真值的 offset / 证据化的缩容与收敛 / 过期门槛 / 账本契约（harness S18–S21；翻转见 tests/flip-p25.sh ——
   # 该夹具已在 P354 退役，变异 A/B 的现场与读数在 docs/team/reports/P25-dev2.md）
   assert_has "$TMP/piw-harness.log" "TEAM-IW-CASE PASS S18 the baseline is the spool byte size" \
@@ -12482,7 +15815,7 @@ P16_R="$TMP/p16-repo"; rm -rf "$P16_R"; mkdir -p "$P16_R"
   >"$TMP/p16-init.log" 2>&1 || bad "P16 夹具 init 失败（见 $TMP/p16-init.log）"
 ( cd "$P16_R" && $TEAM task T1.1 --title "p16 zero change" --category routine --agent dev ) >"$TMP/p16-task.log" 2>&1 || true
 # P24（B3）：change-less 的任务书要有锚（本节测的是 init skill 的零改动）
-( cd "$P16_R" && sed -i 's|^anchor: -.*$|anchor: none (infra) — smoke fixture|' docs/team/tasks/T1.1-*.md ) 2>/dev/null || true
+( cd "$P16_R" && sed -i '/^change:/a anchor: none (infra) — smoke fixture' docs/team/tasks/T1.1-*.md ) >/dev/null 2>&1
 ( cd "$P16_R" && $TEAM add-agent dev --create --no-install ) >"$TMP/p16-add.log" 2>&1 || true
 p16_canon_branch() { # <agent> <ID>：用实现自己的函数算规范分支
   ( cd "$P16_R" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_SKILL_DIR \
@@ -12839,7 +16172,7 @@ os_pipeline_hits() { # <skill 目录> → 违规行（空 = 通过）
   os_need "$para" templates/pm-prompt.md.tmpl PM-BACKGROUND-VERIFY 'does not satisfy delegation' 'assigned non-implementer workers'
   para="$(os_para_with "$d/templates/OWNERSHIP.md.tmpl" 'Narrow review exception')"
   os_need "$para" templates/OWNERSHIP.md.tmpl LEDGER-EXCEPTION-MISSING \
-    'docs/team/reviews/<ID>.md' '<ID>-verify.log' 'no other manual main-checkout write'
+    '{{DOCS_DIR}}/reviews/<ID>.md' '<ID>-verify.log' 'no other manual main-checkout write'
   # team init 的 D1 也必须把执行与接受分开，不能把 PM 复验写进每个新项目。
   para="$(os_para_with "$d/templates/DECISIONS.md.tmpl" 'Issue')"
   os_need "$para" templates/DECISIONS.md.tmpl 'OWNER-PM verify' \
@@ -16930,7 +20263,7 @@ m14 $TEAM task M14X --title "M14 fixture" --category routine --agent dev --deps 
   && ok "M14 夹具：task 建好" || bad "M14 夹具：task 失败（见 $TMP/m14-task.log）"
 M14TASK="$(ls "$M14R"/docs/team/tasks/M14X-*.md 2>/dev/null | head -1)"
 # P24（B3）：change-less 的任务书要有锚（本节测的是模型的解析优先级）
-[ -n "$M14TASK" ] && sed -i 's|^anchor: -.*$|anchor: none (infra) — smoke fixture|' "$M14TASK"
+[ -n "$M14TASK" ] && sed -i '/^change:/a anchor: none (infra) — smoke fixture' "$M14TASK"
 m14 $TEAM add-agent dev --create --no-install >"$TMP/m14-add.log" 2>&1 \
   && ok "M14 夹具：worktree 建好" || bad "M14 夹具：add-agent 失败（见 $TMP/m14-add.log）"
 M14WT="$M14R/.worktrees/dev"
@@ -18121,7 +21454,7 @@ cd "$REPO" || exit 1
 M40_D="$TMP/m40"; mkdir -p "$M40_D"
 M40_A="$M40_D/foreign"                       # 「另一个项目」（身份的来源）：真 git 仓库 + 自己的配置
 mkdir -p "$M40_A/.pi/team" "$M40_A/openspec"
-( cd "$M40_A" && git init -q -b main && git commit -q --allow-empty -m x )
+( cd "$M40_A" && git init -q -b main && git -c user.name="m40-fixture" -c user.email="m40-fixture@example.invalid" commit -q --allow-empty -m x ) || { bad "32 m40/foreign 初始 git 建库或提交失败"; exit 1; }
 printf 'TEAM_PROJECT="m40-foreign"\nTEAM_SESSION="m40-foreign-session"\nTEAM_AGENTS="rogue"\n' > "$M40_A/.pi/team/config.sh"
 M40_B="$(basename "$REPO")"                  # 运行时目录所属项目
 # 身份家族整体清干净再注入（不继承调用者的任何身份家族变量：面板/子进程/嵌套调用的前缀全靠这条）
@@ -19235,21 +22568,63 @@ P24K="$(p24_project 12k)"
 p24_team "$P24K" task T9.9 --title "probe" --category routine --agent dev >/dev/null 2>&1
 TK="$P24K/docs/team/tasks/T9.9-probe.md"
 assert_file "$TK" "12k 模板渲染出任务书"
-for _k in change specs anchor phase deltas; do
-  assert_match "$TK" "^$_k:" "12k 模板含 $_k: 行"
+for _k in change specs phase deltas; do
+  assert_match "$TK" "^$_k:" "12k 新模板生成件含 $_k: 行"
 done
-# 严格读取器接受渲染出的 `-` 占位值；锚行是待填空（change-less 时规则 B 会要求它）
+assert_eq "12k 新模板生成件不含 anchor: 占位行" "$(grep -c '^anchor:' "$TK" || true)" "0"
+assert_has "$SKILL_DIR/templates/task.md.tmpl" 'anchor: none (infra) — CI runner environment and test portability' "12k 模板说明中示范带理由的 infra 锚"
 K_CHG="$(p24_read "$P24K" team_task_change_value "$TK")"; K_CHG_RC=$?
 assert_eq "12k change: - 读成「无 change」" "$([ "$K_CHG_RC" -eq 0 ] && printf '%s' "$K_CHG" || printf 'rc=%s' "$K_CHG_RC")" "-"
 K_DEL="$(p24_read "$P24K" team_task_deltas "$TK")"; K_DEL_RC=$?
 assert_eq "12k deltas: - 可读（rc 0）" "$K_DEL_RC" "0"
 assert_eq "12k deltas: - 读成空集" "$K_DEL" ""
-K_ANC="$(p24_read "$P24K" team_task_anchor "$TK")"; K_ANC_RC=$?
-assert_eq "12k anchor: - 是待填空（规则 B 会拒绝）" "$([ "$K_ANC_RC" -ne 0 ] && echo yes || echo no)" "yes"
-assert_has_echo "$K_ANC" "specs: <capability>#<requirement>" "12k 拒绝时给出两种接受形式"
-sed -i 's|^anchor: -.*$|anchor: none (infra) — CI runner environment and test portability|' "$TK"
-K_ANC2="$(p24_read "$P24K" team_task_anchor "$TK")"; K_ANC2_RC=$?
-assert_eq "12k 填了 infra 锚 → 接受" "$K_ANC2_RC" "0"
+
+# 三份回执全部来自当前新模板的实际生成件（常规测试不依赖开发库固定历史提交）：
+# ① 有效 specs 旁显式插入占位 anchor: - → 锚判定与真实派单预览双拒绝；② 不加 anchor 行仅填有效 specs → 派单预览通过；
+# ③ 合法 infra 锚正例通过。基线原模板原件比对作为一次性静态验收证据留在 P585 报告，不绑死历史对象。
+K_SPECREF='dispatch#A brief is self-contained and names its evidence'
+W1_KREF="$P24K/openspec/specs/dispatch/spec.md"
+assert_file "$W1_KREF" "12k 夹具规格文件在"
+grep -q '### Requirement: A brief is self-contained and names its evidence' "$W1_KREF" || { bad "12k 夹具规格需求标题不符"; exit 1; }
+sed -i "s|^specs:.*$|specs: $K_SPECREF|" "$TK" || exit 1
+assert_eq "12k 新模板真实生成件不含 anchor: 行（前置）" "$(grep -c '^anchor:' "$TK" || true)" "0"
+
+# 回执①（红侧）：同一生成件显式插回占位 anchor: -（与有效 specs 并存）→ 锚判定与真实派单预览均拒
+cp "$TK" "$TMP/12k-TK.saved" || exit 1
+sed -i '/^phase:/i anchor: -' "$TK" || exit 1
+grep -q '^anchor: -' "$TK" || { bad "12k 回执①未能插入 anchor: - 行"; exit 1; }
+K_R1="$(p24_read "$P24K" team_task_anchor "$TK")"; K_R1_RC=$?
+assert_eq "12k 回执①红侧：有效 specs + 显式 anchor: - 被锚判定拒绝" "$K_R1_RC" "1"
+assert_has_echo "$K_R1" "不是可识别的锚" "12k 回执①拒绝原因是 anchor: - 不可识别"
+if p24_wt "$P24K" dev T9.9; then ok "12k T9.9 工作树与分支准备成功"; else bad "12k T9.9 工作树准备失败"; exit 1; fi
+W1_TK_BR="$(p24_branch "$P24K" dev T9.9)"
+assert_eq "12k T9.9 工作树已检出任务规范分支" "$W1_TK_BR" "$(git -C "$P24K/.worktrees/dev" rev-parse --abbrev-ref HEAD)"
+( cd "$P24K" && env TEAM_AGENT_BIN=bash $TEAM dispatch dev T9.9 "$TK" --branch "$W1_TK_BR" --print ) >"$TMP/12k-r1-dispatch.log" 2>&1
+K_R1_DRC=$?
+assert_eq "12k 回执①真实派单预览遇有效 specs 旁的 anchor: - 仍非零拒绝" "$([ "$K_R1_DRC" -ne 0 ] && echo yes || echo no)" "yes"
+assert_has "$TMP/12k-r1-dispatch.log" "不是可识别的锚" "12k 回执①派单拒绝原因确为 anchor 不可识别而非其它前置失败"
+cp "$TMP/12k-TK.saved" "$TK" || exit 1
+
+# 回执②（绿侧）：恢复新模板原生成件（无 anchor 行、仅填有效 specs）→ 锚判定与派单预览均通过
+K_R2="$(p24_read "$P24K" team_task_anchor "$TK")"; K_R2_RC=$?
+assert_eq "12k 回执②绿侧：新模板生成件仅填有效 specs 通过" "$K_R2_RC" "0"
+assert_has_echo "$K_R2" "$K_SPECREF" "12k 回执②引用值原样解析"
+( cd "$P24K" && env TEAM_AGENT_BIN=bash $TEAM dispatch dev T9.9 "$TK" --branch "$W1_TK_BR" --print ) >"$TMP/12k-r2-dispatch.log" 2>&1
+K_R2_DRC=$?
+assert_eq "12k 回执②端到端 dispatch --print rc=0" "$K_R2_DRC" "0"
+assert_not "$TMP/12k-r2-dispatch.log" "锚也缺失" "12k 回执②预览无锚告警"
+
+# 回执③：无有效 specs 且只有 anchor: - 仍拒绝；改合法 infra 锚后接受（保留原 §12k 覆盖）
+cp "$TK" "$TMP/12k-r3.md" || exit 1
+sed -i '/^phase:/i anchor: -' "$TMP/12k-r3.md"
+sed -i '/^specs:/s|^specs:.*$|specs: -|' "$TMP/12k-r3.md"
+K_NOA="$(p24_read "$P24K" team_task_anchor "$TMP/12k-r3.md")"; K_NOA_RC=$?
+assert_eq "12k 无 specs 且只有 anchor: - 仍拒绝" "$K_NOA_RC" "1"
+assert_has_echo "$K_NOA" "specs: <capability>#<requirement>" "12k 缺锚拒绝列出 specs 形式"
+assert_has_echo "$K_NOA" "anchor: none (infra)" "12k 缺锚拒绝列出 infra 形式"
+sed -i 's|^anchor: -$|anchor: none (infra) — CI runner environment and test portability|' "$TMP/12k-r3.md"
+K_ANC2="$(p24_read "$P24K" team_task_anchor "$TMP/12k-r3.md")"; K_ANC2_RC=$?
+assert_eq "12k 填了合法 infra 锚 → 接受" "$K_ANC2_RC" "0"
 assert_has_echo "$K_ANC2" "CI runner environment and test portability" "12k infra 理由原样读出"
 sed -i 's|^change: -.*$|change: alpha|' "$TK"
 assert_eq "12k 填了 change → 读出 id" "$(p24_read "$P24K" team_task_change_value "$TK")" "alpha"

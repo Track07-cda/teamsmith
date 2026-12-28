@@ -7,6 +7,8 @@ is on PATH or symlinked, just `team`).
 
 ## 0. The OpenSpec pipeline: five phases, five gates
 
+> Sections §0, §E and §F describe the OpenSpec workflow. For projects created with `--workflow brief` (saved choice `brief`), use **Brief workflow (saved choice brief)** below instead of five phases and archive.
+
 What the tool **must hold** is written as OpenSpec requirements; a task brief is one work slice that satisfies some
 of them (reasoning and guidance stay in `references/`). A change runs as **five phases, one brief and one owner
 each** — the reasoning, owners and gates are in [openspec.md](openspec.md):
@@ -446,6 +448,150 @@ in a later, separately authorized Purpose-only documentation commit with its bef
 archive commit. For dependent `alpha → beta`, the PM accepts and merges alpha's archive before preparing beta from
 that new baseline. Beta's worker reconciles every complete MODIFIED block/scenario against post-alpha accepted
 behavior; a missing predecessor or stale block returns for authorized correction and independent re-verification.
+
+## Brief workflow (saved choice brief): approved briefs to two-round close
+
+This section applies only to a project whose main `.pi/team/config.json` saves `{"workflow":"brief"}` (chosen on
+the first write via `team init --workflow brief` or first `team bootstrap --workflow brief`). It replaces the
+OpenSpec requirement for proposals, spec anchors, `change:` ids, five phases and archive. It does not change
+`TEAM_GATES`, project boundaries, `OWNERSHIP.md`, model policy or merge/release authority, and it never creates
+spec files, `openspec/changes/` trees or a rival requirement list.
+
+### 1. First choice, roster and existing obligations
+
+- Choose before the first project write — no extra questionnaire question. Either `team init --workflow brief`
+  followed by plain `team bootstrap --print` and `team bootstrap` (do **not** repeat `--workflow` on bootstrap: it
+  is refused on an existing config), or direct `team bootstrap --workflow brief --agents "dev verify" --print` and
+  the identical command without `--print`. Preview writes nothing; a direct bootstrap without `--agents` defaults
+  to `dev` alone, while plain `init` defaults to `dev verify`. `TEAM_SPEC_WORKFLOW` in Bash files or environment is not read for workflow.
+- Only `--workflow brief` is a non-default request: missing values, other values, repeats, `--force` combination
+  and any use on an existing configuration stop with a reason before model-default lookup or setup effects. Legacy
+  missing/empty workflow keys still mean `openspec`; `TEAM_REQUIRE_OPENSPEC=0` on them only downgrades diagnostics.
+- **Two people before work**: preview and creation must name approved, eligible people (`dev` and `verify`, or the
+  project's equivalents), and the saved/loaded `TEAM_AGENTS` must contain both. `--category verify` only selects a
+  model and `team task` creating a row for someone does not register them. If the project has one person, stop before
+  starting work until another eligible person is authorized, added through `team add-agent <name> --register`,
+  confirmed in `TEAM_AGENTS` readback and given a prepared worktree. Never auto-enroll or ask an extra question.
+- **Existing obligations on first install**: before writing config the PM checks the project's `AGENTS.md`/rules,
+  configured and actual spec root (`TEAM_SPEC_DIR` may be non-default), non-archived changes, unfinished task/review
+  records and accepted proposals not yet delivered. Any conflict or unknown state stops before the write; completed
+  archived history alone neither blocks the choice nor decides it. Semantic judgement belongs to the PM, not a script.
+- **Project checks and dependency diagnosis**: `TEAM_GATES` stays the project's command. Teamsmith never inserts or
+  removes `openspec validate` or other words. A `brief` project saves `{"workflow":"brief"}` in `.pi/team/config.json` (and diagnostic `TEAM_REQUIRE_OPENSPEC=0` in Bash) and
+  `TEAM_REQUIRE_OPENSPEC=0`; `doctor` reports OpenSpec not applicable and exits cleanly when other prerequisites are
+  met, and setup/dispatch print no OpenSpec install/root reminder. A one-off `TEAM_REQUIRE_OPENSPEC=1` runs both
+  OpenSpec prerequisite checks once and can fail that `doctor` call without changing `brief` in the file. If the
+  project's own `TEAM_GATES` (or a script it calls) invokes OpenSpec, `team review` still runs it unchanged and a
+  failure or missing tool is `FAIL` — never stripped, skipped or retried. An empty `TEAM_GATES` is not passing proof:
+  before delivery the PM agrees and authorizes a non-empty executable check and configures it by the normal writer.
+
+### 2. Generating and executing T1
+
+1. Confirm goal, authorization, boundaries, checks and limits. Example: user approved "list filters by date; export
+   unchanged". `team task T1 --title filter --category routine --agent dev` only writes the brief, branch name and
+   BOARD row (`todo`); it does not create a branch or prove approval. Generated header has `change: -`, `phase: -`
+   and no `specs`/`anchor`/`deltas` lines; fill approved request source, inclusive start/end dates, next-day exclusion,
+   unchanged export, copy-pasteable project/task checks with expected outputs, exclusions, ownership and report path.
+   Cross-task decisions go in `DECISIONS.md`. Do not create requirement/spec files or run five-phase commands.
+2. PM commits brief, `BOARD.md` and `OWNERSHIP.md`, and prepares the named task branch and worker worktree from an
+   authorized base. `add-agent` default only prints; `--create` in task branch mode can yield detached HEAD. Verify
+   actual worktree directory, branch and start commit (`git -C <wt> rev-parse --abbrev-ref HEAD` and `HEAD`), then
+   `team dispatch dev T1 docs/team/tasks/T1-<slug>.md` using the generated branch line (not hand-built names). Check
+   the actual running seat and its commits; preview is not a launch. For stopped work inspect
+   `team resume --agent dev --dry-run`, then `team resume --agent dev` when allowed (a live process is not re-prompted).
+3. Workers work in their own worktree, run the brief's acceptance commands and project checks, commit in small steps
+   and write `docs/team/reports/T1-dev.md` **as a relative path on their own branch**. `team report` writes
+   `$TEAM_DOCS_ABS` (the main checkout) — do not run it from a worker worktree. Report deliverables, real command
+   receipts and log locations, unverified items, deviations and next steps; mark OpenSpec assessment
+   `N/A — brief workflow` with reason. Defect fixes still supply before/after flip evidence; strong checks are run by
+   the independent verifier. If the brief or BOARD changes while running, the worker re-reads and stops on mismatch.
+4. Scope change (e.g. user now also wants export filtered): worker stops at the boundary. After explicit approval PM
+   records original decision, change, impact and authorization in `DECISIONS.md`, updates brief scope, examples,
+   `OWNERSHIP.md` and checks, commits and identifies the new brief revision to the workers. Independent verification
+   addresses the new conditions even when product bytes did not change; unrelated work gets its own task.
+
+### 3. Verification assignment V1 and dispatch link checks
+
+When T1's committed report and code are ready, leave T1 in `review` (do not mark done first). Create
+`team task V1 --title verify-filter --agent verify --category verify --deps T1` and **replace** the generated
+`phase: -` line with `phase: verify`. Commit V1's scope: subject T1, clean independent checkout requirement,
+candidate commit SHA (later updated to merged M for round 2 with brief authorization updated), write limits (native
+review record/log only in main checkout plus the verifier's own branch report) and execution instructions. Prepare
+V1's separate worktree and task branch for the verifier seat, then **dispatch V1 directly** — neither dependency
+completion nor a Pulse recommendation is needed (`phase: verify` with no `change` is not Pulse dependency-ready).
+
+Dispatch, preview and `team resume` all use one closed-header reader (front matter `---` or title+fence block only,
+never body quotes or category name):
+
+- Ordinary implementation: `change` absent/`-`, no `specs`/`anchor`/`deltas`, `phase` absent/`-`, single category.
+- Verification: same plus `phase: verify` and **one** `deps` token T1. Header `deps` must have exactly one token
+  (duplicates are not collapsed) and, when the BOARD row has a deps column/value, the BOARD's dependency tokens must
+  also be exactly that one T1. Task ID must match the unique task brief and one BOARD row; brief owner and BOARD
+  owner must agree and equal the actual dispatch recipient. T1 must have its own single readable brief and single
+  BOARD row, not `closed`/`dropped`, `phase: -` (ordinary implementation, not verification) and a known owner
+  different from the verifier. Another verification row for the same verifier and subject — including a matching
+  `done` row, excluding `closed`/`dropped` — refuses as ambiguous link.
+- All refusals hold for preview, real launch, resume and `--force`, before prompt files, assignment records, windows
+  or BOARD rows are written. Category, worktree, dirty tree, branch identity, model and capacity guards still apply.
+  Role/category `verify` never substitutes for `phase: verify`.
+- **Same recipient in dispatch and review guidance**: both the dispatch brief and the independent-verification
+  instructions require the dispatched recipient to equal the named verifier in brief and BOARD, and require that
+  person to be independent of T1. The tool checks names and records; the PM separately checks `git log` authors
+  and contributors (including correction commits) and reassigns to a non-author if a contributor was named.
+
+Assignment records on brief projects store `review_subject` (`-` for implementation, subject ID for verification)
+through the existing assignment transaction. On recovery the tool compares original recorded role/subject with
+current header and pair: a known role or subject change refuses even `dispatch --fresh` (reconcile or assign new
+work separately); keeping the same T1 subject while moving the target commit to merged M is allowed. A legacy or
+malformed record without `review_subject` refuses ordinary continuation and `resume`: after PM reconciles on-disk
+handover and original work, explicit `team dispatch <agent> V1 <brief> --fresh` validates current rules and uses
+current category or valid explicit model with a new SID while preserving prior evidence; it never auto-resumes a
+broken record. Before publishing prompt or assignment, dispatch compares config, assignment state, task briefs and
+BOARD again after prompt/launch preparation; an intervening change aborts before writing a new prompt file or window.
+A later manual edit after that comparison is caught by the worker's start-of-task re-read, which stops and notifies PM.
+
+### 4. Two independent runs and separate evidence
+
+| Step | Required action and evidence | Does not count |
+|---|---|---|
+| Round A: candidate A | PM commits/inspects T1 report and diff, confirms task-brief revision and author list, fixes full candidate commit A and prepares a clean detached independent checkout (not V1's branch checkout and not dirty). V1 brief/OWNERSHIP authorize the native tool alone to write main-checkout `reviews/T1.md` and `reviews/T1-verify.log` plus its own run bookkeeping. Verifier runs **from its own worktree**: `team review T1 --dir <candidate-checkout> --branch <full-A>` (use the merged/A revision explicitly). | Tool summary or one exit code without business checks; missing implementation report merely noted as missing; `--pre-merge` or `--post-merge` inspection runs. Verifier also runs task-specific checks and counterexamples on the checkout. |
+| Preserve before overwrite | Verifier commits report and results on its own branch; PM copies `reviews/T1.md`, `reviews/T1-verify.log` and relevant round outputs to private per-round, full-commit storage **before any second review overwrites them**, with manifest/checksums. Verifier's committed branch report cites both the original locations and preserved copies. Private originals stay out of public commits. | Treating the latest overwritten central file as the only copy; putting private absolute paths/secrets into public ledgers. |
+| Round B: actual merged M | After authorized integration PM fixes actual merge commit M (fast-forward included — runs still stay separate), prepares a **new** clean independent checkout of M, updates V1's written authorization/input commit to M, and the **same verifier resumes its assignment** and re-runs applicable project gates and task checks on T1 at M, saving round-B originals and linking both rounds in its branch report (executor, full SHAs, checkout paths, brief versions, commands, outputs, conclusions and gaps). Central `reviews/T1.md` now identifies M. | Reusing the candidate checkout without resetting to M, reviewing V1 itself, or substituting `--post-merge` comparison. Missing/failed/timeout/skipped/unknown results or wrong SHA remain unaccepted; PM arranges authorized fixes rather than blind retries. |
+
+`team review` runs `TEAM_GATES` verbatim from the verifier's configuration source: direct or indirect calls to a
+missing OpenSpec CLI produce normal `FAIL` records with unchanged command bytes, and a project script requiring
+OpenSpec is never adapted by Teamsmith. The OpenSpec assessment section in the report is marked inapplicable with
+reason; no worker or PM runs a substitute `opsx-verify` or archive.
+
+### 5. PM acceptance, closing and partial-failure judgement
+
+1. **Confirm delivery separately per route**:
+   - *Local-only project*: confirm the target development branch contains the reviewed work — ancestry
+     (`git merge-base --is-ancestor <commit> <target>`) for a regular merge, and the actual integrated commit and
+     content (`git diff` empty against the reviewed change paths) for squash. No remote push is required.
+   - *Merge/regular remote delivery with push required by project rules*: ancestry on the remote-tracking target
+     after authorized push. No `PASS` or local merge authorizes a push by itself; missing push authorization or
+     unconfirmed remote result keeps closure pending.
+   - *Squash*: branch tip ancestry is not expected; check the integrated squash commit and actual tree/content on
+     the intended target, not a matching commit title. Existing project merge authority and PM review apply.
+2. **Write PM acceptance record**: after both rounds pass and delivery is confirmed, PM writes
+   `reviews/V1.md` (not a review run of V1) titled as PM acceptance with a standalone `判定: **PASS**` line,
+   linking T1's native execution record and log, V1's committed report, both rounds' preserved original receipts
+   (paths/manifests/checksums) and verified full merged commit M, plus confirmed landing scope. Do not impersonate
+   a verifier execution or pre-edit the BOARD to `done`.
+3. **Close each task and read back**: run `team close T1`, then `team close V1` separately. After each, read back
+   that BOARD row is `done`, the worker/window was released per close output, and the native review log and PM
+   acceptance record still exist (`team close` can warn on a failed board write instead of failing — message text
+   alone is not proof). No OpenSpec archive or `openspec validate` is part of closing.
+4. **Completion is a PM judgement, not a tool side effect**: the CLI's `board set done` / `close` rules accept some
+   states such as UNKNOWN/SKIPPED review verdicts or a merged branch carrying a committed report even when a
+   post-merge check failed. Those behaviors are unchanged here. When any round is missing, failed, timed out,
+   skipped, unknown, stale or incomplete — including **candidate PASS then merged failure** — the PM must keep both
+   T1 and V1 pending, retain every original receipt, and hand correction to authorized staff followed by independent
+   re-verification. Pulse's review link or digest suggestions only summarize; PM reads native records directly.
+   This independent walk-through (candidate pass + merged failure must leave both open) is assessed by a non-author
+   verifier separately from controlled CLI behavior; only observing a real PM in an authorized isolated run can
+   evidence that PM's own choice.
 
 ## G. Scaling up / down
 

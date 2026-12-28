@@ -925,6 +925,34 @@ if want shape; then
   out="$(run_in "$p" add-agent api2 --register --model 'a//b' --no-install)"; rc=$?
   assert_eq "拒绝[add-agent --model] 已退休 → 2" "$rc" 2
   case "$out" in *retired*) ok "退休 route 明确点名新入口" ;; *) bad "退休 route 缺诊断" ;; esac
+  # tasks 1.4：撤下专属拒写尝试（未知键拒写已由上方矩阵 TEAM_ZZZ_TEST → 5 覆盖）；改核真正已配对项目的正常设置与 --force 重建后 JSON 原字节不变
+  pairp="$tmp/paired-cfg-set"
+  if ! mkdir -p "$pairp" || ! ( cd "$pairp" && git init -q -b main && git config user.email cfg@t && git config user.name cfg && git commit -q --allow-empty -m base ) >"$tmp/pairp-git.log" 2>&1; then
+    bad "配对项目 git 准备失败：$(tail -3 "$tmp/pairp-git.log")"
+  else
+    out="$( cd "$pairp" && env -u TEAM_CONFIG_FILE -u TEAM_ROOT -u TEAM_MAIN_ROOT bash "$team" init --workflow brief --session pair-cfg --agents "dev verify" --gates "true" --task-models 'routine=vendor/light analysis=vendor/mid verify=vendor/strong' --pm-model 'vendor/pm' 2>&1 )"; pair_init_rc=$?
+    assert_eq "独立成对项目 init --workflow brief 退出 0" "$pair_init_rc" "0"
+    if [ "$pair_init_rc" -ne 0 ]; then
+      bad "配对项目 init 实际输出尾部：$(printf '%s' "$out" | tail -3)"
+    fi
+    pair_json="$pairp/.pi/team/config.json"
+    pair_jsha="missing"
+    [ -f "$pair_json" ] && pair_jsha="$(sha256sum "$pair_json" 2>/dev/null | cut -d' ' -f1)"
+    assert_eq "配对项目 config.json 存在且摘要长度为 64（非空对空）" "$([ "$pair_jsha" != missing ] && [ "${#pair_jsha}" -eq 64 ] && echo yes || echo no)" "yes"
+    out="$(run_in "$pairp" config set TEAM_GATES 'bash custom-gate.sh' --yes)"; rc=$?
+    assert_eq "已配对 brief 项目正常 config set TEAM_GATES 成功（rc=0）" "$rc" "0"
+    after_set_sha="missing"; [ -f "$pair_json" ] && after_set_sha="$(sha256sum "$pair_json" 2>/dev/null | cut -d' ' -f1)"
+    assert_eq "正常设置写入后 JSON 存在且原字节摘要不变（64 位非空）" "$after_set_sha" "$pair_jsha"
+    assert_eq "正常设置后摘要仍是有效 64 位" "${#after_set_sha}" "64"
+    out="$( cd "$pairp" && env -u TEAM_CONFIG_FILE -u TEAM_ROOT -u TEAM_MAIN_ROOT bash "$team" init --force 2>&1 )"; force_rc=$?
+    assert_eq "已配对 brief 项目 init --force 退出 0（失败时下方打印真实输出）" "$force_rc" "0"
+    if [ "$force_rc" -ne 0 ]; then
+      bad "配对项目 init --force 实际输出尾部：$(printf '%s' "$out" | tail -3)"
+    fi
+    after_force_sha="missing"; [ -f "$pair_json" ] && after_force_sha="$(sha256sum "$pair_json" 2>/dev/null | cut -d' ' -f1)"
+    assert_eq "init --force 重建 Bash 后 JSON 存在且原字节摘要不变" "$after_force_sha" "$pair_jsha"
+    assert_eq "重建后摘要仍是有效 64 位" "${#after_force_sha}" "64"
+  fi
   assert_eq "拒绝矩阵后契约 sha 不变" "$(sha_of "$cfg")" "$sha_rej"
   assert_eq "拒绝矩阵没有新增 result=ok 审计行" "$(grep -ac 'result=ok' "$(audit_of "$p")" 2>/dev/null || true)" "$ok_rej"
 
@@ -933,7 +961,7 @@ if want shape; then
   run_in "$p" task SHP --title "P114 shape 夹具" --category routine --agent dev --deps - >/dev/null 2>&1 || true
   brief="$(ls "$p"/docs/team/tasks/SHP-*.md 2>/dev/null | head -1)"
   if [ -n "$brief" ]; then
-    sed -i 's|^anchor: -.*$|anchor: none (infra) — P114 fixture|' "$brief"
+    sed -i '/^change:/a anchor: none (infra) — P114 fixture' "$brief"
     run_in "$p" add-agent dev --create --no-install >/dev/null 2>&1 || true
     bre="$( cd "$p" && env -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_SKILL_DIR \
         bash -c '. "'"$skill"'/scripts/lib/common.sh"; for _f in "'"$skill"'"/scripts/lib/cmd-*.sh; do . "$_f" 2>/dev/null || true; done; team_load_config >/dev/null 2>&1; team_branch_for_agent dev SHP' )"
@@ -992,7 +1020,19 @@ if want flip-shape; then
     skip "F-S1/F-S2 翻转：本次已是 scratch 树再入运行（TEAM_CONFIG_TREE 已设），不重复嵌套"
   else
     stree="$tmp/shape-tree"; mkdir -p "$stree/skills/teamsmith"
-    cp -a "$skill/scripts" "$skill/templates" "$skill/references" "$stree/skills/teamsmith/"
+    # 复用真实仓库已有的完整技能源布局（本地复制、不联网，也不跳过真实 init）：teamsmith 自身带 SKILL.md/extension，
+    # 且按 install-shape/checkout-shape-probe 同源判据（真实目录、SKILL.md 的 name 与目录名一致）补齐 handover 等兄弟技能源。
+    cp -a "$skill/scripts" "$skill/templates" "$skill/references" "$skill/extension" "$skill/SKILL.md" "$stree/skills/teamsmith/" || { bad "F-S 技能主目录来源复制失败"; exit 3; }
+    src_skills_root="$(cd -P "$(dirname "$skill")" && pwd)" || { bad "F-S 源 skills 父目录解析失败"; exit 3; }
+    for sk_src in "$src_skills_root"/*/; do
+      [ -d "$sk_src" ] || continue
+      [ -L "${sk_src%/}" ] && continue
+      sk_name="$(basename "$sk_src")"
+      [ "$sk_name" = "teamsmith" ] && continue   # teamsmith 用本被测树的 $skill 复制，翻转后改动才生效
+      [ -f "$sk_src/SKILL.md" ] || { bad "兄弟技能源缺 SKILL.md：$sk_src"; exit 3; }
+      [ "$(sed -n 's/^name:[[:space:]]*//p' "$sk_src/SKILL.md" | head -1)" = "$sk_name" ] || { bad "兄弟技能源 name 与目录名不一致：$sk_name"; exit 3; }
+      cp -a "${sk_src%/}" "$stree/skills/$sk_name" || { bad "兄弟技能源复制失败：$sk_name"; exit 3; }
+    done
     scc="$stree/skills/teamsmith/scripts/lib/cmd-config.sh"
     scm="$stree/skills/teamsmith/scripts/lib/common.sh"
     set +e
@@ -1484,17 +1524,27 @@ team_config_set_in_file() { # <file> <KEY> <value>
 }
 OLD
   python3 - "$flip_tree/skills/teamsmith/scripts/lib/cmd-bootstrap.sh" "$tmp/old-writer.sh" <<'PY'
-import sys
+import re, sys
 target, old_body = sys.argv[1], open(sys.argv[2], encoding='utf-8').read()
 s = open(target, encoding='utf-8').read()
-i = s.index('team_config_set_in_file() {')
-j = s.index('# 旧行的行内注释', i)
-open(target, 'w', encoding='utf-8').write(s[:i] + old_body + '\n' + s[j:])
+# 只替换 team_config_set_in_file() 这一个函数定义块（^ 起始与独立闭合大括号行定位，不依赖注释或空行），
+# 前后文件内容直接由切片保留，不做额外紧贴/拼接自证断言。
+pat = re.compile(r'^team_config_set_in_file\(\) \{.*?^\}\n', re.M | re.S)
+ms = list(pat.finditer(s))
+if len(ms) != 1:
+    sys.exit(f'old-writer replace: expected 1 function block, found {len(ms)}')
+m = ms[0]
+out = s[:m.start()] + old_body.rstrip('\n') + '\n' + s[m.end():]
+open(target, 'w', encoding='utf-8').write(out)
 PY
-  if grep -q 'sed -i "s|^$k=.*' "$flip_tree/skills/teamsmith/scripts/lib/cmd-bootstrap.sh"; then
-    ok "scratch 树确实装上了旧 writer（双引号 / 丢注释 / 不查 bash -n）"
+  [ "$?" -eq 0 ] || { bad "旧 writer 函数替换失败（scratch 未写入，立即报错停）"; exit 3; }
+  # 脚本语法必须完好且旧 writer 形态确在函数内（排除随便非零来自语法错误/未装上）
+  if bash -n "$flip_tree/skills/teamsmith/scripts/lib/cmd-bootstrap.sh" \
+     && python3 -c 'import re,sys; s=open(sys.argv[1]).read(); m=re.search(r"^team_config_set_in_file\(\) \{.*?^\}\n", s, re.M|re.S); sys.exit(0 if (m and "sed -i \"s|^$k=.*" in m.group(0) and "team_config_set_in_file_unlocked" not in m.group(0)) else 1)' "$flip_tree/skills/teamsmith/scripts/lib/cmd-bootstrap.sh"; then
+    ok "scratch 树确实装上了旧 writer（双引号 / 丢注释 / 不查 bash -n，bash -n 过）"
   else
-    bad "scratch 树没装上旧 writer（翻转无效）"
+    bad "scratch 树没装上旧 writer 或脚本语法损坏（翻转无效）"
+    exit 3
   fi
   set +e
   TEAM_CONFIG_TREE="$flip_tree" bash "$here/config-cli.sh" inject writer > "$tmp/flip-red.log" 2>&1
@@ -1502,7 +1552,18 @@ PY
   TEAM_CONFIG_TREE="$tree" bash "$here/config-cli.sh" inject writer > "$tmp/flip-green.log" 2>&1
   rc_green=$?
   set +e
-  [ "$rc_red" -ne 0 ] && ok "旧 writer：inject/writer 红（rc=$rc_red）" || bad "旧 writer 居然全绿（翻转失效）"
+  # 确因旧写法行为失效而非随便非零或写入完全失败：inject 段必须出现原有 set 成功绿（✓ set 退出码 0），
+  # 且随后出现真实副作用判据红（✗ PWNED 被执行了 —— 载荷真被双引号执行并在磁盘造出 PWNED 文件），
+  # 同时保留 writer 具体行为断言红（行内注释原样保留、值换成单引号形态），且无夹具 init 失败；还原/现 writer 绿对照保留。
+  red_specific="no"
+  if [ "$rc_red" -ne 0 ] \
+     && grep -qE '✓.*set 退出码 0' "$tmp/flip-red.log" \
+     && grep -qE '✗.*PWNED 被执行了' "$tmp/flip-red.log" \
+     && grep -qE '✗.*行内注释原样保留、值换成单引号形态' "$tmp/flip-red.log" \
+     && ! grep -qF 'team init 失败' "$tmp/flip-red.log"; then
+    red_specific="yes"
+  fi
+  assert_eq "旧 writer：inject/writer 确因旧写入行为红（非随便非零，rc=$rc_red）" "$red_specific" "yes"
   [ "$rc_green" -eq 0 ] && ok "现 writer：inject/writer 绿（rc=$rc_green）" || bad "现 writer 红了（rc=$rc_green）"
   printf '    --- 红侧尾部 ---\n'
   { grep -aE '✗|== 结果' "$tmp/flip-red.log" || true; } | tail -12 | sed 's/^/    /'

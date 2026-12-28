@@ -91,6 +91,7 @@ cmd.bootstrap.arg.--agents	要登记的席位，一个空格分隔的列表。
 cmd.bootstrap.arg.--task-models	替换整份任务类型模型设置。首次不指定时，`routine`、`analysis`、`verify` 使用 Pi 用户设置中保存的默认模型。
 cmd.bootstrap.arg.--pm-model	只设置 PM 模型。首次不指定时，使用 Pi 用户设置中保存的默认模型。
 cmd.bootstrap.arg.--print	显示计划、拟保存的模型或缺少的参数，不写入文件。
+cmd.bootstrap.arg.--workflow	仅在首次创建时选择 brief 流程。只接受 brief；不指定为默认 openspec。已有配置、重复传入或搭配 --force 均拒绝。
 cmd.init.title	写契约与文档骨架
 cmd.init.what	写项目契约和文档骨架，并把随包发布的 skill 都复制进项目（放在 `.pi/skills`），这样机器上的 skill 升级时项目照旧能用。它是 `team bootstrap` 里不碰工作树、不碰窗口的那一步。
 cmd.init.when	当你想要一个已初始化、但还没有席位在跑的项目时用它；只修契约和骨架时也用它。
@@ -111,6 +112,7 @@ cmd.init.arg.--force	覆盖已经存在的条目，而不是报告冲突。
 cmd.init.arg.--agents	要登记的席位，一个空格分隔的列表。
 cmd.init.arg.--task-models	替换整份任务类型模型设置。首次不指定时，`routine`、`analysis`、`verify` 使用 Pi 用户设置中保存的默认模型。
 cmd.init.arg.--pm-model	只设置 PM 模型。首次不指定时，使用 Pi 用户设置中保存的默认模型。
+cmd.init.arg.--workflow	仅在首次创建时选择 brief 流程。只接受 brief；不指定为默认 openspec。已有配置、重复传入或搭配 --force 均拒绝。
 cmd.doctor.title	检查机器和项目撑不撑得住这支团队
 cmd.doctor.what	检查每次派单都依赖的东西：git、tmux、agent 启动器、门禁、forge 与剩余容量，然后检查项目自己的契约与骨架。它报告缺什么、下一步该跑什么。
 cmd.doctor.when	装完 skill 之后、机器有变动之后，以及派单因为不像任务本身的原因被拒时用它。
