@@ -13,6 +13,8 @@ branch: task/V260-optional-openspec-verify
 
 12-28 01:13 UTC · 67ae6c9d0 环境通过。原 dev2 原会话，立即仅执行一次 12-27 09:20 UTC 两段原生第一批复验，以下版本与目录覆盖旧值：12-27 10:09 的独立检出 /var/tmp/p585-init.RnPCMaI6 e0a042585f3d0d7c814d631742069c9ba454a644，N=/var/tmp/tmp.D5V75EwBSA，APPROVED=b0848aae2431a51438d1a93dd16d2fe3a92aa9e28a80bcdaf66bf510b939a955，S1=/var/tmp/v260-proof.SuEzoAVw，I1=485847942，D1=7adb137f4c000496329039d66b070b7341fef35f3cf0926e4adf4e2a5f9f1a09，CID 964e2fcf1b4d3592a8057ba1ec7c891330a23edca23082cb8eefdaa2a33208f3。NODE_SHA、SPEC_SHA、通信、工具、隔离、执行范围和各项停止条件不变，已保存并移出两中央旧件。先核 1048576、容量和其余前提，须 01:20 UTC 前启动，否则停报。执行后立即先通知 PM 复验结束和 R1 位置以恢复原值，之后再写报告；异常立即停报，禁止补跑或清理、不接模型、不改系统。4.2 仍 blocked。
 
+12-28 09:08 UTC · 暂停剩余清理。09:07 已通知原 dev2 停止一切宿主操作和删除；09:08 本人确认未按 09:05 的前置条件执行。保留回执和更正，不事后补造现场。不得重跑测试。
+
 12-28 09:05 UTC · 验收已结束，PM 已按完整 ID 对应中央原件，批准原 dev2 仅清理本人 09:02 私有清单第 1、2A 类内 26 个一次性容器对象。清单 /var/tmp/v260-cleanup-inventory.8PVgDcD4/inventory.md，sha256 eafccf26c63acd7e09cc34e788109a82f399f1b227e9fdc73651d4d4f6dc6bdc，名单按完整 ID 唯一，保留所有挂载目录、卷、镜像、模型原件和本地记录。不要重读旧 inspect.out，PM 附加检查误当 JSON 报错，已停。
 先用当前宿主只读状态核实整批，仅用 distrobox-host-exec podman，按清单完整 ID、原挂载根/数量、断网和状态逐个确认，限第 1 类全部仅有原空闲 PID 1 sleep（核当前 top，不是启动参数猜测），第 2A 类全部 exited 0。任何异常/在用/不符即停，报告实际差异，不处置身份不明者。条件齐备才正常 stop 七个，核实全部停止后才普通 rm 这 26 个精确 ID，不用强制、卷删除、全局清理，不进入容器，不改任何目录或项目配置，不动别的对象。保留处理前后脱敏回执及实际命令退出码于本人私有 /var/tmp，首异停报，不重试，清理完成核本批 ID 全部不在；一次简报通知 PM，无需提交或增加工具。
 
