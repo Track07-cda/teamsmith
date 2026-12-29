@@ -8,14 +8,17 @@ The shortest path for a new project (or a PM taking over a repository for the fi
 
 ## In one line
 
-Choose once before the first write (no extra question): omit `--workflow` for default OpenSpec, or pass `--workflow brief` on the first creation write below (with `--agents "dev verify"` for direct brief bootstrap). Both choices require a CLI that reads `config.json`. If sources differ, stop and see [migration.md §7](../../teamsmith/references/migration.md). If this repo already has project rules, an active spec root, ongoing changes, unfinished tasks/reviews or accepted-undelivered proposals, the PM checks them first and stops on any conflict or unknown rather than converting the project.
+Check the [initialization prerequisites](../SKILL.md) first. Choose **one** route before the first write (no extra question): omit `--workflow` for default OpenSpec, or pass `--workflow brief` on the first creation write below (with `--agents "dev verify"` for direct brief bootstrap). Both choices require a CLI that reads `config.json`. If sources differ, stop and see [migration.md §7](../../teamsmith/references/migration.md). If this repo already has project rules, an active spec root, ongoing changes, unfinished tasks/reviews or accepted-undelivered proposals, the PM checks them first and stops on any conflict or unknown rather than converting the project.
 
 ```bash
-bash <skill>/scripts/team bootstrap --print      # show the planned models or missing inputs; write nothing
-bash <skill>/scripts/team bootstrap
-# First-creation brief workflow (omit to stay on default openspec; choose before the first write):
-bash <skill>/scripts/team init --workflow brief  # then run plain `team bootstrap --print` / `team bootstrap` without --workflow
-# — or direct bootstrap without prior init, carrying --workflow brief on BOTH preview and creation:
+# Default OpenSpec, or after team init --workflow brief (never repeat --workflow):
+bash <skill>/scripts/team bootstrap --agents "dev verify" --print
+bash <skill>/scripts/team bootstrap --agents "dev verify"
+```
+
+Alternatively, create a brief project directly without prior init. Only the real run saves the choice:
+
+```bash
 bash <skill>/scripts/team bootstrap --workflow brief --agents "dev verify" --print
 bash <skill>/scripts/team bootstrap --workflow brief --agents "dev verify"
 ```
@@ -30,7 +33,7 @@ Or hand the contents of `templates/bootstrap-prompt.md.tmpl` (placeholders subst
 | Detect tmux | adopts the `session:window` the PM itself runs in and writes it into the config (no manual fill-in) | recomputed every run |
 | Write config | `.pi/team/config.sh` (identity/roster/**task-category model map + independent PM model**/gates/install command/forge/guards/pulse), paired on first creation with `.pi/team/config.json` and its pairing line for **both** default OpenSpec and brief; first pair write needs executable `flock` (`util-linux`) | if it exists it is kept; only missing entries are filled in |
 | Model policy | a fresh project uses the default model saved in Pi user settings for `routine`, `analysis`, `verify`, and PM; `--task-models` replaces the full map and `--pm-model` replaces only the PM model. Without a usable default, supply only the missing inputs. A valid v2 policy is kept on re-entry; a config still carrying the retired worker keys is refused **before** any install/ledger/worktree/pulse step and migrates on the next `team up` (the startup transaction) or through the explicit `team config upgrade-models` transaction | ✔ |
-| Required dependencies | checks magic-context (Pi package `@cortexkit/pi-magic-context`) and — for the `openspec` workflow only — OpenSpec CLI and spec dir; `brief` saves `{"workflow":"brief"}` in `.pi/team/config.json` and writes `TEAM_REQUIRE_OPENSPEC=0` in `.pi/team/config.sh` (diagnostic only), where doctor marks OpenSpec inapplicable rather than downgraded | ✔ |
+| Dependency reminders | New projects save `TEAM_REQUIRE_MAGIC_CONTEXT=0`: Magic Context is recommended, not required. Only a strict check adds a missing-package reminder. OpenSpec requires its CLI and spec directory by default; brief marks both checks inapplicable by default. Bootstrap prints fixes, not installations | ✔ |
 | Workflow | `team init` and direct `bootstrap` default to `openspec`, writing `{"workflow":"openspec"}` in `config.json` and `TEAM_REQUIRE_OPENSPEC=1`; `--workflow brief` writes `{"workflow":"brief"}` and `TEAM_REQUIRE_OPENSPEC=0`, accepted only on the first creation write. Under a CLI that reads `config.json`, existing configs, repeats and `--force` are rejected and environment overrides, re-entry or `config set` do not switch it (an incompatible CLI that cannot read `config.json` is unsupported on pairs — see [migration.md §7](../../teamsmith/references/migration.md)) | ✔ |
 | Docs skeleton | `docs/team/{ROADMAP,BOARD,OWNERSHIP,DECISIONS,PROTOCOL}.md`, `tasks/`, `reports/`, `reviews/`, `threads/`, `inbox/` | skipped when present |
 | Team protocol | injects the `<!-- teamsmith:begin --> … end -->` section into `AGENTS.md` (**refreshes** it instead of appending twice) | ✔ |
@@ -43,16 +46,21 @@ Or hand the contents of `templates/bootstrap-prompt.md.tmpl` (placeholders subst
 ## What the PM does afterwards
 
 ```bash
-openspec init --tools none      # openspec workflow only: create the project's spec root (TEAM_SPEC_DIR); brief skips this
+# Check the saved configuration. OpenSpec only: make the CLI available and create a missing spec root.
+# openspec init --tools none    # skip for brief or an existing spec root
+team doctor                     # once after setup; without Magic Context continue from project records
 team pulse status               # pulse window / patrol interval / pending work / PM liveness / capacity
-team config set-task-model analysis vendor/strong-model   # change one category's model (future dispatches only)
+# Optional authorized model change for future dispatches: team config set-task-model analysis vendor/strong-model
+# After PM handoff, follow teamsmith/references/workflows.md §B with two registered people and configured categories.
 team task T1 --title "…" --agent dev --category routine
-# Commit the brief, prepare its named branch and worktree, and confirm dev + verify are registered before dispatching:
+# Fill the workflow basis; commit the brief, BOARD and OWNERSHIP. Prepare a clean worktree on its named branch.
+team dispatch dev T1 docs/team/tasks/T1-*.md --print
 team dispatch dev T1 docs/team/tasks/T1-*.md
-# Brief workflow verification after T1 reports and commits:
-team task V1 --title verify-filter --agent verify --category verify --deps T1   # then replace `phase: -` with `phase: verify`
 team digest                     # pending work: notifications + reports awaiting verification + board
 ```
+
+Brief only, after T1 delivery: `team task V1 --title "Verify T1" --agent verify --category verify --deps T1`.
+Set `phase: verify` in V1, commit and prepare its branch and worktree. Dispatch V1 to the non-author to review T1.
 
 ## The pulse is a window, configured by the PM
 

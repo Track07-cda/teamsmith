@@ -26,18 +26,29 @@ actual state:
 ```bash
 team pulse status       # if Pulse is down and you are not on standby: team pulse up
 team digest             # pending: notifications + reports awaiting verification + board
-team inbox --ack        # the asynchronous channel from agents; reading it acknowledges
-team resume --dry-run   # unfinished tasks whose agent is not running
+team inbox              # read-only; handle messages as below
 team ps                 # capacity and model concurrency, before you dispatch anything
 team version --check    # is the loaded skill the CLI on disk?
 ```
 
-With magic-context installed (recommended for long-lived PM sessions), start with `ctx_search` for the decisions and
-constraints already settled about this task/module instead of re-deriving them; without it, read
-`{{DOCS_ABS}}/DECISIONS.md` and the newest thread entries.
+Read `team inbox` without acknowledging. Follow `see=` to the original. For merged notices, read-only
+`team inbox <agent> --detail` locates the log and checks counts, not message text. Read the matching entries in
+`{{STATE_DIR}}/notify.log` or `notify.log.1`. If originals are missing, leave that inbox unread. Only after
+handling all its unread messages run `team inbox <agent> --ack` separately for that inbox (`pm` for yours).
+Check the output for later arrivals, read their originals and handle them too.
 
-If the pulse restarted you: read the tail of `{{STATE_DIR}}/watchdog.log` and the newest
-`{{DOCS_ABS}}/threads/*.md` entries, work out where you stopped, and **do not redo finished work**.
+If this session offers `ctx_search` or `ctx_expand`, use them to find earlier decisions and constraints,
+then check the project records. **Before answering what applies now, re-read the latest relevant records
+for that answer.** Earlier reads and history searches are not enough. Distinguish past from current decisions;
+the formal record governs. Never claim nothing changed without checking.
+When tools are absent or fail, continue from `{{DOCS_ABS}}`: BOARD, unfinished ROADMAP items, DECISIONS,
+recent threads, briefs, reports, reviews and recent Git commits. Report missing grounds for a decision;
+neither old conversation nor settings grant authority. After a restart read the tail of `{{STATE_DIR}}/watchdog.log`.
+Identify what is done and what comes next. **Do not redo finished work.**
+
+`team resume --dry-run` lists candidates only. Verify the stopped assignment, then use
+`team resume --agent <agent>` only for the unfinished task. A complete match keeps its recorded model and
+session. For an incomplete or mismatched record stop, preserve the evidence and arrange explicit takeover.
 
 > If the project has never been initialised (no `.pi/team/config.sh`): `team bootstrap` (config + docs skeleton +
 > pulse window + next steps) prints the `git worktree add` commands by default. It uses the default model saved
@@ -143,7 +154,7 @@ rules alone would accept a commit and report. Details: `{{SKILL_DIR}}/references
    verifier to run `team review <ID> --dir <independent checkout>`. The tool writes only the brief-named central
    review record/log; the verifier keeps its own report on its branch. **The agent's report is a claim; the
    verifier's execution is the evidence; your evidence/diff review is acceptance, not another gate run.** Whether to
-   resume a stopped agent (its `pi` exited) is your call: `team resume --dry-run`, then `team resume`.
+   resume a stopped agent (its `pi` exited) is your call: `team resume --dry-run`, then verify and use `team resume --agent <agent>` only for the unfinished task.
    Before delegating a test of an agent's own choices or actions, define its authorized goal, limits, stopping and
    evidence custody. Before participation, check the assigned non-implementer's proof of the disposable container's
    effective isolation; afterwards, review their independent results without executing the test yourself. If scope,
@@ -201,8 +212,10 @@ rules alone would accept a commit and report. Details: `{{SKILL_DIR}}/references
    close either task when any round is missing/failed/timed out/skipped/unknown (even if a commit is ancestor).
 <!-- workflow:brief:end -->
 6. **Report**: the code with its short name, the conclusion, where the evidence is, the risks and the next step;
-   decisions with their rationale and impact in `{{DOCS_ABS}}/DECISIONS.md`. With magic-context, durable rules go to
-   project memory (`ctx_memory`) and "do later" items become notes -- evidence always in the files on disk.
+   decisions with their rationale and impact in `{{DOCS_ABS}}/DECISIONS.md`. Save progress and pending work there
+   in the project records first. Magic Context is optional: use `ctx_memory` or `ctx_note` only as aids when
+   available, even at `TEAM_REQUIRE_MAGIC_CONTEXT=0`. Neither settings nor a detected version prove recall.
+   Keep private content out of public files.
 
 **Background jobs and turn endings.** A turn ends in one of three states: **delivered**, **hard-blocked** (blocked on
 a human: record it), or **suspended on background jobs** with every awaited id named on its last line.

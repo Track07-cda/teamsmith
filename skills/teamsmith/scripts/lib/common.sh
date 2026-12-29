@@ -1649,7 +1649,7 @@ team_load_config() {
     local _env_pairs=(${_TEAM_ENTRY_ENV_PAIRS[@]+"${_TEAM_ENTRY_ENV_PAIRS[@]}"}) _team_ifs_saved="" _team_ifs_was_set=0
     if [ "${IFS+x}" = "x" ]; then _team_ifs_saved="$IFS"; _team_ifs_was_set=1; fi
     set +u
-    unset TEAM_SPEC_WORKFLOW TEAM_REQUIRE_OPENSPEC
+    unset TEAM_SPEC_WORKFLOW TEAM_REQUIRE_OPENSPEC TEAM_REQUIRE_MAGIC_CONTEXT
     # shellcheck disable=SC1090
     . "$TEAM_CONFIG"
     _TEAM_CONFIG_SOURCE_RC=$?
@@ -1749,10 +1749,12 @@ team_load_config() {
   TEAM_MIN_TOTAL_MB="${TEAM_MIN_TOTAL_MB:-512}"            # RAM+swap 的绝对底线
   TEAM_WARN_AVAIL_MB="${TEAM_WARN_AVAIL_MB:-2048}"         # RAM 低于此值：只警告（允许卡顿）
   TEAM_AGENT_MEM_MB="${TEAM_AGENT_MEM_MB:-6144}"           # 单个 agent 的经验占用（估算用）
-  # PM 记忆（依赖）：magic-context 让 PM 的长期会话能跨压缩/跨重启检索历史。
-  # 默认要求（D10）：缺它时 PM 的记忆层是空的，doctor 会判失败。
-  # TEAM_REQUIRE_MAGIC_CONTEXT=0 降级为只警告（环境特殊 / 临时验查时用）。
-  TEAM_REQUIRE_MAGIC_CONTEXT="${TEAM_REQUIRE_MAGIC_CONTEXT:-1}"
+  # 新项目推荐 Magic Context；已选配置缺键或留空仍按旧规则严格检查。入口覆盖已在上方恢复。
+  if [ -n "$TEAM_CONFIG" ]; then
+    TEAM_REQUIRE_MAGIC_CONTEXT="${TEAM_REQUIRE_MAGIC_CONTEXT:-1}"
+  else
+    TEAM_REQUIRE_MAGIC_CONTEXT="${TEAM_REQUIRE_MAGIC_CONTEXT:-0}"
+  fi
   TEAM_PI_SETTINGS_FILE="${TEAM_PI_SETTINGS_FILE:-$HOME/.pi/agent/settings.json}"
   # M4.3：会话规模守卫（复用大会话 + 小窗口模型 = 必然 wedge；现场见 DECISIONS D9 事件 A）
   TEAM_PI_AGENT_DIR="${TEAM_PI_AGENT_DIR:-$(dirname "$TEAM_PI_SETTINGS_FILE")}"  # Pi 的 agent 目录（sessions/ 与模型目录都在它下面）
@@ -3909,7 +3911,7 @@ team_agent_live() { # <agent> → 0/1：窗口存在**且**里面证明确实跑
 team_pm_prompt() { # PM 开场/恢复提示词（模板在 skill 内，可随 skill 升级）
   local tmpl="$TEAM_SKILL_DIR/templates/pm-prompt.md.tmpl"
   if [ ! -f "$tmpl" ]; then
-    printf '你是 %s 的 PM。工具：bash %s/scripts/team help；开局先跑 `team digest` 与 `team inbox --ack`，再继续调度。自主 Agent 实测只在已授权且实际隔离已核的一次性容器内进行，由非实施者独立核实实际输入、动作、结果与影响，PM 先定范围、停止和存证责任并核证，不代跑；范围、隔离或独立存证不明就停止，不在宿主补做。日常页：%s/SKILL.md；唯一方法：%s/references/workflows.md §E；缺页不搜索同名替代或安装，只停缺乏依据的工作。先保存必要原件，每次用完及时处理本人临时材料；关闭前逐份核候选、合并及额外副本的权限、项目、对象、创建者、占用、待收结果、存证、后续需要及暂存、未暂存、未跟踪或忽略的独有内容；年龄、强删提示和关闭都不是证明。只在确认后按项目办法正常非强制清理，不按名字批删、不删分支、正式记录、他人或长期人员目录；不确定就保留并在交接中写明位置、原因、责任人与释放条件。\n' \
+    printf '你是 %s 的 PM。工具：bash %s/scripts/team help；开局先查 `team pulse status`、`team digest` 和只读的 `team inbox`。按 see= 读原文。合并通知用只读的 `team inbox <agent> --detail` 定位日志、核数量，再读 $TEAM_STATE_DIR/notify.log 或 notify.log.1 中对应原文。缺原文不确认该箱。处理完一箱未读后单独用 `team inbox <agent> --ack` 确认该箱，pm 为自己的箱。检查确认输出，后来消息也要读原文并处理。以项目记录为准，答现行决定前重读最新依据。只对已核实的未完任务用 `team resume --agent <agent>` 续办。自主 Agent 实测只在已授权且实际隔离已核的一次性容器内进行，由非实施者独立核实实际输入、动作、结果与影响，PM 先定范围、停止和存证责任并核证，不代跑；范围、隔离或独立存证不明就停止，不在宿主补做。日常页：%s/SKILL.md；唯一方法：%s/references/workflows.md §E；缺页不搜索同名替代或安装，只停缺乏依据的工作。先保存必要原件，每次用完及时处理本人临时材料；关闭前逐份核候选、合并及额外副本的权限、项目、对象、创建者、占用、待收结果、存证、后续需要及暂存、未暂存、未跟踪或忽略的独有内容；年龄、强删提示和关闭都不是证明。只在确认后按项目办法正常非强制清理，不按名字批删、不删分支、正式记录、他人或长期人员目录；不确定就保留并在交接中写明位置、原因、责任人与释放条件。\n' \
       "$TEAM_PROJECT" "$TEAM_SKILL_DIR" "$TEAM_SKILL_DIR" "$TEAM_SKILL_DIR"
     return 0
   fi
@@ -6919,7 +6921,7 @@ team_board_set() { # <id> <status> → 未知 id / done 无证据：返回 1 且
     team_err "BOARD 里没有 $id：没有改动，也不算「更新成功」"
     local ids; ids="$(team_board_ids | tr '\n' ' ')"
     [ -n "${ids// /}" ] && team_err "  现有 id：${ids% }"
-    team_err "  新增一行：$TEAM_CLI board add $id <标题>（或先 $TEAM_CLI task $id --title …）"
+    team_err "  新增一行：$TEAM_CLI board add $id <标题>；或按项目类别建单：$TEAM_CLI task $id --title … --category routine"
     return 1
   fi
   label="$TEAM_CLI board set $id $st"
@@ -7724,9 +7726,9 @@ team_spec_dir_abs() {
 # dispatch 用它告警、bootstrap 用它打修复命令，doctor 用上面的小函数逐项报三态。
 team_required_dep_issues() {
   local bin
-  if [ "${TEAM_REQUIRE_MAGIC_CONTEXT:-1}" = "1" ]; then
+  if [ "$TEAM_REQUIRE_MAGIC_CONTEXT" = "1" ]; then
     [ -n "$(team_magic_context_version)" ] || \
-      printf 'magic-context 没检测到：装 pi 包 @cortexkit/pi-magic-context（settings 在非标准位置时设 TEAM_PI_SETTINGS_FILE；环境特殊可 TEAM_REQUIRE_MAGIC_CONTEXT=0 降级）\n'
+      printf '项目要求 Magic Context，未检测到。安装：pi install npm:@cortexkit/pi-magic-context；指定设置文件：TEAM_PI_SETTINGS_FILE；仅本次跳过要求：TEAM_REQUIRE_MAGIC_CONTEXT=0\n'
   fi
   if [ "${TEAM_REQUIRE_OPENSPEC:-1}" = "1" ]; then
     bin="$(team_openspec_bin_path)"

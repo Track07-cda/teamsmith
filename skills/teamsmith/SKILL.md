@@ -61,7 +61,7 @@ the upgrade recipe: [references/migration.md](references/migration.md) §§1b–
 | Observe | `team roster` (windows/branch/dirty/ahead), `team status [ID]`, `team ps` (capacity + model limits + PM/pulse liveness), `team digest` (PM's pending work) |
 | Inbox | `team inbox [agent] [--ack] [--all]` |
 | Key replies | **The outlet for replies written for the user** (a landed milestone, a ruling, a conclusion, an answer, a status or progress report, a decision you ask the user for, a delivery or verification summary — however short, and never held back because it reads like process rather than like a conclusion): write the complete reply — the substance the user needs to read, not a play-by-play — in the normal answer and end it with the final control line `[[team-reply]]` (or `[[team-reply:<short title>]]` for a title you choose); the directed PM extension keeps each marked message that finishes as a successful stop with no tool call; only after the whole activity settles without cancellation does each kept source earn at most one automatic attempt to publish its sanitized body, and later reminders, queued follow-ups, retries, tool rounds or before-settle continuations do not replace an earlier kept message; a message that calls a tool is cleaned but not published, and your answer goes out with only that line removed. No temp file or heredoc, and no post-then-repeat: `team reply post --from <seat> --title "<short>" --stdin` is the **manual** publication, backfill and recovery entry only, and an unmarked answer is never published by inference. A batch of user-facing replies may be one reply. A reply written to the patrol, to another seat or to another project's PM, and a tool receipt, are not for the user and stay out. Distinct from the internal channels: `say`/`notify` carry one-line coordination to a seat or the PM, not the reply itself. A saved receipt means project-local durable publication only — never user delivery, approval, read status or a refreshed console. `team reply list [--before <no>] [--json]`, `team reply show <no> [--json\|--raw]` (readers are observation-only: no mkdir, no writes, no lock; `--raw` exports the original bytes and refuses a TTY). The console's page 5 shows the latest reply plus the numbered history. See `references/protocol.md` §4b |
-| Document contracts | `team task <ID> --title ... --agent a`, `team board add\|assign\|set\|ls`, `team change status <id> [--json]` (readiness view: tasks/evidence, declared vs touched delta files, blockers; exit 0 iff every mapped task is finished), `team thread <a> "..." --from pm --re <ID>`, `team report <ID> <a>` |
+| Document contracts | `team task <ID> --title ... --category <project-category> --agent a`, `team board add\|assign\|set\|ls`, `team change status <id> [--json]` (readiness view: tasks/evidence, declared vs touched delta files, blockers; exit 0 iff every mapped task is finished), `team thread <a> "..." --from pm --re <ID>`, `team report <ID> <a>` |
 | Dispatch | `team add-agent <a> [--register] [--create] [--no-install] [--print]`, `team dispatch <a> <ID> <taskfile> [--model m] [--branch <name>] [--fresh] [--allow-overflow] [--force] [--print]` (a new dispatch selects the brief's `category:` model from `TEAM_TASK_MODELS` unless `--model` overrides; same-task recovery keeps the committed model/SID; all pre-launch guards are judged in **one pass**: one refusal lists every blocker, each with a paste-able `修法：<command>` or `改行：<exact line>` and a final count line; `--force` overrides only the guards that carry an override, printed as a warning and logged after a real launch) |
 | Collaborate | `team say <a> "<one-line message>" [--no-verify]` (prefers a live inbox watcher: durable inbox + wake spool, zero keys; with no usable watcher it makes one audited immediate attempt typed straight into the window, even over a draft — an attempt, not a model receipt — and falls back to the inbox when the agent is not running), `team notify <a> "<one line>" [--from <sender>]` (agent → PM; the sender comes from the runtime directory — an unresolved sender is refused, never recorded as `pm`) |
 | Draft / deferred delivery | `team draft [pm]` opens an editor window on `state/draft-pm.md` (nothing automated ever types into it; save+quit enqueues through the guarded path and prints the ack there), `team draft send [<file>] [--now]` (headless form), `team outbox [list]` (what is waiting, with `held` reasons), `team outbox flush [--now]`, `team outbox drop <n\|all>`. Protected senders (notify knocks, wake lines, meeting knocks, ordinary `draft send`, ordinary queued pane delivery) refuse to type into an input box that already holds a draft: the message is queued in `state/outbox/` and reported as `queued`. Default `team say` is the named exception: watch first, otherwise one audited immediate attempt even over a draft (`state/outbox/forced.log`), never a receipt; a `geometry-untrusted` read (the supported Pi layout cannot be established) or three trusted-empty drains with no progress (`queue-stalled`) hold the entry durably with its reason and **exit non-zero**, never promising an automatic delivery. `draft send --now` / `outbox flush --now` remain the audited human overrides that type anyway (`state/outbox/forced.log`). See `references/troubleshooting.md` §3 |
@@ -121,11 +121,30 @@ when they conflict, the creed wins and the process gets fixed.
 
 ## The PM loop (what you actually do)
 
-> On start (or after a wake-up): `team digest` → `team inbox --ack` → `team resume --dry-run` → `team pulse status`.
+> On start or wake-up: `team pulse status` → `team digest`. Read `team inbox` without acknowledging. Follow `see=` to the original. For merged notices, read-only
+> `team inbox <agent> --detail` locates the log and checks counts, not message text. Read the matching entries in
+> `$TEAM_STATE_DIR/notify.log` or `notify.log.1`. If originals are missing, leave that inbox unread. Only after
+> handling all its unread messages run `team inbox <agent> --ack` separately for that inbox (`pm` for yours).
+> Check the output for later arrivals, read their originals and handle them too.
 > Bring the pulse up (`team pulse up`) when it is not running and you are not on standby; on standby, leave it alone.
+>
+> With or without recall, use the launch's selected main-root ledger: BOARD, unfinished ROADMAP items,
+> DECISIONS, recent threads, briefs, reports, reviews and Git commits. After restart check
+> `$TEAM_STATE_DIR/watchdog.log`. Separate finished work from next steps. `team resume --dry-run` lists
+> candidates only. Check the stopped assignment before `team resume --agent <agent>` for that unfinished task.
+> Keep the recorded model and session; if incomplete or mismatched, stop and preserve evidence for explicit takeover.
+>
+> If this session offers `ctx_search` or `ctx_expand`, use them to find earlier decisions and constraints,
+> then check the project records. **Before answering what applies now, re-read the latest relevant records
+> for that answer.** Earlier reads and history searches are not enough. Distinguish past from current decisions;
+> the formal record governs. Never claim nothing changed without checking.
+> If tools fail or authority is unclear, use files and flag any gap; memory cannot grant permission.
+> Record decisions, progress, pending work and evidence on disk first. `ctx_memory` and `ctx_note` are optional.
+> Keep private content out of public records.
 
-1. **Model the work**: `team doctor`, `init` if needed; milestones in `ROADMAP.md`, and each task as a **self-contained
-   brief** (context / deliverables / boundaries / copy-pasteable acceptance commands / report requirements) — a
+1. **Model the work**: for first setup and its check follow `teamsmith-init`; otherwise use `team doctor`.
+   Write milestones in `ROADMAP.md` and each task as a **self-contained brief** (context / deliverables /
+   boundaries / copy-pasteable acceptance commands / report requirements) — a
    routine category usually runs a fast model that will not repair a vague request.
 2. **Dispatch**: `team dispatch <a> <ID> <taskfile>`, after `team ps` (memory / model concurrency). The brief's
    `category:` picks a new dispatch's model; a complete same-task recovery keeps the recorded model and session
@@ -133,7 +152,7 @@ when they conflict, the creed wins and the process gets fixed.
    not reused), and `--fresh` is the explicit new-session route. The `change:`/`specs:`/`anchor:`/`deltas:` header
    is checked **before the window opens**, and a refusal names the offending line, the sibling and the fix.
 3. **Wait with notifications first and files as the authority**: when a worker's turn ends it appends to
-   `inbox/<agent>.md` and knocks on your window; read `team inbox --ack` and `team digest`. Before repeating an
+   `inbox/<agent>.md` and knocks on your window; check `team digest` and handle each inbox as above. Before repeating an
    unchanged waiting report, reconcile the digest, BOARD, task-branch report and task-worktree `git log`/`status`.
    Operational `docs/team` examples here use the default documents directory; for a non-default `TEAM_DOCS_DIR`,
    use its repository-relative directory (`team paths` `docs` relative to main root) for Git paths. Use
@@ -284,7 +303,7 @@ checklist: [references/openspec.md](references/openspec.md); the four guards: pr
 skill list/descriptions and extensions, but **text already read into this conversation does not change** — re-read
 `SKILL.md` after reloading (the extension sends a follow-up prompt that triggers that re-read). Extensions passed with
 `-e` are startup arguments, so a changed `team-notify.ts`/`team-bg.ts` needs a process restart (`team up` for the PM,
-`team resume <agent>` for a worker); `/team` is installed in the project's `.pi/extensions/` and follows `/reload` (a
+`team resume --agent <agent>` for a worker); `/team` is installed in the project's `.pi/extensions/` and follows `/reload` (a
 worker worktree has none). `team mark-loaded` once per session, `team version --check` to see whether the loaded version
 is current, `team changelog` for history. The init, worker and config pages are separate entries outside the
 session fingerprint: editing them does not mark this session stale, so re-read the page you are using after a
@@ -382,19 +401,19 @@ not a support offer or current configuration recipes. See
 
 ## Requirements
 
-**Hard dependencies**: `bash` ≥ 4, `git` (≥ 2.31, uses `--path-format=absolute`), `tmux`, an agent CLI
-(the built-in Pi needs `--session-id`/`-e`/`--skill`), **magic-context** (the PM's cross-session memory:
-`@cortexkit/pi-magic-context`) and **OpenSpec** (the spec layer: why a change happens and what it changes).
-`team doctor` checks all of them and fails when one is missing, `dispatch` warns in one line without blocking, and
-`bootstrap` prints the exact fix. No jq/python/node dependency.
-> Odd environments can downgrade the two tooling dependencies explicitly — `TEAM_REQUIRE_MAGIC_CONTEXT=0` /
-> `TEAM_REQUIRE_OPENSPEC=0` make `doctor` warn instead of failing; the keys, the spec dir and the CLI resolution
-> (`TEAM_OPENSPEC_BIN`, `TEAM_SPEC_DIR`) are in [references/config.md](references/config.md).
+**Hard dependencies**: `bash`, `git` (≥ 2.31, uses `--path-format=absolute`), `tmux`, an agent CLI
+(the built-in Pi needs `--session-id`/`-e`/`--skill`). See the README for runtime prerequisites.
+OpenSpec projects require the CLI and spec directory by default; brief projects require neither by default.
+**Magic Context** is recommended for long-lived PM sessions. New projects save `TEAM_REQUIRE_MAGIC_CONTEXT=0`;
+existing files keep 0 or 1, with missing or empty still strict. A missing version only warns in `team doctor`
+at 0; at 1 that check fails and bootstrap and dispatch warn without blocking. A version does not prove live
+recall. The setting neither controls the plugin nor restores history. See [references/config.md](references/config.md)
+for both diagnostics, `TEAM_OPENSPEC_BIN` and `TEAM_SPEC_DIR`.
 
 - **No forge dependency**: the skill never probes or calls `gh`/`glab`/`tea` and never reads tokens; opening a
   PR/MR is the PM's job via `git` plus `curl`/any CLI/web UI (`TEAM_VCS` is only a wording label).
 - **No container dependency**: the pulse is a `pulse` window in the same tmux session (`team pulse up`).
-- What to remember, what belongs on disk instead, and what happens when the memory dependency is missing:
+- What to remember, what belongs on disk instead, and what happens when recall is unavailable:
   [references/memory.md](references/memory.md).
 - Optional helpers: `timeout` (hard timeout for gates; degrades with a warning), `lsof` (needed only where
   `/proc` is unavailable), `/usr/bin/time` (GNU time, not bash's `time` keyword: `tests/panel-cpu.sh` wraps the

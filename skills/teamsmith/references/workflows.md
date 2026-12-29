@@ -45,19 +45,37 @@ the handoff back here. Read `skills/teamsmith-init/SKILL.md` before running anyt
 
 ## B. Dispatching the first task
 
+After [setup and PM handoff](../../teamsmith-init/SKILL.md#2-handoff), the PM checks that `dev` and a
+non-author verifier are registered. This local example assumes an approved docs-only task, the default layout
+and category `routine`. Use the project's configured names. No remote issue is needed.
+
 ```bash
-# one-command setup (recommended): bash <skill>/scripts/team bootstrap
-# github mode: create the issue first (optional but recommended: the issue is the requirement, the brief is the execution)
-printf '# skeleton and quality gates\n\n## DoD\n- ...\n' > /tmp/issue.md
-# create the issue your own way: gh / curl against the API / the web UI (the skill neither takes part nor assumes a forge)
-gh issue create --title "[T1.1] skeleton and quality gates" --body-file /tmp/issue.md
+team task T1.1 --title "Document local checks" --category routine --agent dev
+brief=docs/team/tasks/T1.1-document-local-checks.md
+$EDITOR "$brief"
+```
 
-bash <skill>/scripts/team task T1.1 --title "skeleton and quality gates" --agent dev --issue 12
-$EDITOR docs/team/tasks/T1.1-*.md      # write background/deliverables/boundaries/acceptance commands
+Fill scope, ownership, boundaries and acceptance commands. In **brief**, cite the approved decision and keep
+`change: -`, `phase: -` without spec fields. In **OpenSpec**, name the change and phase for new requirements
+(start with exploration, not implementation), or cite an existing requirement in `specs:` for unchanged behavior.
+With no specs yet, this documentation-only example can keep `change: -` and add
+`anchor: none (infra) — document existing check commands only` in the header. Never use that exception for product work.
 
-bash <skill>/scripts/team add-agent dev --create   # only --create creates the worktree (the default prints the git command)
-bash <skill>/scripts/team dispatch dev T1.1 docs/team/tasks/T1.1-*.md
-bash <skill>/scripts/team dispatch dev T1.1 docs/team/tasks/T1.1-*.md --print   # just want to see the prompt
+Commit the brief, BOARD, OWNERSHIP and its supporting records. From that approved commit, use the exact
+`branch:` printed by `team task`. For a new branch and absent worker worktree, the defaults above give:
+
+```bash
+git worktree add -b task/T1.1-document-local-checks .worktrees/dev HEAD
+git -C .worktrees/dev status --short --branch
+git -C .worktrees/dev rev-parse HEAD
+```
+
+For an existing worktree, prepare it on the named branch instead. Check the branch, start commit and clean
+status before previewing. Only the second command launches the worker:
+
+```bash
+team dispatch dev T1.1 "$brief" --print
+team dispatch dev T1.1 "$brief"
 ```
 
 Dispatch does this: guards (memory, model concurrency, **session size vs the model window**) → resolves the launch
@@ -117,11 +135,17 @@ bash <skill>/scripts/team thread dev "add an RLS test to T1.1 acceptance" --from
 
 ```bash
 bash <skill>/scripts/team digest          # current PM actions, original messages, counts and capacity
-bash <skill>/scripts/team inbox --ack     # read and mark as read
+bash <skill>/scripts/team inbox           # read-only; handle each inbox as below
 bash <skill>/scripts/team roster          # who is running, branch, dirty files, ahead of the protected branch, unpushed commits
 bash <skill>/scripts/team ps              # capacity (RAM/swap/how many more fit) + model concurrency + PM/pulse liveness
 bash <skill>/scripts/team up              # manual rescue: build the tmux stage + start the PM (agents untouched)
 ```
+
+Read `team inbox` without acknowledging. Follow `see=` to the original. For merged notices, read-only
+`team inbox <agent> --detail` locates the log and checks counts, not message text. Read the matching entries in
+`$TEAM_STATE_DIR/notify.log` or `notify.log.1`. If originals are missing, leave that inbox unread. Only after
+handling all its unread messages run `team inbox <agent> --ack` separately for that inbox (`pm` for yours).
+Check the output for later arrivals, read their originals and handle them too.
 
 `digest` §[4] measures the push state **against `@{upstream}`** (`git rev-list --count @{upstream}..HEAD`), never
 against the protected branch: a branch that was pushed and then squash-merged stays "1 ahead of main" forever, and
@@ -773,9 +797,11 @@ Standby generation whose ordering is ambiguous stays on. See `skills/teamsmith/r
 
 ### Why it can pick up again after a restart
 
-All progress is on disk: `state/` (model/window/worktree/task/taskfile), `docs/team/` (briefs/reports/reviews/board/
-threads), git branches and worktrees. An ordinary `team up` continues the original session with `pi -c` and receives
-a kick-off prompt: run `team digest` → `team inbox --ack` → `team resume --dry-run`, and then carry on. A
+All progress is on disk: the selected state and project records, Git branches and worktrees. An ordinary
+`team up` continues the original session with `pi -c` and receives a kick-off prompt: check `team pulse status`,
+`team digest` and read-only `team inbox`. Follow §D to read originals before acknowledging each handled inbox.
+Check `$TEAM_STATE_DIR/watchdog.log` and recent records before acting on `team resume --dry-run` candidates;
+resume only the stopped worker with unfinished work via `team resume --agent <agent>`. A
 Reminder-only recovery uses the same resume arguments but no kick-off prompt or ordinary backlog nudge; only its
 correlated Reminder starts the work.
 

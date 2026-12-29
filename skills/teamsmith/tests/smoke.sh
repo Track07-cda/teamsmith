@@ -3173,8 +3173,9 @@ else
 fi
 # ---------------------------------------------------------------- 1. doctor 负例
 section "1 · doctor（未初始化应失败）"
-if $TEAM doctor >"$TMP/doctor-pre.log" 2>&1; then bad "未初始化时 doctor 应失败"; else ok "未初始化时 doctor 正确报错"; fi
+if env -u TEAM_REQUIRE_MAGIC_CONTEXT TEAM_PI_SETTINGS_FILE="$TMP/mc-none/settings.json" $TEAM doctor >"$TMP/doctor-pre.log" 2>&1; then bad "未初始化时 doctor 应失败"; else ok "未初始化时 doctor 正确报错"; fi
 assert_has "$TMP/doctor-pre.log" "config" "doctor 报告了 config 项"
+assert_match "$TMP/doctor-pre.log" '^  PM 记忆 magic-context +! ' "尚未初始化：缺记忆包只警告，未建项目仍失败"
 
 # ---------------------------------------------------------------- 1b. bootstrap（一次性临时仓库）
 section "1b · bootstrap（一条命令初始化）"
@@ -3198,8 +3199,38 @@ W1_BP_PULSE="$(awk '
 W1_BP_RC=$?
 assert_eq "--no-watchdog 计划仅不执行巡检" "$W1_BP_RC|$W1_BP_PULSE" "0|skip-only"
 [ -f "$BR/.pi/team/config.sh" ] && bad "--print 不该改任何东西" || ok "--print 确实没改东西"
-$TEAM bootstrap --agents "dev verify" --session "$BSESS" --no-pulse "${P235_MODELS[@]}" >"$TMP/boot.log" 2>&1 \
-  && ok "bootstrap 退出码 0" || { bad "bootstrap 失败"; cat "$TMP/boot.log"; }
+# 同一组前提，两个独立首次创建。先查未配置时的 CLI 和目录默认值，首次读数都早于重入。
+P576_BIN="$TMP/p576-bin"
+mkdir -p "$P576_BIN" "$TMP/p576-spec" || exit 1
+printf '#!/bin/sh\necho openspec-9.9.9\n' > "$P576_BIN/openspec" && chmod +x "$P576_BIN/openspec" || exit 1
+P576_ENV=(env -u TEAM_REQUIRE_MAGIC_CONTEXT -u TEAM_REQUIRE_OPENSPEC -u TEAM_OPENSPEC_BIN -u TEAM_SPEC_DIR
+          PATH="$P576_BIN:$PATH" TEAM_PI_SETTINGS_FILE="$TMP/mc-none/settings.json")
+"${P576_ENV[@]}" $TEAM paths >"$TMP/p576-before.json" || { bad "建项前 paths 失败"; exit 1; }
+assert_has "$TMP/p576-before.json" '"require_magic_context": "0"' "建项前推荐记忆"
+assert_has "$TMP/p576-before.json" '"require_openspec": "1"' "建项前要求 OpenSpec"
+assert_has "$TMP/p576-before.json" "\"openspec_bin\": \"$P576_BIN/openspec\"" "建项前默认 CLI 从 PATH 解析"
+assert_has "$TMP/p576-before.json" "\"spec_dir\": \"$BR/openspec\"" "建项前默认规格目录相对主根"
+P576_ENV+=(TEAM_SPEC_DIR="$TMP/p576-spec")
+for P576_MODE in default strict; do
+  P576_PROJECT="$BR"; P576_LOG="$TMP/boot.log"; P576_ONCE=()
+  if [ "$P576_MODE" = strict ]; then
+    P576_PROJECT="$TMP/p576-strict"; P576_LOG="$TMP/boot-strict.log"; P576_ONCE=(TEAM_REQUIRE_MAGIC_CONTEXT=1)
+    git init -q -b main "$P576_PROJECT" && git -C "$P576_PROJECT" -c user.email=smoke@teamsmith -c user.name=smoke commit -q --allow-empty -m init || exit 1
+  fi
+  ( cd "$P576_PROJECT" && "${P576_ENV[@]}" "${P576_ONCE[@]}" $TEAM bootstrap --agents "dev verify" --session "$BSESS" --no-pulse "${P235_MODELS[@]}" ) >"$P576_LOG" 2>&1 \
+    || { bad "$P576_MODE 首次 bootstrap 失败"; tail -8 "$P576_LOG"; exit 1; }
+  assert_eq "$P576_MODE 首次 bootstrap 写 OpenSpec JSON" "$(w1_std_json_wf "$P576_PROJECT/.pi/team/config.json")" "openspec"
+  assert_match "$P576_PROJECT/.pi/team/config.sh" '^TEAM_REQUIRE_MAGIC_CONTEXT=0$' "$P576_MODE 首次写记忆 0"
+  assert_match "$P576_PROJECT/.pi/team/config.sh" '^TEAM_REQUIRE_OPENSPEC="1"$' "$P576_MODE 首次写 OpenSpec 1"
+  ( cd "$P576_PROJECT" && "${P576_ENV[@]}" $TEAM paths ) >"$P576_LOG.paths" || { bad "首次 paths 失败"; exit 1; }
+  assert_has "$P576_LOG.paths" '"require_magic_context": "0"' "$P576_MODE 首次读回无覆盖：记忆 0"
+  assert_has "$P576_LOG.paths" '"require_openspec": "1"' "$P576_MODE 首次读回无覆盖：OpenSpec 1"
+  ( cd "$P576_PROJECT" && "${P576_ENV[@]}" $TEAM doctor ) >"$P576_LOG.doctor" 2>&1
+  assert_eq "$P576_MODE 首次无覆盖缺包不阻塞 doctor" "$?" "0"
+  assert_match "$P576_LOG.doctor" '^  PM 记忆 magic-context +! ' "$P576_MODE 缺包只警告"
+done
+assert_not "$TMP/boot.log" "必需依赖还没就绪" "首次默认不报缺必需项"
+assert_has "$TMP/boot-strict.log" "pi install npm:@cortexkit/pi-magic-context" "临时 1 仅在首次 bootstrap 提示安装"
 assert_file "$BR/.pi/team/config.sh" "bootstrap 写了配置"
 assert_has "$BR/.pi/team/config.sh" "TEAM_SESSION=\"$BSESS\"" "把探测/指定的 session 写进配置"
 assert_has "$BR/.pi/team/config.sh" "TEAM_PULSE_INTERVAL=900" "生成的配置写 TEAM_PULSE_*（v1.36.0 新名）"
@@ -3207,20 +3238,22 @@ grep -qE '^TEAM_WATCH_INTERVAL=' "$BR/.pi/team/config.sh" && bad "生成的配�
 assert_dir "$BR/docs/team/tasks" "建了文档骨架"
 assert_has "$TMP/boot.log" "worktree add -b agent/dev" "bootstrap 只打印 worktree 命令（git 归 PM）"
 assert_not_file "$BR/.worktrees/dev" "默认不代建 dev worktree"
-$TEAM bootstrap --agents "dev verify" --session "$BSESS" --no-pulse --create-worktrees "${P235_MODELS[@]}" >"$TMP/boot2.log" 2>&1 || true
+"${P576_ENV[@]}" $TEAM bootstrap --agents "dev verify" --session "$BSESS" --no-pulse --create-worktrees "${P235_MODELS[@]}" >"$TMP/boot2.log" 2>&1
+assert_eq "重入建工作树退出 0" "$?" "0"
 assert_dir "$BR/.worktrees/dev" "--create-worktrees 才代建 dev worktree"
 assert_dir "$BR/.worktrees/verify" "--create-worktrees 才代建 verify worktree"
 assert_has "$BR/AGENTS.md" "<!-- teamsmith:begin -->" "注入了协议段"
 assert_has "$BR/AGENTS.md" "Specs (OpenSpec)" "bootstrap 注入的协议段也告诉 agent specs 在哪（M6.3）"
 assert_has "$TMP/boot.log" "下一步" "打印了下一步清单"
-$TEAM bootstrap --agents "dev verify" --session "$BSESS" --no-pulse "${P235_MODELS[@]}" >"$TMP/boot2.log" 2>&1
-assert_eq "bootstrap 幂等（受管段只一份：独行的 begin 标记恰好 1 行）" "$(grep -cxF '<!-- teamsmith:begin -->' "$BR/AGENTS.md")" "1"
-# 必需依赖预检（D10）：配置写完后就要体检；缺了不阻塞，但每条都要给出修复/降级办法
-env TEAM_PI_SETTINGS_FILE="$TMP/mc-none/settings.json" TEAM_OPENSPEC_BIN=/nonexistent \
+"${P576_ENV[@]}" $TEAM bootstrap --agents "dev verify" --session "$BSESS" --no-pulse "${P235_MODELS[@]}" >"$TMP/boot2.log" 2>&1
+P576_RC=$?
+assert_eq "bootstrap 重入成功且只有一份协议段" "$P576_RC:$(grep -cxF '<!-- teamsmith:begin -->' "$BR/AGENTS.md")" "0:1"
+# 移除规格目录覆盖，CLI 和默认规格目录都缺，仍不应列出推荐插件。
+env -u TEAM_REQUIRE_MAGIC_CONTEXT -u TEAM_REQUIRE_OPENSPEC -u TEAM_SPEC_DIR TEAM_PI_SETTINGS_FILE="$TMP/mc-none/settings.json" TEAM_OPENSPEC_BIN=/nonexistent \
   $TEAM bootstrap --agents "dev verify" --session "$BSESS" --no-pulse "${P235_MODELS[@]}" >"$TMP/boot-deps.log" 2>&1 \
   && ok "缺依赖时 bootstrap 仍然退出码 0（不阻塞初始化）" || { bad "缺依赖不该让 bootstrap 失败"; tail -5 "$TMP/boot-deps.log"; }
 assert_has "$TMP/boot-deps.log" "必需依赖还没就绪" "bootstrap 提示必需依赖"
-assert_has "$TMP/boot-deps.log" "@cortexkit/pi-magic-context" "bootstrap 给出 magic-context 的修复办法"
+assert_not "$TMP/boot-deps.log" "@cortexkit/pi-magic-context" "不把推荐插件列为缺少的必需项"
 assert_has "$TMP/boot-deps.log" "openspec init --tools none" "bootstrap 给出 spec 目录的确切修复命令"
 assert_has "$TMP/boot-deps.log" "TEAM_OPENSPEC_BIN" "bootstrap 给出 CLI 解析的降级/指定办法"
 
@@ -3504,7 +3537,7 @@ assert_eq "P40 第二次 init 对每个技能都报 skip（$(skill_src_names | w
 assert_eq "P40 第二次 init 后 .pi/skills/ 仍与源清单一致" \
   "$(ls -1A "$REPO/.pi/skills" | sort | tr '\n' ' ')" "$(skill_src_names | tr '\n' ' ')"
 
-# 必需依赖（D10）的确定性夹具：magic-context 用假 settings + 假包，OpenSpec 用假 CLI + 假 spec 目录。
+# 包版本与 OpenSpec CLI / 规格目录各用可控来源。
 # 都在 $TMP 下、用绝对路径 —— 本机装没装都不影响断言。
 M51_AGENT="$TMP/m51-agent"; mkdir -p "$M51_AGENT/npm/node_modules/@cortexkit/pi-magic-context"
 printf '{"packages":["npm:@cortexkit/pi-magic-context"]}\n' > "$M51_AGENT/settings.json"
@@ -3534,13 +3567,16 @@ assert_eq "默认 init 写 config.json openspec（标准 JSON 解析器读回）
 assert_has "$W1_DEF/.pi/team/config.sh" '# teamsmith: requires config.json' "默认 init 主 Bash 含配对注释行"
 assert_eq "主 Bash 不写 TEAM_SPEC_WORKFLOW 键" "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_DEF/.pi/team/config.sh")" "0"
 assert_has "$W1_DEF/.pi/team/config.sh" 'TEAM_REQUIRE_OPENSPEC="1"' "默认 init Bash 写诊断 1"
+assert_match "$W1_DEF/.pi/team/config.sh" '^TEAM_REQUIRE_MAGIC_CONTEXT=0$' "默认 init 写记忆 0"
+assert_has "$W1_DEF/.pi/team/config.sh" 'TEAM_OPENSPEC_BIN="openspec"' "模板默认 CLI"
+assert_has "$W1_DEF/.pi/team/config.sh" 'TEAM_SPEC_DIR="openspec"' "模板默认规格目录"
 assert_eq "默认 init JSON 文件权限 0644" "$(stat -c %a "$W1_DEF/.pi/team/config.json")" "644"
 assert_has "$W1_DEF/AGENTS.md" "### Specs (OpenSpec)" "默认 init 渲染 OpenSpec 协议段"
 W1_DEF_CLEAR="$( cd "$W1_DEF" && env -i PATH="$PATH" HOME="$HOME" bash "$SKILL_DIR/scripts/team" paths )"
 assert_eq "清空环境新进程默认项目读回 spec_workflow=openspec 且来源为主 config.json 路径"   "$(python3 - "$W1_DEF/.pi/team/config.json" "$W1_DEF_CLEAR" "$W1_DEF/.pi/team/config.sh" <<'PYDC'
 import json, sys
 d = json.loads(sys.argv[2])
-print("ok" if d["spec_workflow"] == "openspec" and d["workflow_source"] == sys.argv[1] and d["config"] == sys.argv[3] else "bad")
+print("ok" if d["require_magic_context"] == "0" and d["require_openspec"] == "1" and d["spec_workflow"] == "openspec" and d["workflow_source"] == sys.argv[1] and d["config"] == sys.argv[3] else "bad")
 PYDC
 )" "ok"
 cat > "$TMP/w1-def-readback.sh" <<'RBH'
@@ -3638,14 +3674,15 @@ assert_eq "生成 config.json 原始字节精确等于 brief 单行 JSON 加换�
 assert_has "$W1_BRI/.pi/team/config.sh" '# teamsmith: requires config.json' "brief 主 Bash 含配对注释行"
 assert_eq "brief 主 Bash 不含流程键" "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_BRI/.pi/team/config.sh")" "0"
 assert_has "$W1_BRI/.pi/team/config.sh" 'TEAM_REQUIRE_OPENSPEC="0"' "brief init 写诊断 0"
+assert_match "$W1_BRI/.pi/team/config.sh" '^TEAM_REQUIRE_MAGIC_CONTEXT=0$' "brief init 写记忆 0"
 assert_eq "init 默认两人 dev verify 落盘" "$(grep -c '^TEAM_AGENTS="dev verify"$' "$W1_BRI/.pi/team/config.sh")" "1"
 assert_eq "brief init 不创建 OpenSpec 规格根" "$([ -d "$W1_BRI/openspec" ] && echo yes || echo no)" "no"
 assert_has "$W1_BRI/AGENTS.md" "Tasks and verification (brief workflow)" "brief AGENTS 渲染普通流程段"
 assert_eq "brief AGENTS 不含 OpenSpec 五阶段标题" "$(grep -c '^### Specs (OpenSpec)' "$W1_BRI/AGENTS.md" || true)" "0"
 assert_has "$W1_BRI/docs/team/PROTOCOL.md" "## Brief workflow (no OpenSpec phases)" "brief PROTOCOL 渲染普通流程段"
 assert_eq "brief PROTOCOL 不含 Specs (OpenSpec) 标题" "$(grep -c '^## Specs (OpenSpec)' "$W1_BRI/docs/team/PROTOCOL.md" || true)" "0"
-W1_PATHS_ENV="$( ( cd "$W1_BRI" && env -u TEAM_CONFIG_FILE TEAM_SPEC_WORKFLOW=openspec $TEAM paths ) 2>&1 )"
-assert_eq "环境 TEAM_SPEC_WORKFLOW 不改已存 brief 流程" "$([[ "$W1_PATHS_ENV" == *'"spec_workflow": "brief"'* && "$W1_PATHS_ENV" == *'"require_openspec": "0"'* ]] && echo yes || echo no)" "yes"
+W1_PATHS_ENV="$( ( cd "$W1_BRI" && env -u TEAM_CONFIG_FILE -u TEAM_REQUIRE_MAGIC_CONTEXT -u TEAM_REQUIRE_OPENSPEC TEAM_SPEC_WORKFLOW=openspec $TEAM paths ) 2>&1 )"
+assert_eq "环境 TEAM_SPEC_WORKFLOW 不改已存 brief 流程" "$([[ "$W1_PATHS_ENV" == *'"spec_workflow": "brief"'* && "$W1_PATHS_ENV" == *'"require_magic_context": "0"'* && "$W1_PATHS_ENV" == *'"require_openspec": "0"'* ]] && echo yes || echo no)" "yes"
 
 # 任务书生成件（brief）：无 specs/anchor/deltas，普通 T1 与 phase: verify V1 可预览派给不同人员
 ( cd "$W1_BRI" && $TEAM task T1 --title filter --category routine --agent dev --deps - ) >/dev/null 2>&1 || { bad "W1_BRI task T1 失败"; exit 1; }
@@ -3695,14 +3732,34 @@ assert_has "$W1_BRI/.pi/team/state/prompt-verify-V1.md" "review T1 --dir" "V1 �
 rm -f "$W1_BRI"/.pi/team/state/{dev.env,verify.env,prompt-dev-T1.md,prompt-verify-V1.md,verify.pending,dev.pending}
 
 # doctor / 临时诊断覆盖 / config set 拒写与 config list 只读区分
-( cd "$W1_BRI" && env TEAM_PI_SETTINGS_FILE="$M51_AGENT/settings.json" TEAM_OPENSPEC_BIN=/nonexistent $TEAM doctor ) >"$TMP/w1-doc-ok.log" 2>&1 \
-  && ok "brief 无 CLI/规格根 doctor 通过" || { bad "brief doctor 不该失败"; tail -10 "$TMP/w1-doc-ok.log"; }
-assert_has "$TMP/w1-doc-ok.log" "brief 流程不要求" "brief doctor 把 OpenSpec 标为不适用而非降级警告"
-assert_not "$TMP/w1-doc-ok.log" "openspec init --tools none" "brief doctor 不给建 OpenSpec 根修法"
+# 同时核三行、摘要失败数和退出码，避免其它失败冒充缺依赖。顺序：记忆、CLI、目录。
+p576_doctor() { # <仓库> <日志> <rc/失败数/三行标记> [环境赋值...]
+  local project="$1" log="$2" want="$3" rc=0 result
+  shift 3
+  ( cd "$project" && env -u TEAM_REQUIRE_MAGIC_CONTEXT -u TEAM_REQUIRE_OPENSPEC -u TEAM_SPEC_DIR "$@" $TEAM doctor ) >"$log" 2>&1 || rc=$?
+  result="$(awk '
+    /^  PM 记忆 magic-context +/ { memory = memory $4 }
+    /^  OpenSpec CLI +/ { cli = cli $3 }
+    /^  OpenSpec 规格目录 +/ { root = root $3 }
+    NF { last=$0 }
+    END {
+      if (last ~ /doctor: 全部通过/) count=0
+      else if (last ~ /doctor: [0-9]+ 项失败/) {
+        sub(/^.*doctor: /,"",last); split(last,a," "); count=a[1]
+      } else count="missing"
+      print count "/" memory cli root
+    }' "$log")"
+  assert_eq "${log##*/}：退出码/失败数/记忆、CLI、目录" "$rc/$result" "$want"
+}
+P576_BRIEF=(TEAM_PI_SETTINGS_FILE="$TMP/mc-none/settings.json" TEAM_OPENSPEC_BIN=/nonexistent)
 W1_CFG_SHA="$(sha256sum "$W1_BRI/.pi/team/config.sh" | cut -d' ' -f1)"
-if ( cd "$W1_BRI" && env TEAM_PI_SETTINGS_FILE="$M51_AGENT/settings.json" TEAM_OPENSPEC_BIN=/nonexistent TEAM_REQUIRE_OPENSPEC=1 $TEAM doctor ) >"$TMP/w1-doc-req1.log" 2>&1; then
-  bad "brief 临时 TEAM_REQUIRE_OPENSPEC=1 应检查并因缺 CLI/根失败"
-else ok "brief 临时诊断 1 仍逐项检查并失败（不改流程）"; fi
+p576_doctor "$W1_BRI" "$TMP/w1-doc-ok.log" '0/0/!✓✓' "${P576_BRIEF[@]}"
+assert_has "$TMP/w1-doc-ok.log" "brief 流程不要求 OpenSpec" "brief doctor 不适用 CLI"
+assert_has "$TMP/w1-doc-ok.log" "brief 流程不要求规格目录" "brief doctor 不适用规格目录"
+assert_not "$TMP/w1-doc-ok.log" "openspec init --tools none" "brief doctor 不给建 OpenSpec 根修法"
+p576_doctor "$W1_BRI" "$TMP/w1-doc-req1.log" '1/2/!✗✗' "${P576_BRIEF[@]}" TEAM_REQUIRE_OPENSPEC=1
+p576_doctor "$W1_BRI" "$TMP/w1-doc-memory.log" '1/1/✗✓✓' "${P576_BRIEF[@]}" TEAM_REQUIRE_MAGIC_CONTEXT=1
+assert_not_file "$W1_BRI/openspec" "临时要求记忆或 OpenSpec 不会创建规格目录"
 assert_eq "临时诊断 1 后配置文件未变" "$(sha256sum "$W1_BRI/.pi/team/config.sh" | cut -d' ' -f1)" "$W1_CFG_SHA"
 # 拆开「只缺 CLI」与「只缺规格根」：临时诊断 1 各只失败对应一项并给对应修法，不错报另一项
 W1_OS_STUB="$TMP/w1-os-present"; cat > "$W1_OS_STUB" <<'EOF'
@@ -3721,8 +3778,10 @@ assert_eq "brief 诊断 1 只缺规格根时 doctor 非零" "$([ "$W1_DMD" -ne 0
 assert_has "$TMP/w1-doc-missdir.log" "缺 no-such-spec-dir/：在项目里跑 openspec init --tools none" "只缺根报 openspec init 修法"
 assert_not "$TMP/w1-doc-missdir.log" "找不到：" "只缺根时不报找不到 CLI"
 assert_eq "两次临时诊断 1 后配置文件字节仍未变" "$(sha256sum "$W1_BRI/.pi/team/config.sh" | cut -d' ' -f1)" "$W1_CFG_SHA"
-W1_AFTER="$( ( cd "$W1_BRI" && env -u TEAM_CONFIG_FILE $TEAM paths ) 2>&1 )"
+W1_AFTER="$( ( cd "$W1_BRI" && env -u TEAM_CONFIG_FILE -u TEAM_REQUIRE_MAGIC_CONTEXT -u TEAM_REQUIRE_OPENSPEC $TEAM paths ) 2>&1 )"
 assert_has_echo "$W1_AFTER" '"spec_workflow": "brief"' "临时诊断后 paths 仍 brief"
+assert_has_echo "$W1_AFTER" '"require_magic_context": "0"' "临时检查后记忆仍 0"
+assert_has_echo "$W1_AFTER" '"require_openspec": "0"' "临时检查后 OpenSpec 仍 0"
 assert_eq "brief 重读前 Bash 与 JSON 配置字节均符合初态" "$([ -n "$W1_CFG_SHA" ] && [ "$(sha256sum "$W1_BRI/.pi/team/config.sh" | cut -d' ' -f1)" = "$W1_CFG_SHA" ] && [ "$(w1_std_json_wf "$W1_BRI/.pi/team/config.json")" = brief ] && echo yes || echo no)" "yes"
 ( cd "$W1_BRI" && $TEAM config list --json ) >"$TMP/w1-clist.json" 2>&1
 W1_CL_RC=$?
@@ -3789,12 +3848,14 @@ for w1_fcase in "--workflow openspec" "--workflow bogus" "--workflow" "--workflo
 done
 
 
-# init --force 无 --workflow：按目标已选 brief 重建并写模板诊断 0；旧缺键文件保留缺键与诊断原值
+# brief 重建同时重置两项检查，不改已存流程。
+sed -i -e 's/^TEAM_REQUIRE_MAGIC_CONTEXT=0$/TEAM_REQUIRE_MAGIC_CONTEXT=1/' -e 's/^TEAM_REQUIRE_OPENSPEC="0"$/TEAM_REQUIRE_OPENSPEC="1"/' "$W1_BRI/.pi/team/config.sh" || exit 1
 W1_JSON_BEFORE_FORCE="$(sha256sum "$W1_BRI/.pi/team/config.json" | cut -d' ' -f1)"
 ( cd "$W1_BRI" && $TEAM init --force ) >"$TMP/w1-force.log" 2>&1 && ok "brief 项目授权 --force 重建成功" || { bad "brief --force 重建失败"; tail -5 "$TMP/w1-force.log"; }
 assert_eq "重建后 JSON 字节未改（保留 brief 选择）" "$(sha256sum "$W1_BRI/.pi/team/config.json" | cut -d' ' -f1)" "$W1_JSON_BEFORE_FORCE"
 assert_eq "重建后配对标识保留且主 Bash 仍无流程键" "$([ "$(grep -c 'requires config\.json' "$W1_BRI/.pi/team/config.sh")" = 1 ] && [ "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_BRI/.pi/team/config.sh")" = 0 ] && echo yes || echo no)" "yes"
 assert_has "$W1_BRI/.pi/team/config.sh" 'TEAM_REQUIRE_OPENSPEC="0"' "brief 重建诊断回模板 0"
+assert_match "$W1_BRI/.pi/team/config.sh" '^TEAM_REQUIRE_MAGIC_CONTEXT=0$' "brief 重建记忆回模板 0"
 
 # 首次并发与两件发布中途失败确定性用例（不真并发、用夹具预占/命令桩在精确时点注入）：
 # A) 锁内发现并发另一方已写入 config.sh：新目标未写时不覆盖已有原件、不另建 JSON（直接调团队内成对写入函数，隔离进程）
@@ -3857,14 +3918,15 @@ W1_LEG="$TMP/w1-legacy"; rm -rf "$W1_LEG"; mkdir -p "$W1_LEG"
 ( cd "$W1_LEG" && git init -q -b main && git config user.email w1@smoke && git config user.name w1 && git commit -q --allow-empty -m base ) >"$TMP/w1-leg-git.log" 2>&1 || { bad "legacy git 失败"; exit 1; }
 ( cd "$W1_LEG" && $TEAM init --session w1-leg --agents "dev verify" --vcs local --gates "true" --docs docs/team "${P235_MODELS[@]}" ) >"$TMP/w1-leg-init.log" 2>&1 || { bad "legacy init 失败"; exit 1; }
 w1_make_legacy_nopair "$W1_LEG" || { bad "无法构造无配对真旧配置"; exit 1; }
-sed -i 's|^TEAM_REQUIRE_OPENSPEC=.*$|TEAM_REQUIRE_OPENSPEC="0"|' "$W1_LEG/.pi/team/config.sh" || exit 1
+sed -i -e 's/^TEAM_REQUIRE_MAGIC_CONTEXT=0$/TEAM_REQUIRE_MAGIC_CONTEXT=1/' -e 's|^TEAM_REQUIRE_OPENSPEC=.*$|TEAM_REQUIRE_OPENSPEC="0"|' "$W1_LEG/.pi/team/config.sh" || exit 1
 ( cd "$W1_LEG" && $TEAM init ) >"$TMP/w1-leg-reinit.log" 2>&1 || bad "旧配置普通 init 重入失败"
 assert_eq "旧无 JSON 配置普通 init 重入不新建 JSON 也不补标识" "$([ ! -e "$W1_LEG/.pi/team/config.json" ] && [ "$(grep -c 'requires config\.json' "$W1_LEG/.pi/team/config.sh")" = 0 ] && [ "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_LEG/.pi/team/config.sh")" = 0 ] && echo yes || echo no)" "yes"
 assert_eq "旧配置诊断 0 重入保持 0" "$(grep -c '^TEAM_REQUIRE_OPENSPEC="0"' "$W1_LEG/.pi/team/config.sh")" "1"
-W1_LEG_PATHS="$( ( cd "$W1_LEG" && $TEAM paths ) 2>&1 )"
+W1_LEG_PATHS="$( ( cd "$W1_LEG" && env -u TEAM_REQUIRE_MAGIC_CONTEXT -u TEAM_REQUIRE_OPENSPEC $TEAM paths ) 2>&1 )"
 assert_has_echo "$W1_LEG_PATHS" '"spec_workflow": "openspec"' "旧缺键流程在 paths 仍为 openspec"
+assert_has_echo "$W1_LEG_PATHS" '"require_magic_context": "1"' "旧 OpenSpec 诊断 0 不降低记忆要求"
 assert_has_echo "$W1_LEG_PATHS" '"require_openspec": "0"' "旧诊断 0 在 paths 仍为 0（与 brief 的 spec_workflow 区分）"
-( cd "$W1_LEG" && env TEAM_PI_SETTINGS_FILE="$M51_AGENT/settings.json" TEAM_OPENSPEC_BIN=/nonexistent $TEAM doctor ) >"$TMP/w1-leg-doc.log" 2>&1 \
+( cd "$W1_LEG" && env -u TEAM_REQUIRE_MAGIC_CONTEXT -u TEAM_REQUIRE_OPENSPEC TEAM_PI_SETTINGS_FILE="$M51_AGENT/settings.json" TEAM_OPENSPEC_BIN=/nonexistent $TEAM doctor ) >"$TMP/w1-leg-doc.log" 2>&1 \
   && ok "旧诊断 0 的 doctor 只警告退出 0" || bad "旧诊断 0 doctor 不应失败"
 assert_has "$TMP/w1-leg-doc.log" "已降级" "旧 0 的 doctor 文案是降级警告而非 brief 不适用"
 ( cd "$W1_LEG" && $TEAM config list --json ) >"$TMP/w1-leg-clist.json" 2>&1
@@ -3953,6 +4015,7 @@ assert_eq "旧主会话 delta-prev-sess 经同进程 init --force 退出 0 且�
   "$([ "$W1_LEG_FORCE_RC" = 0 ] && [ "$(grep -c "^TEAM_SESSION=\"$W1_LEG_NEW_SESS\"" "$W1_LEG/.pi/team/config.sh")" = 1 ] && [ "$(grep -c '^TEAM_PM_WINDOW="pm"' "$W1_LEG/.pi/team/config.sh")" = 1 ] && [ "$W1_LEG_NEW_SESS" != delta-prev-sess ] && echo yes || echo no)" "yes"
 assert_eq "旧无 JSON 项目 --force 后不自动建 JSON 也不补配对标识" "$([ ! -e "$W1_LEG/.pi/team/config.json" ] && [ "$(grep -c 'requires config\.json' "$W1_LEG/.pi/team/config.sh")" = 0 ] && [ "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_LEG/.pi/team/config.sh")" = 0 ] && echo yes || echo no)" "yes"
 assert_has "$W1_LEG/.pi/team/config.sh" 'TEAM_REQUIRE_OPENSPEC="1"' "旧诊断 0 在 --force 后回模板诊断 1"
+assert_match "$W1_LEG/.pi/team/config.sh" '^TEAM_REQUIRE_MAGIC_CONTEXT=0$' "旧无 JSON 主配置重建后记忆从 1 回到 0"
 assert_eq "旧缺键 --force 后配置权限 0644（原文件权限保留）" "$(stat -c '%a' "$W1_LEG/.pi/team/config.sh")" "644"
 assert_eq "旧缺键 --force 不动无关文件内容" "$(cat "$W1_LEG/unrelated-note.txt")" "keep-me"
 W1_LEG_F_AG_OK=0; if w1_leg_ok 'W1-LEG-STALE-B' "$W1_LEG_NEW_SESS" 'pm'; then W1_LEG_F_AG_OK=1; fi
@@ -4171,7 +4234,7 @@ assert_has "$TMP/w1-db-pre.log" "--workflow brief" "brief bootstrap 预览的 in
 assert_not_file "$W1_DB/.pi/team/config.sh" "brief bootstrap --print 不写配置"
 assert_not_file "$W1_DB/.pi/team/config.json" "brief bootstrap --print 不写 JSON"
 assert_eq "预览没有任何建窗/建会话调用" "$(awk '/new-window|new-session/{n++} END{print n+0}' "$TMP/w1-dbt-pre.tmx")" "0"
-( cd "$W1_DB" && env -u TMUX -u TMUX_PANE W1_TMX_LOG="$TMP/w1-dbt-real.tmx" PATH="$W1_DTM:$PATH" bash "$SKILL_DIR/scripts/team" bootstrap --workflow brief --agents "dev verify" --session w1-db --pm-window custom-pm --no-pulse "${P235_MODELS[@]}" ) >"$TMP/w1-db-real.log" 2>&1 \
+( cd "$W1_DB" && env -u TEAM_REQUIRE_MAGIC_CONTEXT -u TEAM_REQUIRE_OPENSPEC -u TEAM_SPEC_DIR -u TMUX -u TMUX_PANE "${P576_BRIEF[@]}" W1_TMX_LOG="$TMP/w1-dbt-real.tmx" PATH="$W1_DTM:$PATH" bash "$SKILL_DIR/scripts/team" bootstrap --workflow brief --agents "dev verify" --session w1-db --pm-window custom-pm --no-pulse "${P235_MODELS[@]}" ) >"$TMP/w1-db-real.log" 2>&1 \
   || { bad "直接 brief bootstrap 实写失败"; tail -8 "$TMP/w1-db-real.log"; exit 1; }
 ok "直接 brief bootstrap 实写成功（当次重读一致）"
 assert_eq "直接 bootstrap 实写保存 brief JSON（标准 JSON 读回）" "$(w1_std_json_wf "$W1_DB/.pi/team/config.json")" "brief"
@@ -4179,6 +4242,14 @@ assert_has "$W1_DB/.pi/team/config.sh" '# teamsmith: requires config.json' "直�
 assert_eq "直接 bootstrap Bash 不写流程键" "$(grep -c '^TEAM_SPEC_WORKFLOW=' "$W1_DB/.pi/team/config.sh")" "0"
 assert_eq "直接 bootstrap --agents 'dev verify' 保存两人" "$(grep -c '^TEAM_AGENTS="dev verify"$' "$W1_DB/.pi/team/config.sh")" "1"
 assert_not "$TMP/w1-db-real.log" "openspec init --tools none" "brief bootstrap 实写后依赖提醒不含建 OpenSpec 根命令"
+assert_not "$TMP/w1-db-real.log" "必需依赖还没就绪" "直接 brief bootstrap 不误报缺插件或 OpenSpec"
+assert_match "$W1_DB/.pi/team/config.sh" '^TEAM_REQUIRE_MAGIC_CONTEXT=0$' "直接 brief bootstrap 保存记忆 0"
+assert_match "$W1_DB/.pi/team/config.sh" '^TEAM_REQUIRE_OPENSPEC="0"$' "直接 brief bootstrap 保存 OpenSpec 0"
+( cd "$W1_DB" && env -u TEAM_REQUIRE_MAGIC_CONTEXT -u TEAM_REQUIRE_OPENSPEC $TEAM paths ) > "$TMP/w1-db-paths.json" || exit 1
+assert_has "$TMP/w1-db-paths.json" '"spec_workflow": "brief"' "直接 bootstrap 读回 brief"
+assert_has "$TMP/w1-db-paths.json" '"require_magic_context": "0"' "直接 bootstrap 读回记忆 0"
+assert_has "$TMP/w1-db-paths.json" '"require_openspec": "0"' "直接 bootstrap 读回 OpenSpec 0"
+p576_doctor "$W1_DB" "$TMP/w1-db-doc.log" '0/0/!✓✓' "${P576_BRIEF[@]}"
 assert_has "$W1_DB/.pi/team/config.sh" 'TEAM_PM_WINDOW="custom-pm"' "非默认 --pm-window 写入文件"
 # 全新干净环境新进程读取（不带入口覆盖）：流程、门禁、PM 窗口与模型均为文件保存值
 W1_DB_FRESH="$( cd "$W1_DB" && env -i PATH="$PATH" HOME="$HOME" W1_SKILL="$SKILL_DIR" bash -c '. "$W1_SKILL/scripts/lib/common.sh"; team_load_config >/dev/null 2>&1 || exit 90; printf "%s\n%s\n%s\n%s\n%s\n" "$TEAM_SPEC_WORKFLOW" "$TEAM_PM_WINDOW" "$TEAM_TASK_MODELS" "$TEAM_PM_MODEL" "$TEAM_GATES"' )"
@@ -4264,10 +4335,10 @@ done
 cd "$REPO" || exit 1
 
 section "3 · doctor（初始化后）"
-if $TEAM doctor >"$TMP/doctor.log" 2>&1; then ok "doctor 通过"; else bad "doctor 失败"; cat "$TMP/doctor.log"; fi
+if env TEAM_REQUIRE_MAGIC_CONTEXT=1 TEAM_PI_SETTINGS_FILE="$M51_AGENT/settings.json" $TEAM doctor >"$TMP/doctor.log" 2>&1; then ok "doctor 通过"; else bad "doctor 失败"; cat "$TMP/doctor.log"; fi
 assert_has "$TMP/doctor.log" "notify 扩展" "doctor 检查了 notify 扩展"
-assert_has "$TMP/doctor.log" "PM 记忆 magic-context" "doctor 检查 PM 记忆（必需依赖）"
-assert_match "$TMP/doctor.log" "magic-context [0-9]" "装了 → 报版本"
+assert_has "$TMP/doctor.log" "检测到 Magic Context 版本 9.9.9" "严格检查只报告实际读到的版本"
+assert_not "$TMP/doctor.log" "跨会话记忆可用" "包版本不能证明已加载"
 assert_has "$TMP/doctor.log" "OpenSpec CLI" "doctor 检查 OpenSpec CLI"
 assert_has "$TMP/doctor.log" "OpenSpec 规格目录" "doctor 检查 spec 目录"
 
@@ -10790,34 +10861,133 @@ assert_has "$SKILL_DIR/references/philosophy.md" "Status is a promise" "creed co
 assert_has "$SKILL_DIR/templates/pm-prompt.md.tmpl" "Your creed" "PM prompt carries the creed (on demand: after the first moves, not a detour before them)"
 assert_has "$SKILL_DIR/SKILL.md" "references/philosophy.md" "SKILL 指向信条文档"
 assert_file "$SKILL_DIR/templates/memory-seed.md.tmpl" "项目记忆种子模板存在"
-# 必需依赖矩阵（D10）：全部用 $TMP 夹具，不读本机真实状态
+# 依赖矩阵使用临时库。无配置默认和首次读回在 §1b，普通任务的对照在 §2。
 section "15b · 必需依赖：doctor 三态 + paths + dispatch 预检"
-printf '{"packages":[]}\n' > "$TMP/mc-no.json"      # 有 settings 文件但没装这个包
+printf '{"packages":[]}\n' > "$TMP/mc-no.json" || exit 1
+P576_DEPS=(TEAM_PI_SETTINGS_FILE="$TMP/mc-no.json" TEAM_OPENSPEC_BIN="$FAKE/openspec" TEAM_SPEC_DIR="$M51_SPEC")
+P576_CLEAN=(env -u STRICT -u TEAM_REQUIRE_MAGIC_CONTEXT -u TEAM_REQUIRE_OPENSPEC "${P576_DEPS[@]}")
 
-# ⓪ 默认值本身就是「要求」（空 env + 无配置）：破坏默认值这条断言会红
-M51_BARE="$TMP/m51-bare"; mkdir -p "$M51_BARE"; ( cd "$M51_BARE" && git init -q -b main )
-M51_DEFAULTS="$( cd "$M51_BARE" && env -i PATH="$PATH" HOME="$HOME" TEAM_ROOT="$M51_BARE" bash -c \
-  '. "'"$SKILL_DIR"'/scripts/lib/common.sh"; team_load_config >/dev/null 2>&1 || true; printf "%s|%s|%s|%s" "$TEAM_REQUIRE_MAGIC_CONTEXT" "$TEAM_REQUIRE_OPENSPEC" "$TEAM_OPENSPEC_BIN" "$TEAM_SPEC_DIR"' )"
-assert_eq "默认值：两个依赖都要求、CLI=openspec、spec 目录=openspec" "$M51_DEFAULTS" "1|1|openspec|openspec"
+# ⓪ 原空仓库用于重入与重建；不覆盖共享样例 REPO，更不在它的项目设置中临时加包。
+M51_BARE="$TMP/m51-bare"
+git init -q -b main "$M51_BARE" && git -C "$M51_BARE" -c user.email=smoke@teamsmith -c user.name=smoke commit -q --allow-empty -m init || exit 1
+p576_team() { ( cd "$M51_BARE" && "${P576_CLEAN[@]}" $TEAM "$@" ); }
+p576_team init --gates true "${P235_MODELS[@]}" >"$TMP/p576-init.log" 2>&1 || { bad "四态仓库初始化失败"; exit 1; }
+P576_CFG="$M51_BARE/.pi/team/config.sh"
+P576_OTHER="$M51_BARE/.pi/team/selected.sh"
+P576_BASE="$TMP/p576-original"
+cp "$P576_CFG" "$P576_BASE" && cmp -s "$P576_CFG" "$P576_BASE" &&
+  cp "$M51_BARE/.pi/team/config.json" "$P576_BASE.json" && cmp -s "$M51_BARE/.pi/team/config.json" "$P576_BASE.json" ||
+  { bad "四态仓库备份或比对失败"; exit 1; }
+p576_file_value() { # 保留 JSON 类型，缺键与空值不能合并
+  local config
+  config="$(p576_team config list --json)" || return 1
+  python3 -c '
+import json, sys
+r, = [r for r in json.load(sys.stdin)["keys"] if r["name"] == "TEAM_REQUIRE_MAGIC_CONTEXT"]
+print(json.dumps([r["value"], r["set"], r["default"]], separators=(",",":")))' <<< "$config"
+}
+assert_match "$P576_CFG" '^TEAM_GATES="true"' "重建前配置保存非默认 gates=true"
+assert_eq "新配置显式写 0，未设键的默认仍是 1" "$(p576_file_value)" '["0",true,"1"]'
+p576_rebuilt() { # <场景>；一律撤掉临时值和外部选择再读
+  assert_match "$P576_CFG" '^TEAM_REQUIRE_MAGIC_CONTEXT=0$' "$1 重建显式写记忆 0"
+  assert_match "$P576_CFG" '^TEAM_REQUIRE_OPENSPEC="1"$' "$1 重建保留 OpenSpec 默认"
+  assert_match "$P576_CFG" '^TEAM_GATES=""' "$1 重建不保留原 gates=true"
+  cmp -s "$M51_BARE/.pi/team/config.json" "$P576_BASE.json" || { bad "$1 流程 JSON 被改动"; exit 1; }
+  assert_eq "$1 重建后文件读数" "$(p576_file_value)" '["0",true,"1"]'
+  p576_team paths >"$TMP/p576-$1-rebuilt.json" || exit 1
+  assert_has "$TMP/p576-$1-rebuilt.json" '"require_magic_context": "0"' "$1 重建后记忆生效值"
+  assert_has "$TMP/p576-$1-rebuilt.json" '"require_openspec": "1"' "$1 重建后 OpenSpec 生效值"
+}
+for P576_ROW in 'one|["1",true,"1"]|1' 'zero|["0",true,"1"]|0' 'absent|["",false,"1"]|1' 'empty|["",true,"1"]|1'; do
+  IFS='|' read -r P576_ST P576_JSON P576_EFF <<< "$P576_ROW"
+  P576_LOG="$TMP/p576-$P576_ST"
+  cp "$P576_BASE" "$P576_CFG" && cmp -s "$P576_BASE" "$P576_CFG" || { bad "四态复制失败"; exit 1; }
+  case "$P576_ST" in
+    one) sed -i 's/^TEAM_REQUIRE_MAGIC_CONTEXT=0$/TEAM_REQUIRE_MAGIC_CONTEXT=1/' "$P576_CFG" ;;
+    absent) sed -i '/^TEAM_REQUIRE_MAGIC_CONTEXT=/d' "$P576_CFG" ;;
+    empty) sed -i 's/^TEAM_REQUIRE_MAGIC_CONTEXT=0$/TEAM_REQUIRE_MAGIC_CONTEXT=/' "$P576_CFG" ;;
+    zero) : ;;
+  esac || { bad "四态改写失败"; exit 1; }
+  cp "$P576_CFG" "$P576_LOG.before" && cmp -s "$P576_CFG" "$P576_LOG.before" || exit 1
+  assert_eq "$P576_ST 原文件读数" "$(p576_file_value)" "$P576_JSON"
+  P576_REV=$((1-P576_EFF))
+  for P576_STAGE in before override after; do
+    P576_ONCE=(); P576_NOW="$P576_EFF"
+    if [ "$P576_STAGE" = override ]; then
+      P576_NOW="$P576_REV"; P576_ONCE=(TEAM_REQUIRE_MAGIC_CONTEXT="$P576_REV")
+      p576_team init >"$P576_LOG.init" 2>&1 || { bad "普通 init 重入失败"; exit 1; }
+      cmp -s "$P576_CFG" "$P576_LOG.before" || { bad "普通 init 改配置"; exit 1; }
+      p576_team bootstrap --no-pulse >"$P576_LOG.boot" 2>&1 || { bad "普通 bootstrap 重入失败"; exit 1; }
+      cmp -s "$P576_CFG" "$P576_LOG.before" || { bad "普通 bootstrap 改配置"; exit 1; }
+      assert_eq "$P576_ST 重入只在严格时提示一次缺包" "$(grep -cF '@cortexkit/pi-magic-context' "$P576_LOG.boot")" "$P576_EFF"
+    fi
+    ( cd "$M51_BARE" && "${P576_CLEAN[@]}" "${P576_ONCE[@]}" $TEAM paths ) >"$P576_LOG.$P576_STAGE.json" || exit 1
+    assert_has "$P576_LOG.$P576_STAGE.json" "\"require_magic_context\": \"$P576_NOW\"" "$P576_ST $P576_STAGE 有效值"
+    if [ "$P576_NOW" = 1 ]; then P576_WANT='1/1/✗✓✓'; else P576_WANT='0/0/!✓✓'; fi
+    p576_doctor "$M51_BARE" "$P576_LOG.$P576_STAGE.doctor" "$P576_WANT" "${P576_DEPS[@]}" "${P576_ONCE[@]}"
+    cmp -s "$P576_CFG" "$P576_LOG.before" || { bad "$P576_ST $P576_STAGE 配置被改"; exit 1; }
+  done
+  assert_eq "$P576_ST 普通重入和临时覆盖后仍区分缺键与空值" "$(p576_file_value)" "$P576_JSON"
+  P576_SELECT=()
+  if [ "$P576_ST" = one ] || [ "$P576_ST" = zero ]; then
+    sed "s/^TEAM_REQUIRE_MAGIC_CONTEXT=0$/TEAM_REQUIRE_MAGIC_CONTEXT=$P576_REV/" "$P576_BASE" >"$P576_OTHER" || exit 1
+    cp "$P576_OTHER" "$P576_LOG.selected" && cmp -s "$P576_OTHER" "$P576_LOG.selected" || exit 1
+    P576_SELECT=(--config "$P576_OTHER")
+    p576_team "${P576_SELECT[@]}" paths >"$P576_LOG.selected.json" || exit 1
+    assert_has "$P576_LOG.selected.json" "\"require_magic_context\": \"$P576_REV\"" "选中另一文件，读数应与目标相反"
+  fi
+  p576_team "${P576_SELECT[@]}" init --force >"$P576_LOG.force" 2>&1 || { bad "$P576_ST 重建失败"; exit 1; }
+  if [ "${#P576_SELECT[@]}" -gt 0 ]; then
+    cmp -s "$P576_OTHER" "$P576_LOG.selected" || { bad "重建动了选读文件"; exit 1; }
+  fi
+  p576_rebuilt "$P576_ST"
+done
+( cd "$M51_BARE" && "${P576_CLEAN[@]}" TEAM_REQUIRE_MAGIC_CONTEXT=1 $TEAM init --force ) >"$TMP/p576-once.force" 2>&1 || exit 1
+p576_rebuilt once
+sed -i 's/^TEAM_REQUIRE_MAGIC_CONTEXT=0$/TEAM_REQUIRE_MAGIC_CONTEXT=${STRICT:-1}/' "$P576_CFG" || exit 1
+p576_team paths >"$TMP/p576-expr.json" || exit 1
+assert_has "$TMP/p576-expr.json" '"require_magic_context": "1"' "条件赋值仍按 Bash 读取"
+p576_team init --force >"$TMP/p576-expr.force" 2>&1 || exit 1
+p576_rebuilt expr
+p576_team --config "$M51_BARE/missing.sh" paths >"$TMP/p576-missing.log" 2>&1
+assert_eq "不可用的显式配置不能按首次项目读取" "$?" "1"
+assert_has "$TMP/p576-missing.log" "$M51_BARE/missing.sh" "拒绝时点名所选路径"
 
-# ① magic-context 缺 + 默认（要求）→ 失败，且失败行给出安装与降级办法
-if env TEAM_PI_SETTINGS_FILE="$TMP/mc-no.json" TEAM_OPENSPEC_BIN="$FAKE/openspec" TEAM_SPEC_DIR="$M51_SPEC" \
-   $TEAM doctor >"$TMP/mc-req.log" 2>&1; then bad "缺 magic-context（默认要求）时 doctor 应失败"; else ok "缺 magic-context → doctor 失败"; fi
-assert_has "$TMP/mc-req.log" "PM 记忆 magic-context" "失败行点名这一项"
-assert_has "$TMP/mc-req.log" "@cortexkit/pi-magic-context" "失败行给出要装的包"
+# ① 仅缺记忆包；包名、项目清单和实际读到版本分别对照。
+p576_doctor "$REPO" "$TMP/mc-req.log" '1/1/✗✓✓' "${P576_DEPS[@]}" TEAM_REQUIRE_MAGIC_CONTEXT=1
+assert_has "$TMP/mc-req.log" "pi install npm:@cortexkit/pi-magic-context" "严格失败给出安装命令"
 assert_has "$TMP/mc-req.log" "TEAM_PI_SETTINGS_FILE" "失败行说明 settings 位置可覆盖"
 assert_has "$TMP/mc-req.log" "TEAM_REQUIRE_MAGIC_CONTEXT=0" "失败行给出降级开关"
-# ② magic-context 缺 + 显式降级 → 只警告、退出码 0
-if env TEAM_PI_SETTINGS_FILE="$TMP/mc-no.json" TEAM_REQUIRE_MAGIC_CONTEXT=0 TEAM_REQUIRE_OPENSPEC=0 \
-   $TEAM doctor >"$TMP/mc-warn.log" 2>&1; then ok "TEAM_REQUIRE_MAGIC_CONTEXT=0 → 只警告（exit 0）"; else bad "降级后 doctor 不该失败"; cat "$TMP/mc-warn.log"; fi
-# ③ OpenSpec CLI 找不到 → 失败；spec 目录缺失 → 失败（并给出确切修复命令）
-if env TEAM_OPENSPEC_BIN=/nonexistent TEAM_SPEC_DIR="$M51_SPEC" $TEAM doctor >"$TMP/os-nobin.log" 2>&1; then bad "OpenSpec CLI 找不到时 doctor 应失败"; else ok "OpenSpec CLI 找不到 → doctor 失败"; fi
-assert_has "$TMP/os-nobin.log" "OpenSpec CLI" "失败行点名 OpenSpec CLI"
+p576_doctor "$REPO" "$TMP/mc-warn.log" '0/0/!✓✓' "${P576_DEPS[@]}"
+assert_has "$TMP/mc-warn.log" "项目记录" "缺推荐包指向项目记录"
+assert_not "$TMP/mc-warn.log" "pi install" "推荐模式不要求安装"
+cp "$M51_AGENT/settings.json" "$TMP/p576-mention.json" || exit 1
+p576_doctor "$REPO" "$TMP/p576-mention.log" '1/1/✗✓✓' TEAM_PI_SETTINGS_FILE="$TMP/p576-mention.json" TEAM_REQUIRE_MAGIC_CONTEXT=1 TEAM_OPENSPEC_BIN="$FAKE/openspec" TEAM_SPEC_DIR="$M51_SPEC"
+P576_INV="$M51_BARE/.pi/settings.json"
+if [ -e "$P576_INV" ] || [ -L "$P576_INV" ]; then bad "项目级设置已存在，不覆盖"; exit 1; fi
+cp "$TMP/p576-mention.json" "$P576_INV" || exit 1
+p576_doctor "$M51_BARE" "$TMP/p576-inventory.log" '1/1/✗✓✓' "${P576_DEPS[@]}" TEAM_REQUIRE_MAGIC_CONTEXT=1
+assert_has "$TMP/p576-inventory.log" 'npm:@cortexkit/pi-magic-context（项目级）' "项目清单已列包，仍未检测到版本"
+rm "$P576_INV" || exit 1
+assert_not_file "$P576_INV" "清除临时项目插件清单"
+
+# ② 同时缺包与 CLI，逐一关闭，再同时关闭。
+for P576_PAIR in '1 1 1/2/✗✗✓' '0 1 1/1/!✗✓' '1 0 1/1/✗!✓' '0 0 0/0/!!✓'; do
+  read -r P576_MC P576_OS P576_WANT <<< "$P576_PAIR"
+  p576_doctor "$REPO" "$TMP/p576-both-$P576_MC$P576_OS.log" "$P576_WANT" TEAM_PI_SETTINGS_FILE="$TMP/mc-no.json" \
+    TEAM_OPENSPEC_BIN=/nonexistent TEAM_SPEC_DIR="$M51_SPEC" TEAM_REQUIRE_MAGIC_CONTEXT="$P576_MC" TEAM_REQUIRE_OPENSPEC="$P576_OS"
+done
+assert_has "$TMP/p576-both-11.log" "pi install npm:@cortexkit/pi-magic-context" "双缺仍给记忆修法"
+assert_has "$TMP/p576-both-11.log" "TEAM_OPENSPEC_BIN" "双缺仍给 CLI 修法"
+# ③ 仅缺 CLI 或目录，保留严格与各自降级对照。
+P576_FOUND=(TEAM_PI_SETTINGS_FILE="$M51_AGENT/settings.json" TEAM_REQUIRE_MAGIC_CONTEXT=1)
+p576_doctor "$REPO" "$TMP/os-nobin.log" '1/1/✓✗✓' "${P576_FOUND[@]}" TEAM_OPENSPEC_BIN=/nonexistent TEAM_SPEC_DIR="$M51_SPEC"
 assert_has "$TMP/os-nobin.log" "TEAM_OPENSPEC_BIN" "失败行给出解析开关"
-if env TEAM_OPENSPEC_BIN="$FAKE/openspec" TEAM_SPEC_DIR="$TMP/m51-no-such-spec" $TEAM doctor >"$TMP/os-nodir.log" 2>&1; then bad "spec 目录缺失时 doctor 应失败"; else ok "spec 目录缺失 → doctor 失败"; fi
+p576_doctor "$REPO" "$TMP/os-nodir.log" '1/1/✓✓✗' "${P576_FOUND[@]}" TEAM_OPENSPEC_BIN="$FAKE/openspec" TEAM_SPEC_DIR="$TMP/m51-no-such-spec"
 assert_has "$TMP/os-nodir.log" "openspec init --tools none" "失败行给出确切的修复命令"
+p576_doctor "$REPO" "$TMP/os-dir-warn.log" '0/0/✓✓!' "${P576_FOUND[@]}" TEAM_OPENSPEC_BIN="$FAKE/openspec" TEAM_SPEC_DIR="$TMP/m51-no-such-spec" TEAM_REQUIRE_OPENSPEC=0
 # ④ 旧流程显式降级 OpenSpec → doctor 只警告，但依据/冲突/定稿规则不豁免（替换只测降级的单点样例）
-if env TEAM_OPENSPEC_BIN=/nonexistent TEAM_REQUIRE_OPENSPEC=0 $TEAM doctor >"$TMP/os-warn.log" 2>&1; then ok "TEAM_REQUIRE_OPENSPEC=0 → 只警告（exit 0）"; else bad "OpenSpec 降级后 doctor 不该失败"; cat "$TMP/os-warn.log"; fi
+p576_doctor "$REPO" "$TMP/os-warn.log" '0/0/✓!✓' "${P576_FOUND[@]}" TEAM_OPENSPEC_BIN=/nonexistent TEAM_SPEC_DIR="$M51_SPEC" TEAM_REQUIRE_OPENSPEC=0
 assert_has "$TMP/os-warn.log" "已降级" "旧 0 在 doctor 明示降级警告"
 W1_OLD0_PATHS="$(env TEAM_REQUIRE_OPENSPEC=0 $TEAM paths 2>&1)"
 assert_eq "旧配置诊断 0 的 paths 区分 spec_workflow=openspec 与 require=0" "$([[ "$W1_OLD0_PATHS" == *'"spec_workflow": "openspec"'* && "$W1_OLD0_PATHS" == *'"require_openspec": "0"'* ]] && echo yes || echo no)" "yes"
@@ -10868,25 +11038,30 @@ assert_eq "旧诊断 0 不免除多 change id 规则（change: alpha, beta 仍�
 assert_not "$TMP/old0-change.log" "specs: 是空的" "旧 0 多 change 拒绝不是因为缺锚而是 change 规则"
 assert_has "$TMP/old0-change.log" "change" "旧 0 多 change 拒绝点名 change 规则"
 # ⑤ paths 暴露解析结果（PM/脚本不用猜）
-$TEAM paths >"$TMP/paths-deps.log" 2>&1 || true
-assert_has "$TMP/paths-deps.log" '"openspec_bin": "' "paths 暴露 openspec_bin"
-assert_has "$TMP/paths-deps.log" '"spec_dir": "' "paths 暴露 spec_dir"
-assert_has "$TMP/paths-deps.log" '"require_magic_context": "1"' "paths 暴露 require_magic_context（默认 1）"
+env -u TEAM_REQUIRE_MAGIC_CONTEXT -u TEAM_REQUIRE_OPENSPEC -u TEAM_OPENSPEC_BIN -u TEAM_SPEC_DIR $TEAM paths >"$TMP/paths-deps.log" 2>&1 || exit 1
+assert_has "$TMP/paths-deps.log" "\"openspec_bin\": \"$FAKE/openspec\"" "paths 读回所选 CLI"
+assert_has "$TMP/paths-deps.log" "\"spec_dir\": \"$M51_SPEC\"" "paths 读回所选规格目录"
+assert_has "$TMP/paths-deps.log" '"require_magic_context": "0"' "paths 暴露新建配置记忆 0"
 assert_has "$TMP/paths-deps.log" '"require_openspec": "1"' "paths 暴露 require_openspec（默认 1）"
-env TEAM_SPEC_DIR=openspec $TEAM paths >"$TMP/paths-spec-rel.log" 2>&1 || true
+env TEAM_SPEC_DIR=openspec $TEAM paths >"$TMP/paths-spec-rel.log" 2>&1 || exit 1
 assert_has "$TMP/paths-spec-rel.log" "\"spec_dir\": \"$REPO/openspec\"" "相对 spec 目录按主工作树解析"
 # ⑥ dispatch：缺依赖 → 告警一行、不阻塞派单
 RC=0
-env TEAM_PI_SETTINGS_FILE="$TMP/mc-no.json" TEAM_OPENSPEC_BIN=/nonexistent TEAM_AGENT_BIN=bash \
+env TEAM_REQUIRE_MAGIC_CONTEXT=1 TEAM_REQUIRE_OPENSPEC=1 TEAM_PI_SETTINGS_FILE="$TMP/mc-no.json" TEAM_OPENSPEC_BIN=/nonexistent TEAM_AGENT_BIN=bash \
   $TEAM dispatch dev T1.1 "$TASKFILE" --print >"$TMP/dispatch-deps.log" 2>&1 || RC=$?
 assert_eq "缺依赖不阻塞派单（--print 退出码 0）" "$RC" "0"
 assert_has "$TMP/dispatch-deps.log" "依赖缺失（不阻塞派单）" "dispatch 告警依赖缺失"
-assert_has "$TMP/dispatch-deps.log" "magic-context" "告警点名 magic-context"
-assert_has "$TMP/dispatch-deps.log" "OpenSpec" "告警点名 OpenSpec"
+assert_match "$TMP/dispatch-deps.log" "依赖缺失（不阻塞派单）.*@cortexkit/pi-magic-context" "同一告警有记忆修法"
+assert_match "$TMP/dispatch-deps.log" "依赖缺失（不阻塞派单）.*TEAM_OPENSPEC_BIN" "同一告警有 OpenSpec 修法"
 assert_eq "告警每次派单只一行" "$(grep -c '依赖缺失（不阻塞派单）' "$TMP/dispatch-deps.log")" "1"
-# ⑦ 齐备时不告警（夹具齐全 → dispatch 输出里没有这句）
-env TEAM_AGENT_BIN=bash $TEAM dispatch dev T1.1 "$TASKFILE" --print >"$TMP/dispatch-deps-ok.log" 2>&1 || true
+# ⑦ 依赖齐备、只缺推荐插件时都不应报缺必需项
+env TEAM_AGENT_BIN=bash "${P576_FOUND[@]}" TEAM_OPENSPEC_BIN="$FAKE/openspec" TEAM_SPEC_DIR="$M51_SPEC" \
+  $TEAM dispatch dev T1.1 "$TASKFILE" --print >"$TMP/dispatch-deps-ok.log" 2>&1
+assert_eq "依赖齐备时派单预览成功" "$?" "0"
 assert_not "$TMP/dispatch-deps-ok.log" "依赖缺失" "依赖齐备时 dispatch 不告警"
+"${P576_CLEAN[@]}" TEAM_AGENT_BIN=bash $TEAM dispatch dev T1.1 "$TASKFILE" --print >"$TMP/dispatch-rec.log" 2>&1
+assert_eq "缺推荐包时派单预览成功" "$?" "0"
+assert_not "$TMP/dispatch-rec.log" "依赖缺失" "缺推荐包不报缺必需项"
 
 # ---- P585 / 1.3–1.4：JSON 配对、最小格式、缺失/多余对照与同流程异命令来源 ----
 # 每个用例独立项目或备份后恢复原字节，损坏只作用于指定副本且核原件未改。
@@ -12227,7 +12402,7 @@ m29_doctor() { # <PATH 前缀> <TEAM_PI_BIN> [额外 env…]
 }
 M29_PI="$M29_FX/pi-bin/pi"; M29_OMP="$M29_FX/omp-bin/omp"; M29_MARK="$M29_FX/pi-bin/pi-list-calls.log"
 
-# ① 政策不变量：全树不再推第三方功能包安装（唯一允许的是必需依赖 magic-context）+ 翻转自测
+# ① 政策不变量：全树不再推第三方功能包安装（唯一允许的是独立检查的 magic-context）+ 翻转自测
 m29_install_hits() { # <文件/目录…> → 推第三方功能包的字样（空 = 干净）
   grep -rnE 'pi install [a-zA-Z@]|pi-processes|pi-background-tasks|Anthropic attribution' "$@" 2>/dev/null \
     | grep -v 'pi-magic-context' || true

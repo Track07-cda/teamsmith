@@ -489,11 +489,13 @@ team_cmd_bootstrap() {
     printf '  5) 看板：%s digest ｜ 两轮通过且 PM 写 V1 接受记录后分别 close T1 与 V1（建议先提交脚手架：git add -A && git commit）\n' "$TEAM_CLI"
   else
     printf '  1) 填 %s/ROADMAP.md（目标/里程碑/退出标准）与 OWNERSHIP.md（目录归属）\n' "$TEAM_DOCS_DIR"
-    printf '  2) 建第一个任务：%s task T1.1 --title "…" --category <类别> --agent %s\n' "$TEAM_CLI" "$(printf '%s' "$agents" | awk '{print $1}')"
-    printf '     → 编辑任务书（背景/交付物/边界/可复制验收命令）；category 决定派单用哪个模型（%s config set-task-model）\n' "$TEAM_CLI"
-    printf '  3) 派单：%s dispatch %s T1.1 %s/tasks/T1.1-*.md\n' "$TEAM_CLI" "$(printf '%s' "$agents" | awk '{print $1}')" "$TEAM_DOCS_DIR"
-    printf '  4) 看板：%s digest ｜ 巡检：%s pulse status\n' "$TEAM_CLI" "$TEAM_CLI"
-    printf '  5) 建议把脚手架提交：git add -A && git commit -m "chore: teamsmith 初始化"\n'
+    printf '  2) PM 启动后按项目类别建单：%s task T1.1 --title "…" --category routine --agent %s\n' "$TEAM_CLI" "$(printf '%s' "$agents" | awk '{print $1}')"
+    printf '     类别决定派单模型：%s config set-task-model <category> <model>\n' "$TEAM_CLI"
+    printf '  3) 按 references/workflows.md §B 填变更与阶段或已有规格。仅基础设施任务可改填理由\n'
+    printf '     写清背景、交付物、范围和验收命令\n'
+    printf '  4) 提交任务书、看板和分工，按 branch: 准备干净工作树\n'
+    printf '  5) 预览：%s dispatch %s T1.1 %s/tasks/T1.1-*.md --print，确认后去掉 --print 派单\n' "$TEAM_CLI" "$(printf '%s' "$agents" | awk '{print $1}')" "$TEAM_DOCS_DIR"
+    printf '  6) 看板：%s digest ｜ 巡检：%s pulse status\n' "$TEAM_CLI" "$TEAM_CLI"
   fi
   printf '\n  约定：pulse 由 PM 配置并维护（%s pulse up/status/logs）；agent 归 PM 管（%s resume）。\n' "$TEAM_CLI" "$TEAM_CLI"
   return 0

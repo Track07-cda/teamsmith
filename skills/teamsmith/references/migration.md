@@ -222,34 +222,40 @@ forge wrapper script. If a script of yours calls one, it will keep exiting non-z
 
 ## 4. New required dependencies (v1.19.0): magic-context and OpenSpec
 
-Before v1.19.0 both were optional; since then `team doctor` **fails** without them under the `openspec` workflow.
+Both became required in v1.19.0. **New projects now recommend Magic Context in either workflow.**
+Before setup and after a first write the memory check defaults to 0. A missing package alone no longer fails
+`team doctor`. For a strict invocation use `TEAM_REQUIRE_MAGIC_CONTEXT=1`. Ordinary upgrade, init and bootstrap
+retain saved 0 or 1, including older templates' 1; a missing or empty key in an existing file still means 1.
+
 Projects created before workflow selection have no `.pi/team/config.json` (and no pairing marker in `.pi/team/config.sh`) and remain `openspec` (missing or
 empty `TEAM_REQUIRE_OPENSPEC` also remains `1`; an existing `0` remains a warning-only diagnostic and does **not**
-make ordinary tasks exempt from spec anchors or archive). Nothing is rewritten by upgrade or ordinary `init`.
+make ordinary tasks exempt from spec anchors or archive). Ordinary upgrade and init do not reset these settings.
 
 ```bash
-pi install npm:@cortexkit/pi-magic-context    # PM memory: cross-session recall (ctx_search/ctx_memory/ctx_note)
-openspec init --tools none                    # the project's spec root (TEAM_SPEC_DIR, default: openspec/)
+pi install npm:@cortexkit/pi-magic-context    # optional PM memory, or to satisfy an existing strict check
+openspec init --tools none                    # OpenSpec projects only, if the spec root is missing
 ```
 
-- `team doctor` checks both and names the fix when one is missing: a `✓` line with the resolved version for the Pi
-  package (read from `TEAM_PI_SETTINGS_FILE`, default `~/.pi/agent/settings.json`) and for the OpenSpec CLI
-  (`TEAM_OPENSPEC_BIN`, default `openspec`), plus a separate line for the spec directory (`TEAM_SPEC_DIR`).
-- The project gate should carry the spec layer as well — `TEAM_GATES` is the config key:
-  `openspec validate --all --strict && <your old gates>`.
-- Escape hatch for unusual environments: `TEAM_REQUIRE_MAGIC_CONTEXT=0` and `TEAM_REQUIRE_OPENSPEC=0` downgrade the
-  two checks from failure to warning, and `TEAM_PI_SETTINGS_FILE` / `TEAM_OPENSPEC_BIN` point the checks at a
-  non-standard location. `dispatch` only warns about a missing dependency, it never blocks.
-- **The honest cost of the escape hatch**: with `TEAM_REQUIRE_MAGIC_CONTEXT=0` the PM loses cross-session recall and
-  has to fall back to `/compact` plus files on disk (see `references/memory.md`); with `TEAM_REQUIRE_OPENSPEC=0` there
-  is no spec layer at all, and any gate line still calling `openspec validate` fails on its own. Turning the
-  requirement off silences the *check*, not the *gap*. For `brief` projects (saved `"workflow":"brief"` in `.pi/team/config.json`, created
+- `team doctor` reports the package version from the selected Pi settings (`TEAM_PI_SETTINGS_FILE`, default
+  `~/.pi/agent/settings.json`) and adjacent package manifest, not live access to history. Use project records
+  when tools are unavailable (see [PM memory](memory.md)). `TEAM_REQUIRE_MAGIC_CONTEXT=0` only changes the
+  diagnostic: it neither disables recall nor restores it. Bootstrap and dispatch warn about missing requirements
+  without blocking; a recommended package is not a missing requirement.
+- On OpenSpec projects, check the CLI (`TEAM_OPENSPEC_BIN`, default `openspec`) and directory (`TEAM_SPEC_DIR`)
+  separately. Keep `openspec validate --all --strict && <your old gates>` in `TEAM_GATES`.
+  `TEAM_REQUIRE_OPENSPEC=0` makes these two checks warnings; it does not remove the spec layer or change
+  the project gates. For `brief` projects (saved `"workflow":"brief"` in `.pi/team/config.json`, created
   only by a first `team init --workflow brief` or first `team bootstrap --workflow brief --agents "dev verify"`),
   the written `TEAM_REQUIRE_OPENSPEC=0` marks the OpenSpec check inapplicable in `doctor` rather than degraded, and
   `TEAM_REQUIRE_OPENSPEC` still never switches workflows.
 
 `--workflow brief` is refused on an existing config, with `--force`, and in repeated or invalid forms. An existing
 project does not migrate between workflows through `init`, `bootstrap`, `config set` or environment overrides.
+**Do not rebuild as an upgrade or settings change.** Back up configuration and project records before
+authorizing replacement; restoring the old code will not recover them. A full rebuild resets memory to
+`TEAM_REQUIRE_MAGIC_CONTEXT=0` even from 1, not the selected file's setting, an expression or a temporary
+override. Missing memory alone will no longer fail diagnosis; other requirements still can. Do not rebuild
+if strict checking must continue.
 Separately authorized `init --force` rebuilds the target config from the template using the **target file's** saved
 workflow: `openspec` gets `TEAM_REQUIRE_OPENSPEC="1"`, `brief` gets `"0"`; other custom values return to template
 defaults, and another selected config file does not donate its values. This is a destructive in-place re-render,

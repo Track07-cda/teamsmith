@@ -1,14 +1,12 @@
 # PM memory: what to remember, what to write down
 
-> This document is about the **PM's own memory**: what belongs in it, what must go to disk instead, and what
-> survives compaction, restarts and `/reload`. magic-context is a **required dependency** since D10 — the skill's
-> files never hold memory, so without the extension the PM's memory layer is simply empty
-> (`team doctor` fails; `TEAM_REQUIRE_MAGIC_CONTEXT=0` downgrades that to a warning for odd environments).
+> Magic Context is recommended for long-lived PM sessions. Project records must suffice for a new PM
+> to take over even when history search is unavailable.
 
 ## 1. Why the PM is the role that needs memory
 
 The PM is the only role that spans tasks, restarts and time: a worker agent is one short session with one brief,
-while the PM holds the roadmap, the decision history and the constraints that were learned the hard way. When the
+while the PM holds the roadmap, the decision history and the constraints that were learned the hard way. When
 the pulse raises the PM again — or a human opens a new session — someone has to know *why* the interface looks like
 this, which option was already rejected, and which trap cost a day last time.
 
@@ -46,8 +44,8 @@ who reads it later. Three families are worth the effort:
 - **Project-specific traps**: "the e2e gate needs a build first", "this test is flaky ~5%, re-run once before
   judging", "gates must carry `timeout`". Each of these cost real time once and will cost it again.
 
-`templates/memory-seed.md.tmpl` is the starting set — it lists the project facts and the working rules with
-placeholder values, so the first session can copy it into memory entry by entry.
+`templates/memory-seed.md.tmpl` is an optional reading checklist. Check its examples against the current project;
+do not import placeholders or copy private material into public records.
 
 **What does not belong:**
 
@@ -57,21 +55,33 @@ placeholder values, so the first session can copy it into memory entry by entry.
 | secrets, tokens, anything from a credential file | nowhere: token files stay on disk, injected for a command only (see [protocol.md](protocol.md) §7) |
 | long logs, diffs, gate output | the report/review file, or the git history |
 | anything that is evidence | the file that holds it — memory must not become the only copy |
-| anything that will be stale tomorrow | the roadmap's leftovers or a session note (`ctx_note`), not memory |
+| anything that will be stale tomorrow | the roadmap's leftovers and optionally a session note (`ctx_note`), not memory |
 
 ## 4. When to read, when to write
 
-The PM prompt gives the two moments; in detail:
+**On start or wake-up:** check `team pulse status` and `team digest`. Read `team inbox` without acknowledging. Follow `see=` to the original. For merged notices, read-only
+`team inbox <agent> --detail` locates the log and checks counts, not message text. Read the matching entries in
+`$TEAM_STATE_DIR/notify.log` or `notify.log.1`. If originals are missing, leave that inbox unread. Only after
+handling all its unread messages run `team inbox <agent> --ack` separately for that inbox (`pm` for yours).
+Check the output for later arrivals, read their originals and handle them too.
 
-**On start** (raised by the pulse, or a new session): with memory available, `ctx_search` for the project's
-existing constraints, the last progress and the options that were already rejected — *before* re-deriving them.
-Without it, read `DECISIONS.md`, the roadmap's leftovers and the newest thread entries. Then the ordinary waking
-routine: `team pulse status` → `team digest` → `team inbox --ack` → `team resume --dry-run`
-(see [workflows.md](workflows.md) I).
+Use the selected source's main-root ledger. With no recall tools, or if a call fails, reconstruct the next
+step from BOARD, unresolved ROADMAP items, DECISIONS, recent threads, briefs, reports, reviews and Git commits.
+Use specs and changes for OpenSpec work, approved decisions and briefs for brief work. Flag gaps; never infer
+authorization from memory, settings or old conversation. Do not repeat completed work.
 
-**On wrap-up** (after a delivery or a decision): ① land the conclusion and this round's evidence on disk — report,
-review record, BOARD status, `DECISIONS.md` with rationale and impact ([protocol.md](protocol.md) §10); ② only
-then add what holds **across tasks** to project memory, and park "do later" items as notes or roadmap leftovers.
+If this session offers `ctx_search` or `ctx_expand`, use them to find earlier decisions and constraints,
+then check the project records. **Before answering what applies now, re-read the latest relevant records
+for that answer.** Earlier reads and history searches are not enough. Distinguish past from current decisions;
+the formal record governs. Never claim nothing changed without checking.
+
+`team resume --dry-run` shows candidates, not instructions to restart the roster. Check the actual assignment
+and use `team resume --agent <agent>` only for a stopped worker with unfinished work. A matching complete record
+keeps the model and session; otherwise stop and preserve the evidence for explicit fresh takeover.
+
+**On wrap-up:** save decisions with rationale and impact, progress, pending work and evidence in the project
+records first ([protocol.md](protocol.md) §10). Only then use available `ctx_memory` for durable facts and
+`ctx_note` for follow-ups.
 
 **When memory and disk disagree — disk wins, then fix the memory.** Do not "average" them and do not trust the
 more recent-sounding one: read the file, correct the entry (or archive it), and record why the drift happened if
@@ -81,8 +91,8 @@ it is interesting. A memory entry that survived a rewrite of the thing it descri
 
 | Event | What happens to memory | What to do |
 |---|---|---|
-| `/compact` (or automatic compaction) | history is summarised; the raw turns stay retrievable through `ctx_search` / `ctx_expand` | nothing — this is what memory tooling is for |
-| Restart (`pi -c`, or the pulse bringing the PM up) | the session continues, so the memory attached to it continues too | re-read `state/watchdog.log` and the newest thread entries to find where you stopped; do not redo finished work |
+| `/compact` (or automatic compaction) | history is summarised | use available recall tools or return to the records |
+| Restart (`pi -c` or Pulse recovery) | session continuation does not require Magic Context | re-read `$TEAM_STATE_DIR/watchdog.log` and the newest thread entries; do not redo finished work |
 | `/reload` (skill updated on disk) | the skill text in the *current context* may still be the old one | re-read the file you are about to rely on; `team version --check` tells you whether the loaded version is current |
 | The worktree is moved or renamed | sessions are keyed by **cwd**, so the memory of that path can be orphaned | never move an agent worktree ([protocol.md](protocol.md) §3, [troubleshooting.md](troubleshooting.md) §2); if it already happened, treat it as a new session and rebuild from disk |
 | A different machine | nothing is shared: memory is per session and per machine | anything that must travel goes to disk or a `team meeting` — see §7 |
@@ -90,44 +100,22 @@ it is interesting. A memory entry that survived a rewrite of the thing it descri
 What magic-context honestly does **not** do:
 
 - it does not make the PM stateless-safe — disk is still the only durable record;
-- it does not sync between machines or users, and it is not shared with worker agents (they have their own
-  sessions, and they do not read the PM's memory);
+- it does not replace handover between machines, users or workers with their own sessions;
 - it does not verify anything: an entry is a claim the PM wrote, exactly like a report is a claim an agent wrote;
-- it does not survive the session being deleted — prune or revert a session and its memory goes with it.
+- it does not guarantee recovery of unrecorded conversations.
 
-## 6. When it is missing (and what "required" means)
+## 6. What the diagnostic means
 
-Since D10 magic-context is a **required dependency**, not a recommendation: `team doctor` fails without it, and
-`dispatch` prints a one-line warning (it does not block a worker — the evidence/spec layer is what is incomplete,
-not the task). `TEAM_REQUIRE_MAGIC_CONTEXT=0` downgrades the failure to a warning for odd environments; the skill
-then behaves exactly as it did when memory was optional.
+New projects save `TEAM_REQUIRE_MAGIC_CONTEXT=0`. Existing projects keep 0 or 1; an absent or empty key still
+means 1. At 0, no detected package version means a warning in `team doctor` only. At 1 it fails that check,
+and bootstrap and dispatch warn without blocking. The check uses `TEAM_PI_SETTINGS_FILE` and nearby package
+metadata. Neither the inventory nor a version proves tools are loaded. The setting never starts or stops the
+plugin or restores history. See [config.md](config.md) and [troubleshooting.md](troubleshooting.md) §13.
 
-With the dependency missing and downgraded, the routine below is what a session actually does — it is a degraded
-mode, not an equivalent one: read `DECISIONS.md` (with rationale and impact), the roadmap's leftovers, the newest
-entries of `threads/<agent>.md` and the last review records, and walk `templates/memory-seed.md.tmpl` as a
-checklist instead of expecting recall. (The CLI still prints its output strings in Chinese; the line there is the
-"not detected" warning, see [troubleshooting.md](troubleshooting.md).)
-
-The fallback routine is the disk: read `DECISIONS.md` (with rationale and impact), the roadmap's leftovers, the
-newest entries of `threads/<agent>.md`, and the last review records. `templates/memory-seed.md.tmpl` doubles as a
-reading checklist in that mode: walk its items and answer them from the project, rather than expecting to recall
-them.
-
-What you lose without it: search over compacted history (you re-read files instead of recalling), and the ability
-to park a note that resurfaces later — use the roadmap's leftovers for that instead. What you do **not** lose is
-any evidence: reports, reviews, the board and the decision log are all files.
-
-Two config keys matter here, both documented in [config.md](config.md): `TEAM_PI_SETTINGS_FILE` (where the
-extension is detected; override it for tests or multi-user setups) and `TEAM_REQUIRE_MAGIC_CONTEXT=1` (make memory
-a hard requirement — `team doctor` fails without it). A project should only set the latter when every PM session
-is guaranteed to have it, otherwise the first session without it sees a failing `doctor`.
+Without the extension you lose its history search, project memory and automatic note resurfacing. Use §4 and
+keep follow-ups in the roadmap. Pi continuation, team notifications, reminders and files do not depend on it.
 
 ## 7. Keeping another PM (or a human) in sync
 
-Memory is per session and per machine, so **anything another PM needs must be on disk** — or, for a different
-project, in a `team meeting` ([meeting.md](meeting.md)): the transcript there is the only truth, and the peer PM
-cannot read this project's memory. When a second PM takes over (a shift change, a second machine, a human reading
-the project for the first time), the handover is the disk: `BOARD.md`, `DECISIONS.md`, the newest reviews, the
-threads — plus the seed items from `templates/memory-seed.md.tmpl` so the newcomer can rebuild its own memory
-rather than inherit yours. If a fact is only in your memory, then for everyone else in the system it does not
-exist yet.
+Hand over the records and commits, not a memory store. A peer PM in another project gets only the authorized
+exchange via [team meeting](meeting.md); its transcript is the shared record.

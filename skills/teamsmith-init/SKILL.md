@@ -11,7 +11,7 @@ metadata:
 You are the first session in a repository that has no team yet. **Install first**, then settle the questions below with the user, run one command, then hand day-to-day operation to the **`teamsmith`** skill.
 ## 0. Install the CLI and the project's skills
 
-Before first write check project rules, actual spec root, ongoing changes and unfinished work (stop on conflict or unknown), then choose once: leave init unflagged for OpenSpec, or add `--workflow brief`. Either choice writes a `config.sh` + `config.json` pair (default OpenSpec included): never switch or undo workflow with a CLI that cannot read `config.json`. Only if an incompatible older CLI or mixed tool sources are present, stop and check [migration.md §7](../teamsmith/references/migration.md) before changing anything.
+Before first write check the runtime prerequisites below, project rules, actual spec root, ongoing changes and unfinished work (stop on conflict or unknown), then choose once: leave init unflagged for OpenSpec, or add `--workflow brief`. Either choice writes a `config.sh` + `config.json` pair (default OpenSpec included): never switch or undo workflow with a CLI that cannot read `config.json`. Only if an incompatible older CLI or mixed tool sources are present, stop and check [migration.md §7](../teamsmith/references/migration.md) before changing anything.
 ```bash
 npm install -g teamsmith     # the `team` CLI (one npm bin entry; it checks bash >= 5 and prints the fix)
 team init                    # in this project: config + docs skeleton + the skills and the /team extension
@@ -26,9 +26,9 @@ and explicit adoption of updated managed text or installed entries uses the dail
 
 ## 1. Settle these with the user, in this order
 
-1. **Preconditions.** A git repository with at least one commit, `tmux` in the room, bash ≥ 5 and `flock` for the first config write (`util-linux`). After setup,
-   `team doctor` checks magic-context, a JS runtime and (only for the `openspec` workflow) OpenSpec CLI and spec
-   root; run the final environment check after setup, not before it. On `brief`, OpenSpec is not a prerequisite.
+1. **Preconditions.** Check for a git repository with at least one commit, `tmux`, bash ≥ 5, a JS runtime and `flock`
+   for the first config write (`util-linux`). Run the project check once in step 6. Magic Context is optional;
+   without it the PM continues from project records. On `brief`, OpenSpec is not a prerequisite.
 2. **Identity, a minimal starting roster, and models.** The tmux session name (`TEAM_SESSION` must match the
    session the PM lives in — the pulse and every notification is delivered inside it), the PM window name,
    the roster (`TEAM_AGENTS`) and `TEAM_MODEL_LIMITS` when a provider quota is tight. **Start the roster minimal —
@@ -44,12 +44,10 @@ and explicit adoption of updated managed text or installed entries uses the dail
    is created; `TEAM_VCS` is a label for the wording (`local` = no forge, the PM squash-merges locally);
    `TEAM_PULSE_INTERVAL` is the patrol rhythm (default 15 minutes).
 4. **Pi version and installed plugins.** Check Pi against the floor `README.md` states (Pi ≥ 0.76.0 — the
-   `--session-id` criterion `team doctor`'s `pi` row fails on), then let `team doctor` report the plugins this
-   project already has (`已装插件 packages`: the names, and whether each is project- or user-level). That row is
-   information only: **teamsmith never asks the user to install a third-party plugin** — the team's own background
-   lane ships with the skill (`team-bg`), and the only package worth recommending is a teamsmith requirement such
-   as magic-context, which `doctor` already checks. A long task can always fall back to a background tmux window
-   plus `team notify` (`references/troubleshooting.md` §17 of the daily skill).
+   `--session-id` criterion `team doctor`'s `pi` row fails on). In step 6, read `已装插件 packages` for the
+   project- and user-level plugin names. That row is information only; the separate PM memory row reports package
+   detection, not live tools. The background lane ships with the skill (`team-bg`); a long task can fall back to
+   a background tmux window plus `team notify` (`references/troubleshooting.md` §17 of the daily skill).
 5. **The project's own documents** — the PM writes these, the tool does not: `docs/team/ROADMAP.md` (goal,
    executable exit criteria, non-goals), `docs/team/OWNERSHIP.md` (directory owners; unlisted belongs to the PM) and
    the project-specific red lines in `AGENTS.md` (protocol section is injected automatically). Record known branch
@@ -58,10 +56,11 @@ and explicit adoption of updated managed text or installed entries uses the dail
 6. **Then run it.** Show the plan first — it writes nothing:
 
    ```bash
-   bash <teamsmith>/scripts/team bootstrap --print      # plan only; if `init` used brief, do not repeat --workflow here
+   bash <teamsmith>/scripts/team bootstrap --agents "dev verify" --print  # after init, omit --workflow
    bash <teamsmith>/scripts/team bootstrap --agents "dev verify"
-   # direct bootstrap alternative: add --workflow brief and --agents "dev verify" to BOTH --print and the real run
-   bash <teamsmith>/scripts/team doctor                  # after setup; OpenSpec projects also run `openspec init --tools pi` (or --tools none)
+   # Direct brief creation instead: add --workflow brief to BOTH commands above. Only the real run chooses.
+   # Check configuration. OpenSpec only: ensure the CLI, then openspec init --tools pi (or --tools none) if no spec root.
+   bash <teamsmith>/scripts/team doctor
    ```
 
    A valid model policy is kept on re-entry. A **legacy** config (retired TEAM_AGENT_MODELS / TEAM_DEFAULT_MODEL) is refused before any
@@ -76,8 +75,8 @@ and explicit adoption of updated managed text or installed entries uses the dail
    delegates creation).
    The command's own behaviour is in `references/bootstrap.md`; a prompt you can hand to a new project's PM is
    `templates/bootstrap-prompt.md.tmpl`.
-7. **The first task.** `team task T1 --title "…" --category routine --agent dev` → fill and commit brief → prepare the named branch and worktree → `team dispatch dev T1 docs/team/tasks/T1-*.md`.
-   Both `dev` and `verify` must be registered (`team add-agent verify --register` after authorization if one person). Brief projects use `phase: -` for T1 and a `--deps T1` V1 with `phase: verify` on a non-author (see workflows brief section).
+7. **First task — PM only, after handoff below.** Follow [first dispatch](../teamsmith/references/workflows.md#b-dispatching-the-first-task): `team task T1 --title "…" --category routine --agent dev` (use a configured category). Fill the workflow basis and commit; prepare the named branch and clean worktree before preview and dispatch.
+   Register both people first (`team add-agent verify --register` after authorization if needed). In brief, keep T1 at `phase: -`; after delivery assign V1 with `--deps T1` and `phase: verify` to a non-author.
 
 ## 2. Handoff
 

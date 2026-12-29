@@ -129,11 +129,22 @@ examples (seam documentation, not a support offer) are in [agent-adapters.md](ag
 | Guard | Default | Purpose |
 |---|---|---|
 | Pulse reports current work to a running PM and uses pending counts for PM recovery. Starting, stopping and resuming agents is the PM's job (`team resume`). |
-| `TEAM_REQUIRE_MAGIC_CONTEXT` | `1` | `1` = magic-context (PM memory) is a hard dependency: `team doctor` fails without it, `dispatch` warns (never blocks). `0` downgrades it to a warning |
+| `TEAM_REQUIRE_MAGIC_CONTEXT` | `0` for new projects; `1` for an existing file with the key missing or empty | If no package version is detected, `0` only warns in `team doctor`; `1` fails that check and adds repair advice to bootstrap and dispatch without blocking. Neither setting controls the extension |
 | `TEAM_PI_SETTINGS_FILE` | `~/.pi/agent/settings.json` | where Pi extensions (magic-context) are detected, and where the package is resolved from (`<settings dir>/npm/node_modules/…`); overridable for tests/multi-user setups |
 | `TEAM_REQUIRE_OPENSPEC` | `1` for `openspec`, `0` for `brief` (legacy missing key defaults by workflow) | diagnostic switch only — it never selects the workflow. Under `openspec`, `1` fails `doctor` on a missing CLI or spec root and `0` only warns; dispatch/bootstrap dependency reminders omit OpenSpec when it is `0`, while spec anchors, change checks and archive rules still apply. Under `brief` with effective `0`, `doctor` reports the workflow as not requiring OpenSpec (no repair warning) and neither setup nor dispatch asks for it; a one-off `TEAM_REQUIRE_OPENSPEC=1` checks both CLI and spec root for that invocation without changing the saved workflow or file. `team paths` reports both `require_openspec` and `spec_workflow` |
 | `TEAM_OPENSPEC_BIN` | `openspec` | the OpenSpec CLI to resolve (an absolute path is allowed, same pattern as `TEAM_PI_BIN`) |
 | `TEAM_SPEC_DIR` | `openspec` | the project's OpenSpec root; a relative path is resolved against the main worktree |
+
+`team config list --json` shows the file: missing means `set=false` (schema default 1), empty means
+`set=true,value=""`, and a new project has `set=true,value="0"`. Use `team paths` → `require_magic_context`
+for the effective check including temporary overrides. The key is read-only in the settings tools; permanent
+policy is the project owner's decision. Ordinary init and bootstrap retain the existing setting.
+
+**Do not use `team init --force` for upgrades or settings.** It can replace project records and rebuilds the
+main Bash configuration, resetting memory to 0 even from 1 and OpenSpec to 1 for openspec or 0 for brief.
+It does not change or add workflow JSON. Keep strict projects on ordinary init. Back up the originals and get
+separate authorization before accepting those losses; see [migration §4](migration.md#4-new-required-dependencies-v1190-magic-context-and-openspec).
+
 The patrol keys were renamed `TEAM_WATCH_*` → `TEAM_PULSE_*` in v1.36.0. During the alias period (until v2.0.0)
 the effective value of each is `TEAM_PULSE_<NAME>` > `TEAM_WATCH_<NAME>` > the default, and `team pulse status` /
 `team doctor` name every legacy variable still in effect.

@@ -16,7 +16,7 @@ team_cmd_task() {
       *) id="$1"; shift ;;
     esac
   done
-  [ -n "$id" ] || team_usage_die "task <ID> --title \"...\" [--agent a] [--deps ...] [--issue N]"
+  [ -n "$id" ] || team_usage_die "task <ID> --title \"...\" --category <项目类别> [--agent a] [--deps ...] [--issue N]"
   team_category_valid "$category" || team_usage_die 'task requires --category <project category>'
   team_task_policy_model "$category" >/dev/null || team_die "category 未映射：$category；config set-task-model $category <model>"
   [ -n "$title" ] || title="<未命名>"
@@ -45,7 +45,7 @@ team_cmd_task() {
     team_board_add "$id" "$title" "$agent" "-" "$deps"
     team_ok "board add $id"
   fi
-  team_dim "  下一步：编辑任务书（写清背景/交付物/边界/验收命令）→ $TEAM_CLI add-agent $agent → dispatch"
+  team_dim "  下一步：写清背景、交付物、范围和验收命令。普通任务写批准依据；OpenSpec 按 references/workflows.md §B 填依据。提交任务书、看板和分工，按上述分支准备 $agent 的干净工作树。PM 先加 --print 预览，再派单。"
 }
 
 team_cmd_board() {

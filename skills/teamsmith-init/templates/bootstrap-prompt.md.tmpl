@@ -7,20 +7,20 @@ report back concisely. Do not invent scope beyond them.
 
 - A git repository with at least one commit (teamsmith uses git worktrees for isolation).
 - `tmux` available, and `team` usable: `bash {{SKILL_DIR}}/scripts/team help`.
+- Check the runtime prerequisites in the initialization guide. Magic Context is optional; project records suffice.
 
 ## 1. Bring the project up
 
 Workflow is chosen only on the first write, with no extra question: omit `--workflow` for default `openspec`, or pass
 `--workflow brief` on BOTH bootstrap commands below (or run `team init --workflow brief` first and plain bootstrap
-afterwards). Direct bootstrap without `--agents` defaults to one person `dev`; keep `--agents "<dev verify>"` (two
+afterwards). Direct bootstrap without `--agents` defaults to one person `dev`; keep `--agents "dev verify"` (two
 approved people) in preview and creation. Never pass `--workflow` on an existing project or switch via env vars.
-Before choosing `brief`, check project rules, actual spec root, ongoing changes and unfinished records; stop on any
-conflict or unknown instead of converting existing work. The final `team doctor` runs after setup.
+Before the first write, check project rules, actual spec root, ongoing changes and unfinished records; stop on any
+conflict or unknown instead of converting existing work. Only the real run saves the choice.
 
 ```bash
-bash {{SKILL_DIR}}/scripts/team bootstrap --agents "<dev verify>" --session "<session>" --print
-bash {{SKILL_DIR}}/scripts/team bootstrap --agents "<dev verify>" --session "<session>"
-bash {{SKILL_DIR}}/scripts/team doctor
+bash {{SKILL_DIR}}/scripts/team bootstrap --agents "dev verify" --session "<session>" --print
+bash {{SKILL_DIR}}/scripts/team bootstrap --agents "dev verify" --session "<session>"
 ```
 
 Use the default model saved in Pi user settings for `routine`, `analysis`, `verify`, and PM. Use `--task-models`
@@ -46,15 +46,26 @@ and only if the user wants an override or the preview shows it is missing.
   committed model/SID).
 - `AGENTS.md` -- the protocol section is injected automatically; make sure the project-specific red lines are there.
 
-## 3. Make the first task real
+Check the configuration above. For OpenSpec only, prepare the CLI and any missing spec root as in the
+initialization guide. Brief requires neither. Then run the project check once:
 
 ```bash
-bash {{SKILL_DIR}}/scripts/team task T1 --title "<first slice>" --category <routine|analysis> --agent dev
-$EDITOR {{DOCS_DIR}}/tasks/T1-*.md        # context / deliverables / boundaries / acceptance commands
-# Commit the brief, prepare its named branch and a clean worktree, and confirm two registered people first.
+bash {{SKILL_DIR}}/scripts/team doctor
+```
+
+## 3. Make the first task real
+
+After handoff, the PM follows teamsmith/references/workflows.md §B with two registered people and the
+project's configured categories. Use the approved scope for brief or the applicable OpenSpec basis.
+
+```bash
+bash {{SKILL_DIR}}/scripts/team task T1 --title "<first slice>" --category routine --agent dev
+$EDITOR {{DOCS_DIR}}/tasks/T1-*.md        # basis / deliverables / boundaries / acceptance commands
+# Commit the brief, BOARD and OWNERSHIP; prepare a clean worker worktree on the brief's branch.
+bash {{SKILL_DIR}}/scripts/team dispatch dev T1 {{DOCS_DIR}}/tasks/T1-*.md --print
 bash {{SKILL_DIR}}/scripts/team dispatch dev T1 {{DOCS_DIR}}/tasks/T1-*.md
-# Brief workflow review: keep T1 in review, create V1 with --deps T1, edit its header `phase: -` to `phase: verify`,
-# commit the brief and dispatch a different non-author verifier to review T1 (never review V1 itself).
+# Brief only, after T1 delivery: keep T1 in review, create V1 with --deps T1 and set phase: verify.
+# Commit and dispatch V1 to a non-author to review T1, not V1.
 ```
 
 ## 4. Report back

@@ -1,13 +1,9 @@
 # {{PROJECT}} · PM memory seed (optional)
 
-> The PM is a long-lived session: every time the pulse raises it or a new session starts, it has to
-> re-learn the project. With magic-context installed (`@cortexkit/pi-magic-context`), write the facts below into
-> project memory (`ctx_memory`) so each PM session starts with them instead of re-deriving them.
-> Without magic-context it still works: treat this file as a reading checklist at the start of a session
-> (`team doctor` reports whether magic-context is installed). How to use memory, what belongs in it and what
-> survives a restart: `references/memory.md` in the skill.
+> Optional reading checklist. Verify these examples against the current launch source and project files.
+> No Magic Context installation is needed. See `references/memory.md` in the skill.
 
-## Items worth recording in project memory (each must be a standalone fact)
+## Items to check
 
 ### Project facts (each one verifiable)
 - Project: {{PROJECT}}; main worktree `{{MAIN_ROOT}}`; team docs `{{DOCS_DIR}}`.
@@ -33,17 +29,19 @@
 - <e.g. one test is flaky ~5%; re-run once before judging>
 - <e.g. gates must carry `timeout`, otherwise a hang once lasted 85 minutes>
 
-## How to use it (two moments for the PM)
+## Handover
 
-```bash
-# On start (raised by the pulse, or a new session):
-#   1) with memory tooling, search for "project <name> constraints / last progress / rejected options";
-#      without it, read DECISIONS.md and the roadmap's leftovers
-#   2) team digest + team inbox --ack
-# On wrap-up (after delivery or a decision):
-#   1) land the conclusion and this round's evidence on disk (report / reviews / BOARD / DECISIONS)
-#   2) new facts that hold across tasks → project memory; "do later" → a note or the roadmap leftovers
-```
+Check `team pulse status`, `team digest` and the patrol log after a restart. Read `team inbox` without acknowledging. Follow `see=` to the original. For merged notices, read-only
+`team inbox <agent> --detail` locates the log and checks counts, not message text. Read the matching entries in
+`$TEAM_STATE_DIR/notify.log` or `notify.log.1`. If originals are missing, leave that inbox unread. Only after
+handling all its unread messages run `team inbox <agent> --ack` separately for that inbox (`pm` for yours).
+Check the output for later arrivals, read their originals and handle them too.
 
-> Boundary: **project memory is the PM's shortcut, not the evidence.** Everyone else (people without
-> magic-context, other tools) only trusts the files under `{{DOCS_DIR}}/**` and the commits -- so write both.
+Use the selected ledger's BOARD, unfinished ROADMAP items, DECISIONS, recent threads, briefs, reports, reviews
+and Git commits. If available, use recall to find context, then verify it in the files. Re-read current decisions
+before relying on them; flag missing authority. Check `team resume --dry-run` candidates before resuming only
+the stopped worker on unfinished work with `team resume --agent <agent>`. Preserve the recorded model and session;
+stop on incomplete or mismatched assignments.
+
+Save decisions, evidence, progress and follow-ups in project records first. Optional memory and notes supplement
+them, not the reverse. Keep private material out of public files.

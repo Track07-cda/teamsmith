@@ -44,6 +44,7 @@ project refresh.
 
 Before running `team install`, check that the invoked `team` is the installation you mean when several exist: inspect `type -a team` and the resolved executable. No project is required for that step.
 
+Before project setup, check the [runtime prerequisites](#requirements), project rules and unfinished work. Stop on a conflict or unknown state.
 Workflow is chosen once at first write: omit for OpenSpec, or pass `--workflow brief` to `team init` (or first `team bootstrap`) for brief-based tasks without OpenSpec. Never ask an extra question and never switch an existing project.
 
 ```bash
@@ -157,7 +158,7 @@ extension, command or hook to your own session.
 | `git` ≥ 2.31 | One worktree per agent; the PM does all branching/merging |
 | `tmux` | One window per agent, the PM window, and the pulse window |
 | `node` ≥ 20 or `bun` ≥ 1.3 | Needed by the npm-installed `team` wrapper (its shebang is `node`) and by the pulse console/patrol (`scripts/panel`). The Pi-package route and `./install.sh` are bash-only and do not need it; point `TEAM_JS_BIN` at it when it is not on `PATH` |
-| **magic-context** — `pi install npm:@cortexkit/pi-magic-context` | Recommended: the PM's cross-session memory (`ctx_search` / `ctx_memory` / `ctx_note`). `team doctor` checks it |
+| **Magic Context** | Recommended for long-lived PM sessions, not required for setup. Without it, continue from [project records](skills/teamsmith/references/memory.md). `team doctor` checks package metadata, not live recall |
 | **OpenSpec CLI** (`openspec`) | Required by default for the `openspec` workflow (spec layer and `openspec validate --all --strict` in project gates). Not required by a project explicitly created with `--workflow brief` — that choice is saved once in `.pi/team/config.json` (shown read-only as `spec_workflow`), not `TEAM_REQUIRE_OPENSPEC=0` |
 | `podman` | Optional: only for the tmux-touching tests (`skills/teamsmith/tests/container-tmux.sh`) |
 
@@ -166,16 +167,17 @@ No forge dependency: the PM uses `git`/`gh`/`glab` directly, and cross-project c
 ## Quickstart (in a project repo)
 
 1. **Bring the project up** — ask your agent to run the `teamsmith-init` skill. It settles the questions with you
-   (session and roster, gates, VCS mode, patrol rhythm),
-   shows the plan, then writes it:
+   (session and roster, gates, VCS mode, patrol rhythm). Check the prerequisites above and existing work first.
+   Preview the plan, then write it. For direct first creation with brief tasks, add `--workflow brief` to both
+   bootstrap commands. If init already chose the workflow, omit that flag.
 
    ```bash
-   bash <skill>/scripts/team bootstrap --print    # the plan; writes nothing
+   bash <skill>/scripts/team bootstrap --agents "dev verify" --print    # the plan; writes nothing
    bash <skill>/scripts/team bootstrap --agents "dev verify"
-   bash <skill>/scripts/team doctor               # self-check: git/tmux/agent CLI/dependencies/gates/capacity
-   openspec init --tools pi                       # required dependency: spec root + the generated phase commands
-                                                  # (a pin without a `verify` workflow — 1.8.0 has only `core` —
-                                                  # does not generate `opsx-verify`; see references/openspec.md §6)
+   # Check project configuration. For OpenSpec only, make the CLI available and create a missing spec root:
+   # openspec init --tools pi   # skip for brief or an existing spec root
+   # A pin without a verify workflow (e.g. 1.8.0 core) does not generate opsx-verify; see references/openspec.md §6.
+   bash <skill>/scripts/team doctor               # once after setup
    ```
 
    The plan shows the models bootstrap will save. If Pi has no saved default, pass only the missing model options.
@@ -184,18 +186,17 @@ No forge dependency: the PM uses `git`/`gh`/`glab` directly, and cross-project c
    `skills/teamsmith/references/migration.md` §5b). `bootstrap` is idempotent and prints the `git worktree add`
    command for each agent (git stays with the PM).
 
-2. **Dispatch the first task**:
+2. **Have the PM dispatch the first task.** If the PM isn't running, follow the
+   [handoff](skills/teamsmith-init/SKILL.md#2-handoff) to start it with `team up`. With the default categories,
+   the PM starts the example with
+   `bash <skill>/scripts/team task T1.1 --title "Document local checks" --category routine --agent dev`.
+   Substitute a configured category if different. Use the [first dispatch example](skills/teamsmith/references/workflows.md#b-dispatching-the-first-task):
+   cite the approved decision for brief. For OpenSpec, document the real basis, such as the docs-only reason
+   in this example. Commit the completed brief, board and
+   ownership, prepare a clean worker worktree on the brief's branch, then preview and dispatch.
 
-   ```bash
-   TEAM="bash <skill>/scripts/team"
-
-   $TEAM task T1.1 --title "first task" --agent dev
-   $EDITOR docs/team/tasks/T1.1-*.md               # context / deliverables / boundaries / acceptance commands
-   $TEAM dispatch dev T1.1 docs/team/tasks/T1.1-*.md
-   ```
-
-3. **Verify, don't trust the report**: `$TEAM review T1.1 --dir /tmp/t1.1-check` runs the gates on an independent
-   checkout of the task branch and writes `docs/team/reviews/T1.1.md` — that record, not the report, is the evidence.
+3. **Verify the work.** After delivery the PM assigns a non-author to review the implementation on an independent
+   checkout. The PM checks that evidence before an authorized merge; the same verifier checks the merged commit.
 
 ## Compatibility (former name: pi-team)
 

@@ -924,12 +924,15 @@ team_cmd_init_run() { # <内部首次计划流程: ''|openspec|brief> [公开 in
     printf '  4) 确认分支/工作树与两人后再派实施：%s dispatch dev T1 %s/tasks/T1-*.md（保持 phase: -；不靠类别名当角色）\n' "$TEAM_CLI" "$docs"
     printf '  5) 交审后另建 V1：%s task V1 --title "verify T1" --category verify --agent <非作者验收人> --deps T1，把头中 phase: - 改为 phase: verify，派给非作者对 T1 做两轮独立验收，PM 写 V1 接受记录后分别 close\n' "$TEAM_CLI"
   else
-    printf '  1) %s doctor\n' "$TEAM_CLI"
-    printf '  2) 编辑 %s/.pi/team/config.sh（名册 TEAM_AGENTS、门禁 TEAM_GATES、任务类别映射）\n' "$project"
+    printf '  1) 核对 %s/.pi/team/config.sh（名册 TEAM_AGENTS、门禁 TEAM_GATES、任务类别映射）\n' "$project"
     printf '     改一个类别：%s config set-task-model <category> <model>；整映射：%s config set TEAM_TASK_MODELS <完整映射> --yes\n' "$TEAM_CLI" "$TEAM_CLI"
-    printf '  3) %s task T1.1 --title "第一个任务" --category <类别> --agent dev\n' "$TEAM_CLI"
-    printf '  4) %s dispatch dev T1.1 %s/tasks/T1.1-*.md\n' "$TEAM_CLI" "$docs"
-    printf '  5) %s digest   # PM 看板\n' "$TEAM_CLI"
+    printf '  2) 按初始化指引准备 OpenSpec CLI 和规格目录，已有则跳过\n'
+    printf '  3) %s doctor\n' "$TEAM_CLI"
+    printf '  4) PM 启动后按项目类别和人员建单：%s task T1.1 --title "第一个任务" --category routine --agent dev\n' "$TEAM_CLI"
+    printf '  5) 按 references/workflows.md §B 填变更与阶段或已有规格。仅基础设施任务可改填理由\n'
+    printf '     提交任务书、看板和分工，按任务书 branch: 准备干净工作树\n'
+    printf '  6) 预览：%s dispatch dev T1.1 %s/tasks/T1.1-*.md --print，确认后去掉 --print 派单\n' "$TEAM_CLI" "$docs"
+    printf '  7) %s digest   # PM 看板\n' "$TEAM_CLI"
   fi
 }
 
@@ -1134,17 +1137,16 @@ team_cmd_doctor() {
       fi
     else fail "缺 $ext"; fi
 
-  # PM 记忆（必需依赖，D10）：magic-context 是 Pi 侧扩展（npm 包），PM 靠它做跨会话记忆/检索。
-  # 只读 settings.json 与包自身的 package.json，不做任何安装/改动，也不读凭据文件。
+  # 只读设置和包版本，不能据此判断当前 PM 会话能否检索。
   check "PM 记忆 magic-context"
-  local mc_settings="$TEAM_PI_SETTINGS_FILE" mc_ver
+  local mc_ver
   mc_ver="$(team_magic_context_version)"
   if [ -n "$mc_ver" ]; then
-    pass "magic-context $mc_ver（跨会话记忆可用：ctx_search / ctx_memory / ctx_note）"
-  elif [ "${TEAM_REQUIRE_MAGIC_CONTEXT:-1}" = "1" ]; then
-    fail "没检测到：装 pi 包 @cortexkit/pi-magic-context（settings 在别处时设 TEAM_PI_SETTINGS_FILE；环境特殊可 TEAM_REQUIRE_MAGIC_CONTEXT=0 降级）"
+    pass "检测到 Magic Context 版本 $mc_ver"
+  elif [ "$TEAM_REQUIRE_MAGIC_CONTEXT" = "1" ]; then
+    fail "项目要求 Magic Context，未检测到。安装：pi install npm:@cortexkit/pi-magic-context；指定设置文件：TEAM_PI_SETTINGS_FILE；仅本次跳过要求：TEAM_REQUIRE_MAGIC_CONTEXT=0"
   else
-    warn "没检测到（TEAM_REQUIRE_MAGIC_CONTEXT=0 已降级）：PM 长会话只能靠 /compact + 落盘"
+    warn "未检测到 Magic Context。可从项目记录继续。"
   fi
 
   # OpenSpec 依赖按首次选择的流程判定：brief 的 0 是不适用（不是降级警告）；

@@ -73,4 +73,5 @@ Magic Context SHALL be recommended for long-lived PM sessions, not required for 
 - **GIVEN** a valid project with a documented decision, a completed task and a separate unfinished assignment
 - **WHEN** a fresh PM without Magic Context takes over and continues the unfinished work
 - **THEN** the PM can identify the decision and next action from project records, dispatch eligible work, receive a worker notification and resume a stopped valid assignment with its recorded identity without repeating the completed task
-- **AND** when actual recall tools are available, even with `TEAM_REQUIRE_MAGIC_CONTEXT=0`, the PM can use them to find earlier context but checks against the project records and preserves decisions, pending work and evidence there even if recall fails or disagrees
+- **AND** the PM guidance directs the PM to use available recall tools as aids even with `TEAM_REQUIRE_MAGIC_CONTEXT=0`, check against project files and, before answering what applies now, re-read and follow the latest relevant decision on file
+- **AND** project records remain authoritative even if recall fails or disagrees; decisions, pending work and evidence must be recoverable from those records without recall

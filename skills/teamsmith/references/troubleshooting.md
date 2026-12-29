@@ -686,14 +686,15 @@ seat's last screen and tmux's exit evidence survive the death. Reading such a se
 
 ## 13. team doctor fails on a required dependency
 
-Under the default `openspec` workflow both magic-context and OpenSpec are required by default: `doctor` fails
-when one is missing (unless its own diagnostic switch is `0`), and `dispatch` warns one line without blocking the
-worker. Under a saved `brief` workflow OpenSpec is not required and its rows report that choice without repair
+New projects recommend Magic Context in both workflows. An existing configuration with an absent or empty
+memory key still requires it. Missing requirements fail `doctor`; bootstrap and dispatch warn without blocking.
+OpenSpec projects require the CLI and spec root by default. Under a saved `brief` workflow OpenSpec is not required and its rows report that choice without repair
 warnings; a temporary `TEAM_REQUIRE_OPENSPEC=1` runs both OpenSpec checks once for that command.
 
 | Symptom (check label) | Fix |
 |---|---|
-| the PM memory check reports that magic-context is not detected | install the Pi package `@cortexkit/pi-magic-context`; if the settings file lives somewhere unusual, point `TEAM_PI_SETTINGS_FILE` at it; for an environment that genuinely cannot have it, set `TEAM_REQUIRE_MAGIC_CONTEXT=0` (doctor then warns instead of failing) |
+| PM memory: Magic Context not detected | With `require_magic_context` at 0 in `team paths`, continue from [project records](memory.md). At 1, check `TEAM_PI_SETTINGS_FILE`, install with `pi install npm:@cortexkit/pi-magic-context` if authorized, or use `TEAM_REQUIRE_MAGIC_CONTEXT=0` for one command. This only changes the diagnostic |
+| A version appears but recall fails | The check reads package metadata, not running tools. Use the project records; neither a version nor the installed-plugins list proves access to history |
 | the OpenSpec CLI check cannot resolve the binary | install the OpenSpec CLI and put it on `PATH`, or set `TEAM_OPENSPEC_BIN` to its absolute path; `TEAM_REQUIRE_OPENSPEC=0` downgrades it to a warning |
 | the OpenSpec spec-directory check reports a missing `openspec/` | run `openspec init --tools none` in the project (the spec root is `TEAM_SPEC_DIR`, relative to the main worktree). For an `openspec` project with `TEAM_REQUIRE_OPENSPEC=0`, warnings do not exempt change-less briefs from spec anchors or changes from archive checks |
 | setup, dispatch, resume, Pulse or lists stop on a `config.json` pair/format error (missing pair file, stray JSON beside a legacy main, malformed/escaped/extra-key JSON) | the tool refuses before running commands or windows; do not create, rewrite or delete `config.json` to switch workflow and do not use `--force`. PM checks the original pair and provenance, restores the verified original files (and unsets any inherited `TEAM_CONFIG_FILE` pointing to another Git project) and re-runs |
@@ -789,8 +790,8 @@ When the team lane is not available (a custom adapter without `{bg_ext}`), use t
 | Watch out | the four rules below are what the extension enforces | a stray window is easy to lose: name it, and make it print a one-line verdict at the end (`echo "GATES rc=$? <ID>"`) |
 
 `team doctor` reports which harness this project runs (`harness`) and which plugins the project already carries —
-that second row is labelled `已装插件 packages` and is **information, never a recommendation**. The only package
-teamsmith asks for is magic-context, and `doctor` checks it on its own row.
+that second row is labelled `已装插件 packages` and is **information, never a recommendation**. The separate PM
+memory check follows the project's own policy.
 
 Four rules the background lane has to enforce. They come from the failure modes the ecosystem's background-job
 extensions wrote down in their issue trackers:
