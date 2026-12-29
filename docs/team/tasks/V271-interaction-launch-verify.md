@@ -11,6 +11,34 @@ deltas: -
 branch: task/V271-interaction-launch-verify
 ---
 
+12-29 20:21 UTC · 原人续办。旧报告保留，本次只核 [P599 20:11](P599-interaction-launch.md) 两处影响和原 A；下文较早的“禁跑 A”仅对旧候选有效。取新独立副本，前后检查：
+```bash
+export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0
+cd /var/tmp/p599-r3.Kg7RkZEw
+realpath -e . && stat -c '%d:%i:%a:%u' .  # 61:493398481:700:1000
+git rev-parse HEAD 'HEAD^{tree}'  # 3842e8ed4b0f19482fecf22f31a3e32d21e3962f / 8acfec3816893936b7c95ad5814c5707dafa5588
+git status --porcelain --ignored  # 空
+git diff --check HEAD^1 HEAD
+git diff HEAD^1 HEAD
+git diff --exit-code 72bdfc528 HEAD -- openspec
+```
+PM 对照过 HEAD^1 为 V272 正在审的 de81929ed，HEAD^2 为启动 e9e3518f3。差异仅启动与扩展各一件、两个原样本、一份报告。问答代码 3b4e0ab2e 已在副本中；该模块和关键回复配合归 V272，不重复评。对照自己 V271:71–72、Pi 1.12.0 首写和发请求顺序，判断 R1、R2 原反例及前后正常行为。先查是否仍有确定阻碍；若有就只停受影响处，告知 PM，不运行有问题的检查。不要把对端存在当作已联通。
+
+首次独立跑 A，非自主行为实测。仅可在确认两个原样本不继承环境、使用临时仓库和 HOME、私有 tmux、记录参数的假程序且不调用实际 Pi、模型、网络、在用服务、账户或凭据后执行。目录或命令有疑义先停；不改测试、产品或原安装。只读候选不落测试产物。长命令走 team_bg_run 后结束当轮，收到完成通知再取结果。两项串行各一次，记录每项真实退出码、版本、开始结束时间与输出。遇错保留并查因，不盲重跑。
+```bash
+set -euo pipefail
+umask 077
+cd /var/tmp/p599-r3.Kg7RkZEw
+test "$(git rev-parse HEAD)" = 3842e8ed4b0f19482fecf22f31a3e32d21e3962f
+out=$(mktemp -d -p /var/tmp v271-A.XXXXXXXX)
+echo "$out"
+git rev-parse HEAD 'HEAD^{tree}' > "$out/version"
+isolated=(env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out" TMPDIR=/var/tmp TMP_ROOT_SOCKET_FALLBACK=/var/tmp OPENSPEC_TELEMETRY=0 LANG=C.UTF-8)
+"${isolated[@]}" bash skills/teamsmith/tests/config-cli.sh models shape completeness docs json > "$out/config.log" 2>&1
+"${isolated[@]}" TEAM_ROUTING_EVIDENCE="$out" bash skills/teamsmith/tests/task-model-routing.sh --select init,config,pm,preview,machine > "$out/routing.log" 2>&1
+```
+独立核对实际选择、跳过、成功/失败、pm-and-private-terminal 的参数和记录，尤其已保存会话与首次只写头、半行、损坏及无内容退出分别用了哪个编号，查错是否真能使该项失败。给原始输出与证据目录、校验值和未验边界，不把假程序当实际整理或服务许可。首次命令报错则剩下未执行的写未验。沿用下文分支、本人报告与提交规则；不运行其他检查组、改坏副本、真实 Pi、容器、模型或中央 review，不勾清单。保留证据供 PM 收存，副本由 PM 处置。
+
 12-29 20:03 UTC · 原人、原分支、原会话续审，首轮原文保留。以下新候选取代旧检出的使用位置，旧检出保留不动。**只读静态核对**，不得运行 Pi、A、其他套件、容器、模型或正式 review。先读主检出的 P599 19:46、19:48、19:59 及 OWNERSHIP 和 V272 的 F2、F5–F6、W2 归属；本次固定提交止于启动修订，后续原窗补显和 P600 问答未合成，另行核验。检查旧版五项反例和三项风险，重点复核真实 Pi 的消息、工具来源、系统段、启动时机、配置和模型选择；已确认不受影响的内容不重复。指出仍可阻碍实测的确定反例、实测才可核的部分和是否能进入 A，不能以存在代码判通过。只在自己的 V271 报告追加增量，命令、提交、范围和记录扫描同下。前后核：
 ```bash
 cd /var/tmp/p599-r2.cj1ZVXTL

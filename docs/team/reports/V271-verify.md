@@ -79,3 +79,30 @@ A 原件由 dev2 保管于 `/var/tmp/p599-A.hDxyESSQ`。只读原件：`sha:1` �
 **BLOCKED: P599 更新 R1、R2 并交固定版后再安排 A；PM 与 P600 另按 V272 合成范围核问答。** 首轮原报告、旧候选、新候选与原 A 均未修改或清理。
 
 续审命令回执：独立检出 `/var/tmp/p599-r2.cj1ZVXTL`，`realpath -e .`、`stat -c '%d:%i:%a:%u' .`、`git rev-parse HEAD 'HEAD^{tree}'` 和 `GIT_OPTIONAL_LOCKS=0 git status --porcelain --ignored` 前后均退出 0，实路径相同、`61:493369208:700:1000`、`72bdfc52835a6048b986f4a51b5e6cfc38cd435f`、`e533bb299f63f43eb99a247fc956a90f8e997a3d`、状态空。`git diff --name-status 2e71b1821 HEAD`、`git diff 2e71b1821 HEAD`、`git diff --check 2e71b1821 HEAD` 退出 0，逐件核读 11 件；正式规格及提案、设计和五份增量 `git diff --exit-code` 退出 0，无变化；`wc -l skills/teamsmith-init/SKILL.md` 退出 0、99 行。`openspec --version` 1.16.0；原三条 OpenSpec 读命令退出 0，`0/7 in-progress`、四类材料 `done`、`ready / remaining=7`。第一次输出筛选因 `jq` 未安装退出 127；仅改用 `python3` 读取 `instructions` 的 JSON，未重跑其他项。Pi 版本及包位置同首轮，只读分发实现和公开类型，未访问用户会话或设置。提交前执行上段相同账本扫描，续审回执 `scope=published files=3689 hits=0 names=ok user=resolved`，退出 0；提交后结果只随通知。
+
+## 20:21 续审 · `3842e8ed4` · 配置检查通过，启动仍需修正
+
+**A 的配置项独立运行一次：98 过、0 失败、0 跳过。启动项未运行，候选仍不能判通过。** R2 已在 Pi 发出长对话整理请求前接上明确取消；R1 只修了残片出现在第一条完整消息之前的情况，若完整问题已经写完、首个答复只写到一半，旧对话仍无法正常续开。以下结论不涉及 P600 问答、原窗补显或关键回复。
+
+| 项 | 固定版核对 |
+|---|---|
+| **R1 · 仍阻碍** | **已有旧历史：** 以同一模型 `--fresh`，Pi 写完首条问题，写首个答复中断，尚无 `agent_settled`。Pi 1.12.0 `dist/core/agent-session.js:785–792,863–874` 分别持久化消息并在活动结束时发 settled；`dist/core/session-manager.js:825–845` 首次逐行写、后续直接追加。候选 `chat-launch.mjs:52–68` 此时已有完整 user，判尾行残缺为 `damaged`；`:175–179` 不把该新会话写入 `history.json`。重开时 `:82–95` 只对 `missing/partial` 回到原记录，`damaged` 使普通打开拒绝，尽管可确认的旧记录和旧文件都完好。**从未有旧历史：** 初次只留下文件头或半行时，`saved=null` 且 `files.length>0`，`:87–96` 既不走新开，也找不到可续记录，误报项目或设置不符，同样只能手动 `--fresh`。已确认的历史本身损坏或丢失仍应拒绝，不能将其当成这两种未完成的新会话；两种原件均应保留。 |
+| **R2 · 源码差异已闭合，未实跑** | `team-chat-launch.ts:70–85` 复用本次身份、模型、工具、提示及 `last.json` 比对，读错/失效时明确返回 `{cancel:true}`，许可仍有效时不拦 Pi 正常整理。Pi `dist/core/extensions/runner.js:822–855` 对该事件直接返回取消；`dist/core/agent-session.js:2733–2752,2766–2769` 随即停止，不到默认请求。对应上一轮确定漏过的调用点；未核到真实发出的请求，不对服务最终地址或缓存刷新背书。 |
+| **A 启动样本 · 待补再跑** | `tests/task-model-routing.sh:130–139` 只造文件头、首条消息前的半行和完整文件；`tests/lib/model-routing-roles.sh:180–211` 核旧文件丢失、前两种残片不替换已保存的 SID、残片及旧文件不被改写、已确认历史尾部损坏时报错。它能抓住此前“存在就替换”的实现，不能抓住 R1 的两处剩余分支：这两个场景都未进入样本。未改坏候选，也未运行这一项，因此没有本版本替身的实际 SID 回执。 |
+
+**BLOCKED: P599 修 R1 的两种剩余情形并补原启动样本，不新增测试组。** 复核已确认历史损坏不误续、未确认的新历史残缺不挡旧件、从未保存对话的首次失败能正常重开。固定修订后由 PM 安排启动项一次；真实 Pi 的整理请求另在隔离环境验证有效许可与许可失效两路。源代码判定不是实跑结果。
+
+### 本轮原件和命令
+
+- 候选 `/var/tmp/p599-r3.Kg7RkZEw`。前后 `realpath -e .`、`stat -c '%d:%i:%a:%u' .`、`git rev-parse HEAD 'HEAD^{tree}'`、`GIT_OPTIONAL_LOCKS=0 git status --porcelain --ignored` 均退出 0：相同实路径、`61:493398481:700:1000`、`3842e8ed4b0f19482fecf22f31a3e32d21e3962f` / `8acfec3816893936b7c95ad5814c5707dafa5588`、状态空。两父为 `de81929ed65f6fd40ebf5f550344d9d9c52a53f6` / `e9e3518f3f3df53b770d54d4aba650685fccae53`，`git diff HEAD^1 HEAD`、`git diff --check HEAD^1 HEAD` 退出 0，五件逐项核对；`git diff --exit-code 72bdfc528 HEAD -- openspec` 退出 0、无差异。
+- 按任务书仅运行未受影响的配置命令。`config-cli.sh:20–44,62–80,935–990,1317–1407` 使用私有 HOME、临时 Git、单独的 tmux 路径并禁进程普查；选中的配置组只做写入和预览，涉及启动参数的样本用 `/bin/true`、不启动实际 Pi。其原 JSON 负例只在自建临时副本运行，不改受检副本。外层清空继承环境，在候选运行如下命令一次：
+
+```bash
+# out=/var/tmp/v271-A.VPvjMKvN，首次运行由 mktemp -d -p /var/tmp v271-A.XXXXXXXX 生成
+isolated=(env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out" TMPDIR=/var/tmp TMP_ROOT_SOCKET_FALLBACK=/var/tmp OPENSPEC_TELEMETRY=0 LANG=C.UTF-8)
+"${isolated[@]}" bash skills/teamsmith/tests/config-cli.sh models shape completeness docs json > "$out/config.log" 2>&1
+# rc=0，2026-12-29T20:23:21Z 到 20:24:04Z；未运行 routing
+```
+
+- 原件 `/var/tmp/v271-A.VPvjMKvN`（目录 700，文件 600）。`version:1–2` 固定提交及树，`result:1–2` 记录退出码、起止与启动项未跑，`tool-versions:1–5` 为 Bash 5.3.9、Git 2.53.0、Python 3.13.12、Node 24.22.1、tmux 3.7b。`config.log:2,17,89,112,116` 对应五段，`:119` 为 98/0/0；`:98–110` 是段内故意改坏 JSON 并还原，不是外层失败或跳过。`config.log` SHA-256 `17e0868d2bed3d9e2d6a5960c9ea8332cb57a700535c0cca1dd6899769a55725`，该目录 `sha256sum -c SHA256SUMS` 四件均 OK。保留给 PM 收存，够用后由 PM 通知处理；未删除任何候选及证据。未运行启动项、真实 Pi、容器、模型、问答或中央 review。
+- 提交前同一账本扫描回执：`scope=published files=3689 hits=0 names=ok user=resolved`，退出 0；提交后结果只随通知。
