@@ -95,3 +95,20 @@ TEAM_GATES='git diff --check fa6853eb98caeab3a0fe7f1e522dd950e79bd095 HEAD && OP
 中央两件启动前不存在；`docs/team/reviews/P595.md:3,7,10–16` 为实际验证人、固定提交和通过结果。`P595-verify.log:1` 为 `Change 'preserve-project-plans' is valid`，`:252` 为 `Totals: 24 passed, 0 failed (24 items)`；全库有条文过长警告，按 D226 本轮是全库普通校验，不是全库严格。三个检查由 `&&` 顺序串联并整体通过，故每项 rc=0；正式检查耗时 1s，后台任务总耗时 8.9s，两者不是同一口径。
 
 **完整性**仍为 5/6，3.1 未勾；**正确性**两条不符合项均修正；**一致性**只收窄工作流现有位置且保持其余职责。可交 PM 核对后合入；须由本人核实际合入版，并按原流程确认后方可定稿。未运行产品、渲染、套件、模型、容器或联网。首轮及修订候选本阶段不再执行，仍由 PM 保管并留原址；请先收存候选记录、原始日志和与这两个版本的对应关系，再决定何时释放副本。本人未清理任何原件。
+
+## 2026-12-29 19:22 UTC · 实际合入版复核通过
+
+**本任务 3.1 的独立核对证据齐全。** 实际合入提交 `b00b0484314093e5c25a60a72f89c8f5ee186d56`，树 `e3ccde4f49d90e014bf8232f0f3f6405d77b2bc6`。开跑前本地 `dev` 和已同步的 `public/dev` 跟踪引用同为该提交；未联网另查。`realpath` 前后均为 `/var/tmp/p595-merged.CEdwUqrT`，`stat -c '%d:%i:%a:%u'` 前后均为 `61:493283578:700:1000`，`git rev-parse HEAD 'HEAD^{tree}'` 同上，`git --no-optional-locks -C "$c" status --porcelain --ignored` 前后空，rc=0（`$c` 为上述独立目录）。
+
+- `git -C "$c" diff --name-status 66159332a HEAD` 列出 16 份账本文件；`git -C "$c" diff --exit-code 66159332a HEAD -- skills openspec docs/team/reports/P595-dev3.md` rc=0，无差异。相较候选，提案评审只补 D337 交接，实施任务书只补续办与两项修订要求，不改变批准的设计；合入的验证报告与本分支 `1eaeeae05` 逐字相同（`git -C "$c" show HEAD:docs/team/reports/V270-verify.md | cmp - docs/team/reports/V270-verify.md` rc=0）。因此沿用本报告 `:26–33,86–87` 的六场景、两种流程及原四场景保留性证据，不重跑首轮走读。合入版 J `:834–836` 仍要求在记录中指出批准稿及范围，第一稿试用不授权第二稿展示差异；`:838–839` 仍要求指出延期所据的那一份评审，没有依据就标缺口。`tasks.md:18` 仍未勾，本席位不代勾。
+- 候选收存证据已读到：项目证据目录 `P595/66159332/V270-central-originals` 的 `P595.md`、`P595-verify.log` 可读，各自与 `V270-candidate` 同名副本 `cmp -s` 均 rc=0，原件记录 `:3` 绑定 `66159332a`、日志 `:252` 为 24/24。合入检查前中央两件均不存在，未覆盖候选原件。
+
+唯一正式复核由本人在任务工作树用 `team_bg_run` 执行，`v270-p595-merged` 完成后收取，rc=0：
+
+```bash
+TEAM_GATES='git diff --quiet 66159332aaa982dad9b4d4bd2a9915ce3bd66e97 HEAD -- skills openspec docs/team/reports/P595-dev3.md && git diff --check e907adc5c3614c35633e0c9265b21c3346e15a1e HEAD && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate preserve-project-plans --strict --no-interactive && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate --all --no-interactive' bash skills/teamsmith/scripts/team review P595 --dir /var/tmp/p595-merged.CEdwUqrT --branch b00b0484314093e5c25a60a72f89c8f5ee186d56
+```
+
+`docs/team/reviews/P595.md:3,7,10–16` 绑定实际合入版本和本人执行，正式检查耗时 1s，后台任务总耗时 11.8s。`P595-verify.log:1` 为单项严格检查通过，`:252` 为全库普通检查 `24 passed, 0 failed`；四项以 `&&` 串联、整体 rc=0，故分别 rc=0。未运行产品、模板渲染、真实首次使用、套件、模型或容器，不据此宣称运行行为实测。候选与合入版独立核对均完成，交 PM 接受，未自行定稿或发布。
+
+三份独立检出本任务均用毕：首轮 `/var/tmp/p595-review.WHF8pYo6`、修订 `/var/tmp/p595-recheck.75iH2GfE`、合入 `/var/tmp/p595-merged.CEdwUqrT`。前两轮报告已固化且修订候选两原件已收存；合入版两原件待 PM 收存，之后三份检出可按项目流程释放。本席位未清理。

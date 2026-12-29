@@ -11,6 +11,12 @@ deltas: -
 branch: task/V270-preserve-plans-verify
 ---
 
+12-29 19:21 UTC · 只复核合入版。原人原任务原会话从 1eaeeae05 继续，PM 新独立检出 /var/tmp/p595-merged.CEdwUqrT（61:493283578:700:1000），实际 dev 和 public/dev 为 b00b0484314093e5c25a60a72f89c8f5ee186d56，树 e3ccde4f49d90e014bf8232f0f3f6405d77b2bc6。候选两件原件均移存、比对通过。核身份、前后干净含忽略项，检查相对 66159332a 的变更和评审依据。只在实际指引、模板及相关依据不变时沿用六场景阅读结果，说明两项反例是否仍成立。原任务工作树只执行一次以下正式复核：
+```bash
+TEAM_GATES='git diff --quiet 66159332aaa982dad9b4d4bd2a9915ce3bd66e97 HEAD -- skills openspec docs/team/reports/P595-dev3.md && git diff --check e907adc5c3614c35633e0c9265b21c3346e15a1e HEAD && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate preserve-project-plans --strict --no-interactive && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate --all --no-interactive' bash skills/teamsmith/scripts/team review P595 --dir /var/tmp/p595-merged.CEdwUqrT --branch b00b0484314093e5c25a60a72f89c8f5ee186d56
+```
+按原要求 team_bg_run、首异停、两件中央记录由命令生成，报告只追加实际命令和结果、3.1 范围与未验、三份副本是否用毕，原账本检查与交付要求不变。不勾清单、不改其他文件、不自行定稿或清理。
+
 12-29 19:14 UTC · 首轮修订已交。原人原分支原会话从 78e6da78f 继续。首轮候选留原址，另用 PM 新检出 /var/tmp/p595-recheck.75iH2GfE（61:493272705:700:1000），HEAD 66159332aaa982dad9b4d4bd2a9915ce3bd66e97，树 3b44088a67cd3f16b7ae644a938e1a97245f2b89。核身份及前后干净含忽略项；仅看 git diff 7d3b9ac38 HEAD 两件和必要上下文，按本人首轮报告 35–41 行原反例复核许可与改意依据，核相邻职责。其余不变即复用首轮证据，不重读全部。首轮没有跑正式检查；如无阻碍仅执行此次命令，原中央件均应不存在：
 ```bash
 TEAM_GATES='git diff --check fa6853eb98caeab3a0fe7f1e522dd950e79bd095 HEAD && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate preserve-project-plans --strict --no-interactive && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate --all --no-interactive' bash skills/teamsmith/scripts/team review P595 --dir /var/tmp/p595-recheck.75iH2GfE --branch 66159332aaa982dad9b4d4bd2a9915ce3bd66e97
