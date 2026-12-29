@@ -11,6 +11,17 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-29 20:46 UTC · C1 / C3 决策前的可行性复核，仍是 V272，不是再验未变的代码。原分支、原报告后追加；只审调查结论，不实施、不改 OpenSpec、不做实验。用 20:31 同一独立副本，前后仍核实路径、身份、提交、树和无改动。只读以下固定调查报告及用到的 Pi 公开分发源码：
+```bash
+cd /var/tmp/p600-r3.oS06HxBt
+p=f470ec165ee7d79d54a6b729da4a5be6b88dbe62
+git rev-parse "$p^{tree}"  # ce470e96f8557b8881069a66df91b252b90e2a1a
+git diff --name-only "$p^" "$p"  # 仅 docs/team/reports/P601-dev.md
+git show "$p:docs/team/reports/P601-dev.md" | nl -ba
+git diff --exit-code "$p" HEAD -- openspec/changes/add-interaction-agent
+```
+重点找能否否定这项建议的实际证据：PM 进程内按一道题单独调用、替换而非叠加普通问答，是否仍符合由目标 PM 会话查证、实际收件和交互端只向 PM 提问的既定选择。对照设计 §2–3 与本人第三轮结论。核所引接口和普通 PM 实际生效的服务、许可、资料范围、费用与并发限制，缺什么不能默认为继承；不能因同一进程就算同一会话已收到。能否处理已写成答复、另有已确认结果、没有持久证据三种中断而不重做，是否存在更小且不放宽边界的做法。结论只需给出哪些成立、必须先改方案或让用户决定的差异及其后果、哪些留待实测。不要搭新流程，不重做前几轮。原报告、证据和本轮独立副本保留；仅本人工作树追加报告，沿下文提交及名单检查，不执行产品、Pi、模型、测试、联网或其他改动。
+
 12-29 20:31 UTC · 同一审阅人，仅独立复核 52c0e32be 相对 3b4e0ab2e 的 C2、C3 已改部分，仍是只读审阅，不跑 B、产品、真实进程、模型、容器或中央 review。前后核实新独立副本：
 ```bash
 export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0
