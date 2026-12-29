@@ -106,3 +106,26 @@ isolated=(env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out" TMPDIR=/var/tmp T
 
 - 原件 `/var/tmp/v271-A.VPvjMKvN`（目录 700，文件 600）。`version:1–2` 固定提交及树，`result:1–2` 记录退出码、起止与启动项未跑，`tool-versions:1–5` 为 Bash 5.3.9、Git 2.53.0、Python 3.13.12、Node 24.22.1、tmux 3.7b。`config.log:2,17,89,112,116` 对应五段，`:119` 为 98/0/0；`:98–110` 是段内故意改坏 JSON 并还原，不是外层失败或跳过。`config.log` SHA-256 `17e0868d2bed3d9e2d6a5960c9ea8332cb57a700535c0cca1dd6899769a55725`，该目录 `sha256sum -c SHA256SUMS` 四件均 OK。保留给 PM 收存，够用后由 PM 通知处理；未删除任何候选及证据。未运行启动项、真实 Pi、容器、模型、问答或中央 review。
 - 提交前同一账本扫描回执：`scope=published files=3689 hits=0 names=ok user=resolved`，退出 0；提交后结果只随通知。
+
+## 20:31 续审 · `a792a00fa` · 原 A 启动项通过
+
+**R1 的两种中断均通过独立启动测试：266 项通过、0 失败。** 有完好旧对话时，写完首问、答复只写半行的新会话不再挡住旧对话；从未保存对话且仅有首次残片时，重新同意后用新编号打开，不带残片。仍会拦住来源不明、已确认记录丢失或损坏的续聊。配置项沿用上一版独立通过的 98 项，本轮未重跑；R2 仍仅确认源码取消路径，问答和真实 Pi 均未验证。
+
+| 检查 | 原件与判据 |
+|---|---|
+| 首次只留残片；不清楚先前历史时停止 | `argv-jsonl:4–5` 从 `f1004099…` 换到 `c1fa8316…`。`routing.log:1016–1025` 在另有文件、移走 `history.json` 两种情形分别拒绝，原样本 `model-routing-roles.sh:126–155` 核替身调用记录未增加；恢复明确的空记录后，`:1033–1038` 提示未保存及不发送旧内容，同意才启动。首个残片仍在 `sessions/2026_f1004099-0efe-4675-bfdf-03777939de13.jsonl` 且原字节不变。 |
+| 已有旧记录；不发言或新写入中断 | `argv-jsonl:8` 确认 `15afe074…`，`:12` 无内容的新开不留文件，`:13` 回原编号；`:11` 仅头、`:14` 首问前半行、`:16` 首问完整且答复半行，再续开用 `:13,15,17` 同一旧编号。对应 `routing.log:1156–1162,1182–1188,1208–1214`，且最终 `history.json` 仍为 `15afe074-f0c8-434c-94ac-f85ee3b92000`。读 `sessions/2026_d51d56f7-a349-4357-acd7-a2a76e77a3e2.jsonl` 实见完整 `user` 行及不完整 `assistant` 行。原样本 `model-routing-roles.sh:210–235` 校验编号、恢复提示和两份文件字节，不只看退出码。 |
+| 已确认历史坏了，不选别的 | `routing.log:1124,1222` 分别报原对话不存在、原对话记录损坏；`model-routing-roles.sh:206–211,234–241` 验原件可还原，损坏时无替身调用。只有未确认、编号及文件都不同的对象才能按 `chat-launch.mjs:42–101` 回到原记录；原会话身份冲突不能当作首次使用。本版前两个新增样本在旧 `3842e8ed4` 的 `:82–95` 会在取得预期编号前拒绝，系静态对照；未执行旧版或故意修改候选。 |
+
+### 执行原件和范围
+
+- 候选 `/var/tmp/p599-r4.tVIUL3GX` 前后核实：`realpath -e .` 同路径，`stat -c '%d:%i:%a:%u' .` 为 `61:493415385:700:1000`，`git rev-parse HEAD 'HEAD^{tree}'` 为 `a792a00fafc9ea94713e8191937a8a56734032bf` / `bb9e252b1aa4303dedfc5da652b999524c2416e9`，`GIT_OPTIONAL_LOCKS=0 git status --porcelain --ignored` 为空，均退出 0。`git diff --check 3842e8ed4 HEAD`、`git diff 3842e8ed4 HEAD^1` 退出 0，启动侧仅启动器、两件原测试和一份报告；`3068272d8` 为第一父系祖先。`git diff --exit-code 3842e8ed4 HEAD -- openspec skills/teamsmith/tests/config-cli.sh skills/teamsmith/scripts/lib/cmd-config.sh` 退出 0、无变化。未审另一个父系的问答变更。
+- `task-model-routing.sh:20–42,69–105,384–396,817–839`：私有 HOME、临时 Git、关闭进程普查和 npm 查询、私有 tmux 短路径与名称；配置把实际启动固定为 `recording-pi`，它只录参数和返回本地 RPC 样本。外层干净 PATH 预查找不到 `pi`；init 组还单独核自己的 PATH。仅如下命令执行一次，开始 `20:33:24Z`、结束 `20:34:24Z`（2026-12-29 UTC），实际退出 **0**：
+
+```bash
+# 在上面的固定副本内，umask 077；out=/var/tmp/v271-start.0eEz1IdR，由 mktemp -d -p /var/tmp v271-start.XXXXXXXX 创建
+env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out" TMPDIR=/var/tmp TMP_ROOT_SOCKET_FALLBACK=/var/tmp OPENSPEC_TELEMETRY=0 LANG=C.UTF-8 TEAM_ROUTING_EVIDENCE="$out" bash skills/teamsmith/tests/task-model-routing.sh --select init,config,pm,preview,machine > "$out/routing.log" 2>&1
+```
+
+- 原件 `/var/tmp/v271-start.0eEz1IdR`（目录 700，记录 600）内 `routing.log:1524,1526–1527` 为 `PASS pm-and-private-terminal`、`RESULT pass=266 fail=0 selected=init,config,pm,preview,machine` 和导出目录；没有 SKIP 行，未选的组不计通过。`argv-jsonl` 及六份会话文件、`history.json`/`last.json` 在导出子目录 `teamsmith-task-model-routing-pm_skills-deb708fe.ORrkRJ` 下，具体相对路径见 `ARGV-HISTORY.SHA256`。`sha256sum -c SHA256SUMS` 四件 OK；`sha256sum -c ARGV-HISTORY.SHA256` 九件 OK。`routing.log` SHA-256 为 `203310bb82e30fa20b9f9d25fbbe3acf4950b459a3a307d0d8f981b7c83e259f`，`ARGV-HISTORY.SHA256` 为 `bd499801c9a03dfc5e94f3592e79eb08dcbdbef6e6828f1b435b181551d0b4eb`。版本同上轮，详 `tool-versions:1–5`；`version:1–2`、`result:1–2` 绑定固定树、时间和退出码。
+- **交 PM 收存原件，待安排真实 Pi 的独立验证。** 266 项只覆盖替身；未运行真实 Pi、模型、容器、问答、中央 review、其他测试组或合入后复验。实际授权请求、长历史整理、系统段与双端问答仍无本轮实跑证据；不授权合入、不勾完成。未删除候选或证据。提交前用同一账本命令核得 `scope=published files=3689 hits=0 names=ok user=resolved`，退出 0；提交后结果只随通知。
