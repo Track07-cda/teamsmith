@@ -11,6 +11,14 @@ deltas: -
 branch: task/V253-recommend-magic-context-verify
 ---
 
+12-29 18:35 UTC · 原人原工作树、原会话从 3c478852d 续。非作者独立复核 P598 的修订及准备合入的 P576 组合候选。PM 独立检出 /var/tmp/p576-d335-review.4dipaZsX（61:493201603:700:1000），提交 3330025e840641e2bff75d74aaaab8f59bf24b39，树 30b4c34acdd5507763ae09ed9ac8682c75302de7，两个父提交 f815f99e2、301fe4080。前后核 git status --porcelain --ignored 为空。按主检出的 D335、reviews/V253.md、reviews/recommend-magic-context-proposal.md 和 P598 任务，先审四份方案实际变化、两份报告与候选内容。对 fee5745b8 核二十五件、对 301fe4080 核整个 skills、README.md 和 P576 原报告一致、对 f815f99e2 核 openspec 仅 tasks.md 四处进度不同，2.2 未勾。判断本轮范围与失败、未验是否如实区分，有无应阻止合入的缺口。不得用拼接或更改文字掩盖未证明行为。
+
+无异常后，仅从本人工作树用 team_bg_run 执行一次原生 review，对组合后有变化的方案作独立检查。先核本人入口 common.sh 保存并恢复环境覆盖，确认只运行下列内容，不能证明则停。D226 全库普通、本案严格；不是发布验收或全量测试。原版真实场景、静态对照、断网检查的有效证据依本人上次逐项核实结果，仅在产品及测试字节不变时复用，不重复运行。命令：
+```bash
+TEAM_GATES='git diff --quiet 301fe4080c53e4d586acb3fc55473cc876180546 HEAD -- skills README.md docs/team/reports/P576-dev2.md && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate recommend-magic-context --strict --no-interactive && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate --all --no-interactive' bash skills/teamsmith/scripts/team review P576 --dir /var/tmp/p576-d335-review.4dipaZsX --branch 3330025e840641e2bff75d74aaaab8f59bf24b39
+```
+PM 原开发审查已移至 P576-static.md。仅允许原生命令按惯例在主检出创建 reviews/P576.md 和 P576-verify.log，均由 PM 核收，不编辑不提交。命令、返回码、覆盖、完整度/正确性/一致性、分工偏差及其实际影响、是否建议按 D335 合入仅在本人报告追加短结论，固定行号与原件位置。保留原 2.2 失败和未验边界。不勾清单，不清理，不启动产品、模型、测试团队或容器，不读凭据、不访问网络，不改配置。不重跑，首异停报。原报告提交前后隐私检查及通知要求不变，合入后另核。
+
 12-29 18:22 UTC · 按主检出 D335 恢复，本轮仅汇总拆分后保留范围的证据。仍由本人原分支原会话从 577779167 续。先核 04:09 的 PM 独立检出 /var/tmp/p576-revised-review.CUihUkNW（61:492115924:700:1000），HEAD 301fe4080c53e4d586acb3fc55473cc876180546，树 e649e5643112201e05d2164f71380af3e5b388b8，前后 git status --porcelain --ignored 应空。比对 d1fbbb026、301fe4080 与 d8a94055b 的实际差异，确认按 301fe4080 拆分是否成立。不是验证后两个提交或放行合入。
 
 对照现行方案 1.1–1.3、2.1、2.2 中保留的项目，逐项核已存原件和本人报告，尤其旧项目四态、普通重入与另授重建、外选与目标互换、条件表达式、初次两条路线、缺包与版本对照、无插件新 PM 只续未完及通知实收。原件已交 PM 的只读看主检出 .pi/team/state/evidence/P576/301fe408 下原有检查记录，不接触凭据、其他会话或额外模型原文。区分命令已跑、源码、实测、未验和影响；如有本版必要缺口，只列缺什么及最小补法。保留 tmux 未执行条件、通知只读摘要的偏差、两次现行决定失败、历史检索未验及任何分工偏差。不得用改变范围改判，不把意见写成已接受。

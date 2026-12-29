@@ -5,7 +5,7 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/memory-and-deps/spec.md`、`docs/team/reports/P598-dev-bob.md` | dev-bob | D335 仅本版范围。18:32 另授 P598 在本人任务分支接入固定底本 301fe4080，只处理 tasks.md 相邻行冲突，沿用原四处进度，其余原件由 Git 自动带入，禁止编辑产品、正式规格和原报告。P576 不再并写 |
+| `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/memory-and-deps/spec.md`、`docs/team/reports/P598-dev-bob.md` | PM 保管（P598 已交） | 3330025e8 只处理 tasks.md 相邻行冲突，沿用原四处进度，其余原件由 Git 自动带入。P576 不再并写 |
 | `docs/team/reports/P597-dev.md` | dev | D335 后续独立调查，未派发 |
 | `docs/team/reports/V269-dev-bob.md` | dev-bob | D336 后仅复核 P596 的变化，独立检出只读 |
 | `docs/team/reports/V268-dev-bob.md` | PM 保管 | 4a55200d7 已交，D336 后另核 P596 增量，不授权实施 |
@@ -50,7 +50,7 @@
 | `docs/team/reports/V251-dev-bob.md` | PM（V251 已接受） | ba8fd7a9，D311 定稿与规格核对 |
 | `docs/team/reports/V249-dev3.md` | PM（V249 已接受） | 0ac87364，旧逐名方案审阅 |
 | `docs/team/reports/V254-dev3.md` | PM（V254 已接受） | 1d169d65，实际合入版复核 |
-| `docs/team/reports/V253-verify.md` | agent:verify（仅 V253） | P576 独立审查与验收，不改候选 |
+| `docs/team/reports/V253-verify.md` | agent:verify（仅 V253） | P576 独立审查与验收，不改候选。主检出仅原生 review 创建 `reviews/P576.md` 与 `P576-verify.log`，由 PM 核收 |
 | `docs/team/reports/V252-dev3.md` | PM（V252 已接受） | e19e8031，整包方案和升级发现 |
 | `docs/team/reports/V250-verify.md` | PM（V250 已接受） | 2be609e6，维护范围静态核对 |
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本与发布说明，`docs/team/reports/P566-dev.md` | agent:dev（仅 P566） | 0.5.1 版本准备，不改行为 |
