@@ -13,9 +13,10 @@
 | docs/team/reports/V264-dev2.md | PM（V264 已结束） | D323 独立方案复核 82d255674 |
 | docs/team/reports/P589-dev.md、docs/team/reports/V263-dev2.md | PM（D322 调查已完成） | 只读调查及独立复核，不含实施 |
 | docs/team/reports/P587-dev.md、docs/team/reports/V261-dev2.md | PM（D319 已完成） | 0260364b2 合入版已复核；撤回许可变更临时写权 |
-| `openspec/changes/optional-openspec/**`、`docs/team/reports/P590-dev.md` | PM（P590 方案已接受） | D323 49cecab211f1；tasks.md 的实施进度按下行交 P585。D324 依赖澄清 808e68ef8 已接受。12-26 21:11 00a5fe5b8 澄清接受，cb20e08b9 已落实 7123b1ec0 的精确短语，临时写权已收回。实施提交待复核 |
+| `openspec/changes/optional-openspec/**`、`docs/team/reports/P590-dev.md` | PM（P590 方案已接受） | D323 49cecab211f1、D324 808e68ef8、00a5fe5b8、cb20e08b9 已接受。实施与合入版复核已接受，A33 按下行临时授权 |
+| `openspec/changes/optional-openspec/**` 及其日期定稿目录，`openspec/specs/{memory-and-deps,init-skill,dispatch,verification,board-and-status,panel}/spec.md` 已审条款、`docs/team/reports/A33-dev-bob.md` | agent:dev-bob（仅 A33） | D327，仅核实进度并同步已审条款，不改 Purpose 或另外两案 |
 | `docs/team/reports/P580-dev3.md` | PM | a3defe3bafa7 原方案记录 |
-| `openspec/changes/optional-openspec/tasks.md`、`docs/team/reports/P585-dev3.md`、README.md、`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`、`skills/teamsmith-worker/SKILL.md`、`skills/teamsmith/{SKILL.md,references/*.md,templates/*,scripts/team,scripts/lib/*.sh,scripts/strings/{commands,help.en,help.zh}.tsv,scripts/panel/{src/data.ts,src/main.tsx,panel.js,README.md,draft-send.sh},tests/*,tests/lib/model-policy.sh}` 、`skills/teamsmith/extension/{team-inbox-watch,team-notify,config-source}.ts`（仅 design §2.4 选源、登记与发出前核对；后者为两端共用模块，分发边界见 12-24 13:59 任务补充） | agent:dev3（仅 P585，面板限配置来源参数传递及相应生成包与摘要，draft-send.sh 与 tests/tmp-hygiene.sh 仅限 design 2.3 配置加载失败停止，draft-send.sh 另限 design 2.4 加载配置前后保留调用者草稿参数，帮助限首次选择） | 仅已审 tasks 1–3 对应流程选择、来源、诊断、模板、任务、派单、恢复、两轮验收、面板读取与既有用例相关段。排除 P576 记忆、P581 勘误及测试身份/进程、P586 自主验收与清理；共用处按 D318 |
+| `docs/team/reports/P585-dev3.md`、`openspec/changes/optional-openspec/tasks.md` | PM（P585 已接受） | 14586a7af 合入版通过原验证者复核；实施临时写权已收回，不影响 P576 原范围 |
 | `docs/team/reports/P586-dev.md` | PM（P586 已接受） | e35ef7f36 合入复核完成，六处指引及实施进度临时写权收回 |
 | `docs/team/reports/P581-dev-bob.md` | PM（P581 已接受） | b81e83c66 完成复核，说明及测试临时写权收回 |
 | `docs/team/reports/P582-dev.md` | PM（P582 探索已接受） | 0ee8f8aaa4af，未改工具行为 |
@@ -23,7 +24,7 @@
 | `docs/team/reports/V255-dev.md` | PM（V255 已接受） | 025637b3e295，独立复审通过 |
 | `openspec/changes/isolate-agent-acceptance/**`、`docs/team/reports/P584-dev.md` | PM（P584 方案及 3.1 验收已接受） | 4c6b5f93504e |
 | `docs/team/reports/V256-dev3.md` | PM（V256 已接受） | 69419e973 专项验收及 6eec3c3bc 合入复核 |
-| `docs/team/reports/V260-dev2.md`；原生工具只写 `docs/team/reviews/P585.md`、`docs/team/reviews/P585-verify.log` | agent:dev2（仅 V260） | 独立核 P585，不动 P576 和候选；`P585-static.md` 由 PM 维护 |
+| `docs/team/reports/V260-dev2.md`、`docs/team/reviews/P585.md`、`docs/team/reviews/P585-verify.log` | PM（V260 已接受） | ec04fafc3 原报告留本地；公开结论见 `reviews/V260.md`。余下副本由 PM 保管，不得进一步清理 |
 | `docs/team/reports/V259-verify.md` | PM（V259 已接受） | ba16b760a 候选、6b0dec96f 合并版、7b6292489 清理回执 |
 | `docs/team/reports/V258-dev.md` | agent:dev（仅 V258） | P581 两项测试准备问题的独立诊断，不替代 V256，不改候选 |
 | `docs/team/reports/V257-dev3.md` | PM（V257 已接受） | f18ae2ea9acc，独立审阅通过 |
