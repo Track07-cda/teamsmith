@@ -34,6 +34,7 @@
 | `docs/team/reports/{P575-dev,P577-dev}.md` | PM（P575、P577 已接受） | 整包方案 9010b57b，合入 8e4f09ff，开发临时写权结束 |
 | `openspec/changes/install-global-skills/**` 及对应日期目录、`openspec/specs/init-skill/spec.md` 五条目标要求、`docs/team/reports/A32-dev3.md` | agent:dev3（仅 A32） | D312 仅定稿已验全局安装方案 |
 | `docs/team/reports/P572-dev2.md` | PM（P572 已接受） | 原方案 527f8943 |
+| `docs/team/reports/V267-dev.md` | agent:dev（仅 V267） | D328，独立审阅记忆修订在普通流程定稿后的完整版本；候选只读 |
 | `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/{memory-and-deps,init-skill}/spec.md`、`docs/team/reports/P593-dev2.md` | agent:dev2（仅 P593） | D328，限共用条款衔接，保留未完成进度；P576 临时停写，不得取旧实施分支覆盖 |
 | `README.md`；`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`；`skills/teamsmith/` 下 `SKILL.md`、`scripts/lib/{common,cmd-project}.sh`、`templates/{config.sh,pm-prompt.md,memory-seed.md}.tmpl`、`references/{config,migration,memory,troubleshooting}.md`、`tests/smoke.sh`；`openspec/changes/recommend-magic-context/tasks.md` 已完成项及 `docs/team/reports/P576-dev2.md` | agent:dev2（仅 P576） | 仅已审记忆、诊断及初次设置相关段，含 references/workflows.md 的接手收件顺序，2.2 另验 |
 | `docs/team/reports/P573-dev3.md`、`docs/team/reports/P574-dev-bob.md` | PM（探索已接受） | 763265c2、bf838beb，交叉审阅另交报告 |
