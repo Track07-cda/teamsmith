@@ -6,12 +6,14 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/memory-and-deps/spec.md`、`docs/team/reports/P598-dev-bob.md` | PM 保管（P598 已交） | 3330025e8 只处理 tasks.md 相邻行冲突，沿用原四处进度，其余原件由 Git 自动带入。P576 不再并写 |
-| `docs/team/reports/P597-dev.md` | dev | D335 后续独立调查，未派发 |
-| `docs/team/reports/V269-dev-bob.md` | dev-bob | D336 后仅复核 P596 的变化，独立检出只读 |
+| `skills/teamsmith/` 下 `scripts/team`、`scripts/lib/{cmd-config,cmd-project,cmd-bootstrap,cmd-watch,cmd-help,common,cmd-chat}.sh`、`scripts/strings/{commands,help.zh,help.en}.tsv`、`templates/{config.sh,chat-prompt.md}.tmpl`、`references/config.md`、`scripts/chat-launch.mjs`、`extension/team-chat-launch.ts`、`tests/{config-cli,task-model-routing}.sh`、`tests/lib/model-routing-{roles,expansion,boundary}.sh`；`docs/team/reports/P599-dev2.md` | dev2 | P599 临时，仅 [任务书](tasks/P599-interaction-launch.md) 1.1 启动和选模；不并写 P595 或接管问答实现，1.1 交付后收回 |
+| `docs/team/reports/V270-verify.md` | verify | 独立核 P595，只读候选；主检出仅原生 review 生成 reviews/P595.md 与 P595-verify.log，PM 收存 |
+| `docs/team/reports/P597-dev.md` | dev | D335 后续静态调查，不改产品或方案 |
+| `docs/team/reports/V269-dev-bob.md` | PM 保管 | 6fd554989 已交，fa6853eb9 经原人复核 |
 | `docs/team/reports/V268-dev-bob.md` | PM 保管 | 4a55200d7 已交，D336 后另核 P596 增量，不授权实施 |
-| `openspec/changes/add-interaction-agent/**`、`docs/team/reports/P596-dev.md` | dev | 仅 P596 提案，规格范围见任务书；不改产品或正式规格 |
+| `openspec/changes/add-interaction-agent/**`、`docs/team/reports/P596-dev.md` | PM 保管（P596 已接受） | fa6853eb9；仅 tasks.md 的 1.1 完成后由 dev2 在 P599 更新，不改其他进度 |
 | `docs/team/reports/P594-dev.md` | PM（调查已接受） | a441f48bc，独立交互 Agent 静态调查 |
-| `skills/teamsmith/templates/ROADMAP.md.tmpl`、`openspec/changes/preserve-project-plans/tasks.md` 仅 2.1、`docs/team/reports/P595-dev3.md` | dev3 | D333 规划保存分步交接，只先改模板及对应进度；共用五处只读，等原任务续办 |
+| `skills/teamsmith/{references/workflows.md,SKILL.md,templates/pm-prompt.md.tmpl,templates/ROADMAP.md.tmpl}`、`skills/teamsmith-init/{SKILL.md,templates/bootstrap-prompt.md.tmpl}`、`openspec/changes/preserve-project-plans/tasks.md` 实施项、`docs/team/reports/P595-dev3.md` | dev3 | P595 按 D337 从 fa6853eb9 接续，限设计 3 原段，2.1 保留、3.1 不动；其余人员不并写这六件 |
 | `docs/team/reports/V266-dev-bob.md` | PM（V266 已接受） | 规划保存提案独立审阅 |
 | `openspec/changes/preserve-project-plans/**`、`docs/team/reports/P592-dev.md` | PM（P592 已接受） | 提案临时写权收回，任务进度以上方 P595 为准 |
 | `docs/team/reports/P591-dev.md` | PM（调查已接受） | 034587750，后续独立审阅正式方案 |
@@ -43,14 +45,14 @@
 | `docs/team/reports/P572-dev2.md` | PM（P572 已接受） | 原方案 527f8943 |
 | `docs/team/reports/V267-dev.md` | PM（V267 已接受） | D328，57f77b73a，见 reviews/V267.md，保留临时副本由 dev 保管 |
 | `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/{memory-and-deps,init-skill}/spec.md`、`docs/team/reports/P593-dev2.md` | PM（P593 已接受） | D328，b21e6a106；D335 拆分文字仅按上方 P598，进度保持候选原状 |
-| `README.md`；`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`；`skills/teamsmith/` 下 `SKILL.md`、`scripts/lib/{common,cmd-project}.sh`、`templates/{config.sh,pm-prompt.md,memory-seed.md}.tmpl`、`references/{config,migration,memory,troubleshooting}.md`、`tests/smoke.sh`；`openspec/changes/recommend-magic-context/tasks.md` 已完成项及 `docs/team/reports/P576-dev2.md` | PM 保管（P576 已交，原人 dev2） | D335 取 301fe4080；原分支保留 d8a94055b，暂停写入。原范围仅已审记忆、诊断及初次设置相关段，含 references/workflows.md 的接手收件顺序。12-29 退修限任务书列明的首次建单示例和同类提示文字，含 workflows.md §B、scripts/lib/{cmd-bootstrap,cmd-docs}.sh 对应提示；不改 CLI 行为，2.2 另验 |
+| `README.md`；`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`；`skills/teamsmith/` 下 `SKILL.md`、`scripts/lib/{common,cmd-project}.sh`、`templates/{config.sh,pm-prompt.md,memory-seed.md}.tmpl`、`references/{config,migration,memory,troubleshooting}.md`、`tests/smoke.sh`；`openspec/changes/recommend-magic-context/tasks.md` 已完成项及 `docs/team/reports/P576-dev2.md` | PM 保管（P576 已验，原人 dev2） | D335 实合 c7caef7a9，写权收回，P595 仅接上表范围。原分支保留 d8a94055b。原范围仅已审记忆、诊断及初次设置相关段，含 references/workflows.md 的接手收件顺序。12-29 退修限任务书列明的首次建单示例和同类提示文字，含 workflows.md §B、scripts/lib/{cmd-bootstrap,cmd-docs}.sh 对应提示；不改 CLI 行为，2.2 另验 |
 | `docs/team/reports/P573-dev3.md`、`docs/team/reports/P574-dev-bob.md` | PM（探索已接受） | 763265c2、bf838beb，交叉审阅另交报告 |
 | `docs/team/reports/V247-verify.md` | PM（V247 已接受） | dd30cb94，普通任务与 Pi 兼容范围 |
 | `docs/team/reports/V248-dev-bob.md` | PM（V248 已接受） | 6d2b54bb，方案复审，不授权实施 |
 | `docs/team/reports/V251-dev-bob.md` | PM（V251 已接受） | ba8fd7a9，D311 定稿与规格核对 |
 | `docs/team/reports/V249-dev3.md` | PM（V249 已接受） | 0ac87364，旧逐名方案审阅 |
 | `docs/team/reports/V254-dev3.md` | PM（V254 已接受） | 1d169d65，实际合入版复核 |
-| `docs/team/reports/V253-verify.md` | agent:verify（仅 V253） | P576 独立审查与验收，不改候选。主检出仅原生 review 创建 `reviews/P576.md` 与 `P576-verify.log`，由 PM 核收 |
+| `docs/team/reports/V253-verify.md` | PM 保管（V253 已验） | 350bd719d，候选、合入两次原生 review 及独立报告原文均单独保管 |
 | `docs/team/reports/V252-dev3.md` | PM（V252 已接受） | e19e8031，整包方案和升级发现 |
 | `docs/team/reports/V250-verify.md` | PM（V250 已接受） | 2be609e6，维护范围静态核对 |
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本与发布说明，`docs/team/reports/P566-dev.md` | agent:dev（仅 P566） | 0.5.1 版本准备，不改行为 |
