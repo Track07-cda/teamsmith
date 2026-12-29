@@ -36,7 +36,7 @@
 | `docs/team/reports/P572-dev2.md` | PM（P572 已接受） | 原方案 527f8943 |
 | `docs/team/reports/V267-dev.md` | PM（V267 已接受） | D328，57f77b73a，见 reviews/V267.md，保留临时副本由 dev 保管 |
 | `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/{memory-and-deps,init-skill}/spec.md`、`docs/team/reports/P593-dev2.md` | PM（P593 已接受） | D328，b21e6a106，任务进度按下行交 P576；不得取旧实施分支覆盖 |
-| `README.md`；`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`；`skills/teamsmith/` 下 `SKILL.md`、`scripts/lib/{common,cmd-project}.sh`、`templates/{config.sh,pm-prompt.md,memory-seed.md}.tmpl`、`references/{config,migration,memory,troubleshooting}.md`、`tests/smoke.sh`；`openspec/changes/recommend-magic-context/tasks.md` 已完成项及 `docs/team/reports/P576-dev2.md` | agent:dev2（仅 P576） | 仅已审记忆、诊断及初次设置相关段，含 references/workflows.md 的接手收件顺序，2.2 另验 |
+| `README.md`；`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`；`skills/teamsmith/` 下 `SKILL.md`、`scripts/lib/{common,cmd-project}.sh`、`templates/{config.sh,pm-prompt.md,memory-seed.md}.tmpl`、`references/{config,migration,memory,troubleshooting}.md`、`tests/smoke.sh`；`openspec/changes/recommend-magic-context/tasks.md` 已完成项及 `docs/team/reports/P576-dev2.md` | agent:dev2（仅 P576） | 仅已审记忆、诊断及初次设置相关段，含 references/workflows.md 的接手收件顺序。12-29 退修限任务书列明的首次建单示例和同类提示文字，含 workflows.md §B、scripts/lib/{cmd-bootstrap,cmd-docs}.sh 对应提示；不改 CLI 行为，2.2 另验 |
 | `docs/team/reports/P573-dev3.md`、`docs/team/reports/P574-dev-bob.md` | PM（探索已接受） | 763265c2、bf838beb，交叉审阅另交报告 |
 | `docs/team/reports/V247-verify.md` | PM（V247 已接受） | dd30cb94，普通任务与 Pi 兼容范围 |
 | `docs/team/reports/V248-dev-bob.md` | PM（V248 已接受） | 6d2b54bb，方案复审，不授权实施 |
