@@ -5,8 +5,9 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/memory-and-deps/spec.md`、`docs/team/reports/P598-dev-bob.md` | dev-bob | D335 仅修订本版范围，不勾进度，禁止修改产品、正式规格和原报告。P576 不再并写 |
+| `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/memory-and-deps/spec.md`、`docs/team/reports/P598-dev-bob.md` | dev-bob | D335 仅本版范围。18:32 另授 P598 在本人任务分支接入固定底本 301fe4080，只处理 tasks.md 相邻行冲突，沿用原四处进度，其余原件由 Git 自动带入，禁止编辑产品、正式规格和原报告。P576 不再并写 |
 | `docs/team/reports/P597-dev.md` | dev | D335 后续独立调查，未派发 |
+| `docs/team/reports/V269-dev-bob.md` | dev-bob | D336 后仅复核 P596 的变化，独立检出只读 |
 | `docs/team/reports/V268-dev-bob.md` | PM 保管 | 4a55200d7 已交，D336 后另核 P596 增量，不授权实施 |
 | `openspec/changes/add-interaction-agent/**`、`docs/team/reports/P596-dev.md` | dev | 仅 P596 提案，规格范围见任务书；不改产品或正式规格 |
 | `docs/team/reports/P594-dev.md` | PM（调查已接受） | a441f48bc，独立交互 Agent 静态调查 |
