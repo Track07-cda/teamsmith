@@ -13,6 +13,14 @@ branch: task/P599-interaction-launch
 
 按 D333、D336、D337 做已审的 tasks.md 1.1，不是再做方案。先读 AGENTS、本人线程、主检出 OWNERSHIP、reviews/add-interaction-agent-proposal.md 最终 ACCEPTED、reports/P594-dev.md 的实际入口与分工。本人任务分支按同源 worker 和 opsx-apply 核目录、状态、指令、所有工件及对应正式规格。开发起点应含 fa6853eb9，交互提案树 b049288667e3d73b0c8de66989c8abade8f3d147；启动工作以 design §1–2、Migration 和 1.1 为准，四项取舍按 D336。先交独立选模和设置的可核小提交，不等待规划指引验收。再做启动、当次身份和连接所需的接线、入口说明、替换用例，逐步提交。把 1.2 需复用的最小接口、文件和实际提交尽早一次告知 PM，别等全组交付；不另建一套会话或消息系统。
 
+12-29 20:07 UTC · V272 F6：原窗补查代码已分别交 855590176 和 09a82a193，后者 `git show 09a82a193:skills/teamsmith/scripts/chat-exchange.mjs` 可对照 readAnswers；留合成后实测。你从 855590176637b0cdbf3842a3248806188cc02d5e 继续，**仅接内置 PM 识别本次定向问答的配合点**。只交 skills/teamsmith/extension/team-reply.ts 的定向接入和本人报告，不改任何其他路径。依据 design §2–3、memory-and-deps 的私人内容、pm-lifecycle:246–267 和 key-replies:156–160,209–217,257–283。普通 PM 的关键回复识别、正文、清除标记、资格、保存和恢复保持原义。不是新发布规则。V271 续审不含本次，另行独立核验。
+
+先对读 team-reply.ts:97–104、reply-capture.mjs:390–420 和 Pi 1.12 的 event-bus、message_start、context、message_end。若无法可靠分清或需变更普通发布规则，只报告反例和缺口，**不改普通规则**。边界：团队内部定向问答不是给用户的普通关键回复。不能用整轮开关或按文字判断。原产品只认消息及标记，不能辨别同一活动内另一入口的内部答复；沿用现有解析器和现有用例，不增加检查段、第二套解析或写入机制。
+
+与 dev3 已定的配合：同一进程 pi.events 的 teamsmith.chat.protect，只交 {sessionId, attempt, accept}，不含正文。收发端在每次已核实的单一定向请求提供正文前申请，你这边仅当前有效 PM 会话本人、确有本次 team-chat-exchange 发给 pm 的专用通知且本次 attempt 对应、无混入普通输入时同步 accept()。通知是 message_start 实际出现的，不从旧历史、活动范围、邻近时间或下一条文本猜。每次只作用于该请求的一条对应助手消息，不为它暂存或发布，仍按原解析器清标记，不改其他消息。工具往返或重试后逐次重核；直接用户消息、其他通知、失败/取消、切换会话/分支、重载及结束不得遗留误伤下一条的状态。无对端、无 proof 或不能配对就不接受；未采用项目、旧版本、其他角色、已有普通待发记录均不受影响。若需最小改约，提交前先告知 PM 和证据，别擅改协议。不得要求读用户配置、真实会话或凭据。
+
+只做 `git diff --check 855590176`、`node --check skills/teamsmith/extension/team-reply.ts` 及下文提交和名单检查；不跑行为、模型、套件、不勾进度。产品与报告分提交。报告注明何处能阻止误收、何处待核，普通 A、内部答复、普通 C 同活动时 A/C 能独立保存的对照留给非作者，不以静态审阅代替。
+
 12-29 20:03 UTC · 72bdfc528 的 V271 修订已固定独立副本，原审阅人另核。可在其后单独提交 V272 F5 原窗找回接线。只动 scripts/chat-launch.mjs 和本任务报告；不要顺带改启动授权、收发、已交样本或共用说明。对端现有物理目录对照 e320b3e829e397d0c0c3f081d075c8741feca66f，`git show` 只读；下列为和 dev3 的交接，不表示对端已完成。W2 现有真实路径、选择和会话证明先沿用，若对方需更多值先报缺口。
 
 - 只在已核本次会话、启用同源问答时，本地 `/answers` 用对端同源 scripts/chat-exchange.mjs 的同步 `readAnswers(proof)` 取 `{text, confirm}`。仅显示用户可读答复，不打印内部原件。输出完成后才调用该次 `confirm()`，失败保留待查，不算已读；状态、普通助手回答或工具返回一概不作为本次找回证明。不论是否就绪或已连接，这个操作都不送进 Pi 或模型。不抢输入、不覆盖草稿，不要求用户写编号。仅为补查，正常问答仍应直接返回。无模块仍能独立讨论。
