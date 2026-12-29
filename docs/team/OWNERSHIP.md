@@ -5,8 +5,10 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `docs/team/reports/V266-dev-bob.md` | dev-bob | 仅独立审阅 P592 提案 |
-| `openspec/changes/preserve-project-plans/**`、`docs/team/reports/P592-dev.md` | dev | 仅提案；不改产品、其他变更或正式规格 |
+| `docs/team/reports/P594-dev.md` | dev | 仅独立交互 Agent 静态调查；不写提案或产品 |
+| `skills/teamsmith/templates/ROADMAP.md.tmpl`、`openspec/changes/preserve-project-plans/tasks.md` 仅 2.1、`docs/team/reports/P595-dev3.md` | dev3 | D333 规划保存分步交接，只先改模板及对应进度；共用五处只读，等原任务续办 |
+| `docs/team/reports/V266-dev-bob.md` | PM（V266 已接受） | 规划保存提案独立审阅 |
+| `openspec/changes/preserve-project-plans/**`、`docs/team/reports/P592-dev.md` | PM（P592 已接受） | 提案临时写权收回，任务进度以上方 P595 为准 |
 | `docs/team/reports/P591-dev.md` | PM（调查已接受） | 034587750，后续独立审阅正式方案 |
 | `docs/team/reports/V265-dev-bob.md` | PM（V265 已接受） | 818bb4de8，规划复审报告 |
 | docs/team/reports/P588-dev-bob.md、docs/team/reports/V262-dev2.md | PM（D322 已完成） | c969654d3 原 MIT 恢复已复核；撤回许可临时写权 |

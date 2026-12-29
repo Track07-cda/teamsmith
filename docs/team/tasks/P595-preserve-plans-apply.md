@@ -1,0 +1,34 @@
+---
+id: P595
+title: 实施完整规划保存指引与路线图模板
+agent: dev3
+deps: P592,V266
+category: docs
+phase: apply
+change: preserve-project-plans
+specs: memory-and-deps
+deltas: -
+branch: task/P595-preserve-plans-apply
+---
+
+先读 AGENTS、本人往来记录、OWNERSHIP、D326/D330/D333、reviews/preserve-project-plans-proposal.md（ACCEPTED，含 12-29 交接）、reports/V266-dev-bob.md 修订结论、正式 memory-and-deps 磁盘条款。按 opsx-apply 阅读 preserve-project-plans 的 proposal、design、specs、tasks 四件。只在自己的任务分支实施；不参与 0.5.2 或 V253。以下为同一实施任务的首笔交付。
+
+现仅释放设计第 3 节路线图模板一项，做 tasks.md 2.1。先核 1.1 已知部分：对比本分支起点、已定稿普通流程和 301fe4080 记忆候选（只读 git diff / git show，不去其他工作树），列出后续需要交接的段落和风险。只改 skills/teamsmith/templates/ROADMAP.md.tmpl，按原模板语言与设计精简；用设计中首单和旧项目案例读实际相对入口，核已有看板能返回，不另写看板或要求旧项目重建。完成该项才可只勾 openspec/changes/preserve-project-plans/tasks.md 的 2.1。兼顾现有引用与既有测试要求；发现冲突保留现场交 PM，不扩改。
+
+首次、日常和 PM 接手五处共用文字仍由 P576 占用。只读，不抄候选、不提前改、不勾 1.1 或其他项；等 PM 交接实际合入版本再在同一任务继续。不改正式规格、其他提案或进度、测试、产品逻辑、现有项目文件或配置。不要运行产品、模型、容器、联网或新增任何检查。此次为部分交付，不宣称全部完成。
+
+在本人工作树按以下静态范围检查（关闭遥测）；报告写明固定版本、段落依据、实际命令和退出结果、未验及接续条件。另记录模板改前改后、从首单和旧项目走读到的实际区别，不能只靠关键字判断。非实施者的整体验收由 PM 另派。
+```bash
+export OPENSPEC_TELEMETRY=0
+openspec list --json
+openspec status --change preserve-project-plans --json
+openspec instructions apply --change preserve-project-plans --json
+# 2.1 勾选后复查进度
+openspec instructions apply --change preserve-project-plans --json
+openspec validate preserve-project-plans --strict
+git diff --check
+git diff --cached --check
+git diff --cached --name-only
+bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"
+```
+模板与相应进度小提交，另笔 docs/team/reports/P595-dev3.md；检查暂存范围，隐私检查提交前和报告提交后均执行。含 P595 和 Agent: dev3，仅本地不推送、不合并。报告注明 PARTIAL 及 BLOCKED: 五处共用文字待 PM 交接，不重派、不自行切换基准。
