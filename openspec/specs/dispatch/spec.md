@@ -34,6 +34,21 @@ inlining the work. The prompt SHALL name category, complete model, original sele
 - **THEN** it exits non-zero, names `<root>`, and does not describe the path as repo-relative
 - **AND** the same command without `--print` exits non-zero before any window is opened
 
+#### Scenario: A generated business task is usable without invented fields
+
+- **GIVEN** a new brief project using only the installed runtime
+- **WHEN** the PM creates a task with a mapped category, fills in its approved request, owner, boundaries, observable cases, checks and delivery, and prepares the named branch and worktree
+- **THEN** the generated header includes the task, agent, category, branch, dependencies, `change: -` and `phase: -`, without spec, anchor or delta fields; the task and board identify the same owner
+- **AND** the PM can preview and dispatch the task without a spec directory, fabricated infrastructure exception, change name or override
+- **AND** the project instructions, PM and worker prompts, task and report templates and rendered report direct that work to the project's checks and worker-branch report, not five phases, PM-run verification or an installed maintenance suite
+
+#### Scenario: Approved scope changes have a new acceptance basis
+
+- **GIVEN** an approved list-only filter, explicitly excluding export
+- **WHEN** export is subsequently requested
+- **THEN** the worker stops at the boundary; without approval export remains excluded
+- **AND** after approval the PM records the decision, updates scope, examples, ownership and checks and identifies the new committed brief to the workers; the independent assessment addresses the new conditions even if product bytes are unchanged
+
 ### Requirement: A dispatch never mixes two tasks in one worktree
 
 `team dispatch` SHALL refuse to start when the agent's worktree contains uncommitted changes whose recorded task is
@@ -673,7 +688,7 @@ refusal's output.
 
 ### Requirement: A change-less brief declares its spec anchor
 
-A brief whose `change:` value is `-` (or whose header has no `change:` line) SHALL declare its anchor in one of two
+In an OpenSpec project, a brief whose `change:` value is `-` (or whose header has no `change:` line) SHALL declare its anchor in one of two
 forms: a non-empty `specs:` value naming a capability that resolves to `openspec/specs/<capability>/spec.md` — and,
 when a `#<requirement>` name is given, a requirement heading in that file — or `anchor: none (infra)` followed by a
 non-empty reason. `team dispatch` MUST refuse — before any window is opened, and for `--print` as well — when
@@ -720,6 +735,11 @@ a warning and one audit line naming the task and the missing anchor.
 - **WHEN** `team dispatch dev T1.1 <brief> --force` runs
 - **THEN** it proceeds, warns that the anchor is missing, and appends exactly one line to `state/watchdog.log`
   naming the task and the missing anchor
+
+#### Scenario: A generated OpenSpec task needs no placeholder repair
+
+- **WHEN** the PM fills a resolving spec reference in a generated change-less OpenSpec brief
+- **THEN** it reaches dispatch without also editing an unused anchor placeholder; a deliberately supplied `anchor: -` remains invalid even next to the reference
 
 ### Requirement: Two unfinished tasks of one change do not write the same delta file
 
@@ -1404,3 +1424,20 @@ Built-in dispatch and stopped-seat recovery, and custom commands consuming that 
 - **WHEN** the matching stopped assignment is resumed
 - **THEN** the rendered prompt can point to the current worker page, while the recorded branch, worktree, task, full model and session ID stay the same; the branch's instructions and evidence remain unchanged
 - **AND** the guidance does not claim a live skipped seat got a new prompt or that a continued conversation forgot old instructions
+
+### Requirement: Brief projects dispatch tasks without OpenSpec declarations
+
+In a brief project dispatch and stopped-task recovery SHALL use the current unambiguous task header. No spec anchor is required. Only no change and an ordinary task or explicit verification role are eligible. Conflicting declarations MUST stop launch and preview before opening a window or changing assignment or board, even with force. All unrelated eligibility and identity rules remain in effect.
+
+#### Scenario: The project choice is not a per-task escape
+
+- **WHEN** an otherwise eligible ordinary brief carries a real change, multiple changes, specs, anchor, deltas, a phase other than `-` or `verify`, or repeated role fields
+- **THEN** preview and execution report the conflict and require a corrected brief, not an override; no worker starts
+- **AND** fixing that conflict does not clear a different blocker such as a wrong worktree branch
+
+#### Scenario: Verification is a role, not a model
+
+- **GIVEN** valid task and verification assignments in a brief project
+- **WHEN** the PM previews, dispatches and later resumes a stopped verification assignment
+- **THEN** only a single header `phase: verify` selects verification, never a category name or quoted body text; each prompt points to the worker and independent review steps, not the OpenSpec phase table
+- **AND** with the same eligible assignment the actual resumed worker retains the full recorded model, session, task, branch and worktree; a changed subject does not continue as that assignment
