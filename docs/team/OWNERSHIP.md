@@ -5,8 +5,8 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 仅调查，等独立复核 |
-| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272 20:46](tasks/V272-interaction-questions-verify.md) 仅复核 P601 可行性与 C1、C3 关联，不进真实问答 |
+| `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
+| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) c1597f100 只核可行性，待确定项目问答处理方式，暂停实测 |
 | `skills/teamsmith/extension/team-chat-exchange.ts`、必要时 `skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | dev3 | [P600](tasks/P600-interaction-questions.md) 52c0e32be 已交部分修订，等候 C1 与 C3 剩余部分处理，暂停写入 |
 | `docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) C1 只读分析 5f3520033 已交，未改普通对话 |
 | `docs/team/reports/V271-verify.md` | verify | [V271](tasks/V271-interaction-launch-verify.md) 6d265ddd6，配置 98 项、替身启动 266 项通过，真实运行未验 |
