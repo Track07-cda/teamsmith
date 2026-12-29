@@ -13,6 +13,13 @@ branch: task/P599-interaction-launch
 
 按 D333、D336、D337 做已审的 tasks.md 1.1，不是再做方案。先读 AGENTS、本人线程、主检出 OWNERSHIP、reviews/add-interaction-agent-proposal.md 最终 ACCEPTED、reports/P594-dev.md 的实际入口与分工。本人任务分支按同源 worker 和 opsx-apply 核目录、状态、指令、所有工件及对应正式规格。开发起点应含 fa6853eb9，交互提案树 b049288667e3d73b0c8de66989c8abade8f3d147；启动工作以 design §1–2、Migration 和 1.1 为准，四项取舍按 D336。先交独立选模和设置的可核小提交，不等待规划指引验收。再做启动、当次身份和连接所需的接线、入口说明、替换用例，逐步提交。把 1.2 需复用的最小接口、文件和实际提交尽早一次告知 PM，别等全组交付；不另建一套会话或消息系统。
 
+12-29 19:40 UTC · 交接 1.2 的启动接线，替代下文暂缓接线一条。原分支原会话从 2e71b1821ee491805f4ea180850d10233683e15e 续办。该候选与 V271 的独立检出均保留；只追加提交，不改首轮记录。问答原作者已交接口，收发记录起版 9d16462222354067734ac1e61fc7767ff0fdea57（只读 git show 该提交的 skills/teamsmith/scripts/chat-exchange.mjs），不含两端扩展，不是实连依据。按设计 §1–3、tasks.md 1.2 和本次 OWNERSHIP 做下列定点工作，独立核对另行。
+
+- 同源问答扩展发 extension_ui_request / setStatus，键 teamsmith.chat.exchange，statusText 只承载可见中文连接状态，不是许可、指令、原文或实收证明。当前 chat-launch.mjs:97–121 只认一次就绪并把未连接写死。保留原身份核实，成功后再显示实际状态、变化或错误；旧 PM 和不具备证明的情形不能显示已连。不要把状态混进回答或破坏正在输入的草稿。不能交办。回复由交互助手正常输出，不把内部往来打印给用户。
+- 核 team-chat-launch.ts:10–29,43–61 与实际 Pi 的工具来源、系统上下文、输入及自定义消息触发的模型请求前检查。普通输入和 triggerTurn+followUp 都要符合权限，不能只靠 input。若需要问答扩展在主动投递前复用检查，请即时告知 PM 具体接口。不能扩大可用工具、放宽资料隔离或以部件存在代替匹配。只做启动侧；P600 不并写。无问答模块时保留原独立讨论路径。不先改入口说明或测试来迎合未证明的结果。
+
+范围仅 skills/teamsmith/{scripts/chat-launch.mjs,extension/team-chat-launch.ts} 和本人报告。静态命令 `git diff --check 2e71b1821`、`node --check skills/teamsmith/scripts/chat-launch.mjs`、逐件读回、原账本检查和提交规则。产品与报告分开，报告只追加事实及未验，尚未拿到对端时明确列出合成后再核部分。当前不运行 A 或其他行为测试，待两侧新版本对齐再核受影响处，不自行合并分支。
+
 12-29 19:25 UTC · P595 已在 b00b04843 通过合入复核，替代下文共用文件暂缓条款。原人原分支原会话，在当前独立检查结束且工作树干净后接入固定 dev 基准。PM 核 d452ff76c 与该提交无冲突；若你已有后续本任务提交，先核相对 d452ff76c 增量未碰下列三份说明、无额外路径，重算合并树。只在本人分支照下列命令，冲突/身份不符即停，不手调、不变基、不碰 dev。
 ```bash
 test "$(git branch --show-current)" = task/P599-interaction-launch
