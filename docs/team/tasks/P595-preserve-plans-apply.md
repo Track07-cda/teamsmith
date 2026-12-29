@@ -11,6 +11,8 @@ deltas: -
 branch: task/P595-preserve-plans-apply
 ---
 
+12-29 09:32 UTC · aababe325 首笔复核。原 2.1 范围内修正一处：模板的 “Write a short plan inline … or link …” 没有条件。对照变更规格 First task without a plan：只修导出标题且没有现成方案，按这句仍须写或链接方案。请把保存指引明确限于确有方案时；无方案直接填原有阶段目标、可核结果等即可。不要新增步骤、长说明或其他文件，也不改已勾进度。核对模板前后两种读法及已有规划的入口，模板修订单独提交；原报告未交的一并写进首份报告，已提交的追加修正。其余写权与检查不变。
+
 先读 AGENTS、本人往来记录、OWNERSHIP、D326/D330/D333、reviews/preserve-project-plans-proposal.md（ACCEPTED，含 12-29 交接）、reports/V266-dev-bob.md 修订结论、正式 memory-and-deps 磁盘条款。按 opsx-apply 阅读 preserve-project-plans 的 proposal、design、specs、tasks 四件。只在自己的任务分支实施；不参与 0.5.2 或 V253。以下为同一实施任务的首笔交付。
 
 现仅释放设计第 3 节路线图模板一项，做 tasks.md 2.1。先核 1.1 已知部分：对比本分支起点、已定稿普通流程和 301fe4080 记忆候选（只读 git diff / git show，不去其他工作树），列出后续需要交接的段落和风险。只改 skills/teamsmith/templates/ROADMAP.md.tmpl，按原模板语言与设计精简；用设计中首单和旧项目案例读实际相对入口，核已有看板能返回，不另写看板或要求旧项目重建。完成该项才可只勾 openspec/changes/preserve-project-plans/tasks.md 的 2.1。兼顾现有引用与既有测试要求；发现冲突保留现场交 PM，不扩改。
