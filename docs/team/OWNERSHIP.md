@@ -5,7 +5,9 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `docs/team/reports/V268-dev-bob.md` | dev-bob | 仅 V268 非作者审阅交互方案；独立检出只读 |
+| `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/memory-and-deps/spec.md`、`docs/team/reports/P598-dev-bob.md` | dev-bob | D335 仅修订本版范围，不勾进度，禁止修改产品、正式规格和原报告。P576 不再并写 |
+| `docs/team/reports/P597-dev.md` | dev | D335 后续独立调查，未派发 |
+| `docs/team/reports/V268-dev-bob.md` | PM 保管 | 4a55200d7 已交，D336 后另核 P596 增量，不授权实施 |
 | `openspec/changes/add-interaction-agent/**`、`docs/team/reports/P596-dev.md` | dev | 仅 P596 提案，规格范围见任务书；不改产品或正式规格 |
 | `docs/team/reports/P594-dev.md` | PM（调查已接受） | a441f48bc，独立交互 Agent 静态调查 |
 | `skills/teamsmith/templates/ROADMAP.md.tmpl`、`openspec/changes/preserve-project-plans/tasks.md` 仅 2.1、`docs/team/reports/P595-dev3.md` | dev3 | D333 规划保存分步交接，只先改模板及对应进度；共用五处只读，等原任务续办 |
@@ -39,8 +41,8 @@
 | `openspec/changes/install-global-skills/**` 及对应日期目录、`openspec/specs/init-skill/spec.md` 五条目标要求、`docs/team/reports/A32-dev3.md` | agent:dev3（仅 A32） | D312 仅定稿已验全局安装方案 |
 | `docs/team/reports/P572-dev2.md` | PM（P572 已接受） | 原方案 527f8943 |
 | `docs/team/reports/V267-dev.md` | PM（V267 已接受） | D328，57f77b73a，见 reviews/V267.md，保留临时副本由 dev 保管 |
-| `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/{memory-and-deps,init-skill}/spec.md`、`docs/team/reports/P593-dev2.md` | PM（P593 已接受） | D328，b21e6a106，任务进度按下行交 P576；不得取旧实施分支覆盖 |
-| `README.md`；`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`；`skills/teamsmith/` 下 `SKILL.md`、`scripts/lib/{common,cmd-project}.sh`、`templates/{config.sh,pm-prompt.md,memory-seed.md}.tmpl`、`references/{config,migration,memory,troubleshooting}.md`、`tests/smoke.sh`；`openspec/changes/recommend-magic-context/tasks.md` 已完成项及 `docs/team/reports/P576-dev2.md` | agent:dev2（仅 P576） | 仅已审记忆、诊断及初次设置相关段，含 references/workflows.md 的接手收件顺序。12-29 退修限任务书列明的首次建单示例和同类提示文字，含 workflows.md §B、scripts/lib/{cmd-bootstrap,cmd-docs}.sh 对应提示；不改 CLI 行为，2.2 另验 |
+| `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/{memory-and-deps,init-skill}/spec.md`、`docs/team/reports/P593-dev2.md` | PM（P593 已接受） | D328，b21e6a106；D335 拆分文字仅按上方 P598，进度保持候选原状 |
+| `README.md`；`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`；`skills/teamsmith/` 下 `SKILL.md`、`scripts/lib/{common,cmd-project}.sh`、`templates/{config.sh,pm-prompt.md,memory-seed.md}.tmpl`、`references/{config,migration,memory,troubleshooting}.md`、`tests/smoke.sh`；`openspec/changes/recommend-magic-context/tasks.md` 已完成项及 `docs/team/reports/P576-dev2.md` | PM 保管（P576 已交，原人 dev2） | D335 取 301fe4080；原分支保留 d8a94055b，暂停写入。原范围仅已审记忆、诊断及初次设置相关段，含 references/workflows.md 的接手收件顺序。12-29 退修限任务书列明的首次建单示例和同类提示文字，含 workflows.md §B、scripts/lib/{cmd-bootstrap,cmd-docs}.sh 对应提示；不改 CLI 行为，2.2 另验 |
 | `docs/team/reports/P573-dev3.md`、`docs/team/reports/P574-dev-bob.md` | PM（探索已接受） | 763265c2、bf838beb，交叉审阅另交报告 |
 | `docs/team/reports/V247-verify.md` | PM（V247 已接受） | dd30cb94，普通任务与 Pi 兼容范围 |
 | `docs/team/reports/V248-dev-bob.md` | PM（V248 已接受） | 6d2b54bb，方案复审，不授权实施 |
