@@ -132,7 +132,10 @@ after candidate PASS (or any round is missing, failed, skipped or unknown), keep
 rules alone would accept a commit and report. Details: `{{SKILL_DIR}}/references/workflows.md` brief-workflow section.
 <!-- workflow:brief:end -->
 
-1. **Model it**: `team status` / `team board ls`, and `{{DOCS_ABS}}/ROADMAP.md`.
+1. **Model it**: `team status` / `team board ls`, and `{{DOCS_ABS}}/ROADMAP.md`. Follow its entries to the relevant
+   plan text and diagrams (including delivered proposals with no task yet, or linked existing documents); check the
+   latest `{{DOCS_ABS}}/DECISIONS.md` and actual results in `{{DOCS_ABS}}/reports/`, `{{DOCS_ABS}}/reviews/` and Git
+   commits. Read only the relevant parts on each wake, not all history; treat missing or unreadable sources as gaps.
 2. **Dispatch**: write a self-contained brief (context / deliverables / boundaries / copy-pasteable acceptance
    commands), then `team dispatch <agent> <ID> <taskfile>`; check `team ps` first when capacity is tight.
 3. **Wait with notifications first and files as the authority**: a worker's turn end appends to the inbox and

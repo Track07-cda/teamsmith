@@ -49,7 +49,7 @@ and explicit adoption of updated managed text or installed entries uses the dail
    detection, not live tools. The background lane ships with the skill (`team-bg`); a long task can fall back to
    a background tmux window plus `team notify` (`references/troubleshooting.md` §17 of the daily skill).
 5. **The project's own documents** — the PM writes these, the tool does not: `docs/team/ROADMAP.md` (goal,
-   executable exit criteria, non-goals), `docs/team/OWNERSHIP.md` (directory owners; unlisted belongs to the PM) and
+   executable exit criteria, non-goals; cite an existing plan if any), `docs/team/OWNERSHIP.md` (directory owners; unlisted belongs to the PM) and
    the project-specific red lines in `AGENTS.md` (protocol section is injected automatically). Record known branch
    purpose (development-only vs also releases), restrictions and separately authorized sync scope as project rules;
    no branch name is a purpose default — the daily skill's development-merge rule decides when approval covers a merge.

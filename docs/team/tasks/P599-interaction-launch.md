@@ -13,6 +13,10 @@ branch: task/P599-interaction-launch
 
 按 D333、D336、D337 做已审的 tasks.md 1.1，不是再做方案。先读 AGENTS、本人线程、主检出 OWNERSHIP、reviews/add-interaction-agent-proposal.md 最终 ACCEPTED、reports/P594-dev.md 的实际入口与分工。本人任务分支按同源 worker 和 opsx-apply 核目录、状态、指令、所有工件及对应正式规格。开发起点应含 fa6853eb9，交互提案树 b049288667e3d73b0c8de66989c8abade8f3d147；启动工作以 design §1–2、Migration 和 1.1 为准，四项取舍按 D336。先交独立选模和设置的可核小提交，不等待规划指引验收。再做启动、当次身份和连接所需的接线、入口说明、替换用例，逐步提交。把 1.2 需复用的最小接口、文件和实际提交尽早一次告知 PM，别等全组交付；不另建一套会话或消息系统。
 
+12-29 19:18 UTC · 同一任务接帮助和设置检查。原 A 样本允许用本次临时根内独立 HOME、TMUX_TMPDIR、去除继承的 TMUX/TMUX_PANE 等实现原要求；原用户环境不动。仅补 tests/help-surface.sh 既有命令表与检查内 chat 一项、tests/routes.sh 已有模型检查扩为 PM/交互对照。在这两处复用原来的假程序与现有样本，不能把 up 或只读预览当成真正的 chat 启动，不把普通 tmux 调用当作启动证据，不放松原声明、删命令或增测试段。help-surface.sh:434,972,1167 及 routes.sh:474–535 是现有逐命令声明对照，实际行为必须由外部观察，不能由产品自证。无可靠隔离时只停相应检查并报告。
+- 正式跑带全部命令的 help-surface claims、routes promises 留给隔离后的非作者，不在本机跑。你负责静态 bash -n 和原 A；若查看原样本不能确认安全，留给独立核验。未跑不报通过。
+- 已收 b755c78db/0849b0875 接口。保留问答未接通的实际提示；1.2 临时约定为同源扩展，交互侧仅 team_chat_ask 与 team_chat_pending，两端按实际加载结果核验，未加载须无工具。你负责启动侧和定向工具名单；问答作者另写 team-chat-exchange.ts，双方不要并写。特别核 session_start 与 input 两次检查，不能因合法问答工具存在而一律停用，也不允许其他工具；未证明身份时不得转发输入或宣称连接。交办不在本轮。
+
 ## Boundaries · 临时写权，仅限 1.1 对应段
 
 - skills/teamsmith/scripts/team、scripts/lib/{cmd-config,cmd-project,cmd-bootstrap,cmd-watch,cmd-help,common}.sh、scripts/strings/{commands,help.zh,help.en}.tsv、templates/config.sh.tmpl、references/config.md（未写全路径的文件均在 skills/teamsmith/ 下）。按需新建 scripts/lib/cmd-chat.sh、scripts/chat-launch.mjs、extension/team-chat-launch.ts、templates/chat-prompt.md.tmpl 中确实需要的文件，只放启动、就绪与角色隔离，定向问答另交 1.2。能沿用现有实现就不另起模块。缺少必要接口时如实显示未接通，不能据窗口存活开放连接或让未限定工具的角色使用模型。不可凭指引假设已隔离。

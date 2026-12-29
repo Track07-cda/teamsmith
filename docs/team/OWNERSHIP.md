@@ -6,7 +6,7 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/memory-and-deps/spec.md`、`docs/team/reports/P598-dev-bob.md` | PM 保管（P598 已交） | 3330025e8 只处理 tasks.md 相邻行冲突，沿用原四处进度，其余原件由 Git 自动带入。P576 不再并写 |
-| `skills/teamsmith/` 下 `scripts/team`、`scripts/lib/{cmd-config,cmd-project,cmd-bootstrap,cmd-watch,cmd-help,common,cmd-chat}.sh`、`scripts/strings/{commands,help.zh,help.en}.tsv`、`templates/{config.sh,chat-prompt.md}.tmpl`、`references/config.md`、`scripts/chat-launch.mjs`、`extension/team-chat-launch.ts`、`tests/{config-cli,task-model-routing}.sh`、`tests/lib/model-routing-{roles,expansion,boundary}.sh`；`docs/team/reports/P599-dev2.md` | dev2 | P599 临时，仅 [任务书](tasks/P599-interaction-launch.md) 1.1 启动和选模；不并写 P595 或接管问答实现，1.1 交付后收回 |
+| `skills/teamsmith/` 下 `scripts/team`、`scripts/lib/{cmd-config,cmd-project,cmd-bootstrap,cmd-watch,cmd-help,common,cmd-chat}.sh`、`scripts/strings/{commands,help.zh,help.en}.tsv`、`templates/{config.sh,chat-prompt.md}.tmpl`、`references/config.md`、`scripts/chat-launch.mjs`、`extension/team-chat-launch.ts`、`tests/{config-cli,task-model-routing}.sh`、`tests/lib/model-routing-{roles,expansion,boundary}.sh` 及 `tests/{help-surface,routes}.sh` 中 chat 对照；`docs/team/reports/P599-dev2.md` | dev2 | P599 临时，仅 [任务书](tasks/P599-interaction-launch.md) 1.1 启动和选模；不并写 P595 或接管问答实现，1.1 交付后收回 |
 | `docs/team/reports/V270-verify.md` | verify | 独立核 P595，只读候选；主检出仅原生 review 生成 reviews/P595.md 与 P595-verify.log，PM 收存 |
 | `docs/team/reports/P597-dev.md` | PM 保管 | af29818b5 仅静态调查，未授权实现或新增资料读取 |
 | `docs/team/reports/V269-dev-bob.md` | PM 保管 | 6fd554989 已交，fa6853eb9 经原人复核 |

@@ -816,8 +816,41 @@ bash <skill>/scripts/team teardown --all                   # close every window 
 ## J. Running for a long time (long projects)
 
 - `BOARD.md` is the single source of truth; statuses are only todo/wip/review/done/blocked/dropped.
-- At the end of every milestone: update the status in `ROADMAP.md` and write the decision into `DECISIONS.md`
-  (with reasons/impact).
+- Preserve a project, milestone or release plan at delivery (and at each material revision of trade-offs, scope,
+  order or delivery arrangements), even before any implementation task exists — not at kickoff or milestone end
+  only. Brainstorming, tentative wording and small fixes without a plan need no plan record. Within existing write,
+  commit and disclosure authority, save the shareable text, diagrams actually used (meaning and failure paths;
+  prose-only plans need no diagram) and its roadmap entry together, commit per project rules and state where readers
+  can open them. Keep enough to reconstruct the choice: beneficiaries/problem, intended experience, scope and
+  non-goals, order/dependencies, compared alternatives and costs, continue/stop conditions and open choices. A
+  summary/decision number, personal preview, memory hit, reply id or handover pointer alone is not the saved plan.
+  Only a project explicitly using a supported brief workflow relies on approved decisions and briefs instead of
+  OpenSpec; missing OpenSpec tools or spec root switch neither an OpenSpec project nor its obligations.
+- Roadmap form follows content: short plan inline, existing section/document linked with its applicable revision
+  (update a moved link or state the gap), or separate pages only when material needs separate reading/upkeep with
+  shared direction stated once. In existing roadmap, decision or review records, identify the exact delivered text
+  and diagrams of each delivery (e.g. commit-pinned section and diagram or a shareable original), so two material
+  deliveries sharing one link with no target release or intervening decision stay distinguishable without guessing
+  from edit history. In decision or review records, tie each approval to the specific delivered text, its diagrams
+  and the scope it covers; if that link is unknown, state the gap rather than guessing from the link's current content
+  or delivery order. Approval covers only what it names; preserving a plan is not approval, verification or release.
+- Changes and deferrals go in `DECISIONS.md` and existing review records: record who decided what and when, options,
+  rationale, the evidence each change or deferral relies on (cite the specific review, report or commit; if missing
+  or unverifiable, state that evidence gap), impact and status (advice, PM-authority decision, user-confirmed or open —
+  never bare option letters). Append a superseding decision naming what it replaces and remaining limits; update the
+  roadmap and affected text while keeping the prior basis findable. On deferral leave the undelivered item, reason and
+  destination (or state `undecided`) at the original stage, cross-linked to any new arrangement; deferral implies no
+  release date, fallback or new authorization. At milestone end still verify results (verified vs unverified separate),
+  update `ROADMAP.md` status and `DECISIONS.md`. Check task status on `BOARD.md`, verified scope in reports/reviews and
+  release in release records.
+- Restricted writing or sharing: write, commit, publish and read originals only within existing authorization.
+  Without write authority, do not write — give shareable content to authorized readers and state it is not saved,
+  what is missing and who can resolve it; a personal or inaccessible copy is not completed handover. From private
+  diagrams or rationale record only safe constraints, conclusions and open questions, never private details or paths.
+- Backfilling old records: check the commits, decisions and reviews of that time; record original date, backfill
+  date, sources, unknowns and later results separately. Never invent a speaker, user commitment, end-to-end pass or
+  message receipt from an unattributed index, partial check or queued message, or date later verification as known
+  earlier. Only already authorized roles read underlying originals; takeover grants no new access.
 - Archive periodically: finished reports and verification records can move to `docs/team/archive/`; threads stay
   (append-only).
 - Worktrees left around eat disk: check with `git worktree list` and clean unused ones with `teardown --purge`.

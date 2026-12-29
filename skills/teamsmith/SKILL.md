@@ -145,7 +145,9 @@ when they conflict, the creed wins and the process gets fixed.
 1. **Model the work**: for first setup and its check follow `teamsmith-init`; otherwise use `team doctor`.
    Write milestones in `ROADMAP.md` and each task as a **self-contained brief** (context / deliverables /
    boundaries / copy-pasteable acceptance commands / report requirements) — a
-   routine category usually runs a fast model that will not repair a vague request.
+   routine category usually runs a fast model that will not repair a vague request. When delivering or materially
+   revising a project plan (even before a task exists), save its shareable plan and keep it reachable from
+   `ROADMAP.md`; a small fix with no plan needs no plan file. Rules: [references/workflows.md](references/workflows.md) §J.
 2. **Dispatch**: `team dispatch <a> <ID> <taskfile>`, after `team ps` (memory / model concurrency). The brief's
    `category:` picks a new dispatch's model; a complete same-task recovery keeps the recorded model and session
    ID, while a new task or changed model gets a fresh identity even for the same agent seat (a live process is

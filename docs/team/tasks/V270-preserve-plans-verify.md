@@ -11,6 +11,12 @@ deltas: -
 branch: task/V270-preserve-plans-verify
 ---
 
+12-29 19:14 UTC · 首轮修订已交。原人原分支原会话从 78e6da78f 继续。首轮候选留原址，另用 PM 新检出 /var/tmp/p595-recheck.75iH2GfE（61:493272705:700:1000），HEAD 66159332aaa982dad9b4d4bd2a9915ce3bd66e97，树 3b44088a67cd3f16b7ae644a938e1a97245f2b89。核身份及前后干净含忽略项；仅看 git diff 7d3b9ac38 HEAD 两件和必要上下文，按本人首轮报告 35–41 行原反例复核许可与改意依据，核相邻职责。其余不变即复用首轮证据，不重读全部。首轮没有跑正式检查；如无阻碍仅执行此次命令，原中央件均应不存在：
+```bash
+TEAM_GATES='git diff --check fa6853eb98caeab3a0fe7f1e522dd950e79bd095 HEAD && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate preserve-project-plans --strict --no-interactive && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate --all --no-interactive' bash skills/teamsmith/scripts/team review P595 --dir /var/tmp/p595-recheck.75iH2GfE --branch 66159332aaa982dad9b4d4bd2a9915ce3bd66e97
+```
+沿原 team_bg_run、首异停、证据与提交要求，报告只追加定点结论和上述命令实际结果，交代两个副本是否用毕。不改进度、不清理、不跑产品。合入后另给固定提交。
+
 独立验 P595 的文字实施，非自主行为实验。先读 AGENTS、本人往来、主检出 OWNERSHIP、D326/D333/D337、reviews/preserve-project-plans-proposal.md、P595 任务书最近交接。按同源 worker 与 opsx-verify 在下列独立候选只读核状态、任务、全部工件、正式磁盘条款、八份变更全文，区分报告 241 行起的勘误与 275 行起本轮陈述，不采信已撤回的检查。不去开发者工作树。
 
 固定独立检出 /var/tmp/p595-review.WHF8pYo6（61:493253624:700:1000），提交 7d3b9ac3840484f616cd1b30e6b3212935ae2a2b，树 530b7bc1caa0ab9d8f150fb3f4247b3f40c76e6d，基准 fa6853eb98caeab3a0fe7f1e522dd950e79bd095。前后核 realpath、stat、git rev-parse HEAD 'HEAD^{tree}'、git status --porcelain --ignored 为空，核 git diff --name-status fa6853eb9 HEAD、git diff fa6853eb9 HEAD、wc -l skills/teamsmith-init/SKILL.md。独立副本中只读执行：
