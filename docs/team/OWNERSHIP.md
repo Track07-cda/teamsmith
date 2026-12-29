@@ -13,8 +13,8 @@
 | docs/team/reports/V264-dev2.md | PM（V264 已结束） | D323 独立方案复核 82d255674 |
 | docs/team/reports/P589-dev.md、docs/team/reports/V263-dev2.md | PM（D322 调查已完成） | 只读调查及独立复核，不含实施 |
 | docs/team/reports/P587-dev.md、docs/team/reports/V261-dev2.md | PM（D319 已完成） | 0260364b2 合入版已复核；撤回许可变更临时写权 |
-| `openspec/changes/optional-openspec/**`、`docs/team/reports/P590-dev.md` | PM（P590 方案已接受） | D323 49cecab211f1、D324 808e68ef8、00a5fe5b8、cb20e08b9 已接受。实施与合入版复核已接受，A33 按下行临时授权 |
-| `openspec/changes/optional-openspec/**` 及其日期定稿目录，`openspec/specs/{memory-and-deps,init-skill,dispatch,verification,board-and-status,panel}/spec.md` 已审条款、`docs/team/reports/A33-dev-bob.md` | agent:dev-bob（仅 A33） | D327，仅核实进度并同步已审条款，不改 Purpose 或另外两案 |
+| `openspec/changes/optional-openspec/**`、`docs/team/reports/P590-dev.md` | PM（P590 方案已接受） | D323 49cecab211f1、D324 808e68ef8、00a5fe5b8、cb20e08b9 已接受。实施与合入版复核已接受，A33 已定稿 |
+| `openspec/changes/optional-openspec/**` 及其日期定稿目录，`openspec/specs/{memory-and-deps,init-skill,dispatch,verification,board-and-status,panel}/spec.md` 已审条款、`docs/team/reports/A33-dev-bob.md` | PM（A33 已接受） | D328，b21e6a106 定稿，不改 Purpose，临时写权已收回 |
 | `docs/team/reports/P580-dev3.md` | PM | a3defe3bafa7 原方案记录 |
 | `docs/team/reports/P585-dev3.md`、`openspec/changes/optional-openspec/tasks.md` | PM（P585 已接受） | 14586a7af 合入版通过原验证者复核；实施临时写权已收回，不影响 P576 原范围 |
 | `docs/team/reports/P586-dev.md` | PM（P586 已接受） | e35ef7f36 合入复核完成，六处指引及实施进度临时写权收回 |
@@ -34,8 +34,8 @@
 | `docs/team/reports/{P575-dev,P577-dev}.md` | PM（P575、P577 已接受） | 整包方案 9010b57b，合入 8e4f09ff，开发临时写权结束 |
 | `openspec/changes/install-global-skills/**` 及对应日期目录、`openspec/specs/init-skill/spec.md` 五条目标要求、`docs/team/reports/A32-dev3.md` | agent:dev3（仅 A32） | D312 仅定稿已验全局安装方案 |
 | `docs/team/reports/P572-dev2.md` | PM（P572 已接受） | 原方案 527f8943 |
-| `docs/team/reports/V267-dev.md` | agent:dev（仅 V267） | D328，独立审阅记忆修订在普通流程定稿后的完整版本；候选只读 |
-| `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/{memory-and-deps,init-skill}/spec.md`、`docs/team/reports/P593-dev2.md` | agent:dev2（仅 P593） | D328，限共用条款衔接，保留未完成进度；P576 临时停写，不得取旧实施分支覆盖 |
+| `docs/team/reports/V267-dev.md` | PM（V267 已接受） | D328，57f77b73a，见 reviews/V267.md，保留临时副本由 dev 保管 |
+| `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/{memory-and-deps,init-skill}/spec.md`、`docs/team/reports/P593-dev2.md` | PM（P593 已接受） | D328，b21e6a106，任务进度按下行交 P576；不得取旧实施分支覆盖 |
 | `README.md`；`skills/teamsmith-init/{SKILL.md,references/bootstrap.md,templates/bootstrap-prompt.md.tmpl}`；`skills/teamsmith/` 下 `SKILL.md`、`scripts/lib/{common,cmd-project}.sh`、`templates/{config.sh,pm-prompt.md,memory-seed.md}.tmpl`、`references/{config,migration,memory,troubleshooting}.md`、`tests/smoke.sh`；`openspec/changes/recommend-magic-context/tasks.md` 已完成项及 `docs/team/reports/P576-dev2.md` | agent:dev2（仅 P576） | 仅已审记忆、诊断及初次设置相关段，含 references/workflows.md 的接手收件顺序，2.2 另验 |
 | `docs/team/reports/P573-dev3.md`、`docs/team/reports/P574-dev-bob.md` | PM（探索已接受） | 763265c2、bf838beb，交叉审阅另交报告 |
 | `docs/team/reports/V247-verify.md` | PM（V247 已接受） | dd30cb94，普通任务与 Pi 兼容范围 |

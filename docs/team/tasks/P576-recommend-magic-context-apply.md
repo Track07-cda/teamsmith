@@ -2,14 +2,18 @@
 id: P576
 title: 新项目无需强制安装 Magic Context，保留旧项目检查与接手路径
 agent: dev2
-deps: P572,V251
+deps: P572,V251,P593,V267
 category: code
 phase: apply
 change: recommend-magic-context
 specs: memory-and-deps,init-skill
 deltas: -
-branch: task/P576-recommend-magic-context-apply
+branch: task/P576-memory-after-workflow
 ---
+
+12-29 · D311、D318、D328。原实施者 dev2 在普通流程合入后接续本任务，**新分支从当前 dev 出发**，旧分支 task/P576-recommend-magic-context-apply 留在 68cc214cbcd6815c789b03d097f0beea0408fa9a 供逐段参考，不改写、不合入、不整份复制。两个分支各自改过 15 个相同文件，按当前实际内容处理，保留前案已经落地的流程选择、重读、诊断与通知规则。本段优先于下方旧轮次的定点范围。
+
+读重新接受的 reviews/recommend-magic-context-proposal.md、reports/V267-dev.md、b21e6a106 的完整方案和已定稿正式规格，核实际 dev 与之相符。依文末原实施流程与静态检查限制，在 OWNERSHIP 原范围落实修订后的 1.1–1.3 和 2.1；按旧报告与退修记录逐段取舍。保留四态、两条首次路径、授权重建和来源差异的既有对照；注意启动模板缺失时的备用提示和 workflows 也要先核原文再确认，回答现行决定时重读最新依据。只替换现有测试，不加测试组或额外机制。原有证据不得算新版通过。新报告逐项说明相对现行基线的修改与保留，2.2 不勾、仍由非作者另验。不得运行套件、模型、团队、容器或更改配置、安装、实际收件、发布。旧候选提交后原席位已被其他任务复用，原任务分支与证据保留；本次为修订方案重新派单，按本任务交付小提交。
 
 12-22 01:48 UTC · 只按 c73d8e94 修 PM 提示模板 24 行附近及实施报告。保留从历史找决定和约束后仍核项目记录的一般要求，当下核最新记录另起一句；不要把核实限制为只问现状时，不增加流程。原静态限制不变，SKILL、参考页、测试等不再改。无临时环境需求，保留分支和证据。
 
