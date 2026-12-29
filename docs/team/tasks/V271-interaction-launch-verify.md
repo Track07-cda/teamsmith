@@ -11,6 +11,30 @@ deltas: -
 branch: task/V271-interaction-launch-verify
 ---
 
+12-29 20:31 UTC · 同一验证人，只补 R1 两个反例和 A 的启动项。配置 98 项原件已收存，不重跑；R2 原判保留。下列新副本、命令取代 20:21 的旧路径与两项执行顺序。另有独立副本交 V272 看问答，不接触，不等其结论。前后核实：
+```bash
+export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0
+cd /var/tmp/p599-r4.tVIUL3GX
+realpath -e . && stat -c '%d:%i:%a:%u' .  # 61:493415385:700:1000
+git rev-parse HEAD 'HEAD^{tree}'  # a792a00fafc9ea94713e8191937a8a56734032bf / bb9e252b1aa4303dedfc5da652b999524c2416e9
+git status --porcelain --ignored  # 空
+git diff --check 3842e8ed4 HEAD
+git diff 3842e8ed4 HEAD^1  # 启动一件、原样本两件、报告一件
+git diff --exit-code 3842e8ed4 HEAD -- openspec skills/teamsmith/tests/config-cli.sh skills/teamsmith/scripts/lib/cmd-config.sh
+```
+核本人报告 85–93、P599 20:25 及 3068272d8 的修订：完整首问后半条答复、无可续历史的首次残片、历史不明和已确认历史损坏分别如何处理；不能把新旧对象认错或改写原件。C1 报告不属于此次启动核验。按 20:21 的隔离条件先确认不碰真实程序或环境；没有确定阻碍时仅运行下列原启动项一次，实际长命令用 team_bg_run，当轮结束。遇错保留、查因，不重跑。命令退出码和原始输出在新目录，保留给 PM：
+```bash
+set -euo pipefail
+umask 077
+cd /var/tmp/p599-r4.tVIUL3GX
+test "$(git rev-parse HEAD)" = a792a00fafc9ea94713e8191937a8a56734032bf
+out=$(mktemp -d -p /var/tmp v271-start.XXXXXXXX)
+echo "$out"
+git rev-parse HEAD 'HEAD^{tree}' > "$out/version"
+env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out" TMPDIR=/var/tmp TMP_ROOT_SOCKET_FALLBACK=/var/tmp OPENSPEC_TELEMETRY=0 LANG=C.UTF-8 TEAM_ROUTING_EVIDENCE="$out" bash skills/teamsmith/tests/task-model-routing.sh --select init,config,pm,preview,machine > "$out/routing.log" 2>&1
+```
+沿用下文原报告追加、提交及取证规则，给出参数与输出的可核位置、哪些确实执行和未覆盖哪些。禁止真实 Pi、模型、容器、中央 review 或其他套件，不勾清单，不自行清理副本。
+
 12-29 20:21 UTC · 原人续办。旧报告保留，本次只核 [P599 20:11](P599-interaction-launch.md) 两处影响和原 A；下文较早的“禁跑 A”仅对旧候选有效。取新独立副本，前后检查：
 ```bash
 export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0

@@ -11,6 +11,19 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-29 20:31 UTC · 同一审阅人，仅独立复核 52c0e32be 相对 3b4e0ab2e 的 C2、C3 已改部分，仍是只读审阅，不跑 B、产品、真实进程、模型、容器或中央 review。前后核实新独立副本：
+```bash
+export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0
+cd /var/tmp/p600-r3.oS06HxBt
+realpath -e . && stat -c '%d:%i:%a:%u' .  # 61:493420584:700:1000
+git rev-parse HEAD 'HEAD^{tree}'  # a792a00fafc9ea94713e8191937a8a56734032bf / bb9e252b1aa4303dedfc5da652b999524c2416e9
+git status --porcelain --ignored  # 空
+git diff --check 3842e8ed4 HEAD
+git diff HEAD^1 HEAD  # 仅问答侧四件
+git diff --exit-code de81929ed HEAD -- openspec skills/teamsmith/extension/team-reply.ts
+```
+对本人报告 89–97、P600 20:23/20:26、候选 P600 报告 103–127 核两端明确未发能续、未知不重发，核对本身不触发调查、迟到不覆盖结果、原例能否识别差异。说明准备过但结果不明时还缺哪项证据，避免把指纹相同当作看过原题。C1 及 C3 未完成的必要原文与只补结论入口不以本轮当作通过；只对照候选 P599 报告 144–157 和设计 §2–3 区分已允许的项目事实、内部往来和私人讨论，指出现行接口内能否解决的具体依据，不重复首轮全面检查或另写方案。R1、R2 归 V271。沿用下文原分支和报告追加规则，已核部分与仍阻塞的范围分列。无实际往返或外传结论，不处置旧副本及新副本。
+
 12-29 20:15 UTC · V272 原人续审。上一轮候选 9d2fe5ab2 和报告 9fe4a5bf2 均保留，接续在本人原分支报告后，不覆盖。只读这次固定临时合成检出，**不是** dev 合入、不是行为验收。启动 e7d23c2e0 和问答 3b4e0ab2e 分别按原文带入 25 和 4 件，无交叠。20:11 启动 R1/R2 尚在修，另归 V271，不因这两项阻止本次的问答审阅。旧版取证命令不重跑，改用：
 ```bash
 export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"
