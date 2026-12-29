@@ -11,6 +11,10 @@ deltas: -
 branch: task/P595-preserve-plans-apply
 ---
 
+12-29 19:12 UTC · V270 首轮退修。原人原会话从 7d3b9ac38 续办，只改 skills/teamsmith/references/workflows.md 的 J:831–843 对应段与本人报告。先用 git show 78e6da78fc5be11955a5220496b83990cc872d29:docs/team/reports/V270-verify.md 读 35–41 行，核变更规格 11–14、51–63、73–82。两处都用简短指令替换笼统说法：在既有记录中记清每次许可对应的实际交付正文、适用图和范围；改意、延期时指明所据证据。无法核实时标出缺口，不猜、不新增表、文件、额外流程或私有引用。其余规则、五件指引、规格、tasks.md 进度均不改。
+
+按两个反例回读：两稿内容不同、后交第二稿但只批准第一稿；两份评审中只有一份支持延期。报告只追加本次行号、差异、读法及未验边界。本次不运行产品、模型或规格校验，后者由原验证者按 V270 完成；git diff --check、git diff --cached --check、git diff --cached --name-only，按下文固定命令在报告提交前后各检查一次，后一次随通知。文字和报告分两笔本地提交；保留旧稿与勘误，不清理、不推送。
+
 12-29 18:55 UTC · D337 续办，前序共用文件已释放。原人原分支原会话从 f742e5393 继续；先读主检出本条、OWNERSHIP 和 reviews/preserve-project-plans-proposal.md 最新条。原报告 241 行起的勘误保留，未执行不能写已通过；原 2.1 模板不重做。仅在自己的干净工作树，用 Git 把固定基准 fa6853eb98caeab3a0fe7f1e522dd950e79bd095 接入原任务，不切换分支、不变基、不合入 dev、不推送。PM 已预查无冲突；有冲突或身份不符就停报，不手调。检查命令：
 ```bash
 test "$(git branch --show-current)" = task/P595-preserve-plans-apply
