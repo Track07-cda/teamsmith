@@ -13,6 +13,30 @@ branch: task/P599-interaction-launch
 
 按 D333、D336、D337 做已审的 tasks.md 1.1，不是再做方案。先读 AGENTS、本人线程、主检出 OWNERSHIP、reviews/add-interaction-agent-proposal.md 最终 ACCEPTED、reports/P594-dev.md 的实际入口与分工。本人任务分支按同源 worker 和 opsx-apply 核目录、状态、指令、所有工件及对应正式规格。开发起点应含 fa6853eb9，交互提案树 b049288667e3d73b0c8de66989c8abade8f3d147；启动工作以 design §1–2、Migration 和 1.1 为准，四项取舍按 D336。先交独立选模和设置的可核小提交，不等待规划指引验收。再做启动、当次身份和连接所需的接线、入口说明、替换用例，逐步提交。把 1.2 需复用的最小接口、文件和实际提交尽早一次告知 PM，别等全组交付；不另建一套会话或消息系统。
 
+12-29 20:14 UTC · D332 补充更正。20:12 命令在 Node 24.22.1 两份输入均报 Cannot use import statement outside a module，不再重复。按执行人建议，同一 Node 只在内存中去除类型、按 ES 模块检查语法，保留所有原件及两次错误，不运行被检文件、不改产品。此项仅为语法证据，不挡 R1、R2；若仍失败记录未验，不再尝试其他命令。
+```bash
+set -eo pipefail
+syntax_only() {
+  node -e "process.stdout.write(require('node:module').stripTypeScriptTypes(require('node:fs').readFileSync(0,'utf8')))" | node --check --input-type=module
+}
+git show 855590176:skills/teamsmith/extension/team-reply.ts | syntax_only
+git show e7d23c2e0:skills/teamsmith/extension/team-reply.ts | syntax_only
+```
+
+12-29 20:12 UTC · D332 定点勘误。下文 20:07 的 `node --check skills/teamsmith/extension/team-reply.ts` 在该环境按 JavaScript 解析，原第 2 行就是 TypeScript 类型导入。原失败记录保留，不改类型。本处语法检查改用同一 Node 的 TS 模块输入，仅对原文件和当前修改各一次；禁止运行文件，其他已过检查不重复。
+```bash
+set -o pipefail
+git show 855590176:skills/teamsmith/extension/team-reply.ts | node --check --input-type=module-typescript
+node --check --input-type=module-typescript < skills/teamsmith/extension/team-reply.ts
+```
+
+12-29 20:11 UTC · [V271 续审](../reports/V271-verify.md) d1327299bca5671cb1ad6227a37fcad4198f7ed5:55–81 只退 R1、R2。原人原分支原会话，先把进行中的 20:07 F6 独立提交或写明阻碍，再接以下两处，不互相等待。对端本次配合点只读 `git show f5903e0f5ca2c1f86f42bf7b612c45d23c22c16d:skills/teamsmith/extension/team-chat-exchange.ts`，不用浮动分支。72bdfc528、855590176、原 A 和两份独立检出均保留，别重复改首轮已修项目。
+
+- R1 对照 chat-launch.mjs 的启动选择、替换旧记录、正常及中断退出所有位置。只有新开后确有可续内容才能替换原有历史；残缺文件、只写到文件头不能顶掉已证可续记录。保留未写成的原件，不修不删，不按时间找别的文件。必须能说明选用哪份历史；身份、许可不匹配或已确认的历史缺失损坏仍须告知，不静默换会话、不发送残片。复用同一次 A 对照，不增段、保留真正历史丢失的断言。原替身只覆盖完整文件或无文件，不能区分首次写入被打断。
+- R2 对照 Pi 1.12.0 的 agent-session.js:1621–1629,2396–2399,2711–2769 和 compaction.js:466–490,516–535。只在独立对话扩展复用现有授权核实，不能证明本次身份和范围时通过 Pi 已有回调明确取消这次整理，不能仅抛错或依赖普通请求检查。许可有效时保留 Pi 正常整理，不自行生成摘要、不全局关闭、不动 PM 或用户设置。顺查同入口携带旧内容的实际发送路径：缓存刷新参照 cache-warmer.js:147–184 和 pi-ai/cache-warming.js:48，尚无证据表明一定绕过原检查；仅按实能触发的差异处理，不能预设外发，不改 Pi 或通用权限。
+
+这一步只交 skills/teamsmith/{scripts/chat-launch.mjs,extension/team-chat-launch.ts,tests/task-model-routing.sh,tests/lib/model-routing-roles.sh} 的对应修改和本人报告。R1/R2 按问题分别提交，测试与报告另交，原指引的静态命令、名单检查和提交规则照旧；核 `git diff --check 855590176 HEAD`，列举实际改动、未验和复核点。先不跑 A、Pi 或真实模型，具体行为一次在后续独立固定版核。不勾进度、不改普通问答、说明和其他模块。
+
 12-29 20:07 UTC · V272 F6：原窗补查代码已分别交 855590176 和 09a82a193，后者 `git show 09a82a193:skills/teamsmith/scripts/chat-exchange.mjs` 可对照 readAnswers；留合成后实测。你从 855590176637b0cdbf3842a3248806188cc02d5e 继续，**仅接内置 PM 识别本次定向问答的配合点**。只交 skills/teamsmith/extension/team-reply.ts 的定向接入和本人报告，不改任何其他路径。依据 design §2–3、memory-and-deps 的私人内容、pm-lifecycle:246–267 和 key-replies:156–160,209–217,257–283。普通 PM 的关键回复识别、正文、清除标记、资格、保存和恢复保持原义。不是新发布规则。V271 续审不含本次，另行独立核验。
 
 先对读 team-reply.ts:97–104、reply-capture.mjs:390–420 和 Pi 1.12 的 event-bus、message_start、context、message_end。若无法可靠分清或需变更普通发布规则，只报告反例和缺口，**不改普通规则**。边界：团队内部定向问答不是给用户的普通关键回复。不能用整轮开关或按文字判断。原产品只认消息及标记，不能辨别同一活动内另一入口的内部答复；沿用现有解析器和现有用例，不增加检查段、第二套解析或写入机制。

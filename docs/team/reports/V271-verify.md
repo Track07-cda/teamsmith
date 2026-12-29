@@ -51,3 +51,31 @@ A 原件由 dev2 保管于 `/var/tmp/p599-A.hDxyESSQ`。只读原件：`sha:1` �
 ## 提交前账本检查
 
 `bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"`：`scope=published files=3689 hits=0 names=ok user=resolved`，退出 0；提交后的第二次结果另随通知。
+
+## 20:03 续审 · `72bdfc528` · NEEDS-CHANGES
+
+**不把本版送入 A 或真实 Pi 检查。** 首轮的正常空退出、工具参数、模型名、预览写日志、配置写入入口均有对应修正；但首次写会话被中断时仍可能挡住原来能续的历史，Pi 自动整理长对话也有一条没有经过本次对话授权检查的模型请求路径。两处都不需 P600 即可出现，也都不会被当前 A 替身证伪。先由启动作者修这两处，再用固定版跑原 A；不为本轮另建套件，不把 A 当实际模型或问答已通过。
+
+| 首轮项 | 本轮源码对照结果 |
+|---|---|
+| F1 | `chat-launch.mjs:41–75,139–143,208–215` 将本次实例和可续历史分开；Pi 没写文件时，首次退出后仍能打开，已有会话后空新开用旧历史。**但首次写到一半仍会遮住旧历史，见 R1。** |
+| F2 | `chat-launch.mjs:103–112` 只有同源问答模块存在才指定两项工具；Pi 1.12.0 `dist/core/sdk.js:140–152` 使显式 `--tools` 覆盖空名单并指定初始活动项；`agent-session.js:1220–1232,3065–3094,3122–3130` 证实注册和活动集合可读。`team-chat-launch.ts:11–19,30–47` 同时核两个集合和物理来源，不合即不就绪。首轮参数反例消除；真实注册、系统段、模型实际所见须按版本实测，本候选未包含问答模块。 |
+| F3 | `team-chat-launch.ts:28–37,50` 与 `chat-launch.mjs:197–207` 对照实际完整 ID、实际思考档和前次解析，不再切第一个冒号。Pi `dist/core/model-resolver.js:54–59,113–134` 的精确 ID 与末尾有效档位顺序支持此做法；`nested/chat:free` 及 `nested/chat:free:high` 原反例在代码比较上消除，A 只给固定读数，不能代证真实模型目录。 |
+| F4–F5 | 预览和取消先禁外来身份写日志（`scripts/team:132–138`），同意后才执行真实身份与配置快照检查。`cmd-chat.sh:35–70` 先定历史范围，已知换模不能续时在批准/保存前停止；才用原 CLI `config set` 保存变化，传项目、所选文件、指纹和 actor，读回后区分保存和启动。首轮反例在源码上消除；配置在确认期间变化、取消和日志前后差异留 A。 |
+| W1 | `chat-launch.mjs:19–28,98–102,246–252` 先核目录实际位置才创建，项目内路径拒绝，项目外正常链接可解析；`directory` 与 `sessions` 分开交 P600。原只读普查仍可能将前台对话计为“未判定”，并不能清掉它；本轮按任务书不改普查，仍须定点看读数。 |
+| W2 | `cmd-chat.sh:23–24,35–38,49–59` 与 `chat-launch.mjs:118–136,214–216,253–261` 在同一终端明示 Pi 服务配置、模型、含不含历史，变化需重新确认；未就绪可退且不送输入，就绪提示不冒称模型可用。最终主机只留隔离实测，Pi `model-runtime.js:498–537` 允许解析覆盖地址。**模型请求检查另漏自动整理，见 R2。** |
+| W3 | `cmd-chat.sh:2–7` 输出同源命令及非默认配置参数，三个首用/日常说明同改，init 仍 99 行。审计失败仍按原 `cmd-config.sh:571–583,985–993` 给警告，保存结果另读回，不冒称成功追加审计。两种首用、旧配置、无全局命令时按实际路径启动留行为检查。 |
+
+### 仍阻碍执行检查的两处
+
+1. **R1 · 只写到一半的新会话仍能挡住完好的旧会话。** 已有可续会话，`--fresh` 同模型打开，在写入第一条真实消息过程中发生磁盘写入失败或进程中断，只留下内容不全的会话文件。Pi `dist/core/session-manager.js:816–845` 用 `wx` 后逐行写；`:847–859` 可撤内存项，不撤部分写入的文件。`chat-launch.mjs:139–143,176–179` 仅因文件存在就在退出时更新 `history.json`；即使前台也意外退出使旧 `history.json` 保留，`:47–48` 仍因新文件存在选择 `last.json`，随后 `:58–75` 报缺少消息/损坏并拒绝正常续开。旧文件仍在但没有正常入口。**交 P599：** 以实际读到可续对话作为替换依据；把本次未写成、原可续文件确实丢失和损坏区分开。补原 A 样本“新开后只落文件头／残缺行，旧会话还可定位、不自动发送残片”，保留现有“真历史丢失必须告知”断言。不是要把原文件修补成看似正常。
+2. **R2 · 自动整理长对话可以在普通请求复核之前发送旧内容。** Pi 1.12.0 默认开启自动整理（`dist/core/settings-defaults.js:8–12`）。对可触发阈值的已有会话，Pi `dist/core/agent-session.js:1621–1629` 在 `before_agent_start` 之前检查整理，`:525–533,641–653` 也能随同一轮的后续回答触发；`:2711–2769` 在未被 `session_before_compact` 取消时调用 `:2396–2399` 的默认整理。`dist/core/compaction/compaction.js:466–490,516–535` 把旧对话序列化成独立请求，直接走 SDK 的 stream，不传普通对话的 `onPayload`；SDK `:185–201,216–220,255–277` 说明这不是 `context_with_system` 或普通发送前回调路径。当前 `team-chat-launch.ts:53–116` 未接 `session_before_compact`。例如续聊输入检查刚通过、当前实例的证明随后失效，长历史首轮整理仍不再查 `last.json` 就走到发送，普通对话的拒绝发生得更晚。对非虚拟模型，Pi `agent-session.js:292–305` 仍用当前所选模型；**不据此声称已经发往另一家或发生泄漏。** **交 P599：** 在 Pi 现有回调中处理附带私人历史的整理请求，无法核实就只停止该独立会话的该路径，不改普通 PM。Pi 默认还可后台为可缓存服务续缓存（`settings-defaults.js:65`，`cache-warmer.js:147–184`）；它重用上次请求选项，不能仅凭源码说必然跳过普通发送回调，后续按获准服务实际核对撤销后是否仍有请求。
+
+### 留给固定合成版与后续执行
+
+- V272 F2：当前交出 `identity.directory` 作为 `last.json` 父目录，`sessions` 另行解析；没有在启动端替 PM 扫目录或将保存模型当作采用。待 P600 固定后核同源、旧 PM 未连接、外盘链接与未采用项目零接入。V272 F5：本版只在就绪后显示允许的状态及助手文字，状态不是实收；20:03 后交办的原窗 `/answers` 不在本版。V272 F6/W2：Pi `before_agent_start` 的自定义触发与 `context_with_system` 对照 `agent-session.js:1637–1655`、`extensions/runner.js:1016–1023,1050–1079`；同一轮排队的自定义消息可绕开该次初始触发，当前后者只核 system 段和最终工具集合，不是逐条核问答原文或所见分支。问答作者及 PM 在合成版按原范围核实际输入、原窗显示、当前会话与来源、PM 普通上下文和关键回复边界，不在 1.1 承诺。
+- A 仍是配置/命令/替身证据：`tests/task-model-routing.sh:107–136` 自建就绪回复，仅第一个问题写完整文件；`tests/lib/model-routing-roles.sh:87–198` 新对照能区分空退出、丢失历史、授权前变化、含冒号参数和未就绪退出，但不执行 TypeScript，不覆盖 R1 的部分写入或 R2 的真实发送。原 claims/promises 仍只证明启动参数和状态变化。等 PM 给固定修订和命令后，先执行受影响的原 A；真实 Pi 再单独核失败拒绝、同 SID、普通首问与长历史整理、实际请求去向、工具及系统内容。未运行 Pi、A、其他套件、容器、真实模型或中央 review。
+
+**BLOCKED: P599 更新 R1、R2 并交固定版后再安排 A；PM 与 P600 另按 V272 合成范围核问答。** 首轮原报告、旧候选、新候选与原 A 均未修改或清理。
+
+续审命令回执：独立检出 `/var/tmp/p599-r2.cj1ZVXTL`，`realpath -e .`、`stat -c '%d:%i:%a:%u' .`、`git rev-parse HEAD 'HEAD^{tree}'` 和 `GIT_OPTIONAL_LOCKS=0 git status --porcelain --ignored` 前后均退出 0，实路径相同、`61:493369208:700:1000`、`72bdfc52835a6048b986f4a51b5e6cfc38cd435f`、`e533bb299f63f43eb99a247fc956a90f8e997a3d`、状态空。`git diff --name-status 2e71b1821 HEAD`、`git diff 2e71b1821 HEAD`、`git diff --check 2e71b1821 HEAD` 退出 0，逐件核读 11 件；正式规格及提案、设计和五份增量 `git diff --exit-code` 退出 0，无变化；`wc -l skills/teamsmith-init/SKILL.md` 退出 0、99 行。`openspec --version` 1.16.0；原三条 OpenSpec 读命令退出 0，`0/7 in-progress`、四类材料 `done`、`ready / remaining=7`。第一次输出筛选因 `jq` 未安装退出 127；仅改用 `python3` 读取 `instructions` 的 JSON，未重跑其他项。Pi 版本及包位置同首轮，只读分发实现和公开类型，未访问用户会话或设置。提交前执行上段相同账本扫描，续审回执 `scope=published files=3689 hits=0 names=ok user=resolved`，退出 0；提交后结果只随通知。

@@ -11,6 +11,28 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-29 20:15 UTC · V272 原人续审。上一轮候选 9d2fe5ab2 和报告 9fe4a5bf2 均保留，接续在本人原分支报告后，不覆盖。只读这次固定临时合成检出，**不是** dev 合入、不是行为验收。启动 e7d23c2e0 和问答 3b4e0ab2e 分别按原文带入 25 和 4 件，无交叠。20:11 启动 R1/R2 尚在修，另归 V271，不因这两项阻止本次的问答审阅。旧版取证命令不重跑，改用：
+```bash
+export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"
+cd /var/tmp/p600-r2.nDM0dEHt
+realpath -e . && stat -c '%d:%i:%a:%u' .
+git rev-parse HEAD 'HEAD^{tree}' 'HEAD^1' 'HEAD^2' 'HEAD^1^2'
+git status --porcelain --ignored
+git diff --check 427646d2a HEAD
+git diff 9d2fe5ab2 HEAD^2
+git diff 72bdfc528 HEAD^1^2 -- skills
+git diff --exit-code 9d2fe5ab2 HEAD -- openspec
+```
+核前后均须是同一路径，身份 `61:493388084:700:1000`，无改动或忽略文件；五项依序如下：
+```text
+de81929ed65f6fd40ebf5f550344d9d9c52a53f6
+402295786c71676f94f7467adf259d87853b4537
+a77ce24bddb9dae1cb8d38eadd3947cd81a4bcee
+3b4e0ab2e0b2dc369b763dbaa68e849b81c35594
+e7d23c2e0f02a211f1851ce6fe3da4ee2fddb410
+```
+按现用 Pi 1.12 和同一变更，独立复核本人首轮 F1–7、W1–3 涉及的改动与两端接线，把已排除、仍有具体反例、只能留给实测的分别写明。特别看 `/answers` 是否真能在原窗补看、失败保留，何时才算收到；内部问答正文和工具结果有没有被当作普通回复或再次使用，保护是否配对同一个请求且不会误伤前后普通回复，包含同一活动内普通 A、内部答复、普通 C，交错和中断恢复。对照实际事件及加载次序与现有 S25d 能证伪的范围，不对猜想加要求。只给是否可进入后续检查和具体阻碍；仍不运行 B、Pi、模型或中央 review，不读实际项目会话或凭据。下文静态复核范围、报告与提交规则不变。旧副本及新副本均由 PM 处置。
+
 只验 P600 的 1.2，先独立读固定问答代码，再等合成版本。你曾复核提案，未参与本变更实施。V271 只审启动，本轮不重复其五项退修，不因接线尚未合成误判收发代码已经可用。先读 AGENTS.md、自己线程、主检出 OWNERSHIP、P600 任务书、D333/D336/D337、提案 ACCEPTED、V271 首轮报告及启动交接。按同源 worker、opsx-verify、workflows §E 操作，读本变更所有方案材料和对应正式规格。主检出的文字仅用于分工；独立代码检出如下。
 
 `/var/tmp/p600-review.UDQV2YPn`，身份 `61:493350535:700:1000`。仅从该干净检出读候选，前后均核 realpath、身份、HEAD、树、无改动（含忽略文件）。预期提交 9d2fe5ab295e631950bd820691765c063fb0804a、树 5f5642d08b2e065d97c5b85dcb34f83f9a2ec6d4，相对 c40d6d622 四件；不运行或合入。启动作者另交的 be0faa95a 仅作接口对照，不是合成版。
