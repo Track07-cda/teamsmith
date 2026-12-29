@@ -1,0 +1,53 @@
+# V271 · 独立对话启动源码核对
+
+Agent: verify · status: NEEDS-CHANGES · 2026-12-29 UTC
+
+branch: `task/V271-interaction-launch-verify` · PR/MR: -
+
+**2e71b1821 不进入执行检查，不合入。** 对照已安装 Pi 1.12.0 源码：真实 Pi 在用户开口前不会创建会话文件，当前入口却会先替换上次会话记录；不发言退出后，下一次普通打开会拒绝续开，已有可用历史也会失去默认续开入口。另外，启动参数会把 1.2 需要接入的两项问答工具一并过滤。下列反例均为固定版本的源码推导，不是产品实跑结果；不把尚未实施的问答或交办算作 1.1 的缺件。
+
+## 交付与 OpenSpec 判断
+
+仅交本报告。受检是 dev2 的 P599（相对 `b00b04843` 的 11 个非合并提交均署名 dev2）；本人未参与其实施。按 D333、D336、D337、P599 最新交接及 `reviews/add-interaction-agent-proposal.md` 最终 ACCEPTED 评估，未触及 0.5.2、在用项目或 1.2 的收发实现。候选无 `.pi/prompts/opsx-verify.md` 或 `.pi/skills/openspec-verify-change/SKILL.md`（无 `.pi` 目录）；按 `references/openspec.md` §6 和 `references/workflows.md` §E 作等效三维源码审阅，本轮任务书不授权执行检查。
+
+| 维度 | 结论 | 依据 |
+|---|---|---|
+| 完整性 | 入口和设置接齐；1.1 不宜保留为已完成 | 25 文件，仅 `tasks.md:7` 勾上 1.1，五份规格增量和正式规格未改。`cmd-project.sh:919–925`、`cmd-bootstrap.sh:371–377,480–485`、`cmd-watch.sh:329–354,470–476` 共用只打印的 `team_chat_entry`；首次 handoff 与日常页保留直达 PM，init 页 99 行。两种流程不增加交互模型问题，未见从 PM/任务状态取聊天初值的路径。F1、F2 表明续开与交接尚未实现到要求。 |
+| 正确性 | 未通过源码审阅 | `cmd-chat.sh:17–58` 独立读/验模型、普通终端逐次征求同意，未选择或回答 N 正常路径不启动；目录锁在同意后、实际写模型前，Pi 子进程继承该锁（`chat-launch.mjs:78–79`），不靠 tmux 名字占位。找不到 1.2 模块时不启用问答，`get_state` 与扩展状态都匹配才接收输入。这些路径未实跑；F1–F4 给出了替身没有覆盖的反例。 |
+| 一致性 | 有冲突，交回启动作者及 PM | `TEAM_INTERACTION_MODEL` 经 `cmd-config.sh:99,735–741,792–798,840–848`、模板 `:26–31`、`references/config.md:66–71,530–544` 同步；`init --force` 尝试保留设置（`cmd-project.sh:541–568`），不新增任务类别或项目流程 JSON 项。`common.sh:4108–4123` 正常内置 PM 仅在同源模块存在时多加载该模块，提醒恢复排除；本候选没有模块，普通 PM 的 `-c` 等原条件仍在。配置公开入口、预览及诊断有 F4–F5、W1–W3。 |
+
+## CRITICAL · 修正后再准备执行检查
+
+1. **F1 · 不发言退出，会把下次普通打开卡死。** 首次批准后等“可讨论”，直接 `/exit`；或已有带内容的会话，执行 `--fresh` 后不发言退出。`chat-launch.mjs:100–118` 在 `get_state` 对上时立即 `publish(proof)` 并替换 `last.json`，未检查真正存在的会话文件。Pi `dist/core/session-manager.js:718–739,810–845` 先给出目标文件名，只有首条 user/assistant 消息才落盘；`dist/modes/rpc/rpc-mode.js:365–380,658–675` 直接返回该名字，stdin 结束正常退出。下次 `plan:21–46` 既认 last 已存在，又找不到文件，报找不到原对话；有前次历史时原件没删，但 last 已指向空的新会话。同样适用于已显示就绪、首问在 Pi 的权限预检被拒而未写 user 消息（`dist/core/agent-session.js:1793–1819`）。让启动已核实与可续接的历史分开：空的新会话不要盖掉可续接记录，没有持久历史的首次打开应仍能继续使用。满足追加规格 `pm-lifecycle:7–15`、设计 `:44` 后才进入实测；A 的替身开机就写文件，恰好抹掉该反例。
+2. **F2 · 1.2 挂入同源模块也得不到定向问答工具。** 在同一来源放入仅注册 `team_chat_ask`、`team_chat_pending` 的模块，`chat-launch.mjs:67–74` 仍传 `--no-tools`。Pi `dist/main.js:467–471` 将其设为 `all`；`dist/core/sdk.js:140–152,299–315` 传空允许名单；`dist/core/agent-session.js:235–239,1265–1270,3065–3078` 在注册表构建阶段先过滤；`dist/core/mcp-servers.js:22–26` 空名单对两名都返回 false。`getAllTools()` 不会看到它们（`agent-session.js:1220–1232`），因此 `team-chat-launch.ts:10–13,45–50` 只能发出空工具状态，`input:55–62` 也不会辨别“模块在却没能力”。这不影响无模块必须无工具，但不满足 P599 的同源接线交接；作者须使准确的工具名、来源和有效可用性都能证明，不用放开通用工具来换取问答。不把这条当 1.2 实收失败。
+3. **F3 · Pi 支持的完整模型名会被误认成思考后缀。** 例如在合成 Pi 目录注册精确模型 ID `nested/chat:free`，选择 `vendor/nested/chat:free`。候选写入器接受并保留全值（`cmd-config.sh:467–484`），Pi `dist/core/model-resolver.js:54–59,113–134` 先匹配完整 ID，才考虑它认识的末尾思考档；候选 `chat-launch.mjs:66–73,105–108` 却从第一个冒号开始算后缀，`team-chat-launch.ts:29–31` 给实际 ID 多拼一次 `:free`，随后拒绝；带合法末尾思考档的同一个有冒号 ID 也会重复拼接。不是要求 Pi 接受它不支持的思考档（Pi 的档位限制照旧）；修正应以 Pi 的实际模型 ID 与档位为据，保持 Teamsmith 设置语法和值原样。本项不能以替身 `split(':')[0]` 的结果代证。
+4. **F4 · 有明确采用设置的项目，预览或取消仍可写团队日志。** 合成项目启用已有 `TEAM_ALLOW_FOREIGN_IDENTITY=1`，以另一个对象的继承身份运行 `team chat --print`，或进入 `team chat` 后答 N。`scripts/team:119–132` 在 chat 解析、终端和许可检查前调用身份处理；`common.sh:747–769` 在识别只读形式前执行授权分支、建项目状态目录并追加 `watchdog.log`，没有服务许可也会写；`cmd-chat.sh:44–48` 的只读/取消处理到不了这一步之前。通用日志行为是旧代码，新增入口不能承诺“预览不写、取消不改状态”却沿此顺序；修正仅本入口，不改普通角色已有授权规则。追加规格 `init-skill:7–15`、`memory-and-deps:7–13`。
+5. **F5 · 新增的公开改设置路径没有与正式规格对齐。** 独立于 `team config set`，直接运行 `team chat --model …` 并回答 Y，`cmd-chat.sh:47–56` 经共用实现写配置，actor 是 `chat`。没有新增底层写入器，但正式 `openspec/specs/memory-and-deps/spec.md:130–144` 的命令名单写的是“only by”，日常 `SKILL.md` 的项目设置行也没将 chat 列为可写者。应由 PM 按已审设计 `:50–51` 明确现有设置入口和首次授权保存如何合一：采用已列公开写入口，或按流程澄清新增入口例外，而非让实现和现行文字各说一套。同路径还要明确顺序：显式选不同模型时，`cmd-chat.sh:53–58` 先保存，`chat-launch.mjs:33–36` 才报没有 `--fresh`、旧会话不能续；A 刻意用这个非零结果为下一次 `--fresh` 提供新配置（`model-routing-roles.sh:93–102`）。这是授权过的选择保存，不是私话已发，但“启动拒绝”和“新模型已保存”必须在批准前可区分。
+
+## WARNING · 需定点收敛或取证
+
+- **W1 · 常用目录布局和诊断。** `chat-launch.mjs:62–65` 在确认位置前创建目录，若私有状态父路径是指向项目的链接，已在项目内留下 `work` 才拒绝；若是指向另一块盘的正常链接，即使物理位置确定在项目外，也因文本不等而被拒。先判真实归属，保留同一正确对象可以读取的项目规则。另有一个可预期的诊断差异：普通 Pi 名称被进程普查匹配且可读取时，清除 `TEAM_*`/TMUX 后，`common.sh:3781–3787,3834–3883` 把前台对话算进“未判定”，`cmd-status.sh:617–621,640–652` 会显示在“孤儿席位进程”下；`cmd-reap.sh:100,202` 拒绝身份为空，不能说它会被清掉或占名册席位。A 在 `task-model-routing.sh:26–27` 关闭普查，未验证设计 `:43`。PM 核对现有读数能否准确区分正常聊天，再决定是否需要对本角色作窄修正；不改普通目标或启动自动清理。
+- **W2 · 本地就绪不等于服务真实可用。** `cmd-chat.sh:34–35,46–48` 每次展示模型及 provider 名并询问许可；本轮没有证据证明自定义 provider 名与本次请求实际目的地一致。Pi `dist/core/model-config.js:48,128` 接受覆盖服务地址，`dist/core/model-runtime.js:498–537` 可用实际认证解析地址替换模型地址；两端启动核验均只比较 provider/ID 和档位，不核对应服务。后续需要对实际目的地和拒绝后零发送举证，不读真实设置。另，Pi 延后到首问才核授权，显示“可讨论”仅证明本地入口；遇启动无回复且子进程不退出，`chat-launch.mjs:80–131` 没有到时提示，输入尚未接上，`/exit` 不可用。隔离观察一次未就绪和一次失效的真实画面，不把无回执或无回复当作已有连接。
+- **W3 · 审计失败与可运行的指引未覆盖。** `cmd-config.sh:571–583,985–993` 共享写入器会告警但在配置已改、审计目录不可写时返回成功，chat 仍启动（`cmd-chat.sh:53–58`）。这是继承行为，不能把每次授权保存都说成已有审计。另 `skills/teamsmith-init/SKILL.md:86–96` 和 `templates/bootstrap-prompt.md.tmpl:73–77` 给出裸 `team chat`，而直达 PM 示例用源路径；安装仅有技能且 PATH 无全局 `team` 时，另开终端不能照做。共用 CLI 行会打印 `$TEAM_CLI`（`cmd-chat.sh:2–4`），后续首用画面应以实际入口为准，别要求先安装另一份工具。`team chat` 本轮明确提示不能交办，旧/手工启动 PM 不被误认为已连接；能否在不中断当前工作的情况下重接是后续 1.2，当前只应提供直找 PM 的可行路径。
+
+## 核对原件与命令
+
+独立副本 `/var/tmp/p599-review.zxwg1c0N`。检查前后 `realpath -- "$p"` 都返回该路径，`stat -Lc '%d:%i:%a:%u' -- "$p"` 都为 `61:493328616:700:1000`；`GIT_OPTIONAL_LOCKS=0 git -C "$p" status --porcelain --ignored` 均为空。`git rev-parse HEAD 'HEAD^{tree}'` 前后相同：提交 `2e71b1821ee491805f4ea180850d10233683e15e`；树 `8cd765111faa68ed0e9629dd778624cf515b9178`；身份/干净检查退出 0。`git diff --name-status b00b04843 HEAD`、`git diff b00b04843 HEAD` 分文件通读、`git diff --check b00b04843 HEAD` 退出 0，25 件；`wc -l skills/teamsmith-init/SKILL.md` 退出 0、99 行。
+
+在候选设置 `TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"` 后：`openspec --version` 为 **1.16.0**，`openspec list --json` 退出 0、本变更 `1/7 in-progress`；`openspec status --change add-interaction-agent --json` 退出 0、四类规划材料 `done` 且五份规格存在；`openspec instructions apply --change add-interaction-agent --json` 退出 0、`ready`，`complete=1 remaining=6`。这只是清单读数，不确认完成。读完该变更全部材料，后续条款只用来划分范围；正式规格对照 `init-skill:871–885`、`pm-lifecycle:125–158`、`memory-and-deps:130–144,581–613`。
+
+Pi 未运行：`command -v pi` 与 `readlink -f` 显示 `$HOME/.bun/bin/pi` 指向 `$HOME/.bun/install/global/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js`；同包 `package.json:3` 为 **1.12.0**。核同包 `dist/core/extensions/types.d.ts:238–278,622–629,1363–1382` 与实现及 bundle 对应段：RPC 上下文有 `mode`、模型及可选思考档，首次启动和由 CLI 续开都走初始绑定（`agent-session.js:243,2850–2873`）；`setStatus` 的实际字段与 `get_state` 回复符合前台程序的使用。`dist/core/resource-loader.js:488–516,519–536` 与 `dist/core/system-prompt.js:83–126` 支持指定模板、空附加项和仅显式扩展，正常情况下可以得到自定义开头与 model/cwd 段；实际请求没有核。`dist/main.js:375–391` 说明 `--session-id` 可按确切编号续，不像 `-c` 取最近。仓内对照 `tests/reply-capture-real.mjs:97` 使用禁用发现和显式扩展；`tests/slash-team-e2e.sh:148,265` 使用真实 RPC 和独立会话目录，但同时有 `--no-session`，不能证明本案落盘。没有读取用户设置、凭据或真实会话。
+
+A 原件由 dev2 保管于 `/var/tmp/p599-A.hDxyESSQ`。只读原件：`sha:1` 是 `d452ff76c6033078c3af91417c8f1ececffd7a77`，`result:1–2` 为 `config=0`、`routing=0`；`config.log:119` 为 98/0/0（`:98–110` 为原有 JSON 刻意改坏及恢复），`routing.log:1272,1274` 为 `PASS pm-and-private-terminal`、266/0；导出 `argv-jsonl:1–6` 确有执行者、PM、同款对话、同编号续开、新编号换档、模拟失败各次参数。相对 A 版本，候选的 `scripts/`、`extension/`、`tests/` 和 `chat-prompt.md.tmpl` 没有差异。未代作者重跑。A 可证明假的进程确实收到参数，以及替身条件下的取消、并发拒绝、同名窗不变、切换与失败不替换记录；`task-model-routing.sh:105–124` 自行写会话并合成两份就绪回执，从不执行扩展。`help-surface.sh:1149–1184` 的 claims 能证伪没有实际启动、错参数、无回执却报成功，并比较声明的项目写入面；`routes.sh:768–788` 的 promises 能证伪保存的嵌套模型/后缀没到真正的启动参数，不能证工具来源、模型实际解析或历史内容。后二者没有执行。A 这份应保留供返修对照，不处理作者或 PM 的副本。
+
+## 最终判断与后续最小取证范围
+
+本轮 CRITICAL 5、WARNING 3，未列 SUGGESTION。仅完成源码审阅；实测、合入后复核、后续阶段均未完成。
+
+- **BLOCKED: P599 启动作者先修 F1–F4，PM 定 F5 并分配相关文字；原候选不进入执行检查。** 不因本轮静态问题重新搭环境，也不要求当前 1.2 实现补完。确认 W1–W3 的实际影响后只修本入口所需部分。
+- 修订固定后，按另行授权跑原 A、claims、promises 中受影响的行为。在同一隔离测试项目的不带工具真实 Pi 中，观测首次到就绪、无发言退出、首问失败、至少一段已落盘会话的同 SID 续开、空的 `--fresh` 不覆盖前会话、换服务/档位不夹带旧历史、活动模型和保存值不同、多终端与同名窗、拒绝前后配置/审计/会话/PM 记录和进程。首用路径实走两个流程并对照原 PM 的普通启动及仅提醒启动。每种修正让对应原反例先失败再过；没有必要为无关测试重复造场景。
+- 在获准的固定 1.2 同源版本只补工具加载与 PM 双端；工具未加载或来源不匹配时不转发、不显示连接。若执行需真实请求，按 §E 先确认一次性容器、合成项目、终端、挂载、进程、凭据和网络，默认断网；只连已授权本地 Qwen4，确认实际系统内容、工具和私有历史输入，原件按角色和版本分开保管。未做任何产品、测试、容器、模型、联网或中央 `team review` 运行，未验即保留，不等同 A 替身通过，也不代替合入后的原人复核。
+
+## 提交前账本检查
+
+`bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"`：`scope=published files=3689 hits=0 names=ok user=resolved`，退出 0；提交后的第二次结果另随通知。
