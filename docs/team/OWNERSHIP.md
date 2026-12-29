@@ -5,7 +5,8 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `docs/team/reports/P594-dev.md` | dev | 仅独立交互 Agent 静态调查；不写提案或产品 |
+| `openspec/changes/add-interaction-agent/**`、`docs/team/reports/P596-dev.md` | dev | 仅 P596 提案，规格范围见任务书；不改产品或正式规格 |
+| `docs/team/reports/P594-dev.md` | PM（调查已接受） | a441f48bc，独立交互 Agent 静态调查 |
 | `skills/teamsmith/templates/ROADMAP.md.tmpl`、`openspec/changes/preserve-project-plans/tasks.md` 仅 2.1、`docs/team/reports/P595-dev3.md` | dev3 | D333 规划保存分步交接，只先改模板及对应进度；共用五处只读，等原任务续办 |
 | `docs/team/reports/V266-dev-bob.md` | PM（V266 已接受） | 规划保存提案独立审阅 |
 | `openspec/changes/preserve-project-plans/**`、`docs/team/reports/P592-dev.md` | PM（P592 已接受） | 提案临时写权收回，任务进度以上方 P595 为准 |

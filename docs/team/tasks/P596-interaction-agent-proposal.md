@@ -1,0 +1,31 @@
+---
+id: P596
+title: 设计独立交互 Agent 与 PM 协作的首轮方案
+agent: dev
+deps: P594
+category: analysis
+phase: propose
+change: add-interaction-agent
+specs: pm-lifecycle,init-skill,memory-and-deps,notify-and-inbox,dispatch
+deltas: pm-lifecycle,init-skill,memory-and-deps,notify-and-inbox,dispatch
+branch: task/P596-interaction-agent-proposal
+---
+
+先读 AGENTS、本人往来记录、OWNERSHIP、D291/D330/D333/D334、milestones/0.6.0.md、P594 报告与 PM 审查。沿用原调查，只提案，依 openspec-propose 在本分支生成 add-interaction-agent 的 proposal、design、必要规格变更与 tasks。先核 openspec list --json 和 context --json、在途变更及实际代码。不能取得阶段页时按 skills/teamsmith/references/openspec.md 的明确替代流程。上列五处为写入上限，不为凑数扩改；已有职责优先复用，确需额外规格先交 PM。仅写 openspec/changes/add-interaction-agent/ 与 docs/team/reports/P596-dev.md，正式规格、现有变更与产品均不得改。
+
+五组场景、既定分工和范围以原计划、D291 与 D334 为准。不把调查建议当批准设计。先讲清用户从首次进入到交办、改意、恢复时实际看到什么，用一幅图和一个跨入口的具体往返说明。区分当前代码能证明、需新增、只能靠角色遵循和无法保证的事。入口忙时的用户输入与工具投递能否区分、停止与动作先后如何成立、如何避免一条旧指令被当新授权，给出可核来源与反例，不能假定做得到。把尚需产品或重大架构裁决的点单列为建议、替代与影响。找不到依据时不编造，不把未证明的能力当运行前提。不要为此建通用审批、全量复制会话、新服务或第二份正式决定。交代与其他在途方案的文件顺序、最小可分工范围和各步独立核验方式；核对现有入口和重启、旧配置、私有资料、首单不加题。新增检查优先替换已有检查，无法替换时说明为何产品本身不能承担。仅设计验收，不执行产品或另写测试。
+
+只读受控仓库资料、固定 Git 对象及本地 OpenSpec 工件命令。不得访问其他项目、真实配置、私人会话、验收原件、凭据或网络；不启动产品、团队、模型、容器或全套测试，不改已有安装。静态检查按阶段执行：
+```bash
+export OPENSPEC_TELEMETRY=0
+openspec list --json
+openspec context --json
+# 按阶段创建变更、读取工件指令、逐步交付
+openspec status --change add-interaction-agent
+openspec validate add-interaction-agent --strict
+git diff --check
+git diff --cached --check
+git diff --cached --name-only
+bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"
+```
+按可核工作分笔提交，含 P596 和 Agent: dev，报告只列建议、待定、证据及未验边界，不复写方案。记录实际输出和退出码，未执行的不预写；提交前和报告提交后分别做账本检查，最后一次结果从通知送回。只交本地分支，不推送合并。完成交 PM 安排非作者审阅，不进入实施。
