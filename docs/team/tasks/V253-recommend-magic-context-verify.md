@@ -11,6 +11,12 @@ deltas: -
 branch: task/V253-recommend-magic-context-verify
 ---
 
+12-29 18:48 UTC · D335 候选结论 b493b4b62 已接受。dev 和 public/dev 已到 c7caef7a9e1fe8c6cfde8c1d28ddbb000762231d。本人原工作树和原会话只复核该合入 SHA。PM 独立检出 /var/tmp/p576-merged.ikzQyPrB（61:493225731:700:1000），树 7674f37e0ef546093933573b59c3513a613c28e5，原中央件两份已移出、核存。核身份、前后干净（含忽略项）及与 3330025e8 完整差异；应仅团队记录，验收依据及交付面无变化才复用。原交付范围、失败和未验照列，不重跑产品、容器、团队或模型。按 18:35 原要求、在本人工作树一次 team_bg_run，只用以下命令，首异停报：
+```bash
+TEAM_GATES='git diff --quiet 3330025e840641e2bff75d74aaaab8f59bf24b39 HEAD -- skills README.md openspec docs/team/reports && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate recommend-magic-context --strict --no-interactive && OPENSPEC_TELEMETRY=0 /usr/local/bin/node "$HOME/.bun/bin/openspec" validate --all --no-interactive' bash skills/teamsmith/scripts/team review P576 --dir /var/tmp/p576-merged.ikzQyPrB --branch c7caef7a9e1fe8c6cfde8c1d28ddbb000762231d
+```
+仅原生 review 写两份指定中央件。本人报告只追加合入复核的固定版、命令、结果及结论，交代独立检出是否已用毕和需保留的材料，保留原文与偏差。报告提交前后账本检查及通知方式不变。不改任何其他文件，不勾清单，不清理。
+
 12-29 18:39 UTC · 更正并续办。撤回 18:35 条的“对 fee5745b8 核二十五件”，正确为 24 个不同文件。两组路径仅 tasks.md 重合，PM 已独立按原始路径核实与 8fa3cac2b:4748–4750 一致。原文字留作对照。本人原会话从 8fa3cac2b 继续，使用原 3330025e8 独立检出，只完成 18:35 条尚未做的内容审查、一次指定范围 review 和结论。已完成的核对不重复。其他范围、停止条件及边界不变。
 
 12-29 18:35 UTC · 原人原工作树、原会话从 3c478852d 续。非作者独立复核 P598 的修订及准备合入的 P576 组合候选。PM 独立检出 /var/tmp/p576-d335-review.4dipaZsX（61:493201603:700:1000），提交 3330025e840641e2bff75d74aaaab8f59bf24b39，树 30b4c34acdd5507763ae09ed9ac8682c75302de7，两个父提交 f815f99e2、301fe4080。前后核 git status --porcelain --ignored 为空。按主检出的 D335、reviews/V253.md、reviews/recommend-magic-context-proposal.md 和 P598 任务，先审四份方案实际变化、两份报告与候选内容。对 fee5745b8 核二十五件、对 301fe4080 核整个 skills、README.md 和 P576 原报告一致、对 f815f99e2 核 openspec 仅 tasks.md 四处进度不同，2.2 未勾。判断本轮范围与失败、未验是否如实区分，有无应阻止合入的缺口。不得用拼接或更改文字掩盖未证明行为。
