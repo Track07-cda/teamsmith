@@ -1053,3 +1053,20 @@ P=/run/host/var/tmp/v272-060-ui.od0GpzmQ/dev-bob-tty.EPMcXfpO
 for d in run tmp vtmp; do test -z "$(find "$P/$d" -mindepth 1 -print -quit)" || exit 1; done  # rc=0，三目录空
 bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"  # 提交前后各核一次
 ```
+
+## 12-30 20:14 UTC · 常规断网实测：手输通过；列表未启动
+
+**`5e29006a0` 手输常规行为实测通过：同模型资料许可保存、撤回各一次，模型未变；改字和报错重开未沿用旧提示。列表在合成项目准备中失败，未启动界面，真实换模型和本版 29 列显示保留未验。** `BLOCKED:` 本轮按批准范围只运行一次，列表初始偏好所需的合成目录没有建立；后续仅须申请补做列表，不重跑已通过的手输或改产品。部分保存、回执迟到、模型问答均未运行，不勾 1.1/1.2。
+
+- **实际隔离。** 使用 1039 行同一新根 `P`，启动前五件摘要逐项通过，三输出目录为空，可用 `11762688000` 字节。`launch.receipt:1,11–13` 记 20:15:13 UTC 一次启动、实际命令、CID `04b4e186b1ecc9661d364395472c2e1025f9a4673fd0f4f7aa198f5d9aac4a1f`、启动入口退出 0。紧接启动的首个外部 `ready` 读取尚早（无文件、只读返回 1），未重启；第二次只读取得固定提交后才进入容器。`pre-inspection.log`、`live-inspection.log:1–6` 核同 CID、同镜像、五处绑定；`podman.raw.log:1–18` 留实际挂载、空用户环境、容器进程空间、仅回环、无宿主输入/特权和产物核对，`run/ready` 固定提交。仅创建 `typed`、`picker` 合成项目；两案 `records/one-pty.log:1` 分别为 `/dev/pts/0`、`/dev/pts/1` 和各自私有 socket，接原始输出后才允许启动界面。唯有 `typed` 启动同版 `team monitor --no-pulse --no-activity`；未启动 Pi、模型、PM 或巡检，也未接生产配置或网络。
+- **手输先改字、还原、保存。** 下列手输文件相对 `P/run/ui-typed/records/`。`one-02-initial.txt`/`one-04-lang-en.txt:4` 显示中文启动后在原进程切英文。`one-15-grant-preview.txt:36–44` 完整显示 `README.md:1–2`、其它许可条件及保存动作；`one-16-grant-edited.txt:42–44` 末尾实际成为 `highx`，变成 `Enter Continue` 且无旧范围；`one-17-grant-restored.txt:36–44` 退格还原后完整范围和保存动作再现。`15-grant-preview-read` 与 `17-grant-preconfirm` 的 JSON/审计逐字一致，许可未生效；一次 `one-18-grant-confirm.action` 后见实际 `working…`，`one-19-grant-result.txt:44` 为 `Saved PM project data permissions`，没有重启提示。`19-grant-saved.json` 的生效许可逐项等于原方案，审计仅一条 `ok actor=panel`，仍是 `vendor/base:high`。
+- **手输真实校验错误重开。** `one-27-invalid-shown.txt:41–44` 对不含斜杠的 `invalid` 返回真实诊断。按 Escape 退出并重开、再录同值，`one-34-repeat-text.txt:41–44` 在新 Enter 之前仅有继续、没有旧错误或保存；随后 `one-35-repeat-preflight.txt:41–44` 见错误重新出现。`35-invalid-compare.log:1` 对比 19/35 正式 JSON 与审计逐字一致。已返回错误的正常重开成立，未验旧校验仍在途的先后关系。
+- **实际撤回许可，不换模型。** `37-withdraw-offer.json` 用已生效许可的当前版本明确递交 `scope:null`，不算确认。`one-40-lang-zh.txt:4` 显示在同一进程切回中文；`one-50-withdraw-ready.txt:40–44` 完整显示撤回，`50-withdraw-compare.log:1` 核模型、配置指纹和已存许可均未因递交而变。一次 `one-51-withdraw-confirm.action` 后见「执行中…」，`one-52-withdraw-saved.txt:44` 为「已撤回该模型的项目资料许可」，没有重启提示。`53-typed-compare.log:1` 从三个读回及两份进程记录确认：授权实际等于方案，撤回后许可版本改变且无 `selected`，模型与配置指纹均未变；整案正好两条成功审计，`02-initial.process:2–4` 与 `52-typed-final.process:2–4` 同 PID 1304、同启动时标与 PTY。实际保存子进程的原始退出码未独立留证；两条审计不是退出日志。
+- **列表是准备失败，不是产品操作失败。** `P/run/ui-picker/records/00-init.log` 与 `01-change-present.log:1` 证新合成仓已初始化、方案已递交；为让该窗以英文首次启动执行 `printf 'lang=en\n' > "$PWD/.pi/team/state/panel.conf"` 时，父目录尚不存在，`V exec picker` 退出 1，原工具输出抄录在 `P/picker-preparation-failure.receipt:1–4`。`02-before-stop.log:1–6` 独立证明实际路径、父目录缺失，PID 121984 仍只运行 Bash；原始窗日志 0 字节，不是丢失产品画面。`03-stop-compare.log:1` 证明模型仍 `vendor/base:high`、没有生效许可或审计写入，未接受列表草案。未补目录、未重试。若另排，只在那个新合成项目已核状态路径内先准备空的偏好父目录，再设初始英文并从同一进程实际切中文；无需改产品或复跑手输。
+- **证据与退出。** `stop.receipt:14–16` 同一 CID 停止入口退出 0；10 秒后原入口发 SIGKILL，`post-inspection.log:1` 确认 `exited 137`，137 是容器终态，不是界面保存结果。源前后记录逐字相同。`P/RUN.sha256` 保存并校验 268 件，清单摘要 `b64a00ff731784d157d0c018051777a7eb694cef54c4f95e9175a60bed483d19`；手输原始 PTY 输出 481897 字节，失败原件保留。未清理、未重跑、未合并、未发布。
+
+```bash
+P=/run/host/var/tmp/v272-060-ui.od0GpzmQ/dev-bob-tty.EPMcXfpO
+(cd "$P" && sha256sum --strict -c --status RUN.sha256 && cmp source-before.log source-after.log)  # rc=0
+bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"  # 提交前后各核一次
+```
