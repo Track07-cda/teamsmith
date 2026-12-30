@@ -238,3 +238,40 @@ d2e8e4a0da1c963bf5a7d60b475046eead151948
 `git diff --check HEAD^1 HEAD` 无输出，`git diff --name-status HEAD^1 HEAD`、`git diff HEAD^1 HEAD` 仅问答两件、S25d 和作者报告，均退出 0。精简 PATH 中 `node --version` → `v24.22.1`，`node -p 'process.features.typescript'` → `strip`，均退出 0；这只确认预检能找到 TypeScript 运行时。未启动 Pi、模型、容器或其他测试，未联网。两份检出均保留、未修改，对本席已用毕。
 
 **BLOCKED: PM 准备同一 SHA 且 Git 公共目录属于副本自身的检出，再按原命令运行一次 `12b-pi`。** 保留原 12b 的反向对照，不在链接工作树例外放行。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
+
+## 12-30 06:12 UTC · 独立运行：补答案例通过，但带依赖的原命令未通过
+
+**固定 `494a60338` 的原 S25d 补答用例已实际通过；`--select 12b-pi` 整条命令退出 1，不能判验收通过。** 目标段 `12b-pi` 为 176 通过、0 失败、0 跳过；唯一失败在选择器自动带入的 `6i`，PM 启动命令多了问答扩展参数，与既有启动命令的逐字断言不一致。未重跑、未改样本或产品。
+
+| 实际结果 | 可核原件位置 |
+|---|---|
+| **引用精确对应、读错后读对可以补答。** 原 S25d 的 14 条均通过；其中第 262 行的合并断言包含只换引用的反例、读数不同、仅失败、失败后成功、混入失败路径、同原编号只补一次和旧件不覆盖（本版 `tests/team-inbox-watch-harness.mjs:2146–2170`）。 | `piw-harness.log:250–263`，其中 `:262` 为 `PASS S25d recover only the confirmed answer for that attempt, without another investigation`；`:1,298` 为 `watch=ok forced=0 strict=0` 和 `TEAM-IW-HARNESS OK (skipped=0)`；255 通过、0 失败、0 跳过。`smoke.log:824,923` 记录 `runner=node` 和该段汇总。 |
+| **选段命令有一条真实失败。** `6i` 为 72 通过、1 失败、1 跳过。把失败行的期望与实际分别做 shell 参数拆分，唯一变化是 `--skill` 前多 `-e <副本>/skills/teamsmith/extension/team-chat-exchange.ts`；拿掉这两个参数后其余参数完全相等。此对照只分析原输出，不改启动行为。与上一个版本比较，启动渲染和此断言原样未改（`git diff --exit-code HEAD^1 HEAD -- skills/teamsmith/scripts/lib/common.sh skills/teamsmith/tests/smoke.sh`，退出 0、无输出）。 | `smoke.log:563–565,638`；本版 `scripts/lib/common.sh:4113–4115` 添加该扩展参数，`tests/smoke.sh:6602–6604` 的默认命令断言不含该参数。只定位失败，不判断应保留哪条启动规则。 |
+| **选中 12 段，858 通过、1 失败、8 跳过；其余 129 段未运行。** 已执行 `0,0b,0c,0d,2,4,5,3b,6,6i,12b,12b-pi`。跳过项：`0b` 五个 skill 在精简环境找不到 Pi 解析器；FAST 明示跳过 `6` 派单拉起、`6i` 非 Pi PM 端到端、`12b-e` 巡检一拍。原段内另有主动模拟监视不可用的对照，`piw-force.log:1,6–9,28` 为 18 通过、0 失败、4 个只依赖监视的 S2 用例按预期跳过；它不是正常环境故障，也不与外层 8 项相加。 | `smoke.log:2–4,19–24,428,637–638,724,931–936,942–944`；未跑 129 个键逐项原文见 `:943`，包括 `12b-h0*`、`12b-pi2` 和 `12b-pi3`。 |
+
+### 可复现命令和原件
+
+在指定新副本运行一次；以下 `out` 为该次 `mktemp` 的真实结果。时间原件 `timing:1–3`：`start=2026-12-30T06:13:39Z`，`end=2026-12-30T06:19:51Z`，`smoke_rc=1`；后台 `state/bg/v272-d338-12b-pi.log` 的前后检查均完成，后台退出亦为 1。原套件记录失败后继续执行后面的已选段；没有第二次命令。
+
+```bash
+cd /var/tmp/p600-d338-solo.w4JHOyrp
+test "$(git rev-parse HEAD)" = 494a6033847858ab3c5cc048e85d061bdd2913b0
+out=$(mktemp -d -p /var/tmp v272-d338.XXXXXXXX)
+printf '%s\n' "$out"
+git rev-parse HEAD 'HEAD^{tree}' > "$out/version"
+# 原运行以 umask 077、外层 GIT_OPTIONAL_LOCKS=0 启动。
+env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out" TMPDIR=/var/tmp TMP_ROOT_SOCKET_FALLBACK=/var/tmp OPENSPEC_TELEMETRY=0 LANG=C.UTF-8 TEAM_SMOKE_KEEP=1 TEAM_SMOKE_FAST=1 bash skills/teamsmith/tests/smoke.sh --select 12b-pi </dev/null > "$out/smoke.log" 2>&1
+```
+
+前后 `realpath -e .` 为 `/var/tmp/p600-d338-solo.w4JHOyrp`，`stat -c '%d:%i:%a:%u' .` 为 `61:494024733:700:1000`，HEAD/树/双亲与上一轮四个值相同，`git status --porcelain --ignored` 两次空。绝对 Git 目录与公共目录都在此副本的 `.git`；无远端、交替对象库、`.pi` 或 `docs/team/inbox`，精简 PATH 无 Pi 命令。`run-fingerprint.txt:4–8` 同提交、零改动、`verdict: same`。临时团队路径和私有 tmux 位置见 `smoke.log:6,9,641`，无在用团队路径；使用模拟 Pi 主机与临时 HOME，未启动真实 Pi、模型、容器或其他套件，未访问网络。
+
+| 保留原件 | SHA-256 |
+|---|---|
+| `/var/tmp/v272-d338.2W7l8NVC/smoke.log` | `dfa57bd2c226244c146546a291a229ce2bcde7a68bb9f00ae3756f9f58bc8f2f` |
+| `/var/tmp/teamsmith-smoke-p600_d338_solo_w4JHOyrp-5dbd17d3.lkBAVH/piw-harness.log` | `f868f00696c9a2ca1e24274a5d21276dbd5cf6191b7a1fa692c20b5c7bca9fdc` |
+| 同一运行根 `piw-force.log` | `24a9d5fcf1d3ca9feadd950df3c104aeed1c8be0d4765a7c99b4fd22f09bb806` |
+| 同一运行根 `run-fingerprint.txt` | `70c49eef4f0eeb606bbfa93cfb8c3fa120bb50fe88072e0e768624ff8b4d4e95` |
+
+新旧副本、上述输出、`version`、`timing`、临时运行根及 `/var/tmp/.teamsmith-tmp-ledger.smoke-1541750-1798611219` 保留；私有 socket 目录 `/var/tmp/.t-1000.2bAO7G` 仍有 socket 文件，按精确路径在 `/proc/net/unix` 未见记录，未删除。材料本席已用毕，PM 核收后依规处置。
+
+**BLOCKED: 唯一失败交启动命令/对应测试的负责人查明并对齐实际规则；不再原样重跑。** 本轮通过的 S25d 可作为固定版本的普通测试证据；真实问答、后续意图变化、误发和会话实收仍未验，不勾 1.2。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
