@@ -13,7 +13,7 @@
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
 | `docs/team/reports/P604-dev.md` | PM 保管 | [P604](reviews/P604.md) 2bdd569f3 已纳入 5159fb799、合入复核通过 |
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
-| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272 20:32](tasks/V272-interaction-questions-verify.md#L14) 从 b48b17f35 续，限一次断网列表补验及报告 |
+| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](reports/V272-dev-bob.md#L1095) 8f6177873 列表补验已收，本轮操作结束，保留原件 |
 | `skills/teamsmith/extension/team-chat-exchange.ts`、必要时同目录 `pm-question.ts`、`skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | PM 保管 | [P600](tasks/P600-interaction-questions.md#L14) d40c1019d 已交，留审不写 |
 | `skills/teamsmith/scripts/panel/{src/App.tsx,src/main.tsx,panel.js,README.md}`、`docs/team/reports/P599-dev2.md` | PM 保管 | [P599 19:52](tasks/P599-interaction-launch.md#L14) 5f73ef5a9 已交，切换语言后的 PM 保存提示留审不写 |
 | `skills/teamsmith/{scripts/lib/{common,cmd-watch}.sh,scripts/chat-launch.mjs,extension/team-reply.ts,references/{agent-adapters,config,troubleshooting}.md,tests/smoke.sh}`、`docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) 467190e49 已交同会话接题、排队状态，留审不写 |

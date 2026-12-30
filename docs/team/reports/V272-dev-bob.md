@@ -1091,3 +1091,19 @@ P=/run/host/var/tmp/v272-060-ui.od0GpzmQ/dev-bob-tty.K765bEA7
 for d in run tmp vtmp; do test -z "$(find "$P/$d" -mindepth 1 -print -quit)" || exit 1; done  # rc=0，三目录空
 bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"  # 提交前后各核一次
 ```
+
+## 12-30 20:32 UTC · 窄窗列表补验通过，实际换模型一次
+
+**`5e29006a0` 在 29 列实际窗口中显示完整资料范围和保存动作；同一进程由英文界面切到中文，一次确认实际换了模型，结果明说重启后生效。** 新模型和资料许可均由独立读回证实，未实际重启任何 PM。补齐第 1065 行列表未验项；旧失败原件仍保留，不改为原次通过。未重跑手输；部分保存、在途回执和模型问答未运行，不勾 1.1/1.2。
+
+- **启动前后均有实际证据。** 本轮只用第 1081 行的 `P`。清单五项、独立提交/树、面板摘要与空输出核对通过；`idle-preflight.receipt:2` 记录 20:33:56 UTC 独立专用引擎无在用容器、13 个旧容器已退出、原镜像相同、可用 `11742187520` 字节（来自实际只读检查，不是第二次启动）。`launch.receipt:1,11–13` 记 20:34:02 UTC 一次启动和回执退出 0，CID `ff30b8f9f5e5693bc4e57e8b465ae2c49841039f35389b31d2e73253bc61ba29`；同 CID 的 `pre-inspection.log`、`live-inspection.log:1–6` 绑定相同，`podman.raw.log:1–18` 显示五处实际绑定、隔离进程、仅回环、无宿主终端输入、无特权与产物正确。`run/ready` 是固定提交；`records/one-pty.log:1` 核本案 `/dev/pts/0`、进程和私有 socket，先接输出再启动 `team monitor --no-pulse --no-activity`。只创建本轮 `picker` 合成项目，未连宿主终端、真实项目、真实账户或外网；没有运行 Pi、PM、巡检或模型。
+- **起始英文与实际切换分开。** 下列个案路径相对 `P/run/ui-picker/records/`。`01-preference-path.source.json` 的正式读回定位到本案根；`01-initial-ui-preference.receipt:1–5` 记状态目录原先不存在、创建后属本案，初始 `panel.conf` 无覆盖，`01-initial-ui-preference.txt:1` 为 `lang=en`。`one-03-initial-en.txt:2` 与 `one-04-preferences-en.txt:4` 是实际英文画面；`one-05-language-zh.action:1` 是 20:34:53 UTC 在界面语言行按 Enter，`one-05-language-zh.txt:4` 显示中文。`05-language-compare.log:1` 复核两边同 PID 1304、同启动时标；没有以改偏好文件代替切换。
+- **29 列显示、确认和实际结果。** `12-size.log:2` 为 `29x44`，`one-13-narrow-preconfirm.txt:5,32–44` 同时显示选中的 `vendor/picker:high`、完整 `Enter 保存` 和完整资料范围，包括 `README.md:1–2` 及发送条件。`13-preconfirm-compare.log:1` 与原 JSON/空审计对照：模型仍 `vendor/base:high`，仅有未批准草案，没有生效许可、没有保存。`one-14-confirm.action:1` 记 20:35:42 UTC 一次 Enter，`one-14-confirm.txt:44` 显示「执行中…」。实际返回 `one-15-saved.txt:42–44` 明说「已保存PM模型 · 重新启动PM后生效 · team up --fresh-pm」，这不是 `:13–14` 原有的常驻说明。此处只确认换模型的保存提示和本轮确认操作，未声称所有狭窄窗菜单文字均完整（`:41` 的通用菜单提示省略末尾）。
+- **一次实际写入。** `15-saved.audit:1` 在 20:35:43 UTC 只有一条面板成功记录。`13-preconfirm.json` 与 `15-saved.json` 的模型由 `vendor/base:high` 变为 `vendor/picker:high`，配置指纹改变、正式许可版本由空变为新版本，生效范围逐项等于显示的草案；`16-picker-compare.log:1` 同时核模型、配置指纹、许可、唯一审计写入以及进程身份。保存子进程原始退出码没独立取得，不把审计或 tmux 返回值当作它的退出码。
+- **同一容器已核停。** `stop.receipt:14–16` 记 PID 1 等 SIGTERM 10 秒后由原入口发 SIGKILL，停止入口 20:36:39 UTC 退出 0；`post-inspection.log:1` 确认该 CID 为 `exited 137`，137 是容器终态。`source-before.log` 与 `source-after.log` 逐字相同。`RUN.sha256` 95 件全部核对，清单 SHA-256 `bc745ea94b2cdd5e2087a71cd777f119dda3964144280ca898c0644f296062b7`，原始 PTY 输出 89401 字节。未经授权不清理，保留原件，不合并或发布。
+
+```bash
+P=/run/host/var/tmp/v272-060-ui.od0GpzmQ/dev-bob-tty.K765bEA7
+(cd "$P" && sha256sum --strict -c --status RUN.sha256 && cmp source-before.log source-after.log)  # rc=0
+bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"  # 提交前后各核一次
+```
