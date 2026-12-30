@@ -5,9 +5,9 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 只限 579ade5f5 独立副本和本轮私有环境，准备核准，原验证人用本版 review 独立执行一次完整产品检查；不含自检、性能、打包、安装或发布 |
+| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 579ade5f5 原一次完整检查照常收取，另只读审 5e6a19753 独立副本的 6e 修订。未授权再启动测试、自检、性能、安装或发布 |
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
-| `skills/teamsmith/tests/smoke.sh` 仅 6e 的 BRENDER 读回与紧邻准备、`docs/team/reports/P604-dev.md` | dev | [P604](tasks/P604-prepare-052-candidate.md) 579ade5f5 后仅修原版本任务分支测试，首版八份版本文件封存不改。P599 属后续版本其他段，留审不写。不碰 V274 独立副本、产品和发布操作 |
+| `skills/teamsmith/tests/smoke.sh` 仅 6e 的 BRENDER 读回与紧邻准备、`docs/team/reports/P604-dev.md` | dev | [P604](tasks/P604-prepare-052-candidate.md) 原版本任务分支已交 16be00859 及 5e6a19753，留审不写。P599 属后续版本其他段；两方均不碰 V274 的独立副本 |
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
 | `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) e756ed084 已核 5eb20953a 启动诊断隐私与测试覆盖，留审不写。S25d 与非快速 6i 均未运行，须另备独立仓库与断网进程环境 |
 | `skills/teamsmith/extension/team-chat-exchange.ts`、必要时 `skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | dev3 | [P600](tasks/P600-interaction-questions.md) 85b16c629 交第 1、2 项及原 S25d，留审不写，第三项与模型查证仍停 |
