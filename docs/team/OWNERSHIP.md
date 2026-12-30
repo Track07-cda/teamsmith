@@ -9,7 +9,7 @@
 | `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) c97987375 及 242e36766 合入核对已收，保留原分支待问答代码复核 |
 | `skills/teamsmith/extension/team-chat-exchange.ts`、必要时 `skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | dev3 | [P600](tasks/P600-interaction-questions.md) 按 D338 从 52c0e32be 接续原对话收题、核原件与只补答，不改启动、普通发布或 Pi |
 | `docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) 528bf0027 已交启动诊断分析，仅报告，暂停写入 |
-| `docs/team/reports/V271-verify.md` | verify | [V271](tasks/V271-interaction-launch-verify.md) 从 6d265ddd6 只追加启动诊断范围复核，不重跑已过的配置 98 项、替身启动 266 项，真实运行未验 |
+| `docs/team/reports/V271-verify.md` | verify | [V271](tasks/V271-interaction-launch-verify.md) ca9996f29 启动诊断范围复核已收，保留原分支，未改通用诊断，真实运行未验 |
 | `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/memory-and-deps/spec.md`、`docs/team/reports/P598-dev-bob.md` | PM 保管（P598 已交） | 3330025e8 只处理 tasks.md 相邻行冲突，沿用原四处进度，其余原件由 Git 自动带入。P576 不再并写 |
 | `skills/teamsmith/` 下 `scripts/team`、`scripts/lib/{cmd-config,cmd-project,cmd-bootstrap,cmd-watch,cmd-help,common,cmd-chat}.sh`、`scripts/strings/{commands,help.zh,help.en}.tsv`、`templates/{config.sh,chat-prompt.md}.tmpl`、`references/config.md`、`scripts/chat-launch.mjs`、`extension/team-chat-launch.ts`、`tests/{config-cli,task-model-routing}.sh`、`tests/lib/model-routing-{roles,expansion,boundary}.sh` 及 `tests/{help-surface,routes}.sh` 中 chat 对照；`docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) 3068272d8 已交，R1 替身复核通过，暂停写入 |
 | `docs/team/reports/V270-verify.md` | PM 保管 | 9fe737ba9，P595 合入复核完成，原件收存 |
