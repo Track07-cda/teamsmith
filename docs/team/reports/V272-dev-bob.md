@@ -494,3 +494,13 @@ e336f984ed13fd20ef298f66ba348308e5b3d1c2
 
 - `git diff --check HEAD~2 HEAD` 无输出；`git diff --name-status HEAD~2 HEAD`、`git diff HEAD~2 HEAD`、`git log --oneline HEAD~2..HEAD` 显示 `d8cc16e2d` 四件方案与 `b11ca3b4f` 一份作者报告，均退出 0。`git diff --exit-code HEAD~2 HEAD -- skills openspec/specs` 无输出、退出 0；不改产品或正式规格，方案目录除上表定点外未动。只读所列 Pi 分发文件、原审查与报告，不执行调用。
 - 原件 `state/bg/v272-p605-r2-openspec.log`：`openspec --version` → `1.16.0`；在指定副本仅运行一次 `openspec validate add-interaction-agent --strict --no-interactive` → `Change 'add-interaction-agent' is valid`、`validation_rc=0`，作业退出 0。新副本本轮用毕，未改、不处置，也未使用旧副本。未执行产品、测试、Pi、模型或容器，未联网、读真实资料或发送。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
+
+## 12-30 10:46 UTC · P605 合入原文复核通过
+
+**`792b2a853` 的六件方案、作者报告和本人复核报告，与各自受审版本逐字一致。** 10:40 审查的批准范围未变：原设置时确认资料用途、旧页不恢复已收窄许可、首次交出答复前核现行限制。未合入产品、测试或正式规格，不把复核判作实际问答、权限、费用、回告或启动诊断通过。
+
+- 当轮唯一副本 `/var/tmp/p605-merged.EJ91UZPh`，设 `TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0`。前后 `realpath -e`、`stat -c '%d:%i:%a:%u'` 同路径、`61:494856726:700:1000`；`git status --porcelain --ignored` 空。`git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent HEAD^` 前后依次为 `792b2a8533728259f0e289844aaf0633ef1aeb6f`、`b0cb477be455d57f9f6f521f1b53bc380366b8a5`、`8de4b3e3d93a92202b4fcec742712c19f514cef4`、`ad0792e820cdf221c21a528c1687555f0bd733e0`。
+- `git diff --check HEAD^ HEAD` 和 `git diff --exit-code HEAD^ HEAD -- skills openspec/specs` 均无输出。`git diff --exit-code b11ca3b4fd854ed057c931fa1cd67a4d4064b967 HEAD -- openspec/changes/add-interaction-agent docs/team/reports/P605-dev.md`、`git diff --exit-code 046423ad80bfd61d50fdcd8e097833131def6b7f HEAD -- docs/team/reports/V272-dev-bob.md` 均无输出；以上退出 0。
+- `git diff --name-status HEAD^ HEAD` 为上述八件和两份团队记录、一份审查，合计十一件。定点 `git diff HEAD^ HEAD -- docs/team/milestones/0.6.0.md docs/team/tasks/V272-interaction-questions-verify.md` 核里程碑把 P605 从退回更新为方案复审通过、仍明确未验证发送与交付；任务书只补当时 10:33 的复审安排，不把后续 10:46 派单算进合入。定点复比同提交 `docs/team/reviews/add-interaction-agent-proposal.md` 只追加 10:40 ACCEPTED，明确认领 `b11ca3b4f` 与 `046423ad` 原件，保持未实测；`git diff --exit-code HEAD^ HEAD -- docs/team/BOARD.md docs/team/OWNERSHIP.md` 无输出。上述退出 0。
+
+上轮 OpenSpec 严格校验结果仍对应原样合入的文本，本轮不重复执行。副本已用毕、未改动、不处置；未运行产品、测试、Pi、模型或容器，未发送资料。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。

@@ -11,6 +11,25 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 10:46 UTC · **P605 只核合入原文。** 本人原任务从 046423ad80bfd61d50fdcd8e097833131def6b7f 继续，核本人目录、分支与干净状态，再按主检出本段、OWNERSHIP、[合入决定](../reviews/add-interaction-agent-proposal.md#L150)和本人报告 472–496 核以下唯一副本。身份或文件不符即停。上轮方案复审结论和 OpenSpec 记录适用于未变内容，不重跑。核六件方案与作者报告确为受审版本，另核同提交的两份团队记录、审阅和本人报告，不用后续更新覆盖本提交的内容。
+
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+c=/var/tmp/p605-merged.EJ91UZPh
+realpath -e "$c" && stat -c '%d:%i:%a:%u' "$c" # 61:494856726:700:1000
+git -C "$c" status --porcelain --ignored
+git -C "$c" rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent HEAD^
+# 792b2a8533728259f0e289844aaf0633ef1aeb6f / b0cb477be455d57f9f6f521f1b53bc380366b8a5 / 8de4b3e3d93a92202b4fcec742712c19f514cef4 / ad0792e820cdf221c21a528c1687555f0bd733e0
+git -C "$c" diff --check HEAD^ HEAD
+git -C "$c" diff --name-status HEAD^ HEAD
+git -C "$c" diff --exit-code HEAD^ HEAD -- skills openspec/specs
+git -C "$c" diff --exit-code b11ca3b4fd854ed057c931fa1cd67a4d4064b967 HEAD -- openspec/changes/add-interaction-agent docs/team/reports/P605-dev.md
+git -C "$c" diff --exit-code 046423ad80bfd61d50fdcd8e097833131def6b7f HEAD -- docs/team/reports/V272-dev-bob.md
+git -C "$c" status --porcelain --ignored
+```
+
+前后核身份。只在本人分支按文末纪律追加本人报告及名单检查，不改副本、不进入别人工作树，不运行产品、测试、模型或容器，不发资料。只判原文是否一致，不将它写成行为通过。
+
 12-30 10:33 UTC · **只复核 P605 退修。不再用下文旧副本。** 从本人原分支 11dcaef7d7eb5d6563bc7ab84b89b869337b06eb、原身份继续；先读主检出本段、OWNERSHIP、[D341](../DECISIONS.md)、[上轮审查](../reviews/add-interaction-agent-proposal.md#L139) 及本人报告 439–470。用以下固定独立副本核对本次差异，目录身份、原提交或状态不符就停，不能借用作者目录。只在本人任务分支追加报告，按文末名单命令提交。
 
 ```bash

@@ -11,6 +11,11 @@ anchor: none (infra) — D289、D330 指定版本的发布前产品检查
 branch: task/V274-release-052-product
 ---
 
+10:50 UTC · **核收 e4c3b9a7f。只为三处修正合在一起的 9fe6c485a 准备运行材料，不开始第二轮。** 本人原分支续。v274-product-full 仍为唯一在跑的作业，接到完成通知先按 08:55 段保全首轮及如实报告；未接到不收取、不等待或轮询。若另见失败先报，不自行启动任何新版检查。
+
+- 主检出私存 REL-0.5.2/product-51c-prep，先按原件核 `sha256sum --strict --check SHA256SUMS`，共 8 件，清单 SHA-256 `80ad643cc59817b3f8846710254e56459c7aea53391f9fae7b03a01112258d33`。只用本轮 local、host、control。两份独立源码及新控制库均应为 9fe6c485a71ee4c7d77f266211caa96049186907，树 1376a9d7af0cb9be6f9e20ba215dc0e9ecdb3e3b、4352 提交、0/1004。按 09:30、10:18 段沿用审核过的准备方法，注意余量，隔离、镜像、时限、输入及原生 review 都不变。P604 为整个候选的检查对象，按实际 SHA 固定，不跟 P604 活动分支；P606 任务书只供核 51c 的依据，不能重复运行。两处修正的旧材料不再执行。
+- 只生成新材料、核两份清单和原件位置，追加本人报告与原有提交检查。除第 24、101 组的实测依据外，保留第 119 组主日志与对照、拒绝原文、实际退出判定及审计不增的依据；不设法补造缺失原件。不调用 team、容器、测试、模型或发布，旧材料与首轮原件不动。执行需另行安排。
+
 10:43 UTC · **只独立审查第 119 组测试修正，另保全运行中的首轮。** 原人原分支 56b31b5a4 续。先按主检出 [P606](P606-release-052-interrupt-test.md)、[发布记录末段](../reviews/release-0.5.2.md)、OWNERSHIP 与本人报告核范围。若收到 v274-product-full 完成通知，优先按 08:55 段保留完整结果和报告，不用本次复核替代；未收到勿等待、收取或查在跑目录、进程、容器、锁。2bdd569f3 材料已存，不执行。
 
 先在主检出私存 REL-0.5.2/product-full-51c、product-51c-recheck 分别核 `sha256sum --strict --check SHA256SUMS`。前者是 PM 留存的同次 51c 原始两日志、self.log、外层结果与路径，清单 SHA-256 `7ade3921fcbc7ccfe7e30fb9b14e59d284b03518e3f4d82534f9c20106c73ee6`；后者 local、source-check 和 source 标明本次独立目录与提交，清单 SHA-256 `af4ca6394677dd4a84837d1737815955444df0844823a3711d0e5d1fbfa97810`。只读新 source/，核父目录及仓库身份、Git 公共目录、无远端与共享对象、状态含忽略项、仅 v0.5.1、4352 提交、0/1004。执行 `git rev-parse HEAD 'HEAD^{tree}' HEAD~2` 应为 9fe6c485a71ee4c7d77f266211caa96049186907、1376a9d7af0cb9be6f9e20ba215dc0e9ecdb3e3b、2bdd569f38b0c3ed01160795a0080e36c0111dfe；核 `git diff --check HEAD~2 HEAD` 与 `git diff HEAD~2 HEAD`。
