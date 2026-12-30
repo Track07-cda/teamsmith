@@ -11,6 +11,22 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 11:59 UTC · **只复核 589、591 两例、599 及相应 S25d/文案。** 原人原分支会话，从 b911bbff98769edeb2cfecb5ff171f5d113bb163 续。先核本人工作树身份、干净、主检出本段及 OWNERSHIP。依据 11:40 同版方案及本人报告 578–599。只读下列组合副本；设置与已通过部分不重复核，原已审的设置说明和样本 d12ae5fce 现随 2e11492d5 一起纳入。
+
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+c=/var/tmp/v272-d341-r3.qljW4ws0
+realpath -e "$c" && stat -c '%d:%i:%a:%u' "$c"  # 61:495207912:700:1000
+git -C "$c" status --porcelain --ignored
+git -C "$c" rev-parse HEAD 'HEAD^{tree}' HEAD^2 HEAD^1^2 HEAD^1^1
+# 4c69416066cd23cb6f17436a725af1984b3d666f / 861a46e0b1244a51269fc759aec7f8511841950f
+# d40c1019d6727d132fa4e91796b59342af9c8b74 / 2e11492d5e4c80586d6420978d42c278599e9ecb / 8141f69610c109f8ec3a0b4df26b77a6265b2b22
+git -C "$c" diff --check HEAD^1^1 HEAD
+git -C "$c" diff HEAD^1^1 HEAD -- skills/teamsmith/{scripts/chat-{exchange,launch}.mjs,extension/{pm-question,team-chat-exchange}.ts,tests/team-inbox-watch-harness.mjs}
+```
+
+查组合版 P599 报告 291–308、P600 报告 302–323。逐例给原反例是否关闭及正向依据：单次提示暂缓、资格恢复到实际输出，与普通输入先行、排队/连续输入、无模型轮交错；确知未发与已交出未知、直达/明确待命与非暂时拒绝；写后同步失败时同次原答核实及恢复。核 PM 已收题但未向模型发请求的两端显示和对照。指出真正实测要补的证据，不用样本证明真实收发。只追加本人报告，限制和提交同 11:40；仅静态，不跑任何功能/样本/套件、容器、构建、Pi、网络或模型，不读真实配置或会话，不碰 0.5.2。报告注明副本用毕与否。
+
 12-30 11:40 UTC · **复核 P599、P600 六个文件的实际改动，只审源码。** 原分支、原会话，自 4c8a0993f4eb9254165e44b575d03717fd84ee84 续。读主检出本段、OWNERSHIP、P599 11:32、P600 11:28 与 11:32。只用本人报告 508–576 和 2d7569d45bfa9366d3eae311f224c810d1b5e550 的 D339–341、proposal 审定记录、add-interaction-agent 工件及相关正式规格，不以组合目录旧方案为准。产品已固定；另在同一副本只读 `git -C "$c" diff c4560e957 d12ae5fce2b84510f0b03a0f8394e13d984cb817`，此三件仅 P599 设置样本与配置说明，连同六文件核对能否证伪原两项问题，不切版本。两作者新报告尚未纳入，不据旧文档再次拒绝产品。本人只在原工作树追加本人报告，先核身份与干净状态：
 
 ```bash
