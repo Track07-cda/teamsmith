@@ -960,3 +960,25 @@ env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/ba
 | `stale` | A 停在同模型的宽范围。B 显示且确认较窄范围，保留两种版本的读回。只有 A 仍真实显示旧范围，才从 A 送一次原确认，核拒绝或无提交且 B 未被覆盖；如果 A 已刷成新范围，只记迟交未证。 |
 
 **先后证据的边界。** 正向以「完整范围已出现在实际窗 → 前置读回未写 → 发一次新动作 → 查到实际写入」为准。单步切回和撤销能核恢复显示与随后一次确认，但不能区分这次是新整屏还是合并后补写，也不能证明出现旧写出迟到；后一项须有当次原始输出足以辨认对应输出及其先后才可判。早到键亦按第 900 行：仅有 `send-keys` 返回或单一画面不能证明键何时到达程序，证据对不齐即保留未证；不连发抢时，不模拟此时序，不加程序。准备期间未访问引擎、运行入口、容器、tmux、产品、构建、测试或模型，未改旧原件，仅追加本报告。
+
+## 12-30 19:14 UTC · 新版实际设置界面：四案的可观察结果，容器已停
+
+**在固定 `2ce35aba7` 的断网容器内，手输正常保存、取消不写、旧窗迟交拒绝、29 列正常确认均有实际屏幕和设置读回。** 真实撤销快捷键未得到该终端支持，手输只证退格恢复文字；早到键和旧输出恰好迟到没有可靠的同序记录，保留未证。没有实际发送项目资料、启动模型、PM 或巡检，不能据此关闭完整问答验收。
+
+- **身份与隔离在启动后实核。** 从固定准备根 `P` 只调用一次新版入口，`launch.receipt:1–13` 记录 19:15:20 UTC 启动、退出 0、余量 `11884662784` 字节与同一镜像、五处挂载。CID `451c35ab2e501a753f7c51095df4e052b20024fb999caa08e8fad069ac42aa56`；`pre-inspection.log`、`live-inspection.log:1–6` 的 CID、镜像、挂载及隔离一致，`podman.raw.log:1–18` 记录实际共五处、仅回环、无宿主进程空间、stdin `/dev/null`、无特权、产物校验通过。`run/ready` 即 `2ce35aba74755998ffb758c443a6996be28d155c`。每案独立合成仓、HOME 和 socket，只有旧窗案两窗共享其合成仓；五件 `*-pty.log:1` 记录 `/dev/pts/0` 至 `/dev/pts/4` 的容器内输入设备、工作目录及私有 socket，打开前已核设备和 PID 空间、接好原始输出。未连接宿主终端。
+- **手输。** `run/ui-typed/records/one-12-preview-visible.txt:32–44` 见首次 Enter 后的完整 `README.md:1–2`、输入值和保存动作；`12-preflight-read` 与 `15-before-confirm` 的 JSON 及审计逐字相同，模型仍 `vendor/base:high`，未生效许可。`12-preflight-read.cursor:1`、`13-left.cursor:1` 光标从 21 移到 20；`one-13-left-visible.txt:32–44` 范围未变。`one-14-edit-visible.txt:44` 为 `vendor/typed:higxh`，确认区仍列旧输入的预检摘要，未按确认；`one-15-restore-visible.txt:32–44` 为退格还原后的完整范围及 `vendor/typed:high`。这台 tmux 3.7b `extended-keys off`，原始输出见 Kitty 查询而无启用序列；按已批准条件未发 `Ctrl+-`，不把退格算撤销。随后唯一新 Enter（`one-16-confirm.action`）之后，`one-16-confirm-visible.txt:44` 为「执行中…」、`one-17-saved.txt:44` 为已保存。`17-saved-read.audit:1` 只有一条成功，正式读回的模型及许可字段逐项等于方案与屏幕。
+- **取消。** `run/ui-cancel/records/one-07-scope-visible.txt:38–44` 完整显示待审范围；一次 Escape 后 `one-08-escape-visible.txt:3–6,44` 回到项目设置。`cmp` 核 `07-before`/`08-after` 的完整配置 JSON 和审计均相同；配置版本与 `vendor/base:high` 未变，无新许可、无设置写入，草案存在不算生效。
+- **旧窗迟交。** `run/ui-stale/records/two-12-narrow-visible.txt:42` 显示 `1–1`，B 一次 Enter 后 `two-14-saved.txt:44` 显示已保存，`14-narrow-saved.json` 证明获准确的 `1–1`。B 成功后 A 的 `one-15-old-still-wide.txt:42` 仍实际显示 `1–2`。A 只按一次 Enter，`one-17-rejected.txt:44` 显示「设置已被修改，未保存」；`17-after-stale.audit:1–2` 一条 B `ok`、一条 A `conflict`，不是无动作或写入成功。`12-before.json`、`14-narrow-saved.json`、`17-after-stale.json` 的配置版本始终相同，模型始终 `vendor/base:high`，许可版本由空变为 B 的新版本且 A 后仍为该版本；生效范围仍 `1–1`。完整 JSON 首次 `cmp` 退出 1，保留原件；`17-compare.log:1–3` 确认相较 B 成功之后只有 `audit` 组有变化，模型组无差异，故可区分仅资料许可变化的实际拒绝。
+- **29 列列表。** `run/ui-picker/records/01-size.log:1` 为 `29×44`。`one-06-zh-save-visible.txt:32–44`、`one-08-zh-edit-visible.txt:44` 与 `one-17-en-save-visible.txt:27–44`、`one-19-en-edit-visible.txt:44` 都显示完整动作。以实际屏幕坐标第 44 行第 15 列向原 PTY 发送一次标准左击输入（`one-09-zh-edit-click.action`、`one-20-en-edit-click.action`），两次各自进正确编辑框（对应 `-visible.txt:42–44`），随后退出未提交。`one-23-en-away-visible.txt` 选到第二项、`one-24-en-reselect-visible.txt:4,27–44` 切回首项和完整范围，`one-25-en-at-top-visible.txt` 再 Up 后除时钟外逐字相同。`25-before.json` 与草案呈交后 JSON 逐字相同，审计仍空；只发一次英文保存左击（第 27 行第 15 列，`one-26-en-save-click.action`），随后第 44 行见 `working…`，`one-27-saved.txt:43–44` 见 `Saved PM model`，`27-saved-read.audit:1` 唯一成功；配置版本和模型未变，许可逐项相同。中文保存只核显示，真实保存只点了英文一次，不补做第二次写入。`one-23-en-away-visible.txt:1`、`one-27-saved.txt:1` 两份窄窗快照从导航行开始，没有标题行；首项与编辑画面有标题。此项不影响本次完整范围、动作或配置读回，不据此推断原因。
+
+**证据顺序。** 每步单独在真 PTY 送一键或一段文本，读实屏再继续；点击走同一终端输入，不是物理鼠标的记录。`*.action` 只证输入提交，`.ansi`/`.txt`/`*-terminal.raw` 只证实际输出，正式 JSON、审计才是保存或拒绝的证据。能证明本次每笔成功主动确认都在完整范围快照和未写读回之后，不能证明应用读键与终端写出精确时点，也未区分切回或退格后的重画是哪条输出路径。未设延时抢边界、模拟时序或重试。
+
+**核停与证据回放。** `*-before-stop.log` 留了五窗本案 Node PID 与设备，当次不使用 `q` 或 Ctrl+C。仅同一 CID 调 `stop`，`stop.receipt:14–16` 记录 PID 1 等 SIGTERM 10 秒后由原命令发 SIGKILL、停止入口退出 0；`post-inspection.log:1` 容器为 `exited 137`。137 是容器终态，不是四案命令退出码。`cmp source-before.log source-after.log` 退出 0，源码提交与树未变。`P/RUN.sha256` 收 327 件，SHA-256 `2ddb8844f81e218dc6de473eeef7c02d153748d4a234840db20696d897f17a5a`；五份原始终端输出均非空。按下列只读命令查本轮回执（启动与停止的原命令在 `P/HANDOFF`，启动实参在 `launch.receipt:11`）：
+
+```bash
+P=/run/host/var/tmp/v272-060-ui.kRfdNYGy/dev-bob-tty.RChp7wYQ
+(cd "$P" && sha256sum --strict -c --status RUN.sha256 && cmp source-before.log source-after.log)
+# rc=0；不重跑界面或容器
+```
+
+未删除容器或原件、未操作旧环境、未改产品、未构建或发布，仅追加本报告，不勾 1.1/1.2。
