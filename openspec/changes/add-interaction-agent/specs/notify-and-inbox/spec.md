@@ -2,22 +2,24 @@
 
 ### Requirement: Interaction follows a question through to a verified answer
 
-Interaction SHALL continue discussion independently of PM availability. Only the necessary shareable question goes to the user's current PM conversation, where the PM SHALL answer using the latest applicable explicit user decision and project evidence. Asking MUST NOT authorize work. Both directions SHALL preserve necessary content and distinguish save failure, queue, receipt, handling and results. Users SHALL be able to follow up in the original conversation without opening a task.
+Interaction SHALL continue discussion while the PM is busy. The current PM SHALL check only the necessary shareable question separately with its own model against the latest permitted records, replacing ordinary chat investigation. Questions and answers MUST NOT authorize work, override instructions or holds, or settle disputes. Both ways SHALL keep necessary content and distinguish save failure, queue, receipt, handling and results. Follow-up SHALL require no task or change of entry.
 
 #### Scenario: Discussion while the PM is busy
 - **GIVEN** the plan still says landscape, the user has just chosen portrait for this preview only in the ordinary PM conversation, interaction does not know the change and no output has been verified
 - **WHEN** the PM has a long operation and an unsent draft and the user asks interaction to compare ideas and check which layout is planned and what has been produced
 - **THEN** discussion can progress before the PM returns; suggestions, older facts with scope and date, and outstanding facts are distinguished; no task, product change or draft edit results
-- **AND** the current PM, not a separate records-only conversation, receives the actual question alongside that decision, checks the plan and result evidence, and returns portrait as the choice, landscape as the outdated record and output as unverified, with scope, check time, sources and gaps in the matching discussion
-- **AND** receipt matches the original content, project, source, role, live instance, session and attempt in each direction; a matching process, session label, stored pointer or prepared request alone is not receipt, and terminal output is not proof the user read it
+- **AND** the PM reports landscape as the recorded plan, the current choice and output as unverified, with scope, check time, sources and gaps in the original discussion; it neither imports portrait from chat nor confirms landscape as the current choice
+- **AND** on a new question after that decision is recorded and accessible, the same PM reports portrait with the new source, not a verified output or a revision of the earlier answer; neither question updates the plan or starts production
+- **AND** receipt requires the live recipient to take in and match the actual content to the original, project, source, role, instance, session, model and attempt. For the PM this is the separate check bound to the current session, not ordinary chat. Its intake, actual request, service receipt, successful reads, confirmed answer, original conversation's receipt and terminal output are separately verifiable; no one of these establishes the next or user readership
+- **AND** busy or standby periods defer new checks. If direct work arrives during a check, direct contact remains available; the PM yields and cancels further affected calls without treating in-flight effects as undone, reviving paused work or deciding a conflict from an old answer
 
 #### Scenario: Offline, interrupted or unanswered
 - **WHEN** persistence fails, or either endpoint is offline, on standby or restarted before delivery, after send without proof, after receipt before handling, or after handling before reply
 - **THEN** failed saves are visible; saved work remains traceable to its original request and stage, with unknown outcomes marked unknown, no forced input, standby exit, duplicate action or automatic reply loop
-- **AND** queue, wake, preview, API return and ordinary read marks alone do not count as receipt; proven non-dispatch can continue under the original ID, but uncertain delivery is reconciled before any further send, not automatically repeated
-- **AND** after checking the original, attempt and current applicability, a saved answer needs only the missing return to the original conversation; uncertain return requires checking that end first
-- **AND** without a saved answer, only an independently verifiable confirmed conclusion tied to that question and investigation attempt permits the PM to supply just the missing answer under the same ID, without repeating the investigation
-- **AND** when preparation and completed but unsaved investigation are indistinguishable, the result stays unknown: no invented answer, automatic reinvestigation or claim of completion or non-processing
+- **AND** queue, wake, preview, API return, ordinary history, matching process or session label, input event or prepared request alone do not count as receipt; proven non-dispatch can continue under the original ID, but uncertain delivery is reconciled before any further send, not automatically repeated
+- **AND** inspecting the original and attempt triggers neither delivery nor investigation. After checking current applicability, a saved answer needs only the missing return to the original conversation; uncertain return requires checking that end first
+- **AND** without a saved answer, only an independently verifiable confirmed conclusion tied to that question, intake, attempt and actual evidence permits the PM to supply just that still-applicable answer under the same ID, without repeating the investigation or recording a new receipt
+- **AND** a citation to a failed or different read, an altered result, a different attempt with identical text, or a conclusion lost before confirmation cannot support recovery. Where preparation and unsaved completion cannot be distinguished the result stays unknown: no invented answer, automatic reinvestigation or claim of completion or non-processing; late results cannot overwrite a newer attempt or answer
 
 ### Requirement: A relayed choice retains its original authority across both entries
 
