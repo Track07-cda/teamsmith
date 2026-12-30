@@ -1,0 +1,88 @@
+# P604 · Teamsmith 0.5.2 本地版本准备
+
+agent: dev   status: DELIVERED（仅作者静态检查）   time: 2026-12-30 UTC
+
+branch: `task/P604-prepare-052-candidate`   PR/MR: —
+
+八份文件已统一为 0.5.2。独立验收对象是准备提交 `acfee96429c2d27112f99f890e3861473bc8526a`，树 `1c1fb95683258517b4ae821e142d7beb6d4f59b3`。本报告单独提交。未改版本分支，未合并、打标签、推送或发布，README 安装引用不代表标签已经可用。
+
+## Deliverables
+
+| 路径 | 逐项核对暂存差异 `git diff --cached -U1`（rc=0） |
+|---|---|
+| `package.json:3` | 仅 version |
+| `README.md:101–102,107–108` | 仅两条安装命令和 SSH、HTTPS 示例的四处 `@v0.5.2` |
+| `skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md:6` | 各仅 `version: "0.5.2"`，未改 handover |
+| `skills/teamsmith/scripts/lib/common.sh:6` | 仅 `TEAM_VERSION="0.5.2"` |
+| `skills/teamsmith/CHANGELOG.md:8–15` | 只插入 `## v0.5.2` 首节，保留旧节及历史兼容说明 |
+
+新首节对照 D311、D323、D324、D335 与本版实际文件：`cmd-init.sh:478,554` 的全局目录链接及 README:58–63 的同路径升级和同名来源选择；`cmd-project.sh:458,635–638` 与 README:65–73、157–162 的首次设置、普通任务、独立验收和合入后复核。`common.sh:1752–1756`、`templates/config.sh.tmpl:117–119` 区分新项目推荐与旧项目原检查，普通升级不等于授权重建。
+
+## OpenSpec assessment
+
+`change: -`，本单不改变行为。按 `openspec/specs/init-skill/spec.md:176–187`，四个技能、TEAM_VERSION 与唯一变更史首节六处一致；`git ls-files 'skills/*/CHANGELOG.md'` 仅列 `skills/teamsmith/CHANGELOG.md`。未改指纹计算逻辑，未实测运行中会话。
+
+Magic Context 的新项目默认值在本版起点仍见 `openspec/changes/recommend-magic-context/specs/memory-and-deps/spec.md`，正式 `openspec/specs/memory-and-deps/spec.md:746` 尚写默认要求安装。说明按已合入的模板、旧设置兼容逻辑和 D335 写，未改规格；请 PM 在发布检查中核对两者。按本版里程碑，使用最新决定的两次回答仍失败、历史检索未验，不列为本版能力。
+
+## Verification evidence
+
+命令均在本人工作树执行。以下各命令 rc=0，路径省略工作树前缀，长输出列关键行；`HEAD` 指相应步骤当时的提交。
+
+```text
+$ export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+$ base=c7caef7a9e1fe8c6cfde8c1d28ddbb000762231d
+$ pwd && git branch --show-current && git status --short
+…/.worktrees/dev
+task/P604-prepare-052-candidate
+（无改动）
+$ git rev-parse HEAD release/0.5.2 'HEAD^{tree}'
+c7caef7a9e1fe8c6cfde8c1d28ddbb000762231d
+c7caef7a9e1fe8c6cfde8c1d28ddbb000762231d
+7674f37e0ef546093933573b59c3513a613c28e5
+$ git diff --stat v0.5.1 "$base" -- README.md package.json skills
+ 63 files changed, 10319 insertions(+), 1444 deletions(-)
+$ bash -n skills/teamsmith/scripts/lib/common.sh
+（无输出）
+$ rg -n '0\.5\.2' package.json README.md skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md skills/teamsmith/scripts/lib/common.sh skills/teamsmith/CHANGELOG.md
+skills/teamsmith/CHANGELOG.md:8:## v0.5.2
+skills/teamsmith-init/SKILL.md:6:  version: "0.5.2"
+skills/teamsmith/SKILL.md:6:  version: "0.5.2"
+skills/teamsmith/scripts/lib/common.sh:6:TEAM_VERSION="0.5.2"
+README.md:101:pi install git:git@github.com:Track07-cda/teamsmith@v0.5.2      # user level: every project
+README.md:102:pi install -l git:git@github.com:Track07-cda/teamsmith@v0.5.2   # project level: recorded in .pi/settings.json
+README.md:107:- The `git@github.com:` form (or `ssh://git@github.com/Track07-cda/teamsmith@v0.5.2`) uses your SSH key and works
+README.md:108:  whether or not you have a token; the shorthand `git:github.com/Track07-cda/teamsmith@v0.5.2` takes the HTTPS
+package.json:3:  "version": "0.5.2",
+skills/teamsmith-config/SKILL.md:6:  version: "0.5.2"
+skills/teamsmith-worker/SKILL.md:6:  version: "0.5.2"
+$ git diff --cached --check
+（无输出）
+$ git diff --cached --name-only
+README.md
+package.json
+skills/teamsmith-config/SKILL.md
+skills/teamsmith-init/SKILL.md
+skills/teamsmith-worker/SKILL.md
+skills/teamsmith/CHANGELOG.md
+skills/teamsmith/SKILL.md
+skills/teamsmith/scripts/lib/common.sh
+$ git rev-parse HEAD 'HEAD^{tree}'
+acfee96429c2d27112f99f890e3861473bc8526a
+1c1fb95683258517b4ae821e142d7beb6d4f59b3
+$ git diff --check "$base" HEAD
+（无输出）
+$ git diff --stat "$base" HEAD
+ 8 files changed, 18 insertions(+), 10 deletions(-)
+```
+
+报告单独暂存时，`git diff --cached --check` 首次报第 3 行尾随空格（rc=2），已删除并复查。报告提交前名单检查，提交后同命令结果随交付通知：
+
+```text
+$ bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"
+ledger-ban: root=…/.worktrees/dev scope=published files=3674 hits=0 names=ok user=resolved
+rc=0
+```
+
+## Final assessment / Suggested next steps
+
+版本准备的限定静态检查通过。无偏离，非缺陷修复，不适用故意改坏的对照。按 P604 未运行产品、套件、模型、容器、构建打包或安装，未联网。由 PM 另派非作者对上述固定提交独立验收，发布检查另行安排。
