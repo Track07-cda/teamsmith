@@ -11,6 +11,17 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 20:32 UTC · **只补做未启动的窄窗列表，批准一次独立断网实测。** V272 原验证人、原会话、本人工作树和分支从 b48b17f35df97e30f8ee86d8372523d84ebe1fc2 续，先核身份和干净。读主检出 AGENTS、本段、20:24、20:14、20:04、18:08、OWNERSHIP 和本人报告 1074–1093。沿 design:52–55、tasks:7。只用独立源 5e29006a0、下列新目录和已核的 HANDOFF，清单摘要 45cb6be6dcece4a780c6381229c7a221c7aa3708338e9d14ef77f88ea6a067e2，备份 V272-d341-tty4-prep。PM 20:30:54 UTC 核专用引擎 13 个容器全退出、原镜像未变、余 11746119680 字节。启动前复核空闲、源码、目录、清单与空间。
+```bash
+P=/run/host/var/tmp/v272-060-ui.od0GpzmQ/dev-bob-tty.K765bEA7
+V() { env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/bash "$P/console.sh" run-after-pm-clearance "$@"; }
+V start
+# 只逐步 V exec picker；最终只对本次核实的 CID 用 V stop。
+```
+1. 按外稿和 18:08 核同一 CID、五处实际绑定、独立进程与环境、仅回环、ready 和本案私有 PTY。先取原始输出再开控制台；不接入宿主接口、终端、用户配置、凭据或真实项目，不联网，不启动 Pi、PM、模型或巡检，外稿不挂入。
+2. 只用本次全新合成仓，按 HANDOFF:13–56 核实项目与状态目录，缺失才建，首次预置英文不覆盖。未确认方案只递交一次。按 HANDOFF:58–62 核同一界面进程实见英文并切到中文，在 29 列看完整资料范围及确认动作；先核未写入再从列表换模型一次。分别保留实屏、配置和许可前后读回、审计及结果行，区分常驻说明与本次重启提示，不实际重启。
+3. 异常或证据不足即停留证，不修改、不重试、不再跑手输或其他操作。按 18:08 第 3 点和本次外稿收尾，独立记录容器与各操作的结果，未取得的退出码列未验。交原件清单及报告，按文末提交、名单与通知。不得清理、合并或发布，不勾 1.1/1.2。
+
 12-30 20:24 UTC · **只准备补做未启动的列表一案，并追加报告澄清；暂不运行。** 原 V272 验证人、原会话、本人工作树和分支从 83c6ce384dc3d8648a5de001d2d86f90ca0cce8c 续。核身份和干净，读 AGENTS、主检出本段、20:04、20:14、OWNERSHIP 及自己报告 1039–1072。沿 design:52–55、tasks:7。手输已收，不重测。
 - 先在本人报告末尾单列澄清，不改原文。1062、1064 所说没有重启提示只指保存和撤回结果第 44 行；one-19-grant-result.txt 与 one-52-withdraw-saved.txt:15 仍有换新模型的常驻说明。另分开记录英文页 one-27-invalid-shown 与 one-35-repeat-preflight 第 41 行夹带命令原文和中文；不用改产品。
 - 只复用 PM 固定独立只读源 5e29006a0e92f7f8a17082ae94c24292f5ff02cf，身份、树和核法见 20:04。使用主检出 .pi/team/state/evidence/V272-d341-tty3-prep 已存五件，清单摘要 4493539f597ec415f7f58267e65772591cac2164ac5192ce3fd0a0c532ee56e0。只在 `h=/run/host/var/tmp/v272-060-ui.od0GpzmQ` 下用 `mktemp -d -p "$h" dev-bob-tty.XXXXXXXX` 另备，启动材料除新位置、目录身份和容器名不改。五处绑定、断网、独立终端、镜像、停止与证据边界如前。旧现场不使用。只交差异、新清单及空目录证明。

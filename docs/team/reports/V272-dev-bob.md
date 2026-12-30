@@ -1070,3 +1070,24 @@ P=/run/host/var/tmp/v272-060-ui.od0GpzmQ/dev-bob-tty.EPMcXfpO
 (cd "$P" && sha256sum --strict -c --status RUN.sha256 && cmp source-before.log source-after.log)  # rc=0
 bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"  # 提交前后各核一次
 ```
+
+## 12-30 20:24 UTC · 手输实测原文澄清
+
+- **「没有重启提示」只指这次操作结果，不是整页。** 原报告第 1062、1064 行分别对应 `one-19-grant-result.txt:44` 与 `one-52-withdraw-saved.txt:44`：只显示许可已保存、已撤回，未要求重启；这两屏第 15 行仍各有真正更换 PM 模型才需重启的常驻说明。原结论只适用于同模型操作结果，不能用作「整页没有重启说明」的证据。
+- **英文页的无效值错误夹有中文。** `one-27-invalid-shown.txt:41` 与 `one-35-repeat-preflight.txt:41` 的英文 `Invalid value:` 后仍接原命令诊断（`✗ TEAM_PM_MODEL=invalid 不合法：provider 缺失：需要 provider/model 形状（没有 /）`）。原截图只证明错误在本次预检后出现，重开未带旧错误；不证明提示已完整英文化。固定源码 `App.tsx:756` 将 `r.line` 原样放进英文模板，`main.tsx:739` 取命令输出首行。此观察单列、不改产品、不重跑手输。
+
+## 12-30 20:24 UTC · 只补列表的新版准备已交，未启动
+
+**新版准备只覆盖尚未打开的列表，手输结果不重跑。** 新根 `P=/run/host/var/tmp/v272-060-ui.od0GpzmQ/dev-bob-tty.K765bEA7`，身份 `32:496485457:700:1000`。旧运行目录未进入，未开引擎、容器、终端、产品、模型或套件；只检查静态语法、摘要与目录。仍需另行放行。
+
+- **原固定来源没动。** 复核外根、独立源码与独立 Git 目录身份 `32:496454009:700:1000`、`32:496454012:700:1000`、`32:496454013:700:1000`；HEAD `5e29006a0e92f7f8a17082ae94c24292f5ff02cf` / 树 `f1ddbf0debcf0b2b7a77285e1cbfc4e5dcd848d3`，两个父提交及第二层父提交与第 1043 行一致。4544 个提交、仅 `refs/tags/v0.5.1`、无远端/共享 Git 目录/对象替代/符号或硬链接及真实状态，工作树前后均为空。面板及 P599 报告与第二父无差异，产物 SHA-256 `01a09e71a0f938032672a35a8b2e4739665da2c5e1467b25c3242fc1d42af2db` 核对通过。备份 `V272-d341-tty3-prep/INPUTS.sha256` 摘要 `4493539f597ec415f7f58267e65772591cac2164ac5192ce3fd0a0c532ee56e0`，五项都通过。
+- **仅改三处启动资料与外稿。** `diff -U0` 显示 `console.sh:12,83,111` 仅换新根、该目录身份、容器名 `v272-settings-k765bea7`；反向替换与备份逐字一致。`input/case-env.sh`、`input/check.py`、`input/inside.sh` 各自 `cmp` 退出 0。只有容器外 `HANDOFF` 限定只用 `picker`、新增本案起始语言准备步骤；原镜像、五处绑定、断网、进程及终端隔离、同 CID 停法原样保留，外稿不挂入，不新增程序。准备时盘余 `11746537472` 字节，不代替启动核对。
+- **补清上回欠缺的目录前置。** `P/HANDOFF:13–56` 要先正式读回 `models.pm_scope.project`，核 `root` 属于本案且 `state` 精确等于本案 `.pi/team/state`；上级、状态目录必须为本案拥有的物理目录。只有缺失才创建该状态目录，`panel.conf` 或证据文件存在就留证停下，不覆盖。固定 `settings.ts:69–80,117–132` 和 `main.tsx:535–537` 证 `lang=en` 只设起始语言。`HANDOFF:58–62` 要同一面板进程实见英文、从界面切中文，随后在实际 29 列核完整范围与确认，只换模型一次并分别核配置、许可与审计；单独记录常驻说明和结果行，不能用预置文件、旧截图或手输证据代验。此准备脚本片段只做语法检查，未创建任何合成仓或偏好文件。
+- **清单和空输出。** `INPUTS.sha256` 摘要 `45cb6be6dcece4a780c6381229c7a221c7aa3708338e9d14ef77f88ea6a067e2`；五项逐件 OK，三份脚本及外稿两个 shell 代码块 `bash -n` 退出 0，`check.py` 只 `compile` 成功。目录仅五件、清单和四个子目录，`run/`、`tmp/`、`vtmp/` 全空，没有 CID、启动/停止日志或就绪标记。未清理、合并或发布，不勾 1.1/1.2。
+
+```bash
+P=/run/host/var/tmp/v272-060-ui.od0GpzmQ/dev-bob-tty.K765bEA7
+(cd "$P" && sha256sum INPUTS.sha256 && sha256sum --strict -c INPUTS.sha256)  # rc=0，五项通过
+for d in run tmp vtmp; do test -z "$(find "$P/$d" -mindepth 1 -print -quit)" || exit 1; done  # rc=0，三目录空
+bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"  # 提交前后各核一次
+```
