@@ -5,7 +5,7 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 579ade5f5 原一次完整检查照常收取，另只读审 5e6a19753 独立副本的 6e 修订。未授权再启动测试、自检、性能、安装或发布 |
+| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 579ade5f5 原一次完整检查照常收取，5e6a19753 的 6e 修订已审，仅在新目录准备后续本版检查。未授权再启动测试、自检、性能、安装或发布 |
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
 | `skills/teamsmith/tests/smoke.sh` 仅 6e 的 BRENDER 读回与紧邻准备、`docs/team/reports/P604-dev.md` | dev | [P604](tasks/P604-prepare-052-candidate.md) 原版本任务分支已交 16be00859 及 5e6a19753，留审不写。P599 属后续版本其他段；两方均不碰 V274 的独立副本 |
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
