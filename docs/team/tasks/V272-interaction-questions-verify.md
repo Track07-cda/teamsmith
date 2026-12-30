@@ -11,6 +11,26 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 07:12 UTC · **仅独立审阅已交付的本地问答部分，不执行测试。** 原人原分支 3380523f8 后只追加本人报告，先读主检出本段与 OWNERSHIP，副本内两份实施报告 P599:195–223、P600:188–213、D339、D340、已接受的最新设计与相关增量。服务许可调查已收到，不重做。下面是 PM 在本地合成供只读核对的独立副本，不是合入或交付。前后核路径、身份、提交、内容、干净度，有差异先停报。
+
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+cd /var/tmp/p600-d339-review.gIABgU6V
+realpath -e . && stat -c '%d:%i:%a:%u' .  # 61:494140198:700:1000
+git status --porcelain --ignored
+git rev-parse HEAD 'HEAD^{tree}' 'HEAD^1^1' 'HEAD^1^2' 'HEAD^2' HEAD:openspec/changes/add-interaction-agent
+# 375a8254892fbda07ba6b35fc1581d61bf61eb96 / ca5042e6a2b3ef644f64fcb891448469fb0503a1
+# 60312c868ca81b32b1264f70bb8972511f95cb51 / 556ade02f00ddae915eaa054b64b193737f7710c / 8fc118578bdb84397f44ddd4ceb534ba34dacdb4
+# b1bf7f83e578feaf92207aa1bf66329ae76acd1a
+git diff --check 60312c868 HEAD
+git diff 494a60338 HEAD -- skills/teamsmith/{extension,scripts/chat-exchange.mjs,scripts/chat-launch.mjs,tests/team-inbox-watch-harness.mjs}
+git diff 494a60338 HEAD -- skills/teamsmith/scripts/lib/common.sh
+```
+
+仅审与原 B 有别的收发路径：当前 PM 原回复入口和具名接入、普通启动参数是否恢复、问答和普通回复互不污染、本地接入是否确收原题且与最新题及状态一致、重连换代、已交付的中断证据核对与适用性接口。质疑具体可达的错误，分别指出影响和最小反例。不能把“已存有旧答复”当作新题的答复。核原 S25d 对照能否推翻错误行为，不执行。明确模型发送、取证、适用性调用和补答尚未接入的范围，不以接口、人工样本或挂起不发称产品通过。D340 诊断、非 FAST 6i、真实 Pi、实际问答另验。原 R1、98/266、B 的消息检查、许可调查不重做。
+
+可读指定副本、所列 Git 对象和已安装 Pi 1.12.0 公开实现验证实际调用。禁止查看真实配置、凭据、会话，运行产品、容器、模型、测试或 OpenSpec，禁止修改副本、清理现场或推送。按原格式、提交前后检查与通知纪律交本人报告，注明证据位置、适用版本、待验和是否用毕；无需等待其他人补齐模型部分。
+
 12-30 07:03 UTC · **仅核实单题查证能否使用现有模型服务许可**。原人原分支 bc2daff61 后仅追加本人报告。不是验收在制代码；既有 279–311 行已知限制不重做。新问题是：有没有办法在 D339 和既有授权范围内，通过公开 Pi 调用和现有项目选择真正完成首次查证，而非一律不发？按批准方案核实当前选择实际授权的主体、资料、用途、费用与并发；对照直接调用与普通 PM 的请求过程。确认是否存在能覆盖首次和工具后续的授权来源，是否能在发送前确定实际去向，能否保留用户直达与原有限制。区分能复用、只缺实现、需要用户取舍，结论须有具体接口与调用位置。若没有现成入口，给出最少还缺哪项决定和可行差异，不能自创授权；不要重新设计 Pi、改动或实测。不是要求认定某配置名就证明网络接收。
 
 只在本人目录用 `git show b770972db:openspec/changes/add-interaction-agent/design.md` 及该版 D339、规格和 P601，另固定 `git show 1a096295d:skills/teamsmith/scripts/chat-launch.mjs`、同版 cmd-chat.sh、team-reply.ts 及 `git show 4b83efff2:skills/teamsmith/extension/team-chat-exchange.ts`、同版 scripts/chat-exchange.mjs。只读本地 Pi 1.12.0 的公共 API 和实现（重点 core/extensions/types.d.ts、sdk.js、model-runtime.js、模型注册表与公开调用方法），不读取任何真实配置、凭据、会话或其他工作树，不发请求，不运行产品、Pi、模型、测试、容器或 OpenSpec。除本人新增报告段与原有提交前后名单检查、git diff --check 外不写文件，不作行为通过声明。通知 PM 结论和位置，首错保留。
