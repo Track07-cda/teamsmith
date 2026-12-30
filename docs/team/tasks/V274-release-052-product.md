@@ -1,0 +1,23 @@
+---
+id: V274
+title: 独立执行 0.5.2 完整产品检查
+agent: verify
+deps: V273
+category: verify
+phase: opsx-verify
+change: -
+specs: verification
+anchor: none (infra) — D289、D330 指定版本的发布前产品检查
+branch: task/V274-release-052-product
+---
+
+**首轮只准备本版完整检查：专用镜像和隔离环境核实。未允许启动完整测试。** 本人工作树仅用于调度和报告。PM 已将两处独立源码的交接单放在主检出私有 `.pi/team/state/evidence/REL-0.5.2/product-prep/`：`local`、`host` 每份一行，第一列为设备号:inode:权限:属主，第二列为各自所在环境的专用父目录，检出均在父目录下的 `source/`；`source-check` 为目录交叉核对记录。只读这两处源码，不在其中写入驱动或证据。先读本仓 AGENTS、本人线程、OWNERSHIP、D226/D285/D289–290/D330/D332、RELEASE-PUBLIC、任务 P604、[本版发布记录](../reviews/release-0.5.2.md)、[V273](../reviews/V273.md)，以及 V245 的修订版方法和现版入口。不照抄旧任务命令或旧地址、不重做真实 PM。当前本仓明确禁止宿主 PID 和共享锁，优先于旧发布示例。
+
+1. 只读核验固定源码的两处路径与身份、本版 SHA 和树、完整历史、仅前版正式标签及所需版本引用，无偏移、无真实项目未提交内容、无共享对象/远端、无忽略项或其他新文件。以 `579ade5f5c36f0bac6415089fd746efa852a305d`、树 `efd8733bed109efb584b205427b240ff3ba0b1c8` 为唯一源码；`v0.5.1^{}` 为 `5ed9bb6c78cff0cf04dd011a4f80eb44d7c34dda`，相差 998 提交。核磁盘余量、工具、构建范围和本轮标签未占用。PM 用该版 ci/resolve-pi-version.sh 向官方源解析一次为 **1.12.0**，原件在主检出私有证据 REL-0.5.2/pi-version；不再请求版本号，不用 V273 的旧镜像替代。
+2. 仅从本轮宿主 source 的 ci/Containerfile、ci/build-image.sh 与 .github/workflows/gates.yml 核实正常依赖，按 V245 第 398–427 行等效原生方式一次构建专用 `localhost/teamsmith-gates:rel-052-579ade5f5`，显式 PI_VERSION=1.12.0，独立空认证文件，禁止继承代理、配置或凭据；只许常规构建依赖下载，不改旧标签、镜像、项目或系统配置。只从双方可见的本人工作目录经 distrobox-host-exec 使用宿主 podman。镜像须以完整 ID 核实实际 Pi 版本与既有版本比对，不以缓存命中代替。不得读取其它项目资料、用户设置、主机进程环境或联系模型服务。遇版本、空间、隔离、构建或身份异常先停，保存失败与证据，报告 PM；不自动重试。
+3. 在本轮专用宿主根另建证据目录，只取上版私存 REL-0.5.1 的相关驱动源码作对照，不取产品、用户资料或答案。使用私有 PID、私有终端、断网、禁止拉取、无特权和宿主控制接口，源码只读、HOME 与临时目录全部独立，磁盘在 /var/tmp，内外原生锁及伴随路径均指向本次私有目录。不得取、排队、试取、关闭或清理跨项目共享锁，不改真实环境。仅一次启动本轮身份检查，实核提交、树、测试项目可见范围、镜像 ID、实际 Pi、Node、OpenSpec 1.16.0、tmux、临时目录和锁，P396_PI 需指到核实过的镜像可执行文件。不得执行产品检查、启动真实团队或模型。对照 V245 已解决的终端条件，不重复已证实且未变的部分。
+4. 提交后续一次完整检查的可复现命令与证据计划，暂不运行。按本项目 D226 及前版做法，原生 team review P604 指定独立检出和完整候选 SHA，外层超时 14400 秒，内层先 openspec validate --all，成功才运行 TEAM_META=0 TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --keep </dev/null。无选段、无切片；保留原退出码、全部跳过和异常原件。核旧自检记录是否在有效期内，但不启动自检、性能测试、打包、安装或任何发布操作。后续先交 PM 核准备与独立记录位置再启动。
+5. 只在本人工作树创建 `docs/team/reports/V274-verify.md`，其余仅独立准备目录写证据。先交镜像来源和构建结果，再交隔离检查与准备结果。长任务用 team_bg_run，启动后即结束回合，完成唤醒再收取。保留镜像、目录和原件供核，不清理、不推送；不动任何在用项目、真实团队、候选、主检出或既有记录。报告含真实命令、退出码、摘要、首错、未验范围，路径用变量，不公开私有信息；私信 PM 证据位置、身份和摘要。每次提交核 pwd、分支、暂存清单与 git diff --cached --check，含 V274、Agent: verify，提交前后均执行：
+```bash
+bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"
+```
