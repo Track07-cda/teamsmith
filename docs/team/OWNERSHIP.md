@@ -5,10 +5,10 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `openspec/changes/add-interaction-agent/` 中 proposal、design、tasks 和 specs/{init-skill,memory-and-deps,notify-and-inbox}/spec.md 的 D341 相关文字、`docs/team/reports/P605-dev.md` | PM 保管，派出时交 dev | [P605](tasks/P605-pm-model-scope.md) 排定未开工，仅原方案修订，不动 0.5.2 实施与验收 |
-| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 579ade5f5 原一次完整检查照常收取，5e6a19753 的 6e 修订已审，仅在新目录准备后续本版检查。未授权再启动测试、自检、性能、安装或发布 |
+| `openspec/changes/add-interaction-agent/` 中 proposal、design、tasks 和 specs/{init-skill,memory-and-deps,notify-and-inbox}/spec.md 的 D341 相关文字、`docs/team/reports/P605-dev.md` | dev | [P605](tasks/P605-pm-model-scope.md) 仅原方案修订，不动 0.5.2 实施与验收 |
+| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 579ade5f5 首轮完整检查照常收取，另核第 101 组修订 2bdd569f3，只读独立副本。未授权再启动测试、自检、性能、安装或发布 |
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
-| 仅 0.5.2 任务分支 `skills/teamsmith/scripts/lib/common.sh` 的配置来源 Git 归属读取、`docs/team/reports/P604-dev.md` | dev | [P604](tasks/P604-prepare-052-candidate.md) 自 5e6a19753 修第 101 组，保留 6e、版本及全部检查不改。P599 是不同分支的启动改动，仍留审不写。均不碰 V274 独立副本 |
+| 仅 0.5.2 任务分支 `skills/teamsmith/scripts/lib/common.sh` 的配置来源 Git 归属读取、`docs/team/reports/P604-dev.md` | PM 保管 | [P604](tasks/P604-prepare-052-candidate.md) 2bdd569f3 已交，原分支保留，留审不写。P599 为不同分支的启动改动，留审不写。均不碰 V274 独立副本 |
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
 | `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) e756ed084 已核 5eb20953a 启动诊断隐私与测试覆盖，留审不写。S25d 与非快速 6i 均未运行，须另备独立仓库与断网进程环境 |
 | `skills/teamsmith/extension/team-chat-exchange.ts`、必要时 `skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | dev3 | [P600](tasks/P600-interaction-questions.md) 85b16c629 交第 1、2 项及原 S25d，留审不写，第三项与模型查证仍停 |
