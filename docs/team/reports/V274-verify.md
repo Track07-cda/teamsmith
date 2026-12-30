@@ -76,3 +76,26 @@ job v274-build-continued finished exit=1 after 17.9s
 `build-continued.sh:21` 把 `build.sh` 的 SHA-256 手工抄成 53 位，`sha256sum --check --strict` 拒绝该行。这不是哈希不符。事后只读 `sha256sum "$E/build.sh"` 实得 `040e2aef74162bb493c77473e2af9d1be3b8da43ee2d8ed7e67bd5d8b8a6fb72`，与首次准备收取后独立核对的 64 位值一致。未编辑或重跑原脚本。第二次脚本和回执的哈希分别为 `839dfcbf886c8db8cd74fec2f49e6ca968933c47840e6a108fca50e169c19cec` 和 `c622cb663727245cf35c54f60685614da03212de6fbc1b235f560a7a7e578585`，仍放在 `$E`。
 
 `BLOCKED:` 按首错停止，已交 PM。后续应在新文件中以已经核对的原件生成可验证清单，先单独通过清单核对，再继续未执行的宿主源码核验和首次构建。不重跑本地已通过项目，不启动完整产品检查。
+
+## 08:19 UTC 续办结果
+
+**两份源码均已核对通过；首次镜像构建失败，未开始断网容器身份核验和完整产品检查。**
+
+**更正 08:14 记录：**“第六项”表述有误。抄错的 `build.sh` 是续办脚本清单的**第 4 项**（`build-continued.sh:21`）。PM 留存的原始清单未抄错；本轮直接使用该清单，第一次准备六份原件和第二次准备两份原件都报 `OK`（`$E/prep-0816-source.receipt:2–9`），不依据现存文件重建基准。
+
+- `bash "$E/prep-0816.sh" source` 退出 0。两份源码目录仍与交接一致，保留本地原结果，未重跑。用开发环境 Git 只读检查宿主映射；`$E/source-host-0816.log:7–8` 记录候选 `579ade5f5c36f0bac6415089fd746efa852a305d`、树 `efd8733bed109efb584b205427b240ff3ba0b1c8`、4,346 次可达提交、唯一正式标签 `v0.5.1`、差 0/998，并通过分离、完整、无共享对象/远端、无忽略或未提交文件、可达对象检查。
+- `bash "$E/prep-0816.sh" image` 由 `v274-image-first` 启动一次，收取退出 1；其展开的实际命令在 `$E/prep-0816-image.receipt:32`。Podman 5.8.6，以宿主非 root 用户运行，镜像与运行状态均在本轮私有目录，专用标签原未占用；开建前可用空间 24,301,457,408 字节。显式 Pi 1.12.0、私有空认证、`env -i` 和 `--http-proxy=false`，未查询版本或读用户凭据。固定 `Containerfile` SHA-256 是 `cffc1a69c0110341706b879420b6076e14ede218da060eae579508221ab12e58`（回执第 12 行）。
+- `$E/build-0816.log:5–18`：Docker Hub 的 Debian 基础镜像已拉入本轮私有存储；第 3/23 步尚未运行 `apt-get`，`crun` 创建容器时收到 `sd-bus call: Access denied ... Permission denied`。Podman 前面打印当前无 systemd 用户会话并转为 cgroupfs，**该提示不证明第 3 步实际用了哪个管理方式**。此次不能据此判定依赖下载错误、源码问题，或断言改某个参数就能解决。没有 `image.id`，未启动容器身份检查。
+- 同一日志第 6 行显示 Debian 短名解析仍使用了宿主系统的 `registries.conf.d/shortnames.conf`。这不是继承用户凭据的证据，但说明私有 `registries.conf` 不独占配置来源，不能宣称完全未使用宿主配置。没有另行打开该系统文件，也没有修改配置、登录设置或权限。
+
+```text
+$ team_bg_wait v274-image-first
+job v274-image-first finished exit=1 after 62.6s
+# 实际构建回执末尾
+build_rc=1
+finished=2026-12-30T08:19:38Z stage=build rc=1
+```
+
+`source-host-0816.log`：`46edec2b902a2ef3d5114b372c30b1d0d4aff98148340dc5376ea308b9cd8199`；`prep-0816-image.receipt`：`a34034290cbd1a4fe3820859a3fc5d1601c3bdd5a7f8e884888f93f9e483b6e8`；`build-0816.log`：`00c0ce53d802b4441f019347b03e1bd53e2c7ec9f3f969bd58dbf50d2352a963`。原件、私有存储和之前两次记录均保留。
+
+`BLOCKED:` 首次构建已实际发出，未重复。PM 需核定既不改变宿主机权限/登录配置、也不使用宿主镜像别名片段的原生构建环境，再授权后续构建。独立容器身份、实际 Pi/OpenSpec 和旧自检有效期均未验；后续入口仍按上文计划，尚未形成可立即执行的完整测试驱动。

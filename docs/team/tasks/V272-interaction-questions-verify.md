@@ -6,10 +6,26 @@ deps: P596,V268,V269
 category: verify
 phase: verify
 change: add-interaction-agent
-specs: pm-lifecycle,notify-and-inbox,memory-and-deps
+specs: pm-lifecycle,notify-and-inbox,memory-and-deps,agent-adapters
 deltas: -
 branch: task/V272-interaction-questions-verify
 ---
+
+12-30 08:24 UTC · **并行补上尚未核过的启动诊断隐私边界：只读代码，不启动测试。** 原人原分支 0656a5a47 续办；仅本轮追加本人报告。上轮 S25d 未验、回告和许可缺口均保留，不执行此前测试安排，不重复审问答接入、方案或 98/266 项。本次为同一 5eb20953a 中 D340 的首次实现审阅，不更换 V271 既有结论。先读主检出本段、OWNERSHIP、D340、提案审查末段，以及副本内 agent-adapters 增量第 67 行至末、设计 87–93、P599 报告 201–202 和 V271 报告 133–175。按以下只读核验，不进他人工作树：
+
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+c=/var/tmp/p600-d339-r2.fnWvWJKT
+realpath -e "$c" && stat -c '%d:%i:%a:%u' "$c"   # 61:494171772:700:1000
+git -C "$c" status --porcelain --ignored
+git -C "$c" rev-parse HEAD 'HEAD^{tree}' 'HEAD^1^2' 'HEAD^2' # 按 07:28 的精确值，前后均核
+paths=(skills/teamsmith/{scripts/lib/{common,cmd-watch}.sh,references/{agent-adapters,config,troubleshooting}.md,tests/smoke.sh})
+git -C "$c" diff --check 1a096295d HEAD -- "${paths[@]}"
+git -C "$c" diff 1a096295d HEAD -- "${paths[@]}"
+git -C "$c" diff --exit-code 467190e49 HEAD -- "${paths[@]}"
+```
+
+仅核 4887238ec、d4a732192、f4f98dd06 的六件差异及实际调用：正常结束、立即失败、未取得启动证明和保存失败时能否区分程序报错和旧对话；还会不会误导人在原项目重放命令、断言日志已写或误报成功。核原 6i 的非快速路径是否具备能区分两种结果的真实窗口和判据，明确哪些条件会跳过，指出会妨碍后续在私有环境实跑的具体问题。显式替换外来窗口的问题已由 PM 单列，按本次引入与否区分，不扩大设计。不为推测增加检查。若发现缺陷列可达反例与位置，交 PM；不得自行修复、调用命令重现或处理临时目录。报告与两次公开内容检查沿用文末纪律。实跑须等后续独立安排，不能拿 0.5.2 的结果代替。
 
 12-30 07:28 UTC · **仅核本人上一轮 1、2 退修，另单选 S25d 一次。** 原人原分支 3c72f39bc 后追加报告。先读主检出本段、OWNERSHIP、本人报告 340–374 和新副本中 P599:225–241、P600:215–232。只看两端新差异，原第 3 项、模型查证、实发许可、真实 Pi 的 /tree、普通启动与诊断仍未验，另行安排。不重审已解决内容或扩大范围。前后核本轮两份 PM 准备的副本，任一不符停报。
 
