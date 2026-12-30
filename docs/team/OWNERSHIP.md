@@ -6,7 +6,7 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
-| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) 从 eac065296 续核 494a60338 的两项补答修订和原 12b-pi，未启动真实问答 |
+| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) 3a01f73dd 两项补答源码已核，仅换同提交独立 Git 副本接续未运行的 12b-pi，不启动真实问答 |
 | `skills/teamsmith/extension/team-chat-exchange.ts`、必要时 `skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | dev3 | [P600](tasks/P600-interaction-questions.md) 780ec0f95 已交，补答两处及原 S25d 交 V272 复核，原分支暂停写入 |
 | `docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) 528bf0027 已交启动诊断分析，仅报告，暂停写入 |
 | `docs/team/reports/V271-verify.md` | verify | [V271](tasks/V271-interaction-launch-verify.md) ca9996f29 启动诊断范围复核已收，保留原分支，未改通用诊断，真实运行未验 |

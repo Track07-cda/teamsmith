@@ -212,3 +212,29 @@ d2e8e4a0da1c963bf5a7d60b475046eead151948
 `git diff --check 1f92519af HEAD` 无输出，`git diff a792a00fa HEAD -- skills` 三件，`git diff 52c0e32be HEAD^2 -- docs/team/reports/P600-dev3.md` 只作者报告追加，均退出 0。预查 `tests/smoke.sh:1365,14589–14603,14904–14922` 的临时仓库、选段、普通命令替身和有 TS runner 才拉起的模拟 Pi 宿主，以及 B:35–64,174–175 的身份清理和临时项目；明确代码阻碍在启动前已发现，故没有完成运行隔离确认、没有创建运行目录或 smoke.log/piw-harness.log、没有 12b-pi 退出码或跳过计数。未运行 Pi、模型、容器、网络、OpenSpec 或其他测试；副本检查已用毕，保留未动，由 PM 保管。
 
 **BLOCKED: 请 PM 把两条补答证据反例交问答作者，修订后再用原 S25d 核对；当前不勾 1.2。** 已定 B 不变。真实服务与许可、模型是否答对新决定、屏幕实收、后来复述误发与诊断仍待对应隔离验收，不用替身当结论。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后只随通知。
+
+## 12-30 06:06 UTC · 两处补答修订对照成立，测试因副本连接真实项目未启动
+
+**`494a60338` 的两处退修在源码上已排除原反例。** `12b-pi` 未运行：它自动带上 `12b`，会读取此次链接工作树所指向的在用团队收件箱和状态文件，违反本轮必须与真实项目分开的条件。不改原测试或临时绕开检查，不据静态核对判产品通过。
+
+- **引用逐项和本次成功读取对上。** `scripts/chat-exchange.mjs:123–163` 取一条完整路径或非空路径列表，每项都要精确等于本次匹配工具调用及成功结果留下的路径，不从任意说明文字找子串；同题、尝试、会话记录和确认值仍需匹配。`extension/team-chat-exchange.ts:190–196,270–271` 的参数与指引和该行为一致，`chat-exchange.mjs:197–200` 的原窗查看能逐项显示。`tests/team-inbox-watch-harness.mjs:2136–2154,2166–2170` 固定读数、原件、确认值和答复的其它字段，仅换引用：正确 `plan.md` 才进入适用性核对；`release-plan.md`、否定句及夹有未读项的列表保持未知、不能补写。读数改过但保留原确认值的旧对照仍在，不让错误引用与错误读数混为一事。
+- **先失败、后成功的确认可查回。** `chat-exchange.mjs:156–163` 对上同一 `read` 的结果编号后，失败结果仍参与核对当次请求，但不会贡献引用；后续成功的读取可提供依据。`team-inbox-watch-harness.mjs:2155–2170` 的仅失败、先错后对、含空格和逗号的两份成功引用、混入失败路径均沿原 S25d；其合并断言仍检查不重开调查、仅补一次、迟到不覆盖和投递数。执行路径静态为 `S25d` → 上述断言 → 样本退出码 → `smoke.sh:14904–14922`；未运行，不能声称断言已通过或已测过模型判断。原时序、实际请求和屏幕待验项不变。
+
+### 为什么原命令没有执行
+
+`git rev-parse --path-format=absolute --git-common-dir` 在指定副本退出 0，但实际结果是**在用主检出的 `.git`**，不是 `/var/tmp/p600-d338-fix.zcPleLlk` 下的 Git 目录。`tests/section-paths.tsv:122` 为 `12b-pi` 声明依赖 `6i,12b`，`tests/section-select.sh:392–423` 会纳入这些依赖。`tests/smoke.sh:1267–1272` 据共享 Git 目录算调用方主目录；`smoke.sh:13255–13283` 的 `12b` 会遍历该目录的 `docs/team/inbox` 和 `.pi/team/state` 并逐文件读内容算指纹。使用空环境、临时 HOME 和私有 tmux 不能改变共享 Git 目录。检查在这一步停止，没有读取真实收件箱/状态，也没有创建运行根、`smoke.log` 或 `piw-harness.log`；因此没有实际选择/跳过计数或测试退出码，不属于 S25d 跳过或失败。该环境的问题与两处代码修订分开。
+
+### 实际命令与交接
+
+在 `/var/tmp/p600-d338-fix.zcPleLlk` 设置 `TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 OPENSPEC_TELEMETRY=0`。前后 `realpath -e . && stat -c '%d:%i:%a:%u' .` 相同、`61:494012870:700:1000`；`git status --porcelain --ignored` 两次空；`git rev-parse HEAD 'HEAD^{tree}' HEAD^1 HEAD^2` 顺次为：
+
+```text
+494a6033847858ab3c5cc048e85d061bdd2913b0
+60c317a4c2c9caa35dd381cf0a31950ba56bbcf3
+4cd0b2c91dba9cab43f15e97d2ac0f2a41c2dcd8
+780ec0f958210c74a9cebf7c0d902c5d0dce163f
+```
+
+`git diff --check HEAD^1 HEAD` 无输出，`git diff --name-status HEAD^1 HEAD`、`git diff HEAD^1 HEAD` 仅问答两件、S25d 和作者报告，均退出 0。精简 PATH 中 `node --version` → `v24.22.1`，`node -p 'process.features.typescript'` → `strip`，均退出 0；这只确认预检能找到 TypeScript 运行时。未启动 Pi、模型、容器或其他测试，未联网。两份检出均保留、未修改，对本席已用毕。
+
+**BLOCKED: PM 准备同一 SHA 且 Git 公共目录属于副本自身的检出，再按原命令运行一次 `12b-pi`。** 保留原 12b 的反向对照，不在链接工作树例外放行。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。

@@ -11,6 +11,16 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 06:12 UTC · **只接续 3a01f73dd 未启动的那一次 12b-pi**。同提交新检出 `/var/tmp/p600-d338-solo.w4JHOyrp`（61:494024733:700:1000）；用它替代 06:06 两处 cd，其他参数和证据要求不变。先后核实 realpath、stat、HEAD/树/双亲同 06:06、git status --porcelain --ignored 空。执行前再确认：
+```bash
+cd /var/tmp/p600-d338-solo.w4JHOyrp
+test "$(git rev-parse --path-format=absolute --git-common-dir)" = "$PWD/.git"
+test "$(git rev-parse --absolute-git-dir)" = "$PWD/.git"
+test -z "$(git remote)" && test ! -e .git/objects/info/alternates
+test ! -e .pi && test ! -e docs/team/inbox
+```
+按 05:54 核完隔离再用 team_bg_run；选择器自带依赖原样保留，核实实际选到的段和 S25d 结果。不得指向任何在用团队、设置或真实 Pi/模型，不访问网络；不重审已核代码，不补跑其他测试，异常即停。仅在 3a01f73dd 后追加报告，保留原件、报位置和用毕情况。
+
 12-30 06:06 UTC · **原人接续，只核 eac065296:189–190 两处修订，并运行上一轮未启动的原 12b-pi 一次**。在本人 eac065296 后追加，沿 05:54 隔离、报告和提交规则；旧副本不再使用。新副本开头、结束均核对：
 ```bash
 export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 OPENSPEC_TELEMETRY=0
