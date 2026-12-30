@@ -129,6 +129,7 @@ team_scan_cache_on() { # 关联数组可用（bash≥4）且没被显式关掉
 }
 
 _TEAM_SCAN_EPOCH=0
+declare -a _TEAM_ENTRY_GIT=()          # 入口给首次配置读取的 Git 查询结果，不从环境继承
 declare -A _TEAM_DIR_ROOTS_MEMO=()      # 进程级：目录 → "wt\tmain"（目录的 git 归属在进程内不变）
 _TEAM_BOARD_EPOCH=-1; _TEAM_BOARD_EXISTS=0; _TEAM_BOARD_BROKEN=0; _TEAM_BOARD_COLS=""; _TEAM_BOARD_IDS_OUT=""
 declare -A _TEAM_BOARD_ROW=(); declare -A _TEAM_BOARD_STATUS=()
@@ -496,6 +497,10 @@ team_dir_roots_load() { # <目录>：计算并装进 _TEAM_DIR_ROOTS_MEMO（父�
     fi
     if [ -n "$common" ]; then main="$(cd "$(dirname "$common")" 2>/dev/null && pwd -P || true)"; fi   # 留：查不到=空答案（不是故障）
   fi
+  # 仅主工作树的普通布局：保留 Git 实际返回的两项，不能从 main 反推公共目录。
+  if [ "${2:-}" = entry ] && [ -n "$wt" ] && [ "$wt" = "$main" ] && [ "$common" = "$wt/.git" ]; then
+    _TEAM_ENTRY_GIT=("$PWD" "$wt" "$common")
+  fi
   if team_scan_cache_on && [ -n "$d" ]; then _TEAM_DIR_ROOTS_MEMO[$d]="$wt"$'\t'"$main"; fi
   printf '%s\t%s\n' "$wt" "$main"
 }
@@ -530,7 +535,8 @@ team_identity_resolve() {
   # 泄进子进程会让子进程拿父进程的冲突档案去判自己的身份（M40 实测：panel 的 __panel-data 孩子被误拒）。
   # M50：先在父进程上下文把目录身份装进 memo（$(…) 子 shell 里的 memo 写留不下来，
   # 后面的冲突判定/配置载入会反复问同一个目录）
-  team_scan_cache_on && team_dir_roots_load "$base" >/dev/null
+  _TEAM_ENTRY_GIT=()
+  team_scan_cache_on && team_dir_roots_load "$base" entry >/dev/null
   roots="$(team_dir_roots "$base")"
   wt="${roots%%$'\t'*}"; main="${roots#*$'\t'}"
   if [ -z "$wt" ] || [ -z "$main" ]; then
@@ -1398,7 +1404,7 @@ team_pulse_legacy_suffix() { # → “（legacy: TEAM_WATCH_INTERVAL=17 …）�
 # 只此一份判断。同时看词法路径（realpath -sm 不展开链接）与真实落点：两端各自向上找最近的 Git 仓库（嵌套库先命中内层），
 # 其 git-common-dir（主库 .git 真实目录）若与当前项目主根的 git-common-dir 不同，则属另一仓库不可作来源；
 # 同一 Git 公共目录下的外置工作树 W 及合法链接放行；不属于任何 Git 仓库的非标准外置单文件也放行。
-team_config_source_check() { # <候选配置路径> <当前项目主根（Git 推导）> -> rc 0 可用；rc 1 具名拒绝
+team_config_source_check() { # <候选配置路径> <当前项目主根（Git 推导）> [首次读取时已核实的主工作树公共目录]
   local p="$1" self_root="$2" orig="" cr="" q d gcd gcd_r top self_gcd self_gcd_r side
   [ -n "$p" ] || return 0
   case "$p" in /*) ;; *) p="${TEAM_CWD:-$PWD}/$p" ;; esac
@@ -1409,7 +1415,10 @@ team_config_source_check() { # <候选配置路径> <当前项目主根（Git �
   fi
   local self_base="${self_root:-}"
   if [ -z "$self_base" ]; then self_base="$(dirname "$(dirname "$(dirname "$cr")")")"; fi
-  self_gcd="$(git -C "$self_base" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || self_gcd=""
+  self_gcd="${3:-}"
+  if [ -z "$self_gcd" ]; then
+    self_gcd="$(git -C "$self_base" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || self_gcd=""
+  fi
   if [ -z "$self_gcd" ] || ! self_gcd_r="$(realpath -- "$self_gcd" 2>/dev/null)"; then
     team_err "无法确认当前项目 Git 公共目录（Git 身份查询失败不等于没有 Git），不按未核归属配置继续：$self_base"
     return 1
@@ -1419,6 +1428,8 @@ team_config_source_check() { # <候选配置路径> <当前项目主根（Git �
     d="$(dirname -- "$q")"
     while :; do
       if [ -e "$d/.git" ] || [ -L "$d/.git" ]; then
+        # 两条路径仍各自找最近的 .git；只有正好命中入口已核实的工作树才免于重问。
+        if [ -n "${3:-}" ] && [ "$d" = "$self_base" ]; then break; fi
         gcd="$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || gcd=""
         if [ -z "$gcd" ] || ! gcd_r="$(realpath -- "$gcd" 2>/dev/null)"; then
           team_err "配置来源所在 Git 仓库身份查询失败（不当作普通外置文件放行）：$q（目录 $d）"
@@ -1475,6 +1486,13 @@ team_config_write_parent_check() { # <目标 config.sh> <当前项目主根> -> 
 }
 
 team_load_config() {
+  # 入口结果只交给紧接的这次读取；换目录、重读（含失败后重试）及写前检查仍独立查 Git。
+  local _wf_entry_gcd=""
+  if [ "${_TEAM_ENTRY_GIT[0]:-}" = "$PWD" ] && [ "${_TEAM_ENTRY_GIT[1]:-}" = "${TEAM_IDENTITY_MAIN_ROOT:-}" ] &&
+     [ -d "${_TEAM_ENTRY_GIT[2]:-}" ] && [ ! -L "${_TEAM_ENTRY_GIT[2]:-}" ]; then
+    _wf_entry_gcd="${_TEAM_ENTRY_GIT[2]}"
+  fi
+  _TEAM_ENTRY_GIT=()
   # 启动来源标记区分：真入口标记只在一次性入口捕获块里从 env -0 记入 _TEAM_ENTRY_LC_PAIRS（不可变）；
   # 本函数末尾为子窗口生成的 TEAM_LAUNCH_CFG_* 只是当前加载派生的非导出 shell 变量，不作为同进程重读的外部窗口要求。
   local _in_lc_main="" _in_lc_file="" _in_lc_real="" _in_lc_sess="" _in_lc_docs="" _in_lc_pm=""
@@ -1598,12 +1616,12 @@ team_load_config() {
     team_err "配置主根不是绝对路径（$_wf_main_cfg），拒绝继续"
     return 1
   fi
-  team_config_source_check "$_wf_main_cfg" "$_wf_self_main" || return 1
-  team_config_source_check "${_wf_main_cfg%config.sh}config.json" "$_wf_self_main" || return 1
+  team_config_source_check "$_wf_main_cfg" "$_wf_self_main" "$_wf_entry_gcd" || return 1
+  team_config_source_check "${_wf_main_cfg%config.sh}config.json" "$_wf_self_main" "$_wf_entry_gcd" || return 1
   if [ -n "$TEAM_CONFIG" ]; then
-    team_config_source_check "$TEAM_CONFIG" "$_wf_self_main" || return 1
+    team_config_source_check "$TEAM_CONFIG" "$_wf_self_main" "$_wf_entry_gcd" || return 1
   elif [ -n "${TEAM_CONFIG_FILE:-}" ]; then
-    team_config_source_check "$TEAM_CONFIG_FILE" "$_wf_self_main" || return 1
+    team_config_source_check "$TEAM_CONFIG_FILE" "$_wf_self_main" "$_wf_entry_gcd" || return 1
   fi
   local _wf_snap_before="" _wf_sel_real=""
   TEAM_CFG_STATE_AT_LOAD="$(team_path_state "$_wf_main_cfg")"
