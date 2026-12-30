@@ -11,6 +11,26 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 12:09 UTC · **4ef004d5f 四处修正源码结论已收，只做断网验证准备，不启动运行。** 原人原会话原分支续。先核本人工作树、OWNERSHIP、本人 589–599、615–644、主检出 1ad403892 的 D339–341、方案 tasks.md:6–9,25–36、AGENTS 隔离与清理要求。0.5.2 仍在跑，不争用、不试取锁，不碰运行中的项目、测试、凭据和任何服务。11:59 的审阅目录已用毕移除。仅 PM 已备的**独立仓库**与下列既有准备源码作输入。
+
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+h=/run/host/var/tmp/v272-060-off.xe3d7XOq
+s="$h/source"
+realpath -e "$h" "$s" && stat -c '%d:%i:%a:%u %n' "$h" "$s"   # 32:495256684:700:1000、32:495256686:700:1000
+git -C "$s" rev-parse HEAD 'HEAD^{tree}' HEAD^2 HEAD^1^2 HEAD^1^1  # 同下文 11:59 五值
+git -C "$s" status --porcelain --ignored
+git -C "$s" rev-parse --path-format=absolute --git-common-dir
+git -C "$s" rev-list --count HEAD  # 4513
+git -C "$s" for-each-ref --format='%(refname)'  # 仅 refs/tags/v0.5.1
+```
+
+另核仓库无远端、共享对象、在用团队状态或收件，源不可写入。按项目根私存 .pi/team/state/evidence/V272-d341-r3 的 source、host、SHA256SUMS 核交接；只读参考已收 REL-0.5.2/product-identity2/{launch.sh,exchange/check.py,exchange/identity.sh} 和 docs/team/reports/V274-verify.md:154–157 所记镜像与环境，不访问其现场、日志正文或配置，不重建镜像。CI 输入无差异。只在上述 h 内用 mktemp -d 新建本人准备目录，宿主对应 /var/tmp 下同名；不复制别轮输出、项目状态、答案或任何外来配置。允许在此处准备独立验证用的调用和证据清单并作脚本语法检查，不运行脚本或引擎。先交可复核的静态材料与下一次断网执行命令、目录身份、清单及预期记录位置。
+
+1. 只准备一批现有普通消息检查 12b-pi（含 S25d），依据既审 tasks.md，仅核必要依赖，考虑统一采用非快速方式覆盖所带 6i 的默认命令逐字比较和真实窗口，列明能否一次运行避免重复，区分样本与 D340 仍需另证的部分。不得减少断言或以样本替代真实收发。启动、设置 A 的改动由 PM 另排，别重复跑或增设测项。
+2. 计划为已知 ID 的现有镜像、只读本次独立源码、独立进程/终端、合成仓与 Git/tmux、无网络、无外部凭据/控制接口/真实项目、全新数据和磁盘临时目录。锁、伴随文件及证据全部是独立新路径，运行前实际核实挂载、进程、身份、临时目录、环境、工具来源等，有疑点即停。确认带入的 12b、M46-S14 及任意子进程均接触不到在用团队；查实际测试命令是否触发联网、真实 Pi 或模型，有则先说明，不能擅自替换或删项。输出留各段、首错、退出、跳过、用时和实际选段。用完仅停止不删，原件及退出单独核。
+3. 仅写本人准备材料和任务分支报告。现在不允许启动任何测试、套件、产品、Pi、模型、容器、镜像命令、联网、真实窗口或中央 review；不使用宿主控制接口，不动任何其它目录或配置。按文末纪律提交报告和通知，明确准备不代表隔离通过。实际检查在发布测试不占用时由 PM 另行安排。
+
 12-30 11:59 UTC · **只复核 589、591 两例、599 及相应 S25d/文案。** 原人原分支会话，从 b911bbff98769edeb2cfecb5ff171f5d113bb163 续。先核本人工作树身份、干净、主检出本段及 OWNERSHIP。依据 11:40 同版方案及本人报告 578–599。只读下列组合副本；设置与已通过部分不重复核，原已审的设置说明和样本 d12ae5fce 现随 2e11492d5 一起纳入。
 
 ```bash
