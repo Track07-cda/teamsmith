@@ -143,8 +143,8 @@ elif name == 'no-backup':
 elif name == 'no-shape-number':
     # P261 red side: init/bootstrap stop writing the configuration shape number.
     replace(root / 'skills/teamsmith/scripts/lib/cmd-project.sh',
-            '      "CONFIG_VERSION=$TEAM_CONFIG_SHAPE_CURRENT" > "$cfg"; then',
-            '      > "$cfg"; then # P228_FLIP_no-shape-number')
+            '      "CONFIG_VERSION=$TEAM_CONFIG_SHAPE_CURRENT" > "$tmp_sh"; then',
+            '      > "$tmp_sh"; then # P228_FLIP_no-shape-number')
 elif name == 'missing-record-refused':
     # P261 red side: restore the old single refusal for "no metadata at all".
     replace(lib / 'common.sh',
