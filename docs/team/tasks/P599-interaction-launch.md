@@ -11,6 +11,24 @@ deltas: -
 branch: task/P599-interaction-launch
 ---
 
+12-30 07:03 UTC · P600 对应首笔 `4b83efff233c02f709b2191359e94ebaf1c3a622`，具名接口见 E:151–194。补交接仅 `skills/teamsmith/scripts/chat-launch.mjs` 的 exchangeStatuses（原 119–124）：和 dev3 统一把“已连接 PM，仅可查询项目事实。”替换为“已连接 PM。”，另让“PM 已收题，尚未查证。”在该题确已接收但不能查证时可见。仅在原展示机制接这两句，不改授权等行为，不给未知收件宣称已收。对改动文件用 node --check；实际接收状态由 P600 负责。你发现的 cmd-watch.sh:430–440 启动覆盖失败退出码另记，不在 D340 内，勿改。本版 6i 实际启动的检查须非 FAST，另由非实施者安排。
+
+12-30 06:59 UTC · PM 核对 `528bf0027:skills/teamsmith/scripts/lib/cmd-watch.sh` 415、427，额外交回这两处失败提示。不得再建议到原窗口运行或在没有证据时称已保存日志，能由下层准确提示时不要重复；不改其他行为或启动条件，按下段检查。P600 接口原话见主检出 `docs/team/inbox/pm.md:4167` 仅该行。具名 startPMQuestions 用法及撤销条件按该约定，先核现有时序，不能确认的连接不宣称可用。确认收到请通知 PM。
+
+12-30 06:56 UTC · **P603 已合入并通过两位原审阅人复核。按 D339、D340 恢复 1.1 的接线和诊断实施**。从 528bf0027562e102d58714803d0680032b8ff4f3 续。本人的原分支原会话，不拉入或改写别的分支。先读主检出最新 OWNERSHIP、本人任务书；本人分支上的旧方案不作准，只在本人目录读取已合入固定版本、原审查和同行固定 Git 对象：
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+p=b770972db1f067ce6636d7160d44f5f5a721ffa9
+git rev-parse HEAD "$p:openspec/changes/add-interaction-agent"  # 方案 b1bf7f83e578feaf92207aa1bf66329ae76acd1a
+git show "$p:docs/team/DECISIONS.md" | tail -14
+git show "$p:docs/team/reviews/add-interaction-agent-proposal.md" | tail -16
+git diff 242e36766 "$p" -- openspec/changes/add-interaction-agent
+```
+
+- 单独修问答入口，对照 design:45–47,70、V272 报告 :242–289、`git show 780ec0f95:skills/teamsmith/extension/team-chat-exchange.ts`。由你负责 common.sh 默认参数和 team-reply.ts，撤销 B 的额外 PM 启动参数与问答专用豁免；普通逐条发布与普通启动比较不变。P600 本人负责问答模块具名入口与接题条件，先与 dev3 明确最小接口、调用时点与退场条件，给 PM 固定提交。不要以载入成功或回复登记代替实际身份，问答不可用不得破坏普通回复。对端尚未就绪时先做诊断，不猜接口或阻塞另一项。
+- 另笔处理 D340，按 design:87–93、tasks:7–9,33、agent-adapters 增量及 V271 报告 :149–175。只动 `skills/teamsmith/scripts/lib/common.sh` 的两处诊断及必要的原错误传递与提示；同步 `references/{agent-adapters,config,troubleshooting}.md` 对应的旧排障说明。正常退出、失败退出、未确认或发布失败的路径分清。不得重放原项目命令、改在用文件或删旧日志。只换 tests/smoke.sh 原 6i 同一处依赖整屏的断言及样本，用能区分新旧结果的对照；保留原启动命令逐字比较、原失败处置及实际错误，不能增加一段检查。原 S25d 由 P600 维护，必要输入直接交接。
+- 此轮只许上述路径和本人报告。按末段纪律分接线、诊断、文档、同组样本、报告提交；先交不依赖对端的部分。不改 Pi、普通回复引擎、交互权限、模型设置、进度或正式规格。不执行 A/B、产品、真实模型、容器或排障重现。仅做 `git diff --check 528bf0027 HEAD`、分别对变动的 shell 文件 `bash -n`、按 20:14 的 syntax_only 检查修改后的 team-reply.ts 和原提交/名单检查，原证据不重跑。受限缺口或跨文件需要先报 PM。
+
 12-30 05:39 UTC · **只读核对启动诊断的最小改动范围**。用户 D338 选 B，P602 已经 V272 复审和 PM 接受，P600 并行恢复。保持原人原分支 3068272d8abacaae0a330c5639299c7eda630d67，**只追加本人报告**。本次不重复 20:26 已确认的 Pi 事件和历史复用路径。以 `git show 242e36766:docs/team/reviews/add-interaction-agent-proposal.md` 末段、该版 D338、design:55,63–67、tasks:38–39、V272 报告:157–179 为准。允许必要内容出现在原 PM 对话、该窗口和获准的后续请求；不允许进入共享诊断，不假定已发生泄露。
 
 本轮只答一个未决问题：能否在不丢失原启动失败证据的前提下，把**启动故障输出**与**已经进入对话之后的窗口内容**分开？对照本人分支 common.sh:4224–4313,4443–4449,4553–4601、agent-adapters 正式规格:82–84,130–136、现有失败检查、实际调用者；分别核实正常退出、开始对话后异常退出、启动未完成即失败、续开会话出现旧内容、元数据公布失败时的窗口复抓。检查现有可核实的区分依据，而非按时间或文字猜测。指出是否必须改通用行为、影响哪几处、如何保留失败输出及最小可验证差异，优先复用现有机制。可有针对性地给出一处否定例，不重列旧风险，不另造流程。遇到需扩大改动范围时报给 PM，不动代码和正式规格、不碰真实窗口、会话、配置、模型或部署，不执行产品、容器或套件。保留已验 98/266，按本文原有的报告提交前后名单检查及 git diff --check，只在本人分支提交报告。

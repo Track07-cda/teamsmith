@@ -166,3 +166,10 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out" TMPDIR=/var/tmp TMP_ROOT_SO
 
 - 独立副本 `/var/tmp/p603-d340.84q5nMZb` 前后 `realpath -e .`、`stat -c '%d:%i:%a:%u' .`、`git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent`、`GIT_OPTIONAL_LOCKS=0 git status --porcelain --ignored` 均退出 0。同一路径、`61:494079521:700:1000`、`d6960d081d7a6322d759ace61dc7d84adf524b14` / `7cec0a15135981d10d1e4f3768ab1828d3400f44` / `b1bf7f83e578feaf92207aa1bf66329ae76acd1a`；状态空。`git diff --check 9adf73ada HEAD` 退出 0 无输出；`git diff 9adf73ada HEAD` 退出 0、上述四件逐一核过。
 - 在该副本设置 `TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"`，`openspec --version` 退出 0、`1.16.0`；`openspec validate add-interaction-agent --strict --no-interactive` 独立执行一次，退出 0，原文 `Change 'add-interaction-agent' is valid`。未执行排障命令、产品、测试、Pi、模型或容器；未重复 98/266。副本已用毕，未处置，由 PM 保管。提交前同一账本扫描 `scope=published files=3689 hits=0 names=ok user=resolved`，退出 0；提交后结果随通知。
+
+## 12-30 06:50 UTC · P603 合入后原文复核 · `b770972db`
+
+**D340 合入原文与已通过复审的版本一致。** `design.md:92`、变更的 `specs/agent-adapters/spec.md:74–78` 和 `tasks.md:33` 保留“原启动命令只核对、获准后在独立测试项目重现、无法隔离则不执行”；`design.md:91` 和增量规格 `:17–21,82–90` 仍禁止自定义退出和启动失败诊断两处复制混合画面。相对合入前 `c6ba57ce3` 无产品或正式规格差异。这是方案合入后逐字核对，不是产品验证。
+
+- 独立副本 `/var/tmp/p603-merged-v271.U2nrC3GP`：前后 `realpath -e .`、`stat -c '%d:%i:%a:%u' .`、`git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent`、`GIT_OPTIONAL_LOCKS=0 git status --porcelain --ignored` 均退出 0。路径相同，`61:494089825:700:1000`，`b770972db1f067ce6636d7160d44f5f5a721ffa9` / `33f7c11aeb92be92aefa9e810941b5eeb39f4bef` / `b1bf7f83e578feaf92207aa1bf66329ae76acd1a`，状态空。
+- `git diff --check c6ba57ce3 HEAD && git diff --name-status c6ba57ce3 HEAD` 退出 0，无空白错误，12 件均在变更方案或团队记录。`git diff --exit-code d6960d081 HEAD -- openspec docs/team/reports/P603-dev.md`、`git diff --exit-code 651a0e8d0 HEAD -- docs/team/reports/V271-verify.md`、`git diff --exit-code c6ba57ce3 HEAD -- skills/teamsmith openspec/specs` 均退出 0、无输出。未重跑 OpenSpec、产品、模型或容器；副本已用毕、未处置。提交前同一账本扫描 `scope=published files=3689 hits=0 names=ok user=resolved`，退出 0；提交后结果随通知。

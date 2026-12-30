@@ -11,6 +11,22 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 07:03 UTC · **仅核实单题查证能否使用现有模型服务许可**。原人原分支 bc2daff61 后仅追加本人报告。不是验收在制代码；既有 279–311 行已知限制不重做。新问题是：有没有办法在 D339 和既有授权范围内，通过公开 Pi 调用和现有项目选择真正完成首次查证，而非一律不发？按批准方案核实当前选择实际授权的主体、资料、用途、费用与并发；对照直接调用与普通 PM 的请求过程。确认是否存在能覆盖首次和工具后续的授权来源，是否能在发送前确定实际去向，能否保留用户直达与原有限制。区分能复用、只缺实现、需要用户取舍，结论须有具体接口与调用位置。若没有现成入口，给出最少还缺哪项决定和可行差异，不能自创授权；不要重新设计 Pi、改动或实测。不是要求认定某配置名就证明网络接收。
+
+只在本人目录用 `git show b770972db:openspec/changes/add-interaction-agent/design.md` 及该版 D339、规格和 P601，另固定 `git show 1a096295d:skills/teamsmith/scripts/chat-launch.mjs`、同版 cmd-chat.sh、team-reply.ts 及 `git show 4b83efff2:skills/teamsmith/extension/team-chat-exchange.ts`、同版 scripts/chat-exchange.mjs。只读本地 Pi 1.12.0 的公共 API 和实现（重点 core/extensions/types.d.ts、sdk.js、model-runtime.js、模型注册表与公开调用方法），不读取任何真实配置、凭据、会话或其他工作树，不发请求，不运行产品、Pi、模型、测试、容器或 OpenSpec。除本人新增报告段与原有提交前后名单检查、git diff --check 外不写文件，不作行为通过声明。通知 PM 结论和位置，首错保留。
+
+12-30 06:50 UTC · **P603 合入后核对原文**。原审阅人从 daa64a192 在本人分支续办。PM 独立副本 `/var/tmp/p603-merged-v272.s8vbOWw2`，前后均核 `realpath -e .`、`stat -c '%d:%i:%a:%u' .` 为 61:494095023:700:1000、`git status --porcelain --ignored` 为空。核 D339：从 9adf73ada 到 d6960d081 仅修 D340 排障文字、检查和报告，问答与普通启动入口未变。 对照合入提交不得有产品或正式规格差异。
+```bash
+export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp
+cd /var/tmp/p603-merged-v272.s8vbOWw2
+git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent
+# b770972db1f067ce6636d7160d44f5f5a721ffa9 / 33f7c11aeb92be92aefa9e810941b5eeb39f4bef / b1bf7f83e578feaf92207aa1bf66329ae76acd1a
+git diff --check c6ba57ce3 HEAD && git diff --name-status c6ba57ce3 HEAD
+git diff --exit-code d6960d081 HEAD -- openspec docs/team/reports/P603-dev.md
+git diff --exit-code daa64a192 HEAD -- docs/team/reports/V272-dev-bob.md
+```
+只核本次合入，按原格式在本人报告末尾追加一段结论、命令和结果，提交及前后名单检查，通知副本已用毕。无须再跑 OpenSpec、产品、容器或模型，不改副本。其余事项等 PM 通知。
+
 12-30 06:34 UTC · **原 V272 复审 P603 的 D339 问答方案，非行为验收。** 用户改选 A，取代 D338；D340 两处诊断另由 V271 复审。只在原分支 dc6981846 后追加本人报告。按副本 DECISIONS D339、P603 报告、提案审查末段、本人 :140–155 和 :216–240；原 B 运行另见本人 :242–277，不把 B 当 A。
 本次仅用 PM 准备的只读副本。前后确认路径、身份、提交及树相符、无本地或忽略改动：
 ```bash

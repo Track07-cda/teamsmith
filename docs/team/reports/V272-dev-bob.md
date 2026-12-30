@@ -309,3 +309,14 @@ validation_rc=0
 ```
 
 副本本席已用毕，未改动或清理，由 PM 核收后处置。未运行产品、Pi、模型、容器、普通测试或中央 review，未访问网络。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
+
+## 12-30 06:50 UTC · P603 合入原文复核通过
+
+**`b770972db` 原样合入最终受审方案和作者报告，D339 的问答和普通启动入口没有变。** `9adf73ada` 到 `d6960d081` 只改 D340 排障复现约束：`design.md:92`、`specs/agent-adapters/spec.md:75–78`、`tasks.md:33` 和作者报告末段；默认启动命令的逐字比较仍在。只确认合入原文，不替代 D340 独立审阅，也不判产品通过。
+
+在 `/var/tmp/p603-merged-v272.s8vbOWw2` 设置 `GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp`。前后 `realpath -e .` 均为该路径，`stat -c '%d:%i:%a:%u' .` 均为 `61:494095023:700:1000`，`git status --porcelain --ignored` 均无输出；`git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent` 两次一致：`b770972db1f067ce6636d7160d44f5f5a721ffa9`、`33f7c11aeb92be92aefa9e810941b5eeb39f4bef`、`b1bf7f83e578feaf92207aa1bf66329ae76acd1a`。
+
+- `git diff --check c6ba57ce3 HEAD` 无输出；`git diff --name-status c6ba57ce3 HEAD` 为六份方案文件，加 `BOARD.md`、`OWNERSHIP.md`、`milestones/0.6.0.md`、P603 与 V271 两份报告和提案审阅共十二份。`git diff --exit-code c6ba57ce3 HEAD -- skills openspec/specs` 无输出，无产品或正式规格变化。
+- `git diff --exit-code d6960d081 HEAD -- openspec docs/team/reports/P603-dev.md`、`git diff --exit-code daa64a192 HEAD -- docs/team/reports/V272-dev-bob.md` 均无输出；方案和 P603 报告与最终稿一致，此报告与先前受审版本一致。`git diff --unified=0 9adf73ada d6960d081 -- openspec/changes/add-interaction-agent docs/team/reports/P603-dev.md` 的四件差异见本段结论；同两提交对照 `notify-and-inbox`、`memory-and-deps` 与 `skills` 无输出。上述命令均退出 0。
+
+副本本席已用毕，未改动或处置；本轮未运行 OpenSpec、产品、测试、Pi、模型或容器。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。

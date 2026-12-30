@@ -11,6 +11,20 @@ deltas: -
 branch: task/V271-interaction-launch-verify
 ---
 
+12-30 07:00 UTC · **本轮到此留审，不判产品完成**。原报告 340b506ac 与两次方案复核已由 PM 接受。V271 原分支、模型与会话交接记录保留在 P603/b770972d/handover。原配置和启动样本已核，不覆盖真实 Pi、真实权限、6i 及 D339/D340 的改后代码。P599、P600 正在新提交上实施；按新版本安排非作者合验，不遗失旧缺口。现无 V271 在执行事项，由原审阅人以另一个新任务独立审查 P604，不将本轮记作产品通过。
+
+12-30 06:50 UTC · **P603 合入后核对原文**。原审阅人从 651a0e8d0 在本人分支续办。PM 独立副本 `/var/tmp/p603-merged-v271.U2nrC3GP`，前后均核 `realpath -e .`、`stat -c '%d:%i:%a:%u' .` 为 61:494089825:700:1000、`git status --porcelain --ignored` 为空。核 D340：三处重现指引和停止复制混合画面的两处要求未变。 对照合入提交不得有产品或正式规格差异。
+```bash
+export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp
+cd /var/tmp/p603-merged-v271.U2nrC3GP
+git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent
+# b770972db1f067ce6636d7160d44f5f5a721ffa9 / 33f7c11aeb92be92aefa9e810941b5eeb39f4bef / b1bf7f83e578feaf92207aa1bf66329ae76acd1a
+git diff --check c6ba57ce3 HEAD && git diff --name-status c6ba57ce3 HEAD
+git diff --exit-code d6960d081 HEAD -- openspec docs/team/reports/P603-dev.md
+git diff --exit-code 651a0e8d0 HEAD -- docs/team/reports/V271-verify.md
+```
+只核本次合入，按原格式在本人报告末尾追加一段结论、命令和结果，提交及前后名单检查，通知副本已用毕。无须再跑 OpenSpec、产品、容器或模型，不改副本。其余事项等 PM 通知。
+
 12-30 06:44 UTC · 原人原分支，从 7d5a0aea7 只复核 :153 的排障复现反例。副本 `/var/tmp/p603-d340.84q5nMZb`（61:494079521:700:1000）前后沿下段查 realpath、stat、无本地或忽略改动和三个 Git 值，应为 d6960d081d7a6322d759ace61dc7d84adf524b14、7cec0a15135981d10d1e4f3768ab1828d3400f44、b1bf7f83e578feaf92207aa1bf66329ae76acd1a。只核 `git diff --check 9adf73ada HEAD` 及 `git diff 9adf73ada HEAD` 的三处文字和报告，是否不再引导用户换窗照抄、明确原命令仅核对，获准重现须一次性项目、独立状态和会话，不能重现则如实说明。仅对改过的方案执行一次 `openspec validate add-interaction-agent --strict --no-interactive`，记录版本、命令、输出和退出码。其余沿下段及末段：只追加本人报告、前后名单，说明用毕，不重审未改部分、不执行操作指引或产品、模型、容器。
 
 12-30 06:34 UTC · **原 V271 仅复审 P603 的 D340 启动诊断修订。** 依据副本 DECISIONS D340、P603 报告和提案审查末段、本人报告 :133–147。问答改选 A 与方案严格校验交 V272；本项不依赖问答。只在原分支 ca9996f29 后追加本人报告。
