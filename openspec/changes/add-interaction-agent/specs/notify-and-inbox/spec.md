@@ -2,17 +2,22 @@
 
 ### Requirement: Interaction follows a question through to a verified answer
 
-Interaction SHALL continue discussion independently of PM availability. Both directions SHALL preserve necessary content and distinguish local failure, pending delivery, receipt by the intended session, handling and results. The user SHALL be able to follow an outstanding question in the original conversation without opening another task.
+Interaction SHALL continue discussion independently of PM availability. Only the necessary shareable question goes to the user's current PM conversation, where the PM SHALL answer using the latest applicable explicit user decision and project evidence. Asking MUST NOT authorize work. Both directions SHALL preserve necessary content and distinguish save failure, queue, receipt, handling and results. Users SHALL be able to follow up in the original conversation without opening a task.
 
 #### Scenario: Discussion while the PM is busy
-- **WHEN** the PM has a long operation and an unsent draft and the user asks to compare ideas and check a project fact
+- **GIVEN** the plan still says landscape, the user has just chosen portrait for this preview only in the ordinary PM conversation, interaction does not know the change and no output has been verified
+- **WHEN** the PM has a long operation and an unsent draft and the user asks interaction to compare ideas and check which layout is planned and what has been produced
 - **THEN** discussion can progress before the PM returns; suggestions, older facts with scope and date, and outstanding facts are distinguished; no task, product change or draft edit results
-- **AND** the later answer returns to the matching discussion with the PM's evidence and outstanding gaps, not a guess or an assertion that the user read it
+- **AND** the current PM, not a separate records-only conversation, receives the actual question alongside that decision, checks the plan and result evidence, and returns portrait as the choice, landscape as the outdated record and output as unverified, with scope, check time, sources and gaps in the matching discussion
+- **AND** receipt matches the original content, project, source, role, live instance, session and attempt in each direction; a matching process, session label, stored pointer or prepared request alone is not receipt, and terminal output is not proof the user read it
 
 #### Scenario: Offline, interrupted or unanswered
 - **WHEN** persistence fails, or either endpoint is offline, on standby or restarted before delivery, after send without proof, after receipt before handling, or after handling before reply
 - **THEN** failed saves are visible; saved work remains traceable to its original request and stage, with unknown outcomes marked unknown, no forced input, standby exit, duplicate action or automatic reply loop
-- **AND** queue, wake, preview, API return and ordinary read marks alone do not count as receipt; recovery reconciles outstanding items and returns missing answers without redoing handled work
+- **AND** queue, wake, preview, API return and ordinary read marks alone do not count as receipt; proven non-dispatch can continue under the original ID, but uncertain delivery is reconciled before any further send, not automatically repeated
+- **AND** after checking the original, attempt and current applicability, a saved answer needs only the missing return to the original conversation; uncertain return requires checking that end first
+- **AND** without a saved answer, only an independently verifiable confirmed conclusion tied to that question and investigation attempt permits the PM to supply just the missing answer under the same ID, without repeating the investigation
+- **AND** when preparation and completed but unsaved investigation are indistinguishable, the result stays unknown: no invented answer, automatic reinvestigation or claim of completion or non-processing
 
 ### Requirement: A relayed choice retains its original authority across both entries
 

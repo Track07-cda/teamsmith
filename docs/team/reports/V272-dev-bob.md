@@ -153,3 +153,27 @@ e7d23c2e0f02a211f1851ce6fe3da4ee2fddb410
 **BLOCKED: 先由 PM 将「目标 PM 实收是普通会话本身还是绑定该会话的独立查证」定成可验的选择，由用户确认是否接受后者；许可或费用边界有扩展也先确认。** 若方向获准，仍须独立实测：目标 PM 实际接入和真实请求的服务/模型/材料/费用，忙与待命先后和直达 PM 竞争，三类中断与原窗显示，普通 A/C、续开、整理及诊断不含内部往来。相同项目事实由普通 PM 另行查得不是泄露；验收对照本次独有的内部文字、必要事实和私话。此次只得可行性判断，不是接通、费用或外发结论，不勾 1.2，不开始实验。
 
 只读命令在第三轮同一副本运行，路径、身份 `61:493420584:700:1000`、HEAD `a792a00fafc9ea94713e8191937a8a56734032bf`、树 `bb9e252b1aa4303dedfc5da652b999524c2416e9` 前后一致，`git status --porcelain --ignored` 两次空。`p=f470ec165ee7d79d54a6b729da4a5be6b88dbe62`；`git rev-parse "$p^{tree}"` → `ce470e96f8557b8881069a66df91b252b90e2a1a`；`git diff --name-only "$p^" "$p"` → 只 `docs/team/reports/P601-dev.md`；`git show "$p:docs/team/reports/P601-dev.md" | nl -ba` → 1–75；`git diff --exit-code "$p" HEAD -- openspec/changes/add-interaction-agent` 无输出，均退出 0。安装的三份 Pi 分发包 `package.json:3` 为 `1.12.0`，`dist/bundle/chunks/chunk-I52WLI6L.js:536` 亦导出 `runAgentLoop`；不据此声称活进程版本。未运行产品、Pi、模型、测试或联网，未改副本。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后结果随通知。
+
+## 12-30 05:31 UTC · P602 方案复审：建议接受，1.2 仍未验收
+
+**固定版本 `68a451539` 的五件方案修订符合 D338，没有发现阻止方案接受的缺陷。** 用户选择由当前 PM 在原对话中回答；这修正了前几轮把获准内容留在 PM 上下文本身判为缺陷的口径。原观察保留，不撤销误发、越界与中断补答的待验项。接受范围仅限方案，须由 PM 确认后另派实施；原提案的 `ACCEPTED` 不是这次修订或产品的通过记录（`docs/team/DECISIONS.md:2858–2864`、`docs/team/reviews/add-interaction-agent-proposal.md:63–70`）。
+
+| 核对点 | 方案给出的行为和可判失败的对照 |
+|---|---|
+| **由原对话回答，不把决定当产物** | `proposal.md:10`、`design.md:55,72`、`specs/notify-and-inbox/spec.md:5–12`：只有原 PM 对话知道这次刚选竖版，项目计划仍是横版，成品未验。原 PM 须实际收到可分享原题，结合本次明确决定和项目证据答出三者的区别。只答旧计划、称竖版已生成，或因提问修改计划/开工，均失败；重开后不能核最新决定就注明缺口。相同 PID、SID 或提示在文件里不算收正文；普通对话的实际输入、请求及服务实收、查证、保存、原窗输出分开核。P601 的独立查证不被采用，未引入第二次模型处理。 |
+| **必要资料可留原对话，不增加分享许可** | `design.md:52–53,59,63–67`、`specs/memory-and-deps/spec.md:17,21–30`：获准的必要问题、工具参数/结果和答复可出现在当前 PM 窗口、会话保存、后续请求、续开或整理，不过滤普通历史或改写真实工具参数；交互端不得复制私聊、个人理由或读取 PM 历史。PM 可读资料或两边模型同名不代表可发送；既有服务、资料、用途、费用及并发许可也约束重试、整理和换服务，核不清不发送受影响内容。用彼此不同的正式事实、私话和内部往来对照，能把当前 PM 合规查证与越权传递区分开。 |
+| **内部往来不误发，正常回复不丢** | `design.md:59,65–67`、`specs/memory-and-deps/spec.md:27–30`、`tasks.md:39` 并不把“不发本轮”当作完成：后来复述内部往来并发布、进入普通收件/通知、退出尾屏或启动失败诊断都失败；普通用户前后各有一条合格且带发布标记的答复，同一项目事实仍可各自发布。符合正式 `key-replies:156–168,257–283` 的按读者和逐条判断，不要求禁存整轮、按同文消掉回复或清空启动失败诊断。 |
+| **按原号恢复，不重做也不报假进度** | `design.md:76–82`、`specs/notify-and-inbox/spec.md:14–20`：已保存且仍适用的只补回告，回告不明先查原窗；未保存但有能独立核对、对应本次题目/实收/证据的确认结论，才只补原号答复，不假造新实收；只有准备、指纹、提示或单份正式文件则保持未知。明确未发和已调用缺确认仍分开，不能把缺确认当许可重发或把准备当已办。`tasks.md:8,38–39` 要核查本身不增投递、重复调查次数为零、迟到不盖掉已答；保留普通收件、草稿和待命。 |
+
+**仍须实施和独立实测。** `docs/team/reports/P602-dev.md:22–26` 所指原候选路径仍成立：现有 PM 查询只返状态，补答依赖当轮通知；单条发布保护挡不住后来复述，启动诊断可抓退出尾屏或重抓窗口。不能用修订文本宣称这些已修；若继续实施需要改普通发布或启动诊断边界，按 `design.md:67` 停在 1.2，单独提交范围，不用关掉正常回复、删诊断或扩大读写权限换过关。第一、三组须在隔离环境按 `tasks.md:38–39` 核两端实际收到的内容、服务去向和费用、交错/中断及最终文件；现有检查 B 只核其实际断言。首用选模、直接找 PM、后续交办和接手不属本轮，不勾 1.2。
+
+**实际命令及原始检查输出。** 固定目录 `/var/tmp/p602-review.Z46VH2BV`，`TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"`。审阅前后 `realpath -e . && stat -c '%d:%i:%a:%u' .` 同目录、身份 `61:493936991:700:1000`；`git status --porcelain --ignored` 均无输出；`git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent` 依次 `68a451539d205a258ef7a3ebb9785b2455175ab5`、`fdf14fc9ba35607ca7d60c54c194d04203193137`、`3982f635584e39851eab11d5720c7825194f7119`。以 `b=afaf91f50962b78360af0bc2eb131e324dd0d985` 执行 `git diff --check "$b" HEAD` 无输出，`git diff --name-status "$b" HEAD` 正好五件方案修改和一件作者报告新增；`git diff "$b" HEAD -- openspec/changes/add-interaction-agent` 取得五件原文；均退出 0。单项检查执行一次，后台原件 `state/bg/v272-p602-openspec.log`，退出 0：
+
+```text
+openspec --version
+1.16.0
+openspec validate add-interaction-agent --strict --no-interactive
+Change 'add-interaction-agent' is valid
+```
+
+独立副本对本席**已用毕**，由 PM 通常程序处置；未另建临时材料或改动副本。本轮未运行产品、Pi、模型、容器或整套测试，未联网。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
