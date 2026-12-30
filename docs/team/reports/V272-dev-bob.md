@@ -665,3 +665,31 @@ bash /run/host/var/tmp/v272-060-off.xe3d7XOq/dev-bob.qrzJRYBI/launch.sh
 准备根是上述 `dev-bob.qrzJRYBI`（宿主去掉 `/run/host`，目录 `32:495284211:700:1000`）；`input/run/tmp/vtmp/engine` inode 依次 `495284212–495284216`，其余同设备、权限、属主。`HANDOFF` 和 `INPUTS.sha256` 是静态清单；`launch.sh`、`input/inside.sh` 分别 `bash -n`，两份 Python 只用 `compile(..., 'exec')` 检查语法，均退出 0，未运行任何脚本里的验证逻辑。五件 `sha256sum -c INPUTS.sha256` 均 OK，清单哈希 `1d1954a392af9967c88f589b02758d52a32fe44457bd183c92b63183090a4e1e`。`run/tmp/vtmp/engine` 为空、无 CID、无 `launch.receipt`、**无本次私有 `engine/store`**；脚本预设它必须由 PM 独立交付，既不借发行存储，也不自己拉取或构建。若独立存储不可用，不执行。
 
 批准后启动外层前先重核宿主映射、用户、根和镜像；`create` 后只查本次 CID，检查退出前尚未启动、五个精确绑定、`/work` 和 `/input` 只读、没有附着终端、无网和未特权，再 `start --attach`。引擎限定无默认额外挂载和私有空 hooks，清洁环境且 rootless，本轮私有图和运行根；进容器还要在选段前逐项核只读/磁盘目录、有效私有 PID/IPC/UTS、仅回环、无控制接口、无真实用户环境、stdin EOF、无控制终端和实际工具出处。内层套件锁和伴随路径仅在 `/run-v272/t/`，现在未解析运行态锁或尝试取锁；没有中央 `team review` 或外层项目锁。`pre-inspection.log`、`container.log`、`post-inspection.log`、`launch.receipt` 比实际隔离、终态和进程退出；`run/selection.plan`、`run/smoke.log`、`run/timing`、`run/summary.txt`、`run/evidence-paths.txt` 分留选段、退出、总/各段用时、首错、跳过和 `piw`/启动日志位置。不把未生成记作通过。失败只保留、核本次容器已停，不重跑或删除；需要后续复核，现准备根保留。本轮没有启动容器、调用引擎、执行选段/测试、启动 Pi 或模型、联网、触及发布锁或真实团队状态。不勾 1.1/1.2；提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
+
+## 12-30 12:21 UTC · 更正 12:09 镜像前置：复用原镜像，只新建本轮容器
+
+**撤回前节要求另提供 `engine/store` 的安排，旧 `launch.sh` 不得执行。** PM 确认发布检查全部结束且专用引擎已无在用任务、另外派发之后，V272 才能在同一专用引擎使用原完整镜像 ID `dba00e998a3f8af4c543ab62cd2beecfcdbbe61ee954a0749256bfb848e0ef3a`，创建自己的容器和运行数据；不复制镜像、不拉取、不重建、不接触已有容器。原选段、原 6i、实际行为待验边界和容器内程序不变。`1ad403892:docs/team/reviews/release-0.5.2.md:61,63,67` 分别记录宿主普通用户运行目录仅给宿主命令、该完整镜像的构建核对和已完成的断网隔离核对；`git diff --exit-code 1ad403892 8e8fb87fe -- ci/Containerfile` 无差异、退出 0。模板只读私存 `REL-0.5.2/meta-perf-static/meta/{launch.sh,inputs.sh,ENGINE.sha256}`；六件引擎输入的清单摘要 `5eaf89f17b95027398cc7881b863adc2bdfa61a12372fa7df8bb9cbb16d79b11`，本轮只读清单，不打开它指向的任何引擎资料。
+
+- **先检查再运行。** `launch-v2.sh:7–43` 只从原席位执行，验两份清单、原独立源码及至少 10 GB 可用，拒已有本轮回执或数据。`:46–97` 在未来实际交办后才验六件清单、普通用户及宿主转接、引擎指定位置与剩余空间、原完整镜像 ID。沿模板以当前普通用户的总线地址连接宿主转接，地址只赋给前端调用；宿主 Podman 由该模板 `env -i` 启动，验证原传参位置，再显式指定已核容器、存储、镜像登记和空认证配置。不回落默认存储、全局配置或默认挂载，不继续运行任何一项无法复核的环境。引擎是否空闲由 PM 在派发前核实，脚本不巡视其他容器或试取旧锁。
+- **新容器才有本轮运行数据。** `launch-v2.sh:98–130` 保留 `create` 和 `start --attach` 两步：运行前按本次 CID 检查未启动、仅五处精确绑定、无网、无终端和权限；与留档模板的一步 `run` 不同，先保留宿主实际检查的机会。源码 `/work` 和本次脚本 `/input` 只读，`/run-v272`、`/tmp`、`/var/tmp` 都是本轮专用可写目录；不挂引擎配置、旧容器、答案、用户设置、历史或发布材料。仅本轮空 hooks。原 `input/check.py` 仍核实际内层隔离；锁沿前节，仅本轮。
+- **原件和退出分开留。** `launch-v2.sh:19–21,98–104,126–142` 将 `create` 等外层 stderr 留在 `launch.receipt`，附着两路留 `container.log`，本次容器原始记录留 `podman.raw.log`；`pre-inspection.log`、`post-inspection.log`、`source-before.log`、`source-after.log` 及退出分别核来源、绑定、停机和状态。按 `podman_start_rc/inspect_rc/source_after_rc` 分开判，缺停止证明不能报停，不重跑、不删除。原 `run/` 记录用法不变。实际转接、Podman `create` 后检查字段、设备/挂载、stderr 路径及停机还未实测；届时有缺失就停，不降检查。
+
+**静态交付。** 同一准备根 `/run/host/var/tmp/v272-060-off.xe3d7XOq/dev-bob.qrzJRYBI` 的 `32:495284211:700:1000` 与前轮相同，新增 `launch-v2.sh`、`HANDOFF-v2`、`INPUTS-v2.sha256`。旧五件 `sha256sum --strict -c INPUTS.sha256` 均 OK；新增两件 `sha256sum --strict -c INPUTS-v2.sha256` 均 OK，清单摘要 `0e43b4fadd8e6f2c3ee3f38c64cc2cd025684505070f08d32dba6d14f179903b`；`bash -n launch-v2.sh` 无输出、退出 0。`run/tmp/vtmp` 为空，无 CID、启动回执、源码/容器检查和输出原件。本轮只审上述三份模板和既收发布记录，未调用宿主转接、查看引擎目录或运行状态、启动容器/产品/镜像、执行验证或联网，不触及发布现场，不勾 1.1/1.2。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
+
+```bash
+# 等 PM 单独派发并确认旧作业不在用；从原席位交给 team_bg_run
+env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/bash /run/host/var/tmp/v272-060-off.xe3d7XOq/dev-bob.qrzJRYBI/launch-v2.sh run-after-pm-clearance
+```
+
+## 12-30 12:30 UTC · 更正：宿主目录不再被写入绑定清单的循环覆盖
+
+**`launch.sh` 和 `launch-v2.sh` 均作废，保留原件；仅 `launch-v3.sh` 可待另行派发后执行。** 12:21 版检查通过的是语法，不是实际路径；写绑定清单的循环覆盖了引擎目录，导致后续配置、存储核查和磁盘空间查询会使用 `vtmp` 相对路径。这个结论来自赋值顺序，尚未执行启动。
+
+- 只读私存 `REL-0.5.2/product-preflight1/host-engine.sh`。`sha256sum` 为 `cbf9001b89ed8b5ee874917a2d51718c527241b64432819a69c8b48237d48f79`，与 12:21 已读 `ENGINE.sha256` 第一项相同。脚本 :3–5 定义绝对宿主路径 `d`，:7–11 一次构造清环境、专用配置及存储的原命令。`launch-v2.sh:55` 载入该定义、:75 比对、:85 的同一 shell 循环单独改写了 `d`（花括号不是子进程）；:89,92–93 使用改写后的值。
+- `launch-v3.sh:55–93` 改用 `binding` 循环，另一循环只赋 `kind`；源模板比对后不再改写 `d`。:88 只换普通用户运行目录，:89 保留模板既有 `CONTAINERS_CONF`、`CONTAINERS_REGISTRIES_CONF`、`REGISTRY_AUTH_FILE`，不再设置第二次；独立的 `CONTAINERS_STORAGE_CONF` 仍由绝对 `d` 指定，`CONTAINERS_CONF_OVERRIDE=/dev/null`、`--default-mounts-file=/dev/null` 与原禁自动挂载条件不变。:92–93 的专用存储、磁盘空间继续用同一绝对目录。:99–142 的五处本轮绑定、镜像、`create` 前后检查、启动与退出沿原件，未更动；容器内脚本和选段未变化。`diff -u launch-v2.sh launch-v3.sh` 退出 1，仅有以上两处实质替换及 :15 加入第三份清单。
+- 原准备根 `32:495284211:700:1000` 的 `input/run/tmp/vtmp` 身份未变，后面三处为空且无 CID 或运行回执。新增 `launch-v3.sh`、`HANDOFF-v3`、`INPUTS-v3.sha256`；`bash -n launch-v3.sh` 无输出、退出 0，三版清单共九项 `sha256sum --strict -c` 全 OK，新清单哈希 `23c95956e816997dffc14eec24a34546922bbad80572764c58ad334d236f3e30`。未打开实际引擎目录、调用转接、接触发布现场、运行产品/测试/容器或联网。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
+
+```bash
+# 仅待 PM 确认发布检查已结束、专用引擎无在用任务并另行派发；从原席位用 team_bg_run 启动
+env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/bash /run/host/var/tmp/v272-060-off.xe3d7XOq/dev-bob.qrzJRYBI/launch-v3.sh run-after-pm-clearance
+```
