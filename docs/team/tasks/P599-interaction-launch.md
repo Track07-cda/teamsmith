@@ -11,6 +11,10 @@ deltas: -
 branch: task/P599-interaction-launch
 ---
 
+12-30 18:18 UTC · **仅修 PM 模型设置中会误导确认的两处提示。** 原人、会话、分支从 4df26aabc1918a3fe1146b92a295b59ffd78014c 续。先核本人树、分支与干净状态，读主检出本段、OWNERSHIP、AGENTS 的界面规则、本人线程。沿 10:57 指定的已审版本、D341 和原变更 1.1，不改产品决定。在本人树读 `git show 7510df3ffcb49a18928826029becae73456dcc95:docs/team/reports/V272-dev-bob.md` 855–869。现场组合 046a5786c 和本人 panel 树相同 db0af384a。PM 核原件：09-picker-scope.txt 第 8 行“Enter 保存 · Esc 取消”与第 38 行“Enter 打开”并存，39–44 为本次授权；实际一次 Enter 即确认保存。10-picker-confirm.txt:44 为“发送中…”，实际是本地设置，未向模型发消息。App.tsx:1254–1286,2884 与 layout.ts:2130,2564 供定位。
+- 限 PM 设置的中英文动作和忙时措辞。实际保存选项与进入手输的含义分别和按键、点击一致，不能误导用户以为只打开；预览或保存不要显示成正在发消息。优先复用已有文字或删除重复提示，保留原按键、可点击区域、明确的保存提示、资料范围与时机。核手输而非只改列表。不改输入处理、写入/确认/许可规则、普通消息、其它菜单或快速连按问题；不加说明、步骤、限制或检查。只改 skills/teamsmith/scripts/panel/ 下 src/{App.tsx,layout.ts,strings/{zh,en,types}.ts} 中必要处、原构建的 panel.js 与原 README.md 摘要、本人报告。越界先报。
+- 只按 10:57 既有依赖与构建方式，先核路径、锁、版本，team_bg_run 一次原 build.sh，回执再收；不得安装、改锁、手改产物。核 `git diff --check 4df26aabc HEAD`、原名单检查、提交前后文件清单；源码、产物、报告分笔，报告提交前后各扫一次。交固定提交、实际构建与摘要、各受影响显示及尚未实测项，原验证人另验。不得运行产品/套件/模型、读真实设置或验收目录、动其它工作树、0.5.2、合并、推送。
+
 12-30 17:13 UTC · **只修 6i 的局部故障样本被误认作全套通用命令依赖。** 原人、工作树、会话与分支从 2e11492d5e4c80586d6420978d42c278599e9ecb 续。先核本人树干净、主检出本段及 OWNERSHIP。合成组合 4c6941606 与本人 smoke.sh 同一文件 1ca76b5a5；原人独立运行 936/1，读 `git show f0b3c6a8a8d5abd5ae7f455e1669559f96eca32b:docs/team/reports/V272-dev-bob.md` 697–730。任务依据与验收原意仍为本人 06:56 指定的 D340、方案 tasks:33。生产代码不动。
 - 只动 skills/teamsmith/tests/ 下 smoke.sh 6i 的原失败注入样本（7091–7101），必要时把这一个现有样本原样移出到 tests/ 下专用短脚本并仅把该依赖登记在 section-paths.tsv 的 6i 行。可参照 smoke.sh:4136,4205。按原路径只对该子进程生效，保留实际命令报错、空行、三种启动、旧记录、停窗与所有断言。不得改检测器、加例外、防检查的拼写技巧或让所有段依赖 6i；不加测试、检查或新的判定，不碰 0.5.2。修改若超范围则只报告。
 - 仅允许在本人工作树以相同命令在修前、修后各做一次只读静态扫描 `env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/nonexistent TMPDIR=/var/tmp LANG=C.UTF-8 bash skills/teamsmith/tests/section-select.sh --self-sufficient`，保存两次完整输出、退出码和失败名/数量到本人新建的 `mktemp -d -p /var/tmp p599-6i.XXXXXXXX`，不要读其它运行目录。对变更 shell 文件做 bash -n，另做 git diff --check 2e11492d5 HEAD、本人报告和原名单检查（提交前后均做），交静态前后差异、命令和原件位置。不执行选段、产品、会话、容器或模型；不做独立验收。测试/清单一笔、报告另笔，通知 PM 保留原件，原验证人另行实测。
