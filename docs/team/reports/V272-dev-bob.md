@@ -736,3 +736,32 @@ env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/ba
 ```
 
 实际保留的 33 件核心证据由 `P/RUN.sha256` 列明，摘要 `d1e7256423ede6b8ddc57d0d14fc3b5471b23277b21c5f731f281f45545ade08`，在 `P` 执行 `sha256sum --strict -c RUN.sha256` 33 项 OK、退出 0；其余临时原件按 `run/evidence-paths.txt` 与容器原始记录留在 `P`。未清理、确认已停所以没有发额外停止命令，不合并、不发布。真实模型问答、中断恢复、原窗口交付、设置流程与实际 Pi 续开仍未验，不勾 1.1/1.2。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
+
+## 12-30 17:18 UTC · `046a5786c` 的测试修订通过源码复核，启动和设置补验已准备
+
+**建议按固定范围补验；未执行测试，也不改写原 936/1。** `39877d9b7` 将 `mv()` 原样移到只由 6i 三种启动方式的子进程加载的测试文件里，没有把真实改名失败换成模拟报错。新准备材料只跑非快速 `6i` 及指定依赖，成功后按原顺序跑设置 A 两条；各命令单独留原件和退出。真实 Pi 续开、原窗口答复与两题实收不在本轮，启动时自动迁移也不在批准的设置选项中。
+
+### 改名失败仍是真的，无放宽或扩大
+
+以下源码相对 `skills/teamsmith/`，组合 `046a5786c4bf8369b92454a2d92e8d267c866293`。`tests/smoke.sh:6547–6550,7083–7094` 把路径和其余变量交原 `pm_bash`，只在各 `builtin/reminder/custom` 子 shell 加载 `tests/pm-publication-mv.sh:3–10`，随后走原 `team_cmd_up --no-migrate`。`mv()` 正文与 `4c6941606` 原定义去除嵌套缩进后的字节相同：非目标仍 `command mv`，目标先看到旧答与本模式标志，删除待发布临时文件，随后用真实 `command mv` 取 stderr，并加原 40 个换行。校验块逐字相同（`tests/smoke.sh:7095–7103`）：仍要失败退出、可辨原始错误及尾部换行、发布阶段、没有旧答或误报成功、旧文件不变、无新 PID 且 PM 窗口已停。新文件名只登记在 `tests/section-paths.tsv:86` 的 6i，原 `5,6` 依赖不变；扫描程序本身未改。与 `HEAD^2` 的三件测试及报告比对无差异；与 `HEAD^1` 相比只出现这四件，代码、扩展、镜像配方和 OpenSpec 不变。`4df26aabc` 的静态扫描数字是作者报告，不作本席执行记录；本轮静态只比原文、直接读取依赖、验准备脚本语法，未运行静态扫描器。
+
+### 执行入口与未覆盖面
+
+| 顺序 | 后续唯一命令 | 实际应核、未涵盖 |
+|---|---|---|
+| 1 | `TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --select 6i </dev/null` | 预期十段 `0,0b,0c,0d,2,4,5,3b,6,6i`，独立读 TSV 合并依赖所得；原 0c 执行全体段依赖检查，6i 查三模式分别实际留下的 stderr、诊断、旧记录和停窗。`12b`、`12b-pi`、S25d 沿原 697–738 证据，不重复。 |
+| 2 | `bash skills/teamsmith/tests/config-cli.sh models shape completeness docs json` | `tests/config-cli.sh:816–849,908–987,1416–1461,1542–1583`：已知旧设置读面只提示、不会自行写；同一设置的新旧确认、资料条目变宽被拒、迟到确认被拒、同模型显式档撤回、生效/原件消失、未获范围时仅更换模型；核文档、默认形状、机器读面。用合成项目和设置调用，不操作实际设置界面。 |
+| 3 | `bash skills/teamsmith/tests/task-model-routing.sh --select init,config,pm,preview,machine` | `tests/task-model-routing.sh:254–300,447–474,880–1121,1149–1228`：首次设值和范围、重入、只读预览、旧配置拒写并给出可执行的手工升级，实际执行该提示的 `--yes`；PM 参数身份、私有窗口与设置写后读回失败。没有选择本文件 `upgrade`（309 起）的完整升级矩阵，也没有 `heal`（1315 起）运行 `up` 的自动迁移及回滚；不以旧配置拒写或手工升级当自动迁移已验。真实界面、真实账户、实际发送和费用另验。 |
+
+后续用一个全新容器，保留 v3 的独立普通用户引擎和同一完整镜像 ID `dba00e998a3f8af4c543ab62cd2beecfcdbbe61ee954a0749256bfb848e0ef3a`，不复制镜像、不读先前容器；只挂本轮只读 source/input 和三个空输出目录。新 `launch.sh:23–45,63–142` 在宿主前后比来源并检查新容器状态、绑定、无外部网络；`input/inside.sh:7–45` 在容器内同样核进程、挂载、环境、回环与私有锁，并以原选择器预览实际十段，不从十段推断已跑。B 仍只从镜像加载 Pi 解析模块，6i 的 PM 用已存在的测试程序；A 两条由 `input/settings.sh:8–44` 每次用不同的空 HOME、临时根、套接字位置和 XDG 目录、`env -i`、空 stdin 执行；先查上一条无残留进程。A 的 PATH 只加镜像现有的 Node、Bun、tmux、OpenSpec，拒绝发现 Pi。A1 的启动路径是只打印命令或指定 `/bin/true`（`config-cli.sh:1068–1095,1461`），A2 固定参数记录程序及其私有 tmux（`task-model-routing.sh:20–41,76–106,880–901`；`tests/lib/model-routing-roles.sh:12–15,34–35`）；合成地址只用于设置内容校验，未配置真实服务，容器物理断网。上述为路径和准备核对，运行时须按实际证据再判。任何前置或先运行的一条失败，停止其余项并记未跑，不改选项、不把测试输出交给下一条。
+
+### 静态原件与后续单条命令
+
+只读固定根 `/run/host/var/tmp/v272-060-a.7v68GI5q` 与 `source`，前后 `realpath -e` 与 `stat -c '%d:%i:%a:%u'` 为 `32:496260104:700:1000`、`32:496260107:700:1000`。`git rev-parse HEAD 'HEAD^{tree}' HEAD^1 HEAD^2 HEAD^2^^` 得 `046a5786c4bf8369b92454a2d92e8d267c866293`、`ae6dac9067b172314f5ac1b1e9f0645297df308f`、`4c69416066cd23cb6f17436a725af1984b3d666f`、`4df26aabc1918a3fe1146b92a295b59ffd78014c`、`2e11492d5e4c80586d6420978d42c278599e9ecb`。Git 公共目录是本次 `source/.git`；4516 提交、仅 `refs/tags/v0.5.1`、无远端、替代对象路径、对象链接或硬链接、无实际项目 `.pi` 或收件；`git status --porcelain --ignored` 空、`git diff --check HEAD^1 HEAD` 无输出，均退出 0。私存 `V272-d341-r4/SHA256SUMS` 摘要 `b3c9b66a770a31a3962e7cf670ab2ec6f7cbfc881c19f444642c7bbea231eb29`，`host/pin/source/pair.bundle` 均 `OK`。仅比旧私存准备清单所列 v3 和 input 原脚本，不进旧现场。
+
+新准备目录 `P=/run/host/var/tmp/v272-060-a.7v68GI5q/dev-bob.XAtCjYjK` (`32:496269825:700:1000`)，`input/run/tmp/vtmp` inode `496269826–496269829`；后三处为空，未生成 CID 或运行回执。六件 `sha256sum --strict -c INPUTS.sha256` 全 `OK`，清单摘要 `7ff146a650b0ad4f704f9f924ab758e89de6c3af71215ee67c6bd0218649a9d3`。三份 shell 仅 `bash -n`，两份 Python 只 `compile(...,'exec')` 不执行，均退出 0。`P/HANDOFF` 分列启动检查、6i 的选段/原始日志和三模式证明，A1 的 `run/a1/command,timing,raw.log,t/`，A2 的 `run/a2/command,timing,raw.log,evidence/`，以及最终退出与退出后的容器检查。锁、来源、有效隔离和实际退出均等运行原件；此轮没有调用宿主转接、引擎、tmux、产品、套件、Pi、网络或模型，未读真实设置、发布现场，不重跑、不清理、不勾 1.1/1.2。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
+
+```bash
+# 仅在 PM 确认专用引擎无在用工作并另行批准三个命令后，从原任务工作树交 team_bg_run；结束本回合
+env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/bash /run/host/var/tmp/v272-060-a.7v68GI5q/dev-bob.XAtCjYjK/launch.sh run-after-pm-clearance
+```
