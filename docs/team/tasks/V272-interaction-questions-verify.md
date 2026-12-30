@@ -11,6 +11,47 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 07:28 UTC · **仅核本人上一轮 1、2 退修，另单选 S25d 一次。** 原人原分支 3c72f39bc 后追加报告。先读主检出本段、OWNERSHIP、本人报告 340–374 和新副本中 P599:225–241、P600:215–232。只看两端新差异，原第 3 项、模型查证、实发许可、真实 Pi 的 /tree、普通启动与诊断仍未验，另行安排。不重审已解决内容或扩大范围。前后核本轮两份 PM 准备的副本，任一不符停报。
+
+```bash
+set -euo pipefail
+export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp
+c=/var/tmp/p600-d339-r2.fnWvWJKT
+p=/var/tmp/p600-s25d-source.ZhGBwrzd
+realpath -e "$c" "$p" && stat -c '%d:%i:%a:%u' "$c" "$p" # 61:494171772:700:1000 和 61:494178497:700:1000
+git -C "$c" status --porcelain --ignored
+git -C "$c" rev-parse HEAD 'HEAD^{tree}' 'HEAD^1^1' 'HEAD^1^2' 'HEAD^2'
+# 5eb20953a2ed824ea07fa944d7a2ebadd2a61476 / 900a985866a3e5875ad61860553c67ecb0003515
+# 73062d277d1d883ac77a3501bfa9c5966787311b / 467190e494e6e1e2a94f0a7a208b7ca6342c701a / 85b16c629698269dd10eb6eef5b69f914f5cbb5d
+git -C "$c" diff --check 375a82548 HEAD
+git -C "$c" diff 375a82548 HEAD -- skills
+git diff --no-index --quiet "$c/skills/teamsmith" "$p/skills/teamsmith"
+cmp "$c/package.json" "$p/package.json"
+(cd "$p"; test ! -e .git && test ! -e .pi; find skills package.json -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum) # 301 件，25b3d50f33730f23fc4094de7fb27db3c281820c63e284a5865b78c5da5ed6e3
+```
+
+对照 R 和 E 的 session_tree 事件及实际 Pi 1.12.0 公开实现：同一 PM 启动一次、切换已有对话分支再切回，核新题与旧代、已撤销登记、模型或档位变化、关闭失败、普通回复所有权。核最新题状态与旧未读答复并存。源代码和样本分开下结论。保留尚未证实的真实事件顺序和显示结果，不把构造登记当成切换会话。若存在确切阻断先交结论；不能另造测试或自行修改。
+
+只准在 `$p` 无 Git 资料的产品副本直接运行已有普通 S25d 一次。先只读核其入口、所用扩展与调用：全新 HOME、空环境、只有自建测试 Git 及模拟 Pi、无在用项目、真实 tmux 操作、网络、账号、共享锁或真实模型。无此保证不跑。**不是** 12b-pi 或 smoke，不运行其他组。确认后在本人工作树用 team_bg_run 一次启动下段并结束回合，完成通知后取回。若 TEAM_IW_ONLY 仍执行了其他组如实记，不重复运行。
+
+```bash
+set -euo pipefail
+umask 077
+cd /var/tmp/p600-s25d-source.ZhGBwrzd
+out=$(mktemp -d -p /var/tmp v272-s25d.XXXXXXXX)
+printf 'evidence=%s\n' "$out"
+mkdir "$out/home" "$out/tmp"
+date -u > "$out/timing"
+rc=0
+env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out/home" TMPDIR="$out/tmp" LANG=C.UTF-8 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 TEAM_IW_ONLY=S25d /usr/local/bin/node skills/teamsmith/tests/team-inbox-watch-harness.mjs skills/teamsmith/extension/team-inbox-watch.ts --keep >"$out/cases.log" 2>&1 || rc=$?
+date -u >> "$out/timing"
+printf 'exit=%s\n' "$rc" | tee "$out/exit"
+sha256sum "$out"/{timing,cases.log,exit}
+exit "$rc"
+```
+
+本次只核新增的区别，不取代总验。交真实命令、输出位置、首错、实际通过/失败/跳过与未验范围，保留外部记录和样本根、核清两份副本是否用毕。按原纪律提交前后清单检查。除本人报告、测试专用目录与临时原件外禁写；不运行全套、容器、真实 Pi、服务、任何模型、OpenSpec 或其他检查，不清理或推送。
+
 12-30 07:12 UTC · **仅独立审阅已交付的本地问答部分，不执行测试。** 原人原分支 3380523f8 后只追加本人报告，先读主检出本段与 OWNERSHIP，副本内两份实施报告 P599:195–223、P600:188–213、D339、D340、已接受的最新设计与相关增量。服务许可调查已收到，不重做。下面是 PM 在本地合成供只读核对的独立副本，不是合入或交付。前后核路径、身份、提交、内容、干净度，有差异先停报。
 
 ```bash

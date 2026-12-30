@@ -10,6 +10,51 @@ specs: init-skill#One version source, unchanged fingerprint scope
 branch: task/V273-release-052-candidate
 ---
 
+07:36 UTC · **只执行同一容器的通道检查 active 一次，零模型请求。** PM 已核前一轮 43 份原件、11 个实际挂载及停止；更正后的脚本仅 685 行一字节变动。原任务原人，只在上一节更正报告提交之后执行；先核本人已提交报告、工作树、候选和身份记录与上次相符。按 07:32 同样纪律，检查原件后从本人工作树用 team_bg_run 执行下段一次并结束回合，完成后再收取，不能连带下一步。
+
+```bash
+set -euo pipefail
+umask 077
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+D=/var/tmp/rel052-kit.OtKg96Tg
+SUM=af9a84e583cc45e6d7dfbc46a1589306a155c339663c9953b05453b671b9f3ac
+NEXT_SUM=a3d15a9cec12e203ea1e3c9aab397c1bc79b5c923784a42ce7cf1fdb4c3fef62
+test "$(git branch --show-current)" = task/V273-release-052-candidate
+test -z "$(git status --porcelain)"
+test "$(realpath -e "$D")" = "$D"
+test "$(stat -c '%d:%i:%a:%u' "$D")" = 61:494157241:700:1000
+test ! -e "$D/attempt-active" && test ! -e "$D/attempt-run"
+test "$(sha256sum "$D/SHA256SUMS" | cut -d' ' -f1)" = "$SUM"
+(cd "$D"; f=logs/stage-off-20261230T073252Z/OFF-RECEIPTS.sha256; test "$(sha256sum "$f"|cut -d' ' -f1)" = 179b8d0e1769bf312f57c57cd1a05b20db76a97b529d32a0ae172da4b5c4cc02; sha256sum --quiet -c "$f"; sha256sum --quiet -c SHA256SUMS)
+printf '%s  %s\n' "$NEXT_SUM" "$D/launch-next.sh" | sha256sum -c -
+bash "$D/launch-next.sh" active "$SUM"
+```
+
+仅可用上述脚本按原绑定间接使用本地 Qwen4 目标，禁止显示地址、读取凭据、启动 Pi、提交任何业务请求或接入其他服务；不重新执行独立 off。核同一镜像和容器、挂载与身份、仅授权路径开闭前后、两端进程退出、零转发零尝试和最终停止证据；不以退出码代替检查。未满足即停报首错，保留原件，不试其他方法。固定记录、只追加本人报告与提交纪律不变；不清理、不发布。
+
+07:34 UTC · **在 off 报告提交后，补一处测试程序自身的路径核对，仅静态修正。** 不重跑 off、不执行 active 或 run。PM 核原件发现 `launch.sh:616` 和 `seed_git_distrobox.py:10` 创建的是 v273-seed-git，后两步共用的 `launch.sh:685` 仍要求 v253-seed-git，合法目录会被拒。先自行核对本次实际保存的目录身份和这三处，证据不符停报。保留原目录中所有文件、139 项清单、off 现场和日志，勿改名。只可在同一私有根新增 `launch-next.sh`，与原 launch.sh 逐字比仅修 685 这一处前缀，其余不变，原清单仍必须校验。核静态语法、确切差异、同类旧引用和新文件摘要；连同后续调用前将如何核定新文件一并回复。如其他阻断另报；不运行脚本，不查看服务、绑定或容器，不修改产品。按本任务末段要求单独追加报告，后续由 PM 复核再安排。
+
+07:32 UTC · **只执行断网隔离检查 off 一次**。原人原任务 c9d4fe411 之后仅追加本人报告。PM 已核清单及可见范围，材料另存。按下面固定命令先只读核对身份、版本、干净度、材料无变化、无先前状态。确认满足原文和 AGENTS 隔离纪律后，从原任务工作树用 team_bg_run 一次运行下段并结束本回合，完成唤醒后再收取。不可串入下一步。
+
+```bash
+set -euo pipefail
+umask 077
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+D=/var/tmp/rel052-kit.OtKg96Tg
+SUM=af9a84e583cc45e6d7dfbc46a1589306a155c339663c9953b05453b671b9f3ac
+test "$(git branch --show-current)" = task/V273-release-052-candidate
+test "$(git rev-parse HEAD)" = c9d4fe41171c5a4e6d81f82328c3f305e2b548cd
+test -z "$(git status --porcelain)"
+test "$(realpath -e "$D")" = "$D"
+test "$(stat -c '%d:%i:%a:%u' "$D")" = 61:494157241:700:1000
+test ! -e "$D/state" && test ! -e "$D/attempt-off"
+test "$(sha256sum "$D/SHA256SUMS" | cut -d' ' -f1)" = "$SUM"
+(cd "$D"; sha256sum --quiet -c SHA256SUMS)
+bash "$D/launch.sh" off "$SUM"
+```
+
+仅允许通过 distrobox-host-exec 使用指定本地镜像，创建本轮合成项目、空目录和唯一断网容器，核实际挂载、可见文件、用户、进程、工具、网络和无模型通道，并停止该容器留存。先核实际结果再报，不以完成行代替证据。核固定源码、11 个挂载和 117 文件、断网、零业务请求、前后身份和停止证据；只凭镜像标识不能宣称实际运行版本。任何异常先停报首错，不改材料、不重跑。记录中不得包含凭据，不查绑定，不启动 Pi、模型、active/run、其他检查、清理、推送或发布。交回私有原件路径、清单与结果，公开报告只含可公开摘要。仍按末段本人报告和提交纪律。
+
 07:17 UTC · **接受 82e7c7f63 的草案。原审阅人续交这一问的可执行材料，然后停。** 只作静态准备，不启动实例、通道或推理。PM 核过六份草案和 117 件来源，已另存清单和原件。原目录 `/var/tmp/rel052-live.LRoJMANW`（61:494134808:700:1000）与本任务最初指定的候选副本、身份、版本不变。下列是来源对照，不重做版本审查。
 
 ```bash
