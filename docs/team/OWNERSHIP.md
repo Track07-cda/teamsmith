@@ -6,12 +6,12 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `openspec/changes/add-interaction-agent/` 中 proposal、design、tasks 和 specs/{init-skill,memory-and-deps,notify-and-inbox}/spec.md 的 D341 相关文字、`docs/team/reports/P605-dev.md` | PM 保管 | [P605](tasks/P605-pm-model-scope.md) b11ca3b4f 方案合入 792b2a853，原文复核通过。保留原分支 |
-| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 11:18 的一次 9fe6c485a 完整检查继续；12:10 并行只在另备的独立目录准备原生自检与性能材料，不启动、不占共享锁、不安装、不发布 |
+| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 11:18 的一次 9fe6c485a 完整检查继续；b513b51f0 自检与性能材料已收，不启动、不占共享锁、不安装、不发布 |
 | 仅 0.5.2 的 `skills/teamsmith/tests/seat-interrupt.sh` 中 refuse 第⑤例、`docs/team/reports/P606-dev.md` | PM 保管 | [P606](tasks/P606-release-052-interrupt-test.md) 9fe6c485a 已交，留审不写。保留 P604，未动产品与验收环境 |
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
 | 仅 0.5.2 任务分支 `skills/teamsmith/scripts/lib/common.sh` 的配置来源 Git 归属读取、`docs/team/reports/P604-dev.md` | PM 保管 | [P604](tasks/P604-prepare-052-candidate.md) 2bdd569f3 已交，原分支保留，留审不写。P599 为不同分支的启动改动，留审不写。均不碰 V274 独立副本 |
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
-| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md#L14) 原人从 4ef004d5f 续，只准备 4c6941606 断网消息与启动检查，限本人报告和指定独立准备目录；不执行、不碰发布现场 |
+| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md#L14) 原人从 8e8fb87fe 续，仅修 4c6941606 断网检查的镜像调用准备，限本人报告和指定独立准备目录；不执行、不碰发布现场 |
 | `skills/teamsmith/extension/team-chat-exchange.ts`、必要时同目录 `pm-question.ts`、`skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | PM 保管 | [P600](tasks/P600-interaction-questions.md#L14) d40c1019d 已交，留审不写 |
 | [P599 11:55](tasks/P599-interaction-launch.md#L14) chat-launch.mjs 原窗输入输出衔接、本人报告 | PM 保管 | 2e11492d5 已交，留审不写 |
 | `skills/teamsmith/{scripts/lib/{common,cmd-watch}.sh,scripts/chat-launch.mjs,extension/team-reply.ts,references/{agent-adapters,config,troubleshooting}.md,tests/smoke.sh}`、`docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) 467190e49 已交同会话接题、排队状态，留审不写 |

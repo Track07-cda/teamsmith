@@ -642,3 +642,26 @@ d40c1019d6727d132fa4e91796b59342af9c8b74
 ```
 
 `git diff --check HEAD^1^1 HEAD` 无输出，实际五文件 `git diff HEAD^1^1 HEAD --` 按任务书输出 570 行；比 `HEAD^2` 的 E/P/Q/B、`HEAD^1^2` 的 L 及设置说明/样本、`d12ae5fce` 的既审三件，三个 `git diff --exit-code` 均无输出，以上退出 0。方案树相同。副本本席用毕，未改动、未处置；未运行产品、测试样本、Pi、构建、OpenSpec、容器、模型及网络，未读取真实配置或会话，不碰 0.5.2。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
+
+## 12-30 12:09 UTC · `4c6941606` 断网验证准备：一次选段覆盖原 6i
+
+**可用一次非快速的 `--select 12b-pi` 完成普通消息、S25d 和 6i 的默认命令比较与真实 tmux 窗口断言，不另跑 6i。** 这是准备判断，未有任何测试结果，容器隔离也未实证。执行前尚需 PM 确认发布验证不占用资源，独立提供已知完整镜像到本次私有存储，并另行交办实际运行。不能访问发布现场、临时改用主机或使用不明镜像。
+
+### 选择理由与不可替代的证据
+
+- `tests/section-paths.tsv:59–62,71,73,76–78,86,117,122`：`12b-pi` 依赖 `6i,12b`，传递 `6,3b,5,4,2`，加 `0,0b,0c,0d` 前导，预期按源顺序是 `0,0b,0c,0d,2,4,5,3b,6,6i,12b,12b-pi`。所有路径相对 `skills/teamsmith/`。实际先由原选择器仅打印 `selection.plan`，比预期 12 键并须 `decision=RUN`，不把选择器兜底当成授权跑全套。`smoke.sh:326–337,393–436,6572–6609` 保留同一原逐字断言；关掉快速模式还执行 `:6807–7122` 中真窗口、普通假 PM 程序起停和回归诊断，以及同批 `:4759` 和 `:13606–13625` 的依赖现场。没有加或删断言。原计划 B 的快速形式仍作为历史证据，不需要先跑一次快速再重复。
+- **这批实际测什么。** `smoke.sh:14952–14985` 的真实 CLI 与模拟 Pi 宿主读 `piw-harness.log`；S25d 本身是原记录、模拟回调和正反场景，不产生真实两题请求。`12b` 会从 Git 公共目录算调用源，再访问 source 的 `docs/team/inbox` 和 `.pi/team/state`（`:1266–1272,13310–13337`）；`team-inbox-watch-harness.mjs:193–201` 由扩展源推回 source，`:659–693` 的 M46-S14 确实调用真实 `team status` 并可能查询 tmux。故把 `/work` 设为独立、无状态/收件、只读的本次仓，临时仓与 tmux 只在容器内，不能只改 HOME 或只换窗口。保留 M46-S14 与原仓没有变化的断言，不因读面为空就删对照。
+- **网络、真实 Pi 与 D340 边界。** `6i` 的自定义程序与内置/仅提醒/自定义的失败对照都是原样本，在真实 tmux 内核命令和实际启动诊断：`:7024–7081` 退出 0/7 和混合旧答不写文件；`:7083–7111` 借本次启动资料发布的真实 `mv` 失败保留 stderr 原件含末尾空行，旧资料未改、新窗口停下；并非真正 Pi 恢复旧会话。`0b`（`:2252–2273`、`skill-load.mjs:17–37`）会导入镜像的真实 Pi skill 解析模块，`ci/Containerfile:153` 指定 `/usr/local/lib/pi-skills.js`，不是启动 Pi 会话；`6`/`6i` 启动样本用各自替身，`12b-pi` 不把未选的 `TEAM_SMOKE_REAL_PI=1` 真实窗口选项带入。`6i` 的 `team up`（如 `:6884–6886`）正常会走 `scripts/lib/cmd-watch.sh:243–252,277–279,475` 的 npm 版本提示；本批依产品正式键仅在清洁子进程设 `TEAM_UPDATE_CHECK=0` 关闭提示，不测线上版本查询，不替换原断言，也不能靠这个开关代替 `--network=none`。没有准备任何模型服务、模型凭据或代理。D340 尚需实证实际 Pi 续开、旧答与新启动输出同时出现时两份诊断文件的行为；若启动方另有授权场景，沿用原第三组材料，不另造一套。真正问答收发与两次请求、恢复后的终端和普通回话、费用/许可、以及设置 A 仍各按原分工，不援引 B 作为通过。
+
+### 已有静态原件、待实测和后续单条命令
+
+主检出 `1ad403892` 的 D339–341、任务书 12:09、方案 tasks:6–9,25–36，及本报告 589–599、615–644 为本轮范围。只读 `V272-d341-r3/{source,host,SHA256SUMS}` 的 `sha256sum -c` 为 `pair.bundle/host/source` 三项 OK。`/run/host/var/tmp/v272-060-off.xe3d7XOq` 为 `32:495256684:700:1000`，其 `source` 为 `32:495256686:700:1000`，收尾 SHA、树、三个父系对象同本报告 637–641。`git status --porcelain --ignored` 两次空；Git 公共目录是这个 `source/.git`，`rev-list --count HEAD=4513`，仅 `refs/tags/v0.5.1`，无远端、替代对象路径、对象链接或硬链接；Git 本地配置的四个键均是基本 `core.*`，无 `.pi`、项目状态或收件。首条检查附带的 `ls` 因 `.pi` 确实不存在非零；后续用 `test ! -e` 明确证实该前提。`git diff --exit-code HEAD^1^1 HEAD -- .github .gitlab-ci.yml ci` 无差异、退出 0。静态只参照 REL-0.5.2 已收的三个准备源码和 V274:154–157，不访问其运行目录、镜像存储、日志正文、项目配置或进程。其核收完整镜像 ID 为 `dba00e998a3f8af4c543ab62cd2beecfcdbbe61ee954a0749256bfb848e0ef3a`；不以相同标签代替同一完整 ID。
+
+```bash
+# 仅待 PM 另行交办、确认资源可用、独立镜像存储已交后：交给 team_bg_run 启动，不在回合内等待
+bash /run/host/var/tmp/v272-060-off.xe3d7XOq/dev-bob.qrzJRYBI/launch.sh
+```
+
+准备根是上述 `dev-bob.qrzJRYBI`（宿主去掉 `/run/host`，目录 `32:495284211:700:1000`）；`input/run/tmp/vtmp/engine` inode 依次 `495284212–495284216`，其余同设备、权限、属主。`HANDOFF` 和 `INPUTS.sha256` 是静态清单；`launch.sh`、`input/inside.sh` 分别 `bash -n`，两份 Python 只用 `compile(..., 'exec')` 检查语法，均退出 0，未运行任何脚本里的验证逻辑。五件 `sha256sum -c INPUTS.sha256` 均 OK，清单哈希 `1d1954a392af9967c88f589b02758d52a32fe44457bd183c92b63183090a4e1e`。`run/tmp/vtmp/engine` 为空、无 CID、无 `launch.receipt`、**无本次私有 `engine/store`**；脚本预设它必须由 PM 独立交付，既不借发行存储，也不自己拉取或构建。若独立存储不可用，不执行。
+
+批准后启动外层前先重核宿主映射、用户、根和镜像；`create` 后只查本次 CID，检查退出前尚未启动、五个精确绑定、`/work` 和 `/input` 只读、没有附着终端、无网和未特权，再 `start --attach`。引擎限定无默认额外挂载和私有空 hooks，清洁环境且 rootless，本轮私有图和运行根；进容器还要在选段前逐项核只读/磁盘目录、有效私有 PID/IPC/UTS、仅回环、无控制接口、无真实用户环境、stdin EOF、无控制终端和实际工具出处。内层套件锁和伴随路径仅在 `/run-v272/t/`，现在未解析运行态锁或尝试取锁；没有中央 `team review` 或外层项目锁。`pre-inspection.log`、`container.log`、`post-inspection.log`、`launch.receipt` 比实际隔离、终态和进程退出；`run/selection.plan`、`run/smoke.log`、`run/timing`、`run/summary.txt`、`run/evidence-paths.txt` 分留选段、退出、总/各段用时、首错、跳过和 `piw`/启动日志位置。不把未生成记作通过。失败只保留、核本次容器已停，不重跑或删除；需要后续复核，现准备根保留。本轮没有启动容器、调用引擎、执行选段/测试、启动 Pi 或模型、联网、触及发布锁或真实团队状态。不勾 1.1/1.2；提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
