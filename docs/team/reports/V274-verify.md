@@ -1,10 +1,12 @@
 # V274 · 0.5.2 完整产品检查准备
 
-agent: verify · status: BLOCKED · time: 2026-12-30 UTC
+agent: verify · status: PREPARED（完整检查未运行） · time: 2026-12-30 UTC
 
 branch: `task/V274-release-052-product` · PR/MR: —
 
-**准备作业在构建前停止；未构建镜像，未启动完整产品检查。** 两份源码的目录身份均与交接一致，本地独立检出已通过源码检查。准备脚本把宿主源码的 Git 检查放到了宿主 Bash 中，但指定的宿主路径无 Git。首错在验证脚本，不是候选源码或构建错误；未重试。
+**08:50 UTC 当前结论：两份源码、专用镜像和断网身份检查已通过；完整产品检查的独立执行材料已准备，未启动。** 旧自检超过 7 天，仍过期。下文保留各轮原判定及首错。
+
+**首次准备作业在构建前停止；该次未构建镜像，未启动完整产品检查。** 两份源码的目录身份均与交接一致，本地独立检出已通过源码检查。准备脚本把宿主源码的 Git 检查放到了宿主 Bash 中，但指定的宿主路径无 Git。首错在验证脚本，不是候选源码或构建错误；未重试。
 
 ## 交付和实跑证据
 
@@ -144,3 +146,29 @@ job v274-identity-first finished exit=1 after 19.5s
 **旧自检已过期。** 本项目 `meta-suite/history.tsv:13` 最近 GREEN 为 `2026-12-15T01:37:50Z`，当时取证距今 1,321,125 秒，按候选 `smoke.sh:1040,31121–31148` 的整天算法为 15 天，超过 7 天。七列、判据 `c715864b` 和日志 10 条总结相符，不改变过期结论。没有启动自检，也不把旧结果带入断网容器或当作本版通过。
 
 `BLOCKED:` 断网容器已按任务书用掉一次启动，不自行重跑。请 PM 核对身份程序输入处的首错与独立记录位置；验收人员随后只修验证程序的输入接法，补完未验的身份条件。OpenSpec 检查、完整 smoke、性能、打包、安装、发布都未启动。
+
+## 08:50 UTC 身份补验与独立执行材料
+
+**08:41 授权的单次身份补验退出 0，独立执行材料准备退出 0。** `$J` 为第二次身份检查目录，`$R` 为独立控制目录的父级，`$P` 为未来产品容器自己的空运行目录。三处准确位置及目录身份另交 PM；没有写主检出、两份固定源码或第一轮身份容器。
+
+- 首轮身份原件按 PM 独立清单 8 项逐项复核，无更改。第二次复用完整镜像 ID `dba00e998a3f8af4c543ab62cd2beecfcdbbe61ee954a0749256bfb848e0ef3a`、同样挂载边界和隔离选项；唯一检查逻辑改动是独立只读 Python 文件分开读入口和程序空输入，保留原有判据。`$J/identity.log:1–2` 实测入口 fd 0 已是字符设备 `/dev/null`、非终端、读取到 EOF；第 14 行另核程序用的 `</dev/null`。打开 `/dev/tty` 未得到控制终端；第 15–21 行核 PID/网络/IPC/UTS 与宿主不同，只有回环、只见本次 PID 1 和 3、有效能力为 0 且不可提权。`$J/inspection.log:1–6` 核容器停止退出 0、仅四处独立挂载；无宿主会话或控制接口。
+- `$J/identity.log:22–32` 核候选提交、树和干净源码，只有前版正式标签；实际 Node 24.22.1、Bun 1.3.14、OpenSpec 1.16.0、tmux 3.7b、Pi 1.12.0，Pi 与 PM 解析值一致并运行退出 0。前版实际为 Pi 1.10.0（`docs/team/reports/V245-verify.md:110`），这次没有复用旧镜像。`P396_PI=/usr/local/bin/pi` 对应镜像内实际可执行文件，同一容器核了内层套件锁和伴随路径；外层路径也只解析，未尝试取锁。
+- `$R/preparation.receipt:2–18`：核 PM 交接清单和空根，独立克隆 `control` 到候选完整 SHA，使用自己的 `.git`，无远端或共享对象；只有指定 P604 任务书复制进独立记录目录。实际执行候选 `team paths`，回读发起方和 Git 工作目录为 `$R/control`，独立配置为 `$R/control/.pi/team/config.sh`，记录目录为 `$R/control/review-ledger`。`reviews/P604.md` 和 `reviews/P604-verify.log` 均不存在，一个也未预填。私有 HOME 和 `outer` 未借用真实项目；`$P` 只放未来容器驱动、空临时目录和清单，没有容器 ID、产品日志或运行记录。
+- 外层使用 `$R/control/.git/.teamsmith-review.lock` 和 `$R/outer/teamsmith-smoke.lock`，其伴随路径、持有与运行记录归本轮；内层使用映射到 `$P/exchange/t/` 的 `/e/t/teamsmith-smoke.lock`。两边不会打开真实项目锁。实际入口 `$R/review.sh` 以清洁环境使用固定源码中的 `team`，`TEAM_GATES` 为 `/usr/bin/bash $P/gate.sh full`，`TEAM_REVIEW_TIMEOUT=14400`，实际可用 `/usr/bin/timeout` 和 `/usr/bin/flock`。候选 `cmd-review.sh:1060,1085–1093,1409,1437` 在外层读超时，向产品命令移除 `TEAM_REVIEW_*`，从 `--dir` 调用并关闭外层锁描述符。驱动随后回到两侧可见的验证工作目录，通过隔离环境启动宿主 Podman，不把外层锁和会话带进容器。
+
+```text
+$ team_bg_wait v274-identity-0841
+job v274-identity-0841 finished exit=0 after 29.2s
+$ team_bg_wait v274-control-prep
+job v274-control-prep finished exit=0 after 21.7s
+```
+
+**待 PM 核准的唯一后续入口：从 verify 工作树执行 `bash "$R/review.sh" run`。** 它使用 `review P604 --dir "$fixed" --branch 579ade5f5c36f0bac6415089fd746efa852a305d`，其中 `$fixed` 为本地固定检出 `source/`。完整模式不选段或分片；`$P/exchange/product.sh:14–20` 仅在 `openspec validate --all` 成功后运行 `TEAM_META=0 TEAM_SMOKE_FAST=0 /usr/bin/bash skills/teamsmith/tests/smoke.sh --keep </dev/null`。保留原始 OpenSpec、smoke、Podman 和 review 退出码，全部日志、跳过原因及保留现场。没有执行这个入口、OpenSpec 验证、smoke、自检、性能、打包、安装或发布。旧自检仍按历史记录过期，不计通过。
+
+原件和校验：`$J/identity.log` SHA-256 `3caa25b3bfef7772cb0326adaeecfbfe782733825eee79c1d13cc99171c35954`；`$R/preparation.receipt` `bab1bcff072cdd284dbef5f8802069feb6f5fad652b78cee50f960340c59bbf1`；独立控制清单 `$R/INPUTS.sha256` `91247e929d343b2d8fe316a1caf52497a2105cf2c48b9a2ac2093bcfc0012920`；容器驱动清单 `$P/INPUTS.sha256` `31d05ec00a0b59c64bd66516b81c866aeb7ee1a58878c3733857590cb6e4a593`。两清单在准备后均已再次通过 `sha256sum --strict --check`。原件保留，无推送。
+
+## 08:54 UTC 宿主转接补核
+
+**发现并修正一个会让未来完整检查在宿主转接处提前退出的问题。** 在本人工作目录、用原生 review 的清洁环境，三次只调用宿主 `/usr/bin/id -u`：原样退出 127（`$R/bridge-minimal.receipt`）；只补 `XDG_RUNTIME_DIR` 仍退出 127（`$R/bridge-xdg.receipt`）；改为仅给转接命令指定已存在、同用户拥有的会话总线地址，返回 `1000`、退出 0，与开发环境 UID 一致（`$R/bridge-bus.receipt:2–4`）。没有调用 Podman、review 或产品。转接程序第 205–208 行只给未设置的变量赋值，没有将它们新导出；这与原失败及单项补正的观察一致。
+
+`$P/gate.sh:27–38` 只给 `distrobox-host-exec` 那一个进程设置已验证的用户总线地址，不修改 review 环境。传给宿主 Podman 的 `/usr/bin/env -i` 仍清除转接变量，容器不收到该变量或套接字；没增加宿主权限、配置或挂载。准备时的 gate 和两份原清单保存在 `$P/before-bridge/` 与 `$R/before-bridge/`，前两次失败的原始回执也保留。补正后的两份清单重新通过 `sha256sum --strict --check`，当前摘要为 `$R/INPUTS.sha256` `6eae995cfcf6f16b5a4f6d1f3847e60dd586e2f48f88321b1950e14d5a1b59b3`、`$P/INPUTS.sha256` `b954363f7706503f47120dd8cfa36cdb05183f16efe852d31cab4f42e364b81f`。唯一待授权入口仍为 `bash "$R/review.sh" run`；正式复验和两份 P604 输出均没有启动或生成。

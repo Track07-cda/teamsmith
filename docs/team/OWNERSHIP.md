@@ -5,7 +5,7 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 只限 579ade5f5 独立副本和本轮私有环境，df29807c9 后补断网身份核对，通过后准备 PM 交付的独立控制目录；不启动完整测试或自检 |
+| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 只限 579ade5f5 独立副本和本轮私有环境，准备核准，原验证人用本版 review 独立执行一次完整产品检查；不含自检、性能、打包、安装或发布 |
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本和本版说明；`docs/team/reports/P604-dev.md` | dev | [P604](tasks/P604-prepare-052-candidate.md) 仅从 c7caef7a9 派生的版本任务分支，限版本行、链接和新首节，不涉及开发分支或发布操作 |
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
