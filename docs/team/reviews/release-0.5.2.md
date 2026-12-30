@@ -53,3 +53,5 @@ PM 核下一步发现原测试脚本第 685 行仍按前次测试的目录前缀
 07:58 UTC · 本次查询官方 npm `teamsmith` 的 `dist-tags.latest` 为 0.5.1，`versions` 不含 0.5.2。GitHub `main` 与 `v0.5.1^{}` 均为 5ed9bb6c7，未见 `v0.5.2`。08:00 UTC，PM 已为 V274 准备两份独立的 579ade5f5 检出，均含完整历史，仅保留上版标签，无共享对象及远端，核对提交、树、上版标签及所指提交，工作区含忽略项均干净。交接清单私存 REL-0.5.2/product-prep。
 
 08:11 UTC · 08:04 已派 V274。08:09:53–54 的首轮准备中，`build.receipt` 记录 `stage=preflight rc=1`。第一份源码 4,346 次提交、比上版多 998 次，干净且独立。第二份目录身份相同，但在宿主受限 PATH 运行 `source.sh:12` 时找不到 git，见 `source-host.log:2`；未执行镜像构建或产品检查，并非产品失败。PM 保存两个日志、回执及三个脚本共 6 件，私存 REL-0.5.2/product-preflight1 清单 SHA-256 `6cc4716a55bf441c7d1ad18779a7134059cbeb177c4db48a574e11bb41f90aac`。依据 D332 按上版 product-identity/source.sh 只读同一宿主目录的开发环境映射，保持独立验收，不改宿主环境，不重跑首份检查。
+
+08:16 UTC · 已核 [首次报告](../reports/V274-verify.md) 60c4c47b6 和[续办记录](../reports/V274-verify.md#L63) cb7363a63。08:14:39 UTC 续办尚未核对第二份源码，`sha256sum --check --strict` 因一行格式错误退出 1。勘误：报告称“第六项”，按 `build-continued.sh:18–23` 实为第四行 build.sh，手抄了 53 位。PM 在原目录用 08:11 已另存的 product-preflight1/SHA256SUMS 核六份原件，全部一致。两份续办原件另存 product-preflight2，清单 SHA-256 `79f9ab204e5f02ca5209d480e6fc7321fc4c2e2fa98a5f7e412b5e1398dc6642`。让原验证人直接读取首轮清单，不手抄、不重建基准。两轮均未发起构建。
