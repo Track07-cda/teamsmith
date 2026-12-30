@@ -11,6 +11,22 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 05:31 UTC · 继续 V272，原分支原会话从 c1597f100 追加，只复核 P602 对 [D338](../DECISIONS.md) 的五件方案修订，不重审未改的代码。用户已选 B，上一轮 A 建议未采用。以独立副本内 D338、原提案审查、P601 结论和本人报告 117–155 行为准。复核前后确认同一个只读检出，无本地改动和额外文件：
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"
+cd /var/tmp/p602-review.Z46VH2BV
+realpath -e . && stat -c '%d:%i:%a:%u' .  # 61:493936991:700:1000
+git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent
+# 68a451539d205a258ef7a3ebb9785b2455175ab5 / fdf14fc9ba35607ca7d60c54c194d04203193137 / 3982f635584e39851eab11d5720c7825194f7119
+git status --porcelain --ignored
+b=afaf91f50962b78360af0bc2eb131e324dd0d985
+git diff --check "$b" HEAD
+git diff --name-status "$b" HEAD
+git diff "$b" HEAD -- openspec/changes/add-interaction-agent
+openspec validate add-interaction-agent --strict --no-interactive
+```
+最后一行仅执行一次，记录版本。读候选内 P602 报告，核五处改动是否兑现 B、与既有约束相容、可被反例推翻：当前 PM 的**原对话**能否用尚未写入的最新决定，同时区分计划与实际结果；必要内容可留在该上下文，不得借此复制私聊、扩大资料/服务许可、误发内部往来或吞掉正常答复。对照三种中断，既不重查也不凭准备记录判已办。必要时只读原组合 a792a00fa 对应位置。区分阻止方案接受的缺陷与实施后才能证明的部分，不代判产品验收；不要重新提出已定 A/B。报告只追加结论、证据行号、命令和退出码，留简短原始检查输出及用毕说明；原件如另存用 umask 077、mktemp -d -p /var/tmp。回本人工作树按末段提交、执行名单检查。不得改方案或代码、动副本、联网、运行产品、Pi、模型、容器、整套检查或重复旧检查。
+
 12-29 20:46 UTC · C1 / C3 决策前的可行性复核，仍是 V272，不是再验未变的代码。原分支、原报告后追加；只审调查结论，不实施、不改 OpenSpec、不做实验。用 20:31 同一独立副本，前后仍核实路径、身份、提交、树和无改动。只读以下固定调查报告及用到的 Pi 公开分发源码：
 ```bash
 cd /var/tmp/p600-r3.oS06HxBt
