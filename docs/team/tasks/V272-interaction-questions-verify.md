@@ -11,6 +11,31 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 06:06 UTC · **原人接续，只核 eac065296:189–190 两处修订，并运行上一轮未启动的原 12b-pi 一次**。在本人 eac065296 后追加，沿 05:54 隔离、报告和提交规则；旧副本不再使用。新副本开头、结束均核对：
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 OPENSPEC_TELEMETRY=0
+cd /var/tmp/p600-d338-fix.zcPleLlk
+realpath -e . && stat -c '%d:%i:%a:%u' .  # 61:494012870:700:1000
+git rev-parse HEAD 'HEAD^{tree}' HEAD^1 HEAD^2
+# 494a6033847858ab3c5cc048e85d061bdd2913b0 / 60c317a4c2c9caa35dd381cf0a31950ba56bbcf3
+# 4cd0b2c91dba9cab43f15e97d2ac0f2a41c2dcd8 / 780ec0f958210c74a9cebf7c0d902c5d0dce163f
+git status --porcelain --ignored
+git diff --check HEAD^1 HEAD
+git diff HEAD^1 HEAD  # 只改问答两件、S25d 和作者报告
+```
+据 P600 报告:166–186 独立核实引用逐项对应本次成功读取，失败后成功的完整确认可恢复而仅失败、不相符或夹有未读依据不能恢复。重点核断言实际会执行、反例由引用自身区分、保留原对照。原时序和真实使用待验项保留，不重开已定问题。无明确代码阻碍且符合 05:54 普通检查条件，才按下列命令用 team_bg_run 运行；本段替代 05:54 旧路径、SHA 和执行命令，不得对两个版本各跑一次。测试中不接入在用团队、真实 Pi、用户配置或网络。异常保留原件停报。
+```bash
+set -euo pipefail
+umask 077
+cd /var/tmp/p600-d338-fix.zcPleLlk
+test "$(git rev-parse HEAD)" = 494a6033847858ab3c5cc048e85d061bdd2913b0
+out=$(mktemp -d -p /var/tmp v272-d338.XXXXXXXX)
+echo "$out"
+git rev-parse HEAD 'HEAD^{tree}' > "$out/version"
+env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out" TMPDIR=/var/tmp TMP_ROOT_SOCKET_FALLBACK=/var/tmp OPENSPEC_TELEMETRY=0 LANG=C.UTF-8 TEAM_SMOKE_KEEP=1 TEAM_SMOKE_FAST=1 bash skills/teamsmith/tests/smoke.sh --select 12b-pi </dev/null > "$out/smoke.log" 2>&1
+```
+只报这两处及实际选择、跳过和原始输出位置、实际退出码；保留原副本和新副本，交 PM 依规清理。未准实模、容器、其他测试或中央 review。
+
 12-30 05:54 UTC · **只核 D338 问答增量和原 12b-pi 普通测试**。原人原会话，V272 从 c97987375 只追加本人报告，沿用文末提交和名单检查。主检出只读本段与 OWNERSHIP，其余用下列新独立副本。P600 报告:129–164 与七笔改动；P599 528bf0027 启动代码与原组合相同，诊断已由 V271 另审，等待用户决定，不重复审它或 98/266。原待验问题以本副本 D338、已接受的 design:55,63–82、tasks:8,38–39 和本人报告:117–126,157–179 为准。开始及结束均核身份、版本、无本地及忽略残留：
 ```bash
 export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 OPENSPEC_TELEMETRY=0
