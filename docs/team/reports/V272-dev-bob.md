@@ -807,3 +807,26 @@ env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/ba
 ```text
 0e 0f 0g 0h 0i 1 1b 1c 3 4b 4c 6b 6c 6d 6e 6f 6g 6h 6j 6k 7 7b 8 9 10 10b 10c 11 11b 11b2 11b3 11b4 11c 11d 11e 11e2 11f 11g 11h 11i 11j 14b 15b 15c 12 13 13b 13c 12b 12b-h0 12b-h0b 12b-h0d 12b-h0c 12b-pi 12b-pi2 12b-pi3 14 14c 54 14d 17 18 18b 18c 19 20 21 22 23 24 25 26 27 28 29 30 31 31c 32 33 12e 12f 12g 12h 12i 12j 12k 34 34b 34c 34d 35 36 37 38 38m 39 40 41 42 43 44 45 46 47 48 49 50 51 51m 51b 51c 52 53 57 58 15 55 56 59 60 61 61b 62 63 64 65 66 68 69 67
 ```
+
+## 12-30 17:43 UTC · 手工升级与启动自动迁移的断网检查已准备，未运行
+
+**下次只需要运行现有 `--select upgrade,heal` 一次，不重复前批的设置检查。** 依据同版 `openspec/changes/add-interaction-agent/tasks.md` 的 1.1、P599 报告 248–251、275–278 和 `tests/task-model-routing.sh`：`:309–319` 在原合成仓交手工预览、比配置与审计未变，确认用同一预览，然后只读核许可；`:321–429` 核旧格式拒写、写入失败、同时读取、旧键和无末尾换行等边界，最终恢复该样本的初始配置。`:1246–1265` 没有此前 preview 也会自行建立私有 tmux；`:1279–1286,1315–1339` 为 heal 建另一合成仓和本轮专用启动记录，以不同项目区分同一短期 HOME 中的决定。`:1341–1368` 核只打印及 `--no-migrate` 不写，实际启动自动迁移才写新配置，且 `pm_readback "$H" vendor/pm:high` 不找到任何新许可；`:1369–1391,1435–1442` 还核备份、模型选择、启动记录和新配置版本。启动的是测试自身 `:94–106,1335–1338` 的参数记录程序和私有 tmux，不是实际 Pi 或真实用户窗口；新版提示查询在测试项目用 `TEAM_UPDATE_CHECK=0`，容器仍须断网。不依赖前批五组或控制台，也不借它们的数据。
+
+**本轮空环境。** 源根、源码分别为 `32:496260104:700:1000`、`32:496260107:700:1000`，前后干净、独立 `.git`，无对象共享、远端和真实状态；固定提交 `046a5786c4bf8369b92454a2d92e8d267c866293`、树 `ae6dac9067b172314f5ac1b1e9f0645297df308f`。仅按私存 `V272-d341-6i-a-prep` 六件清单读准备材料，不接触旧运行或实际引擎。新目录 `P=/run/host/var/tmp/v272-060-a.7v68GI5q/dev-bob-upgrade.VbXNFsXi`，`32:496302691:700:1000`；`input,run,tmp,vtmp` inode 为 `496302692–496302695`，后三处为空，无 CID、启动回执或原件。`P/INPUTS.sha256` 摘要 `4604364f44ee46ad83e584c36df3428216cfe7edb1d1ce9f13e8713ee37d654c`，四项全 `OK`。两份 shell 分别 `bash -n`、Python 只编译语法，退出 0；未执行里面的命令。`input/check.py` 与前批私存逐字相同。
+
+批准后 `launch.sh` 复用原完整镜像和专用引擎，只建一个新断网容器，沿 17:29 核镜像、五挂载、清洁环境、仅回环、独立进程、退出及源码不变。`input/inside.sh:5–32` 在测试前核容器实际隔离、来源、工具、空 HOME 与不含 Pi 的 PATH；`:34–53` 只运行原两组选项并留 `run/upgrade/{command,timing,raw.log,evidence/}`。`launch.receipt`、源码前后检查、容器终态和原始日志各自留存，任何隔离、来源、原件或结果不符即停，不降要求、不重试或删除。预期影响限本轮合成配置、备份、测试 tmux 和证据；尚无实际影响或通过结果。控制台操作单独准备，不是此命令的前提。
+
+```bash
+# PM 另行确认专用引擎空闲、交办单次运行之后，从原工作树交给 team_bg_run。
+env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/bash /run/host/var/tmp/v272-060-a.7v68GI5q/dev-bob-upgrade.VbXNFsXi/launch.sh run-after-pm-clearance
+```
+
+## 12-30 17:43 UTC · 真实项目设置界面的操作与取证稿，独立交付
+
+**四条真实操作的命令和取证顺序已准备，控制台没有启动。** 实际执行前仍需 PM 单独提供经检查的新断网容器和真实终端。17:29 已验的非交互环境明确要求 `/dev/null` 与没有控制终端，其脚本会拒绝这次交互，不可直接复用。文本预览、模拟 `panel-select/panel-confirm` 的参数或直接命令行提交都不证明界面所见。本项不阻挡上节升级与自动迁移的断网检查。
+
+**产品入口已从固定版核对。** `skills/teamsmith/references/config.md:612–625` 允许把未接受方案用 `config set TEAM_PM_MODEL <selection> --pm-scope panel --fingerprint <本案原值>` 交原设置界面，不能当已有许可；`scripts/panel/src/App.tsx:653–665,1209–1213,1255–1268,1477–1489,1796–1829,2175–2187` 收列表或手输、保留打开时的方案和配置指纹，空间不足不视为已出示；`scripts/pm-model-scope.mjs:160–174,184–208` 给正式读面区分草案、当前许可与旧页面提交。`scripts/lib/cmd-watch.sh:2179–2223` 与 `scripts/panel/src/main.tsx:155,248,288–289,334` 支持由真终端启动 `bash /work/skills/teamsmith/scripts/team monitor --no-pulse --no-activity`，不启动巡检或恢复。Git 中已构建的 `scripts/panel/panel.js` 实际摘要 `3fab4262e0252be4b4212a54b81f40f1392ef5a14bcfad0269c27780d7d2fa7b`，和 P599 构建记录一致，不装依赖、不重建。
+
+**操作与原件分开。** 外部操作稿 `/run/host/var/tmp/v272-060-a.7v68GI5q/dev-bob-console.u6zxC7pi/CONSOLE.md`，目录 `32:496304998:700:1000`，不挂到测试环境。稿内有独立合成仓/空 HOME/临时套接字/XDG、原 `team init`、官方呈交方案、只读配置与审计、终端原始输出的可审命令。四场景各用新项目和环境：列表选择、手输两次确认、显示后 Esc 取消，以及同一场景用两个私有终端保留旧页、在新页确认收窄再用旧页提交。每一步按实际显示和 `config list --json` 的 `models.policy.pm/pm_scope.selected` 与审计比较，不把仍在 `offer` 的草案记作生效，不用后台 `present` 的成功冒充用户确认；若旧画面已自动更新，迟交仍未证。容器只挂本轮独立源和空输出，Pi 不在 PATH、不执行 `up`、`chat`、巡检或外部服务；须先证实实际 PTY 属于本次容器、没有宿主控制接口，任一前置未知、实际范围显示不全或缺原件就停。暂未准备任何实际容器、真实设置或模型。
+
+**静态检查与边界。** `PLAN.sha256` 摘要 `e4caeed4992068c5e1a8388fdc5f1364793b819145b38227c0975390f38f4542`，`sha256sum --strict -c PLAN.sha256` 一项 `OK`；三段命令仅由 `bash -n` 解析，内联 Python 只编译，退出 0。没有启动控制台/终端、引擎、容器、套件、Pi、模型、联网或接触真实设置。源码 SHA/树与上节相同且工作目录干净；未改旧件、候选或测试，不清理、不合并、不发布，不勾 1.1/1.2。
