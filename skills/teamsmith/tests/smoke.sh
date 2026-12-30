@@ -5872,14 +5872,36 @@ assert_has "$TMP/print.log" "flip evidence" "dispatch prompt requires flip evide
 section "6e · 外部项目实测反馈（render & / GitLab 头 / pi PATH / 非任务报告）"
 
 # ③ 模板渲染不能吃掉 &&（bash 5.2+ 的 patsub_replacement 会把 & 变成“命中文本”）
-BRENDER="$TMP/renderer-repo"; mkdir -p "$BRENDER"; ( cd "$BRENDER" && git init -q -b main && git config user.email a@b && git config user.name a && echo x > a && git add -A && git commit -qm init )
-( cd "$BRENDER" && bash "$SKILL_DIR/scripts/team" init --session "teamsmith-smoke-render-$$" --agents dev --gates "pnpm test && pnpm lint" "${P235_MODELS[@]}" >/dev/null 2>&1 ) || true
+BRENDER="$TMP/renderer-repo"
+( mkdir -p "$BRENDER" && cd "$BRENDER" && git init -q -b main && git config user.email a@b &&
+  git config user.name a && echo x > a && git add -A && git commit -qm init ) ||
+  { bad "renderer-repo 建库失败"; exit 1; }
+
+brender_init() (
+  cd "$BRENDER" && bash "$SKILL_DIR/scripts/team" init "$@" --session "teamsmith-smoke-render-$$" --agents dev "${P235_MODELS[@]}"
+)
+brender_read_gates() (
+  # 配置查找与 Git 归属都以创建配置的仓库为准，不改变外层工作目录。
+  cd "$BRENDER" && TEAM_ROOT="$PWD" TEAM_CWD="$PWD" SK="$SKILL_DIR" bash -ec '
+    . "$SK/scripts/lib/common.sh"
+    team_load_config
+    printf "%s" "$TEAM_GATES"'
+)
+brender_init --gates "pnpm test && pnpm lint" >"$TMP/brender-init.log" ||
+  { bad "renderer-repo init 失败"; exit 1; }
 assert_has "$BRENDER/.pi/team/config.sh" 'TEAM_GATES="pnpm test && pnpm lint"' "init 原样写入含 && 的 TEAM_GATES"
 assert_eq "渲染后没有占位符残留" "$(grep -c '{{GATES}}' "$BRENDER/.pi/team/config.sh" || true)" "0"
-assert_eq "渲染结果可安全 source（值与入参一致）" \
-  "$(env TEAM_ROOT=$BRENDER SK="$SKILL_DIR" bash -c '. "$SK/scripts/lib/common.sh"; team_load_config; printf "%s" "$TEAM_GATES"')" "pnpm test && pnpm lint"
-assert_eq "含 shell 特殊字符也不会被当代码执行" \
-  "$(cd "$BRENDER" && bash "$SKILL_DIR/scripts/team" init --force --session "teamsmith-smoke-render-$$" --agents dev --gates 'a && echo PWNED `id` $HOME' "${P235_MODELS[@]}" >/dev/null 2>&1; env TEAM_ROOT=$BRENDER SK="$SKILL_DIR" bash -c '. "$SK/scripts/lib/common.sh"; team_load_config; printf "%s" "$TEAM_GATES"')" 'a && echo PWNED `id` $HOME'
+if BRENDER_VALUE="$(brender_read_gates)"; then
+  assert_eq "渲染结果可安全 source（值与入参一致）" "$BRENDER_VALUE" "pnpm test && pnpm lint"
+else
+  bad "渲染结果可安全 source（加载配置失败）"
+fi
+if brender_init --force --gates 'a && echo PWNED `id` $HOME' >"$TMP/brender-force.log" &&
+   BRENDER_VALUE="$(brender_read_gates)"; then
+  assert_eq "含 shell 特殊字符也不会被当代码执行" "$BRENDER_VALUE" 'a && echo PWNED `id` $HOME'
+else
+  bad "含 shell 特殊字符也不会被当代码执行（重建或加载配置失败）"
+fi
 
 # ① forge 透传/包装已移除（token 只作为项目配置，PM 直接用真实工具）
 assert_not_file "$SKILL_DIR/scripts/lib/forge.sh" "不再有 forge 包装模块"
