@@ -163,3 +163,9 @@ bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-f
 
 1. 先核目标不存在，分别新建空 package 和 exact 目录。在 S 仅一次 `npm pack --json --pack-destination "$P/package"`，T 为其中唯一 teamsmith-0.5.2.tgz，先按计划核包身份、摘要、成员、权限、内容及 npm 原始清单，逐项对照预期。不得将 tar 解开到项目里；预期 121 件、解压 4698985 字节，以实际内容为证。
 2. 通过才从独立空目录执行 `npm install -g --prefix "$P/exact" "$T"`，再执行 `"$P/exact/bin/team" help` 与 `"$P/exact/bin/team" version`，核真实命令指向、退出码、0.5.2、全部实装文件内容和权限、无漏项或多项。保留运行前后树和同一 T 的身份、大小、SHA-1/SHA-256/SHA-512 integrity、文件清单与全部命令原件，私信位置及摘要。失败即停存原件，不清理、不换包或重打。只交本人报告，不建标签、不写仓库或用户配置、不联网、不启模型、不用容器或共享锁、不推送、不暂存或发布 npm 包。
+
+16:38 UTC · **只做第 3 步：核对待发布的本地附注标签、原包、规格和公开内容。** 原人、原分支、原会话自 09a3f3dd6 续。PM 接受第 2 步，保留外层误判。仅在 PM 提供的独立 S 内增加一个本地标签，未给项目主仓打标签。执行 package-5159-static/plan.txt:1–16,47–50，沿用 16:15 的身份、空间、隔离和提交要求。主检出私存 REL-0.5.2/tag-5159-prep 清单摘要 18e3e2fc45fb630e48bb985a041691cfab47fea4e46210fccda042e4f69e8e68，先核这份清单，不打印标签作者。上一阶段原 P 以本人报告第 417 行清单为准。
+
+1. 确认 S 仅增加 v0.5.2，为 tag 对象 850ba9591b354b1c6d4084c46c56dbee118ef7e3，指 5159fb799bcc26cb0e33585756ad48cfc5a48ff0，树 263f6a004d4cc7a89c47d0ae450065b17f04fc2f；比对 PM 的前后 refs、标签对象原文和 D/tree.z。核第 2 步同一 T 的身份、清单、字节与摘要，原包 SHA-256 bdccd561fcda70ac36cc1ddc7dc343740c000c45f77db98d7c268b4314f559b8，不能替换。前后 S 干净含忽略项，T 不变。
+2. 另起全新离线步骤目录，按原 tools.receipt 定位 O；N 仍只经路径传原生检查。仅从本人工作树一次 team_bg_run，启动后结束回合，完成唤醒再收。在 S 按 D226 先 `/usr/local/bin/node "$O" validate --all`，成功才 `/usr/bin/bash "$S/docs/team/tools/release-check.sh" --root "$S" --names-file "$N" --skip-install`。两条均须 0，原来两处标签差异消失、真实名单和公开检查无问题，唯一允许跳过项是已实测的安装。按原始分项计数，不以某个标点或全篇成功行数替代。D290 复用本树 1a、1b、2，不再打包、安装、自测或运行整套测试。
+3. 只交本人报告，原始命令、输出、退出码、起止、前后身份、私存原件位置及校验清单照旧。首错停报。禁止改标签、分支、配置、原件、联网、推送、真实模型、共享锁、暂存或发布；不清理原件。开发分支合入后复核另派。

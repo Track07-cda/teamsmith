@@ -405,3 +405,13 @@ job v274-control-prep finished exit=0 after 21.7s
 ### 更正第 393 行：三路安装取证只发生在第二条命令运行期间
 
 第 393 行「在原两条命令结束前」改读为「在第二条发布检查命令运行期间，第一条版本命令已结束」。保留原文。1a 原件 `version.times:3`：第一条于 16:19:46.143 UTC 退出；`release.times:1,3`：第二条运行于 16:19:46.144–16:19:52.470。`observations.json:2–6`：npm 16:19:50.232、仓库安装 16:19:50.788、项目初始化 16:19:51.950，三次均在第二条命令内。互核见本轮 `1a-correction.tsv:1–7`，不改变 1a 读数或结论。
+
+## 16:28 UTC 派单结果 · 唯一 0.5.2 发行包已生成并离线实装
+
+**仅生成一个 `teamsmith-0.5.2.tgz`，同一个文件已离线实装，121 个文件的内容、大小和权限全部匹配。** 打包、安装、实装后的 `team help` 和 `team version` 均退出 0；版本输出 `teamsmith 0.5.2`。外层脚本误把帮助标题的冒号当成必需，退出 1。用原始输出和保留的包复核了这一处，未重打、重装或重跑命令；未建标签、未上传、未发布。
+
+- **先核包，再安装同一件。** `pack.argv` 在独立冻结 `$S` 下唯一执行 `npm pack --json --pack-destination "$P/package"`，时间 16:31:30.410–16:31:31.012 UTC；`pack.out:3–10,618–619` 记录 `teamsmith@0.5.2`、一个 1,580,269 字节的文件、解压 4,698,985 字节、121 件、无捆绑依赖。npm 文件列表逐件核路径、大小和模式；按 tar 成员直接读 121 份文件，不解开到项目里。`expected.json`、`source.json`、`tar.json`、`installed.json` 逐字节相同，SHA-256 `992c92d3b60c2c0ca7527bcb956f6283feeb89d3d771fae8fd67cbcea9d76620`；110 件 `0644`、11 件 `0755`，五份 `SKILL.md` 在包中，维护测试目录只保留 `tmp-hygiene.sh`。
+- **实装与命令。** 核完上述包内容后，`install.argv` 在独立空目录执行 `npm install -g --prefix "$P/exact" "$T"`，16:31:31.039–16:31:31.392 UTC，`install.out:2` 为添加 1 个包。`bin.json:2–10` 证实 `exact/bin/team` 指向本次实装的可执行 `lib/node_modules/teamsmith/bin/team.mjs`（`0755`）。`help.out:5–13` 实际标题 `Groups` 及其八组命令，`version.out:1` 为 `teamsmith 0.5.2`；真实四条 `*.rc:1` 均为 0，四份 stderr 均空。事后只读查实装目录的全部文件和目录，无多项或漏项（`installed-post-completion.json` 与 `installed.json` 相同），未再次调用已装命令。
+- **异常原件与处理。** `background.log`、`failure.json:2` 保留外层退出 1：`run-2.py:204` 写的是 `Groups:`，而固定源码 `skills/teamsmith/scripts/strings/help.en.tsv:17` 本来就是 `Groups`，与实装输出一致。原运行因此没有形成 `archive-final.json`；`check-receipts.rc:1` 为 0，只读已保存的输出与实际包，用 `archive-post-completion.json` 补证，不改原运行脚本、回执或输出。`verified-from-originals.json:3–20` 区分四条原命令与外层退出。
+- **保留的唯一原包。** `archive.json`、`archive-before-install.json`、`archive-after-install.json`、`archive-post-completion.json` 一致：同一设备和节点、同一大小、同一三种校验值，npm 返回值吻合。SHA-256 `bdccd561fcda70ac36cc1ddc7dc343740c000c45f77db98d7c268b4314f559b8`；SHA-1 `17e19148322f72fea4516df931c17636382be9ce`；integrity `sha512-3rHdGkyHK6yA+sVHBu3e3sGCU8lWggzuIWAzRMexNRDnykp+OvKTBtphG5FDAtXbmr4XwpEbAXFMrG9foBXzAA==`。不重建、不替换，下一步只可核对此文件。
+- **隔离与交接。** `$S` 仍为 `5159fb799bcc26cb0e33585756ad48cfc5a48ff0` / `263f6a004d4cc7a89c47d0ae450065b17f04fc2f`，前后引用、工作树、Git 身份及含忽略项的空白状态一致，唯一引用标签为 `v0.5.1`；启动前余 12,144,676,864 字节。`env.json` 为新离线 npm、禁生命周期脚本、独立 HOME/临时目录/终端/Git 身份，子进程 `022`。`$P/SHA256SUMS` 56 项通过，摘要 `a83aaf3a4450936f44198cff3ac01be26eefe035f96ea0d8191ed2e996d41f45`；含唯一原包、四条命令输出、外层失败及只读取证原件。未查真实名单、未启动模型，未建候选标签、推送、上传或发布。
