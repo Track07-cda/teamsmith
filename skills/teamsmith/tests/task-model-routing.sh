@@ -1695,8 +1695,18 @@ if has flip; then
         no-backup)
           check flip-no-backup-specific grep -q '^FAIL heal-backup-exists$' "$TMP/flip-$mutation.log" ;;
         no-shape-number)
-          check flip-no-shape-number-init grep -q '^FAIL heal-init-shape-number$' "$TMP/flip-$mutation.log"
-          check flip-no-shape-number-bootstrap grep -q '^FAIL heal-bootstrap-shape-number$' "$TMP/flip-$mutation.log" ;;
+          # 文件没写出也会报同名 FAIL；只认本轮导出的配置里实际留下的模板占位符。
+          flip_unrendered_version() {
+            local assertion="$1" project="$2" version
+            local -a configs=("$TMP/flip-evidence/$mutation"/*/"$project/.pi/team/config.sh")
+            grep -Fxq "FAIL $assertion" "$TMP/flip-$mutation.log" || return 1
+            [ "${#configs[@]}" -eq 1 ] && [ -f "${configs[0]}" ] || return 1
+            version="$(team_config_file_value "${configs[0]}" TEAM_CONFIG_VERSION)" || return 1
+            [ "$version" = '{{CONFIG_VERSION}}' ] || return 1
+            printf 'CONTROL %s TEAM_CONFIG_VERSION=%s\n' "$assertion" "$version"
+          }
+          check flip-no-shape-number-init flip_unrendered_version heal-init-shape-number heal-init
+          check flip-no-shape-number-bootstrap flip_unrendered_version heal-bootstrap-shape-number heal-boot ;;
         missing-record-refused)
           check flip-missing-record-refused-specific grep -q '^FAIL adopt-print-rc$' "$TMP/flip-$mutation.log" ;;
         adopt-ignores-yes)

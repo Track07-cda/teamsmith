@@ -5,6 +5,14 @@
 > `SKILL.md`/`references/**`/`templates/**`/`extension/**` 在 Pi 里输入 `/reload`（或 `/pi-team-reload`）即生效；
 > 判断自己是不是旧的：`team version --check`（按 PM 启动时刻与 skill 文件时间推导）。
 
+## v0.5.2
+
+- **全局安装**：用 npm 全局安装 Teamsmith 后，可运行 `team install` 一次链接四个团队技能和独立的 `handover`。Pi 已提供所需技能时无需再装。安装位置有冲突时保留原有内容。
+- **同路径升级**：通过 `team install` 链接的包在原路径升级后，重新加载 Pi 即可发现新增技能，无需逐个补装。若有同名入口或筛选规则，请核对 Pi 实际使用的文件。
+- **普通任务**：新项目默认使用 OpenSpec。首次运行 `team init` 或直接用 `team bootstrap` 建立项目时，可加 `--workflow brief`，按任务书和决定记录开展工作，无需安装 OpenSpec。仍须由非实施者独立验收，合入后由原验收人复核。
+- **首次设置**：创建配置需要 `flock`。工作流程保存在 `.pi/team/config.json`，已有项目不切换流程。
+- **Magic Context**：新项目推荐使用，未安装时可按项目记录接手。普通升级保留旧设置，未指定或留空的旧项目仍要求安装。另行授权执行 `team init --force` 会重建整份配置，改用新模板的推荐值。
+
 ## v0.5.1
 
 - **项目验收排队**：普通 `team review` 只在同一 Git 仓库内排队，同仓多个工作树共用一条队列，不同项目互不等待；Teamsmith 自己的大型测试仍互斥。排队等待时间不计入执行时限。
