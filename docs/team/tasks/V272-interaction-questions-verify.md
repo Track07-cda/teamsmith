@@ -11,6 +11,17 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 19:14 UTC · **原验证人续，批准执行一次新版断网设置实测。** 同一会话、本人工作树和原分支，从 fdcc6d3d4a8cdb350bc87bcc25d59fd33827a153 续。先核身份与干净，读主检出本段、19:06、18:08、AGENTS、OWNERSHIP 和本人报告 943–962。仅本次 2ce35aba7，不再用原现场。PM 已核 V272-d341-tty2-prep 五件，INPUTS.sha256 摘要 9d8e74a906e03bcf9b0ba4c58534dad70a2fbcbbb0153d7fc05f1682b1dd884c，19:12:47 原专用引擎空闲、11 个旧容器均退出、镜像相同、可用 11885023232 字节。重新核本次身份、源码、清单与空目录，沿用已核的外部 CONSOLE.md 和本轮 HANDOFF，均不挂入。只在本次容器内按实际画面操作，无需逐步等批。
+```bash
+P=/run/host/var/tmp/v272-060-ui.kRfdNYGy/dev-bob-tty.RChp7wYQ
+V() { env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/bash "$P/console.sh" run-after-pm-clearance "$@"; }
+V start
+# 逐步 V exec <case> <命令及参数>；结束或中断仅 V stop 停本次已核 CID。
+```
+1. 仅按 18:08 的隔离、实际核验、原件、停止与交付要求。新建一只断网容器。先实核同一 CID、五处绑定、进程与环境、仅回环、无宿主接口、ready 与提交一致；逐窗先核容器内 PTY、进程、目录和私有套接字，接原始记录，才开同版 `team monitor --no-pulse --no-activity`。不接宿主终端、真实项目、用户设置、凭据或会话，禁用网络、Pi、模型、PM 和巡检。四个独立合成项目，只有 stale 两窗共享本案设置。
+2. 按报告 953–962 逐案，先 typed、cancel、stale，再 picker。每次只送一键或一段文本，实读选中项再继续；逐案短报结论与原件。手输看预检、移光标、改后撤销与新确认；仅在终端支持时验证撤销（compose.ts:644–646），普通改回另记。取消看版本及权限不变；旧窗必须仍显示旧范围才迟交，分别核模型配置与许可版本、两窗实屏及正式读回。列表用同模型首项，核 29 列双语动作与点击、切回、到顶未移、提示与一次保存。仅在范围完整显示且已留未写入的读回后确认。按第 900、962 行区分实际显示、输入送出与写入；不伪造时序，不把未建立的条件、未见的短暂提示、未支持的按键或点击记通过。
+3. 身份、隔离、实际目标、写入结果异常或关键证据缺失即停留证；未建立的条件单列，不抢时，不改程序或材料，不重试。只停已核的本案进程和容器，按 HANDOFF 核终态、源未变、留完整清单和报告。沿文末提交、名单与通知，禁清理、重建、合并或发布，不勾 1.1/1.2。
+
 12-30 19:06 UTC · **设置界面第二轮：只准备新版独立终端，暂不启动。** 原验证人、会话、工作树和分支从 e781590c1e852f708e0532aa1132991d4dfaafb0 续。先核本人目录、分支与干净、AGENTS、主检出本段及 OWNERSHIP。已收本人报告 931–941，只算代码复核。按原变更 design:52–54、tasks:7，沿本人报告 845–853、871–889、900、931–941 和 18:08 原隔离范围，在本人树复核 PM 新制的独立只读来源。不要进入原现场或其他工作树。
 ```bash
 export TMPDIR=/var/tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1
