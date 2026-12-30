@@ -1035,3 +1035,21 @@ P=/run/host/var/tmp/v272-060-ui.kRfdNYGy/dev-bob-tty.RChp7wYQ
 git diff --check cf4162f94 5f73ef5a9 -- skills/teamsmith/scripts/panel  # rc=0，无输出
 bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"  # rc=0，files=3691 hits=0
 ```
+
+## 12-30 20:04 UTC · 设置界面定点补验准备已交，未启动
+
+**`5e29006a0` 的常规终端补验已准备好，可与部分保存、迟回的异常验证分开安排。** 新准备目录 `P=/run/host/var/tmp/v272-060-ui.od0GpzmQ/dev-bob-tty.EPMcXfpO`，身份 `32:496463031:700:1000`。外部 `P/HANDOFF:17–21` 列常规步骤，`:23–37` 只列异常外部可行步骤、证据和停法；均未运行。未启动容器、终端、程序或模型，未读引擎、旧现场或其他工作树。
+
+- **候选固定且独立。** 外根/源码/独立 Git 目录身份分别 `32:496454009:700:1000`、`32:496454012:700:1000`、`32:496454013:700:1000`；`git rev-parse HEAD 'HEAD^{tree}' HEAD^1 HEAD^2 HEAD^1^2` 得 `5e29006a0e92f7f8a17082ae94c24292f5ff02cf`、`f1ddbf0debcf0b2b7a77285e1cbfc4e5dcd848d3`、`2ce35aba74755998ffb758c443a6996be28d155c`、`5f73ef5a976fd7d4934d5cd6b560417cd5e8d63f`、`e7291fcc7400b3d17061004d57caa55ec8c53b8c`。4544 提交、仅 `refs/tags/v0.5.1`、无远端、共用 Git 目录、替代对象位置、Git 符号链接/硬链接、`.pi` 或收件箱，前后工作树状态均为空。相对第一父仅 P599 报告及面板六件；`git diff --exit-code HEAD^2 HEAD -- skills/teamsmith/scripts/panel docs/team/reports/P599-dev2.md` 退出 0。面板树 `b2a6ad40d1e7f4e0073b9370f412fd145377c8aa`，产物摘要 `01a09e71a0f938032672a35a8b2e4739665da2c5e1467b25c3242fc1d42af2db`。`V272-d341-r6/SHA256SUMS` 摘要 `459171613636fa1f8b07083bc7dac6acd75106aa3117149301327b54b850a256` 四件通过，原五件与外部 `CONSOLE.md` 清单也通过；`df` 当时余 `11773239296` 字节，只代表准备时，不代替启动检查。
+- **共五件，隔离不变。** 对备份 `V272-d341-tty2-prep` 逐件比对：`console.sh` 8 行对换仅准备路径、两处源码身份及本目录身份、提交/树、提交数、就绪版本与容器名 `v272-settings-epmcxfpo`；`input/inside.sh` 3 行对换仅提交/树和产物摘要；`input/case-env.sh` 仅一行案名换成 `picker|typed|late|partial-typed|partial-picker|partial-late|write-error`；`input/check.py` 完全相同；`HANDOFF` 更新范围和外部步骤，不绑定。四个程序部件已做逐字反向对照。原镜像 `dba00e998a3f8af4c543ab62cd2beecfcdbbe61ee954a0749256bfb848e0ef3a`、五处绑定（`/work`、`/input` 只读，`/run-v272`、`/tmp`、`/var/tmp` 本次专用）、断网、进程和输入隔离、同 CID 停法没改；未加程序。`run/`、`tmp/`、`vtmp/` 全空，本目录仅五件、清单与四个子目录；无 CID、日志、就绪标记或运行证据。
+- **最少常规操作。** `HANDOFF:19–21`：手输同模型，先核改字后旧范围和保存提示消失、改回后的新确认和正常校验报错，确认退出重开同值不带上次错误；同一手输窗实际保存后，再撤回已生效许可，分别核模型未变、中文/英文结果没有误说重启。另一个独立列表窗在 29 列核完整范围与操作，真实换模型后独立读回模型确变、许可逐项匹配且仍有重启提示；两个进程在各自所用进程内完成反向中英切换。保留每次真实画面、单次动作、模型/许可读回与审计，不重测旧四案、迁移、普通消息、撤销键或早到键。
+- **异常按可观察证据单列。** `HANDOFF:23–37`：四个独立样本区分「手输留原窗」「列表留原窗」「已发保存后重开」「同模型正常迟回」；另有普通写失败对照。仅在已确认的合成 HOME 内、真实子进程写完模型却正等审计读端时，才考虑短持本案许可锁并接读端；核真正部分保存需锁、子进程 `--yes`、原始审计/屏幕以及模型/许可前后分别读回。自确认起 60 秒仍缺前置证据就放行已核的本案读端、不再引入异常；短持锁与读端均有界，不能安全释放改核停同一容器，不让 120 秒面板超时冒充真实结果。已发保存前后顺序、原始子进程退出/诊断、正在迟回的预检，均有各自判据；未能在容器里独立取得即保留未证，不拿界面文字、审计 `ok` 或 tmux 退出码替代。原镜像配方未列 `strace`，本轮也未到运行态确认可用的原始退出观察；这不阻塞常规操作，不增加工具、程序、挂载或权限。此段仅操作稿，未建 FIFO、持锁或改任何配置。
+
+本轮静态检查：`INPUTS.sha256` 摘要 `4493539f597ec415f7f58267e65772591cac2164ac5192ce3fd0a0c532ee56e0`；五项逐一 OK，三份 shell `bash -n` 及 `check.py` 只 `compile` 均退出 0。经另行放行后的首条命令见 `P/HANDOFF:5–11`；仍要在新 CID 核实际绑定、进程、网络、TTY 和 `run/ready` 才进入个案。本轮只追加本报告，不清理、不发布、不勾 1.1/1.2。
+
+```bash
+P=/run/host/var/tmp/v272-060-ui.od0GpzmQ/dev-bob-tty.EPMcXfpO
+(cd "$P" && sha256sum INPUTS.sha256 && sha256sum --strict -c INPUTS.sha256)  # rc=0，五件 OK
+for d in run tmp vtmp; do test -z "$(find "$P/$d" -mindepth 1 -print -quit)" || exit 1; done  # rc=0，三目录空
+bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"  # 提交前后各核一次
+```

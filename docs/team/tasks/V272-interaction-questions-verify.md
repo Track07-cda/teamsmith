@@ -11,6 +11,17 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 20:14 UTC · **只批准一次断网设置界面的常规补验。** 原 V272 验证人、原会话、原工作树和原分支从 698e10deeae68354aaca8148fd56e379092d1ab1 续。先核本人目录、分支与干净，读 AGENTS、主检出本段、20:04、19:14、18:08、OWNERSHIP 及本人报告 1022–1055。沿 design:52–55、tasks:7。PM 已核 5e29006a0、五件与空目录；20:12:12 UTC 专用引擎 12 个旧容器全退出、原镜像不变、余 11763171328 字节。重核本次源码身份、清单、专用目录空闲及空间。只用新版 HANDOFF:1–21 和结尾停法，确认 INPUTS.sha256 摘要 4493539f597ec415f7f58267e65772591cac2164ac5192ce3fd0a0c532ee56e0，主检出私存 V272-d341-tty3-prep 同份；旧稿只取外部合成初始化、草案和读回做法。旧路径、旧样本不进入，操作稿不挂入。
+```bash
+P=/run/host/var/tmp/v272-060-ui.od0GpzmQ/dev-bob-tty.EPMcXfpO
+V() { env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/bash "$P/console.sh" run-after-pm-clearance "$@"; }
+V start
+# 后续只逐步 V exec typed 或 V exec picker；最终只对同一已核 CID 用 V stop。
+```
+1. 只在本次新容器按 18:08 和 19:14 核实实际隔离、五处绑定、同一 CID、进程、环境、仅回环、ready、每案独立 PTY 与套接字，先接原始输出再开同版 `team monitor --no-pulse --no-activity`。不接入实际用户、项目、配置、凭据、宿主接口或终端，不启动 Pi、PM、模型、巡检，不联网。常规操作范围内无需再等批准。
+2. 只按 HANDOFF:19–21 做两案。typed 先在同一进程中转英，核同模型改字、改回、完整展示前未写、正式保存、错误关闭重开；已有真实生效许可才用最新 base 递交明确撤回，切回中文从界面确认。picker 在另一个合成项目英转中，29 列看完整范围、真实换模型。逐键实读屏幕；每次确认之前先留范围和配置、许可基线，再分别留操作后的屏幕、独立配置与许可读回、审计、真实进程与时间。分辨只改许可和实际换模型的重启提示，记录每次写入次数。按案交短报，失败保留原件。
+3. 不执行 HANDOFF:23–37，不做异常或竞速、不加工具、不动锁、审计通道和权限。普通错误重开不当作迟回；未获原始退出证据不靠屏幕推断。身份或隔离、范围、操作与读回异常或关键原件缺失即停留证，不修改、不重试；按 18:08 第 3 点只停本次已核实的进程、容器，核退出、源码前后及完整清单，按文末交报告、名单与通知。勿清理、合并或发布，不勾 1.1/1.2。
+
 12-30 20:04 UTC · **只准备受修订影响的实际界面补验，暂不运行。** 原验证人原会话原工作树原分支从 806f5f16a790ceba08b5e9f6453e46851cb3b37e 续。先核本人目录、分支和干净，读主检出 AGENTS、OWNERSHIP、本段、19:06、19:14、18:08 及本人报告 943–984、1010–1037。沿 design:52–55、tasks:7。只用 PM 新制的独立源；旧容器、旧运行目录和他人工作树不进入。
 ```bash
 export TMPDIR=/var/tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1
