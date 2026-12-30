@@ -11,6 +11,35 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 05:54 UTC · **只核 D338 问答增量和原 12b-pi 普通测试**。原人原会话，V272 从 c97987375 只追加本人报告，沿用文末提交和名单检查。主检出只读本段与 OWNERSHIP，其余用下列新独立副本。P600 报告:129–164 与七笔改动；P599 528bf0027 启动代码与原组合相同，诊断已由 V271 另审，等待用户决定，不重复审它或 98/266。原待验问题以本副本 D338、已接受的 design:55,63–82、tasks:8,38–39 和本人报告:117–126,157–179 为准。开始及结束均核身份、版本、无本地及忽略残留：
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 OPENSPEC_TELEMETRY=0
+cd /var/tmp/p600-d338.8nznB53W
+realpath -e . && stat -c '%d:%i:%a:%u' .  # 61:493992887:700:1000
+git rev-parse HEAD 'HEAD^{tree}' 'HEAD^1' 'HEAD^2' 'HEAD^1^2' HEAD:openspec/changes/add-interaction-agent
+# 4cd0b2c91dba9cab43f15e97d2ac0f2a41c2dcd8 / d2e8e4a0da1c963bf5a7d60b475046eead151948
+# 00eb92f4168da8ef97ef293beb941bb7ef4aaf23 / 1ecfb6a72c9b4beaf21cb09b8fecf4246d6b5920
+# 528bf0027562e102d58714803d0680032b8ff4f3 / 3982f635584e39851eab11d5720c7825194f7119
+git status --porcelain --ignored
+git diff --check 1f92519af HEAD
+git diff a792a00fa HEAD -- skills
+git diff 52c0e32be HEAD^2 -- docs/team/reports/P600-dev3.md
+```
+只核本次改变的实际路径：按原号核题与身份、实例重启/切分支/同名模型换服务与未采用项目，三种中断和迟到的结果。对照 Pi 实际事件、消息在内存和保存时的形态，核被绑定的证据能否产生，补答和回告是否只补一次、是否会把过时的当成现行。区别已获准在原 PM 对话中的工作内容和不应对外发布的内部往来；同题项目事实不是私话。查现有对照能否揭示差异。只报具体、可达的反例和影响，已定 B 不重议；实际服务实收与许可、模型判断、屏幕和误发留待隔离实测，不能以替身证明。
+
+本轮允许执行一次原 B，仅限不调用真实 Pi/模型、无网络、不会使用真实设置、项目或 tmux 的普通测试。先核原 12b-pi 选择、临时项目、模拟宿主和隔离路径；未满足、身份不符或发现需先改问答代码的明确阻碍，保留现场停报。符合条件用 team_bg_run，先打印 out 位置，记开始/结束、退出码、版本和输出原件：
+```bash
+set -euo pipefail
+umask 077
+cd /var/tmp/p600-d338.8nznB53W
+test "$(git rev-parse HEAD)" = 4cd0b2c91dba9cab43f15e97d2ac0f2a41c2dcd8
+out=$(mktemp -d -p /var/tmp v272-d338.XXXXXXXX)
+echo "$out"
+git rev-parse HEAD 'HEAD^{tree}' > "$out/version"
+env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out" TMPDIR=/var/tmp TMP_ROOT_SOCKET_FALLBACK=/var/tmp OPENSPEC_TELEMETRY=0 LANG=C.UTF-8 TEAM_SMOKE_KEEP=1 TEAM_SMOKE_FAST=1 bash skills/teamsmith/tests/smoke.sh --select 12b-pi </dev/null > "$out/smoke.log" 2>&1
+```
+核 smoke.log 及本次 piw-harness.log 的实际 S25d 和跳过情况，给出具体根及校验、结果位置和用毕情况交 PM，不自行清理。首错即停保留失败，未执行不算通过，不改副本、不跑其他段/另起团队/容器/中央 review，不开交办，不写清单。不重复旧版检查。
+
 12-30 05:38 UTC · [PM 已接受 P602](../reviews/add-interaction-agent-proposal.md#L74)，只核文档合入原文。本人原分支原会话，在 PM 新备的独立检出 `/var/tmp/p602-merged.9ve6WHhI`（61:493956380:700:1000）前后查 realpath、stat、`git status --porcelain --ignored` 空、`git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent` 应为 242e36766d0e1f3eaf268e42f06bb07f1d7211b8、7336cbd1cb6860c820be9ff96abdf2b780ddb5d3、3982f635584e39851eab11d5720c7825194f7119。核 `git diff --name-status 8f61ab1dc HEAD` 仅方案五件、两份报告和 PM 的 BOARD、OWNERSHIP、milestones/0.6.0、提案审查共 11 件。用 `git diff --exit-code 68a451539 HEAD -- openspec docs/team/reports/P602-dev.md` 和 `git diff --exit-code c97987375 HEAD -- docs/team/reports/V272-dev-bob.md` 查受审原文是否原样合入。差异停报。仅将实际命令、结果、退出码与该副本是否用毕，经 team notify pm 一次交回，PM 保管原件；不改原报告，不做任何写入、测试、清理，不重复审查或运行 OpenSpec。V272 仍保留待后续问答代码复核。
 
 12-30 05:31 UTC · 继续 V272，原分支原会话从 c1597f100 追加，只复核 P602 对 [D338](../DECISIONS.md) 的五件方案修订，不重审未改的代码。用户已选 B，上一轮 A 建议未采用。以独立副本内 D338、原提案审查、P601 结论和本人报告 117–155 行为准。复核前后确认同一个只读检出，无本地改动和额外文件：
