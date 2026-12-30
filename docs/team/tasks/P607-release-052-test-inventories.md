@@ -9,6 +9,14 @@ specs: verification#A changed-path list selects the sections to run, or the full
 branch: task/P607-release-052-test-inventories
 ---
 
+## 14:08 UTC · 原人原分支续修，仅补同两行的共用库
+
+以本人干净的 `c20eb5f4260b26b157c0e420458916ae803b2403` 为起点，原模型与会话不换。先读主检出本段、OWNERSHIP、[V274:292–309](../reports/V274-verify.md#L292)。原先仅疑似的遗漏已经实测：只改 common.sh 选出 53 组，不含实际用它的 15b 和 12k；另七项已实测入选。这是同一缺陷的最后两处已证实遗漏，不开展额外检查机制开发。
+
+仅在本人树 `skills/teamsmith/tests/section-paths.tsv` 的 **15b、12k** 两行各补 `skills/teamsmith/scripts/lib/common.sh` 精确路径和相应读取依据。对照 smoke.sh:11273,11924,12361 及 2103–2105,22793,22806。不得删改旧匹配、前置、表头、顺序或其它行，不改 loop-inventory、脚本、规则、版本及产品。另笔仅追加本人报告，保留此前未验原文。沿用下文命令及限制，但起点与 git diff 比较改用 c20eb5f42。只做静态核查，报相对起点的实际变化和未验项；V274 用新独立副本核对原 53 组保留且新增两组，原自检另收。不得自行跑选择器或任何测试、碰验收现场或推送。
+
+## 原任务
+
 D289、D330、D332 的本版必要修正。依主检出 AGENTS、本人线程、OWNERSHIP、本任务书及 [发布记录](../reviews/release-0.5.2.md#L180)，本人树 [verification:1095](../../../openspec/specs/verification/spec.md#L1095) 和 [1177](../../../openspec/specs/verification/spec.md#L1177)。已从 P606 完整检查通过的 9fe6c485a71ee4c7d77f266211caa96049186907 独立建分支；不得带入 dev 新内容。仅改本人树 `skills/teamsmith/tests/loop-inventory.tsv`、`skills/teamsmith/tests/section-paths.tsv` 和 `docs/team/reports/P607-dev.md`。
 
 自检原件 2026-12-30T13-38-50Z.log:63,66,69,88,90,102。独立读源码核实两类原因再修：

@@ -288,3 +288,22 @@ job v274-control-prep finished exit=0 after 21.7s
 - **11 处引用逐项对应 7 个精确路径。** `p98-check.log:8–18` 与源码对上：15b 的 `scripts/panel/draft-send.sh`（11436/11444/11457），`tests/tmp-hygiene.sh`（11463），`scripts/panel/panel.js`（11801/11802/11865），`scripts/panel/src/{data.ts,main.tsx}`（各 11865），仓库根 `README.md`（12388 点名，12389–12390 实际读）；12k 的 `templates/task.md.tmpl`（22772）。均为真实文件，表 141 行、表头和次序不变；仅 15b 的 8 个旧匹配后加 6 项、12k 的 7 个旧匹配后加 1 项，无通配扩展、无删旧匹配。前置关系不变：15b 仍需 `2,3b,5`，3b 再含 4、5；12k 无额外前置；按 `section-select.sh:280–285,392–431,672–745`，逐文件静态核原来已各自命中其它组（如面板 26、清理 0e、根 README 15c、模板 6d 和 15b），现在分别直接命中 15b 或 12k，未把原本要求全跑的文件变成少跑。两组原在 `--floor` 内；`smoke.sh:11862–11875,22847–22856,25602–25654` 的现有断言、条件跳过和故意改坏样本未变，不等于它们已在新版执行。
 - **另有 `common.sh` 路径未直接声明，两组不能靠其它组读同一库来算覆盖。** 15b 在 `smoke.sh:11273,11924,12361` 通过 `W1_SKILL` 直接加载该库，12k 在 `:22793,22806` 用 `p24_read`（`:2103–2105`）加载库并实际调用 `scripts/lib/common.sh:6322` 的 `team_task_anchor`。两行旧新匹配均不含该路径，上述 11 条原输出也没指出它；`verification:1215–1217` 的逐段文本和已知变量扫描不证明这两处间接引用被覆盖。离线逐表核算只改该文件有 43 个匹配组，前导和声明的前置展开后 53 组，其中没有 15b/12k；选测代码还会按 Bash 结构合并不可拆段（`section-select.sh:297–305,415–429`）。目视 `smoke.sh:10887–12392,22763–22857` 的边界没有发现跨入这两组的结构，仍须用真正的单文件 `--paths` 输出核最终结果；不以静态数字替代。默认产品组或完整检查会编入这两组，单文件选择若最终确不包含，应交 PM 决定补声明再核，不在本轮擅改。
 - **版次与须重验项。** 新树只改测试清单和不进包的作者报告。完整产品检查曾在 9fe6c485a 按 `TEAM_META=0` 无选段跑，产品代码、用例、镜像输入与正式包输入均未改；证据仍注明旧提交，不称新树已实跑或已正式接受。两张表不在包内（`skills/teamsmith/.npmignore:2–3` 只留 `tests/tmp-hygiene.sh`），包和三路安装的静态预期仍可用，但名单需对新账本检查、实际安装、唯一正式包实装和标签核验仍未执行。须对获准的最终树独立完成原生自检，核 0e 干净、改坏及恢复；36 原表/副本/注入前后、⑧/⑨及各跳过、输出的历史；用七个单文件核直接选择及前置，再单查 `common.sh` 确定是否漏选。未跑选择器、测试或任何产品命令，未查看在跑现场，未启动性能、安装或发布。
+
+## 14:02 UTC 派单 · 八个单文件选测实测，未运行入选测试
+
+**已在 `c20eb5f42` 证实：只改 `common.sh` 时实际选出 53 组，漏选使用这个库的 15b、12k 两组。** P607 新列的七个文件都直接选中对应组；凡选中 15b，前置组均齐。此处只核选择结果，不是自检通过，也未改表。
+
+- **唯一执行入口与证据。** 在已核独立源码根目录，依派单把八个路径逐一带入 `env -i PATH=/usr/bin:/bin HOME="$D/h" TMPDIR="$D/t" XDG_CONFIG_HOME="$D/config" XDG_CACHE_HOME="$D/cache" XDG_DATA_HOME="$D/data" XDG_RUNTIME_DIR="$D/run" /usr/bin/bash skills/teamsmith/tests/section-select.sh --paths "$p" </dev/null`。均仅执行一次，八个退出码都为 0、stderr 均空、`decision=RUN`、全表 `sections=141`（各 `queries/<编号>/stdout:1–3`），实际入选数以 `keys` 为准。`source-before.log` 与 `source-after.log` 逐字节一致，`c20eb5f4260b26b157c0e420458916ae803b2403` / `48bcba5eaa7c86a88286348e36c30627052274af`、独立 Git、无远端/共享对象、含忽略项仍干净。`$D/RAW-SHA256SUMS` 核 42 项原件（各命令、路径、stdout、stderr、rc 与两份源码状态），摘要 `02c36f149091b58b156f02a39b09c8c78598a4b1fde28f2ce6bf3fd7e7e0cdbf`；外层清单 `9b0c95b9fddb6d416ba98ad74333aaa55685f834f755b77e57bf11a8fca7ecc9`。两次整理摘要的断言未识别原输出的表格、同项多重理由，保留未完副本；只重新解析原件，未重新查询。
+
+| 记录 | 单个变更路径 | 实际入选组数 | 与两组有关的实际结果 |
+|---|---|---:|---|
+| 01 | `skills/teamsmith/scripts/lib/common.sh` | 53 | 无 15b、无 12k（`stdout:4–56` 为 53 个键的完整理由） |
+| 02 | `skills/teamsmith/scripts/panel/draft-send.sh` | 14 | 直接选中 15b（`stdout:15`） |
+| 03 | `skills/teamsmith/tests/tmp-hygiene.sh` | 14 | 直接选中 15b（`stdout:14`） |
+| 04 | `skills/teamsmith/scripts/panel/panel.js` | 27 | 直接选中 15b（`stdout:17`） |
+| 05 | `skills/teamsmith/scripts/panel/src/data.ts` | 24 | 直接选中 15b（`stdout:17`） |
+| 06 | `skills/teamsmith/scripts/panel/src/main.tsx` | 24 | 直接选中 15b（`stdout:17`） |
+| 07 | 根 `README.md` | 36 | 直接选中 15b（`stdout:21`） |
+| 08 | `skills/teamsmith/templates/task.md.tmpl` | 17 | 直接选中 12k 和原先已声明的 15b（`stdout:16,20`） |
+
+- **直接匹配、前置与联选分开核。** 逐条解析正式 `reason=<key>` 后与最终制表符清单逐项比对，均相符，未按子串判断入选。02–08 每项都已有前导 `0,0b,0c,0d`，并有 `needs:15b` 引来的 `2,3b,5` 及 `needs:3b` 引来的 `4`；八组输出均无 `coupled:` 理由。01 虽然也包含 `2,3b,4,5`，却来自其它匹配及其前置，不能把它们算成 15b 已选；12k 也未入选。结合上一节直接加载和通过 `p24_read` 加载的源码证据，现可确认只改公共库的选择漏项，交 PM 处理。未执行 `--check`、`--out`、`smoke`、正式自检、性能、容器、模型、安装或发布；未查看原自检现场。

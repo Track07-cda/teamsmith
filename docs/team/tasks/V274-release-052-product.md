@@ -11,6 +11,12 @@ anchor: none (infra) — D289、D330 指定版本的发布前产品检查
 branch: task/V274-release-052-product
 ---
 
+14:11 UTC · **原自检继续；另核 P607 续修，仅重新查询一次 common.sh。** 仍为 V274 原人原会话，自 adb070ce9 继续。优先按 13:36 收 v274-meta-9fe6 完成唤醒；未唤醒不等、不查、不停、不重开。已有失败，原性能步骤不启动。两份结果分笔报告。
+
+1. 先核主检出 OWNERSHIP、[P607 续修](P607-release-052-test-inventories.md#L12) 和[发布记录](../reviews/release-0.5.2.md#L204)。PM 私存 REL-0.5.2/meta-common-recheck（清单 SHA-256 `67685775d15b1eca08d5af7de41561355a14e272c7b1d21ba2fe595c7f029d91`）及 meta-c20-single-path（清单 SHA-256 `9b0c95b9fddb6d416ba98ad74333aaa55685f834f755b77e57bf11a8fca7ecc9`），分别核 `sha256sum --strict --check SHA256SUMS`，后者另核 RAW-SHA256SUMS。仅用前者 local 指向的新父目录 R 与 source。按 13:55 方法核干净、独立、无共享对象/远端/项目配置、仅 v0.5.1、4357 提交、0/1009。`git rev-parse HEAD 'HEAD^{tree}' HEAD~2 HEAD~5` 应依次为 0e66a4502ad6134954bd3db511a5a12efd9f8622、324373a0c88f5c114228d5e35500e8d786d6f731、c20eb5f42、9fe6c485a。核 `git diff --check HEAD~2 HEAD` 及完整 `git diff HEAD~2 HEAD`，逐项判旧匹配、前置、行序与两处读取依据。
+2. 新 R 下按 14:02 第 1 步同一空环境与完整命令，仅 p=`skills/teamsmith/scripts/lib/common.sh` 一次，不重查其余七项。取已存 meta-c20-single-path/queries/01/stdout 与新原件逐键比对，列新增、消失、总数及理由。核原 53 组均保留且仅增 15b、12k，均直接匹配且前置齐，分清直接来源与经其它组带入。若不符据实退回，不改表、不重试。
+3. 按 14:02 第 3 步留存原件与提交报告。仅核新两笔提交及单文件选测，不跑实际入选组、正式自检、安装、容器、模型、网络或发布。旧 R 不再用，不自行清理。
+
 14:02 UTC · **原自检照常收证；另只查询 8 个文件各自会选中什么，不运行选中的测试。** 沿用原人原会话原分支 948c89462。PM 核对 13:55 的静态结论，改动仅两表及作者报告；本步仅对同一份已核独立源码放开下述只读查询。优先处理 v274-meta-9fe6 的完成唤醒，照 13:36 保留真实结果；未完成不查、等、停或重开。已见失败，不启动性能。
 
 1. 阅读主检出本段、OWNERSHIP 及[发布记录](../reviews/release-0.5.2.md#L196)。按 13:55 交接单复核独立源码身份（c20eb5f42、48bcba5ea，干净、无远端、无共享对象）。在交接单 local 指向的独立父目录中新建本人私有 `mktemp -d -p "$R" paths.XXXXXXXX` 目录 D，源码不动。HOME、TMPDIR、XDG 指向 D 内新建空子目录。只在该 source 根目录、空环境，执行每个路径一次：
