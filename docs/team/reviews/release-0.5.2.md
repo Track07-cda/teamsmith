@@ -51,3 +51,5 @@ PM 核下一步发现原测试脚本第 685 行仍按前次测试的目录前缀
 07:53 UTC 使用本版 ci/resolve-pi-version.sh 从官方 npm 解析 **1.12.0**，退出 0，原件 REL-0.5.2/pi-version。上项单独实测使用 Pi 1.10.0，不将其视为 1.12.0 的测试结果。[V274](../tasks/V274-release-052-product.md) 准备固定 579ade5f5 及前版标签的独立副本，再按本轮版本建立专用检查环境。未执行完整检查和安装，未正式发布。
 
 07:58 UTC · 本次查询官方 npm `teamsmith` 的 `dist-tags.latest` 为 0.5.1，`versions` 不含 0.5.2。GitHub `main` 与 `v0.5.1^{}` 均为 5ed9bb6c7，未见 `v0.5.2`。08:00 UTC，PM 已为 V274 准备两份独立的 579ade5f5 检出，均含完整历史，仅保留上版标签，无共享对象及远端，核对提交、树、上版标签及所指提交，工作区含忽略项均干净。交接清单私存 REL-0.5.2/product-prep。
+
+08:11 UTC · 08:04 已派 V274。08:09:53–54 的首轮准备中，`build.receipt` 记录 `stage=preflight rc=1`。第一份源码 4,346 次提交、比上版多 998 次，干净且独立。第二份目录身份相同，但在宿主受限 PATH 运行 `source.sh:12` 时找不到 git，见 `source-host.log:2`；未执行镜像构建或产品检查，并非产品失败。PM 保存两个日志、回执及三个脚本共 6 件，私存 REL-0.5.2/product-preflight1 清单 SHA-256 `6cc4716a55bf441c7d1ad18779a7134059cbeb177c4db48a574e11bb41f90aac`。依据 D332 按上版 product-identity/source.sh 只读同一宿主目录的开发环境映射，保持独立验收，不改宿主环境，不重跑首份检查。
