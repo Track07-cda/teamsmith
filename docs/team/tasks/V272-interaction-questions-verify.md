@@ -11,6 +11,23 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 19:06 UTC · **设置界面第二轮：只准备新版独立终端，暂不启动。** 原验证人、会话、工作树和分支从 e781590c1e852f708e0532aa1132991d4dfaafb0 续。先核本人目录、分支与干净、AGENTS、主检出本段及 OWNERSHIP。已收本人报告 931–941，只算代码复核。按原变更 design:52–54、tasks:7，沿本人报告 845–853、871–889、900、931–941 和 18:08 原隔离范围，在本人树复核 PM 新制的独立只读来源。不要进入原现场或其他工作树。
+```bash
+export TMPDIR=/var/tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1
+h=/run/host/var/tmp/v272-060-ui.kRfdNYGy; s="$h/source"
+realpath -e "$h" "$s"; stat -c '%d:%i:%a:%u %n' "$h" "$s"  # 32:496383789:700:1000、32:496383792:700:1000
+git -C "$s" rev-parse HEAD 'HEAD^{tree}' HEAD^1 HEAD^2 HEAD^1^2
+# 2ce35aba74755998ffb758c443a6996be28d155c / 06be57ab1ee837030c00f9652482d27778a09ee2
+# 046a5786c4bf8369b92454a2d92e8d267c866293 / e7291fcc7400b3d17061004d57caa55ec8c53b8c / 4df26aabc1918a3fe1146b92a295b59ffd78014c
+git -C "$s" status --porcelain --ignored; git -C "$s" rev-parse --path-format=absolute --git-common-dir
+git -C "$s" rev-list --count HEAD; git -C "$s" for-each-ref --format='%(refname)' # 4530，只带 refs/tags/v0.5.1
+git -C "$s" diff --name-only HEAD^1 HEAD; git -C "$s" diff --exit-code HEAD^2 HEAD -- skills/teamsmith/scripts/panel docs/team/reports/P599-dev2.md
+sha256sum "$s/skills/teamsmith/scripts/panel/panel.js" # 7c511d07638ec9c9465ef20a0173cb1e63c91029362aeea3c16ceb1a4465262e
+```
+- 主检出私存 `.pi/team/state/evidence/` 中 V272-d341-r5/SHA256SUMS 摘要 00797a1fb0ae0cfefa20236f85f01c8a25ec17eeaba69cc26aa2369853395885，核独立 .git、无远端、共享对象和真实状态。只读原 V272-d341-tty-prep（INPUTS.sha256 摘要 eda5642d0f8ffc85123e8704f436f45f5247ae7a6fddbf42630f309da4f032f2）与 V272-d341-console-plan（PLAN.sha256 摘要 e4caeed4992068c5e1a8388fdc5f1364793b819145b38227c0975390f38f4542）。只在本次 h 以内用 `mktemp -d -p "$h" dev-bob-tty.XXXXXXXX` 建全新准备目录，沿用这五件，仅更新本次路径、身份、版本及摘要，保留原镜像、五处绑定、独立网络与进程隔离、无外部终端、原件和停止办法。原操作稿只在容器外参考，不放入输入。不可改旧件或增加判断程序。交相对原件的差异、入口、清单及空输出证明，允许原静态语法检查。
+- 外部操作按 881–889 的四案，正常路径逐键核实实际选中项，不连发导航。准备时说明如何复用这些窗口核受改的列表、手输、取消、旧窗迟交，包含原 29 列中英文完整操作与点击、到顶未移、撤销及切回时展示与后续一次确认。只用现有真实操作能力，区分按键送出、实际显示、配置/许可写入；早到键及旧输出迟到如不能建立时序证据，按第 900 行留未证，不以抢时、模拟或另加程序替代。实际运行另行安排。
+- 本轮只交准备及本人报告，按文末提交前后名单和通知。不访问引擎、运行脚本、容器、界面、tmux、模型、产品或套件，不重建、不重跑前批、不清理、不合并、不发布。不符即报具体原因。
+
 12-30 18:59 UTC · **原验证人只复核第 927 行退修的新增差异，不启动实测。** 同一会话、本人工作树和分支从 ffb1930c27906e39f16dce1843f2c21c60dfdce6 续。先核身份与干净、AGENTS、主检出本段、OWNERSHIP、P599 18:53 和本人报告 920–929，依据仍为原变更 design:52–54、tasks:7。本人树查 `git diff 21455bb92 e7291fcc7400b3d17061004d57caa55ec8c53b8c -- skills/teamsmith/scripts/panel/{src,README.md}`，该提交 P599-dev2:397–417 的更正与 15f6fb8c3 产物。PM 已核一次原构建，面板树 51967bfe7。
 - 沿第 927 行检查改输立即撤销和真切项后切回。区分本轮有新整屏、同文没有重画两条路径，原输出迟到是否仍可单独通过、过期写出是否影响新选择；对照现在的范围行、位置、颜色及光标，确认新输出后按原步骤可保存、早到操作不补交、同一未变展示仍有效。只查本次变化引入或未解决的实际问题；标出固定源码行和成立条件，不把未观测的运行效果写成已证，不重审无关项。
 - 只在本人报告末尾追加结论，按文末交接、提交前后名单。勿进他人目录或旧现场，不建目录、脚本，不运行产品、构建、测试、引擎、容器或模型，不改其他文件。新版实测与独立来源另行安排。
