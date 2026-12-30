@@ -11,6 +11,15 @@ deltas: -
 branch: task/P600-interaction-questions
 ---
 
+12-30 11:00 UTC · **10:59 交接。** 按 D291、D339，决定和材料内容由当前 PM 核。允许 Q 在实际交出前只比对 PM 已核、仍可访问且与本题相关的固定依据的文件身份和版本变化，用于使过时决定失效，不是另一次查证。不得接受任意路径、读正文或枚举项目、把文件属性或私有决定交给交互模型。只有时间相同不够，须能识别原位改写后还原 mtime、同路径替换或缺失；只比较属性不能替代 PM 的正向依据和现行授权。许可、来源、版本无法核实则先待核，不重查。自动与原窗首次显示一致，不能在最后核查后再排队交出而不重新核查。不扩大到无关文件。与 dev2 按已对齐的 withPMScope 和 readAnswers 交接，核实际推理档，未写不推定无限制。
+
+12-30 10:57 UTC · **恢复 1.2 单题查证和此前第 3 项；只实施，不执行真实查询。** 起点 85b16c629698269dd10eb6eef5b69f914f5cbb5d。原人、原分支、原会话；先核本人目录、HEAD 和干净状态，读主检出本段、AGENTS、本人线程、OWNERSHIP。本人分支的旧方案不作准。用本人树 `git show 14bc6828a439c4d32d8f5405c441bded2598468f:<path>` 读 D339–341、reviews/add-interaction-agent-proposal.md:150 起、reports/V272-dev-bob.md:439–456,472–506（前三处在 docs/team）及 openspec/changes/add-interaction-agent 全部工件和对应正式规格；核 `git rev-parse 14bc6828a:openspec/changes/add-interaction-agent` 为 8de4b3e3d93a92202b4fcec742712c19f514cef4。只读固定 Git 对象，不切基、不合入对端或 dev。P605 方案与合入版均已接受。本轮只交代码与原例调整，不在此环境实际应用设置或发送资料。
+
+- 限 design:52–55,63–89，tasks:9,41–42、memory-and-deps 及 notify-and-inbox 问答两例。dev2 从 467190e49 续，负责 PM 设置决定、只读接口、原窗启动侧。你负责 E/Q 和真正交出时的判断：尽早告知对端要核的决定版本、使用范围和原窗首次显示调用时点。以固定提交复用同一设置依据，不能自行签发、默认已有授权或另建许可机制。先交不依赖对端的实现。
+- 从 E:197–226 和 Q:420–520 的本地收题接上当前 PM 的单题处理。按 V272:476–478 正反例核 Pi 公开接口，实际交出前检查、不用普通 PM 会话，不读凭据、不改 Pi，不预设其他服务可用。区分服务范围明确不限账户与只许特定账户；首发、工具后续、重试、直达取消、用量和本题读数分别留可核依据。只能查获准的必要项目资料，先交可正向完成两题的实现，不以全部不发、只改提示或虚构调用替代。不增加常驻角色、通用工具或审批。
+- 接通本题原有确认和有据补答。自动回告、`/answers`、待答查询等实际能首次给出正文的位置一起核；区分已交历史，不能让交互角色代查。先保存后收窄、依据变更、中断、有权限可以正常交出以及伪造或重复实收沿原 S25d 样本替换；保留普通消息、旧题和错误依据对照。列出哪些仍需隔离真实事件才能验，不增组、不为测试加产品分支。
+- **本轮 Boundaries**：skills/teamsmith/ 下 extension/team-chat-exchange.ts、scripts/chat-exchange.mjs、tests/team-inbox-watch-harness.mjs 的原 S25d、本人报告。优先沿用已有模块；如需拆出单题处理，限同目录 extension/pm-question.ts，须纳入同源判断且不能单独启用。仅 `git diff --check 85b16c629 HEAD`、改动的 mjs 各 `node --check`，ts 只做语法：`set -o pipefail; node -e "process.stdout.write(require('node:module').stripTypeScriptTypes(require('node:fs').readFileSync(0,'utf8')))" < "$file" | node --check --input-type=module`。不做 1.3 或交办。按文末提交和名单纪律，产品、对照、说明与本人报告分笔提交，交接用固定 SHA，完成一处即报，勿等对端才交另一处。无关改动不带入。当前只做所列静态检查，不运行产品、套件、容器、Pi、联网、模型或真实项目，不读用户配置、凭据、会话或进程环境。非作者另做实测；原有结果仅复用于未受影响部分。不得操作在用服务、0.5.2、其他工作树、规格或进度，不推送。需扩大范围时停受影响部分，报告 BLOCKED: 和具体依据，不改成全停或放宽条件。
+
 12-30 07:21 UTC · 核实你报告的限制。先交 1、2，3 保留未解决，随后结合实际 PM 侧核对入口处理，不让交互端代查、不改成全部禁发，不要等待第 3 项或模型方案。第 2 项同意 dev2 07:20 的交接：原具名入口，E 只在 session_tree 的同步 close(ctx?) 处核旧代未关闭且当前上下文仍符合本代条件、关闭成功方能允许重新接入；其他 close 不能恢复，R 随即作废旧资格再建新代。无需变更普通回复所有权。
 
 12-30 07:19 UTC · **仅恢复三处本地退修；单题模型调用仍停。** 原人原会话原分支从 8fc118578bdb84397f44ddd4ceb534ba34dacdb4 续。先读主检出本任务与 OWNERSHIP；在本人工作树读固定对象 `git show 3c72f39bc:docs/team/reports/V272-dev-bob.md` 第 340–374 行、`git show b770972db:openspec/changes/add-interaction-agent/design.md` 第 63–83 行。对端用固定对象，禁止进入他人目录或改写别的分支。 原始配对版本 375a82548，dev2 的 R 在 556ade02f。只改原 E/Q、原 S25d 的问答样本、本人报告。保持普通消息和已核边界。

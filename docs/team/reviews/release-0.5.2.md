@@ -119,3 +119,7 @@ PM 对照 2bdd569f3 的 scripts/team:77–121、common.sh:500–505,1418–1454,
 10:50 UTC · **三处修订均经独立源码审查，未实测。** [V274:213–220](../reports/V274-verify.md#L213) e4c3b9a7ff0463aad0df1de0e0a655d37c52b30c 核实 51c 命令的调用顺序、真实父子关系及拒绝判据；首轮外层 1 不是子命令退出码。10:48:24 npm 官方 registry 的 teamsmith.latest 是 0.5.1、versions 无 0.5.2；10:48:26 `git ls-remote --refs public refs/tags/v0.5.1 refs/tags/v0.5.2 refs/heads/main refs/heads/dev` 只见 v0.5.1、main 5ed9bb6c7 和 dev a2bb6d745。10:49:25 首轮 container.log:7161 仍在第 131 组，:1552,6186,6827 共三组四项失败。未发布。
 
 PM 核 `git diff --stat 579ade5f5 9fe6c485a -- skills` 仍只有 common.sh、smoke.sh、seat-interrupt.sh。已核两份独立源码提交与树相同、相对 v0.5.1 为 0/1004。私存 REL-0.5.2/product-51c-prep 八件清单 SHA-256 `80ad643cc59817b3f8846710254e56459c7aea53391f9fae7b03a01112258d33`。原验证人仅准备后续完整检查，先收齐首轮；旧材料不执行。
+
+10:56 UTC · **[三处修订的执行材料](../reports/V274-verify.md#L222)已核存，未启动第二轮。** 0f99819ba0c6916997c9dcec7042d72a8f5e4007。PM 核两侧清单 12/11 项、preparation.receipt:50–54,65–67,91–94、三个仓库的 HEAD 与树。两份源码无改动，控制库另含本次 P604 任务书和专用配置。与核存的 2bdd569f3 材料对照，gate.sh、product.sh、check.py 相同，identity.sh 只换提交和树，review.sh 只换项目与会话名。私存 REL-0.5.2/product-51c-static 15 件原件与副本一致，清单 SHA-256 `a254ae0c6a616f78e3457b3c793fab93c3b4a18b006148e5cae30d311a6ac291`。首轮仍在第 131 组，10:54:51 已用 600 秒，尚无该组结果。待首轮结束重核可用空间和最终提交，单次运行核对三组原件。
+
+10:59:52 UTC · `container.log:7207–7209` 第 131 组关键回复存储与 CLI 报用时 901 秒、1 过 0 失败 0 跳过，转入第 132 组。此处耗时为该组整体，非一条回复的耗时。

@@ -11,6 +11,13 @@ deltas: -
 branch: task/P599-interaction-launch
 ---
 
+12-30 10:57 UTC · **恢复 1.1，仅实现已审 PM 设置决定和原窗首次查看对接。** 起点 467190e494e6e1e2a94f0a7a208b7ca6342c701a。原人、原分支、原会话；先核本人目录、HEAD 和干净状态，读主检出本段、AGENTS、本人线程、OWNERSHIP。本人分支的旧方案不作准。用本人树 `git show 14bc6828a439c4d32d8f5405c441bded2598468f:<path>` 读 D339–341、reviews/add-interaction-agent-proposal.md:150 起、reports/V272-dev-bob.md:439–456,472–506（前三处在 docs/team）及 openspec/changes/add-interaction-agent 全部工件和对应正式规格；核 `git rev-parse 14bc6828a:openspec/changes/add-interaction-agent` 为 8de4b3e3d93a92202b4fcec742712c19f514cef4。只读固定 Git 对象，不切基、不合入对端或 dev。P605 方案与合入版均已接受。本轮只交代码与原例调整，不在此环境实际应用设置或发送资料。
+
+- 按 design:52–55,72–75,87，tasks:7,41–42 及 init-skill、memory-and-deps。先让建队和改选沿用同一份决定与版本。你负责设置端及供 PM 使用的同源只读接口，先把接口、限制变更/失效判断与固定提交交 dev3 和 PM。对方从 85b16c629 续，负责问答端实际判断；不另造权限表。原窗 `/answers` 的首次输出与 dev3 交接：对方负责 Q 的资格和内容，你只接启动侧实际显示时点，不能先显示再确认；共核已交历史与尚未交出。
+- 分笔处理命令行、原控制台选择/手输、建队预览与原有说明。以 V272:445–447,476–478 的正反例核提交的是哪一版、同模型缩小范围与迟交、读回失败和自动迁移。原操作内展示、确认，不增加问题、菜单、步骤或控制台设置行；遵守 AGENTS 界面文案。没有明确依据时不能从模型名、配置写入或私聊许可补出范围。保持原直接 PM 与交互模型选择不变。
+- **本轮 Boundaries 取代早前暂停，仅以下路径。** skills/teamsmith/ 下 scripts/lib/{cmd-config,cmd-project,cmd-bootstrap}.sh，必要时同源 scripts/pm-model-scope.mjs 作该决定的共用读写（非新服务），scripts/chat-launch.mjs 仅接原窗输出。scripts/panel/src/{App.tsx,main.tsx,project-settings.ts,types.ts,strings/{zh,en,types}.ts} 仅 PM 设置动作，原构建生成的 scripts/panel/panel.js 与对应 README.md 摘要。references/config.md、skills/teamsmith-init/{SKILL.md,templates/bootstrap-prompt.md.tmpl} 和 skills/teamsmith-config/SKILL.md 仅本段，保留规划/记忆文字。原 tests/{config-cli,task-model-routing}.sh、tests/lib/model-routing-{roles,expansion,boundary}.sh 中相关样本和本人报告。用原 A 组同位置替换，不加组；原模型写入无法证明展示或授权版本，不能为简化自测跳过二者。其余路径先报。
+- `git diff --check 467190e49 HEAD`、改动的 shell 各 `bash -n`、mjs 各 `node --check`。控制台有改动只用已有依赖，先核本工作树、锁及依赖版本，`team_bg_run` 启动一次 `bash skills/teamsmith/scripts/panel/build.sh` 后结束回合；收到完成通知才收取，报实际输出摘要，禁止安装、换锁或手改产物。按文末提交和名单纪律，产品、对照、说明与本人报告分笔提交，交接用固定 SHA，完成一处即报，勿等对端才交另一处。无关改动不带入。当前只做所列静态检查，不运行产品、套件、容器、Pi、联网、模型或真实项目，不读用户配置、凭据、会话或进程环境。非作者另做实测；原有结果仅复用于未受影响部分。不得操作在用服务、0.5.2、其他工作树、规格或进度，不推送。需扩大范围时停受影响部分，报告 BLOCKED: 和具体依据，不改成全停或放宽条件。
+
 12-30 07:21 UTC · 按你 07:20 的同步交接，与 dev3 对齐 close(ctx?)。只在 session_tree 传变更后上下文，旧代尚有效时核身份并关闭，只有仍符合原条件、关闭成功且同会话才能重新接题，先使旧持有资格无效再创建新的问答身份。已关闭或不能确认时不能借事件重新启用，原回复所有权不变。先交入口及固定提交，不等模型部分。
 
 12-30 07:19 UTC · **本地收发复核退修第 2 项，另接一条状态。** 原人原会话原分支从 556ade02f00ddae915eaa054b64b193737f7710c 续。先读主检出本任务与 OWNERSHIP；在本人工作树读固定对象 `git show 3c72f39bc:docs/team/reports/V272-dev-bob.md` 第 340–374 行、`git show b770972db:openspec/changes/add-interaction-agent/design.md` 第 63–83 行。对端用固定对象，禁止进入他人目录或改写别的分支。 配对版本 375a82548，dev3 的 E 在 8fc118578。仅改 R（team-reply.ts）问答接入和 chat-launch.mjs 原状态列表及本人报告。D340 及普通回复逻辑、启动参数不再动。
