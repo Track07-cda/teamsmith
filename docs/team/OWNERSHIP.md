@@ -11,9 +11,9 @@
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
 | 仅 0.5.2 任务分支 `skills/teamsmith/scripts/lib/common.sh` 的配置来源 Git 归属读取、`docs/team/reports/P604-dev.md` | PM 保管 | [P604](tasks/P604-prepare-052-candidate.md) 2bdd569f3 已交，原分支保留，留审不写。P599 为不同分支的启动改动，留审不写。均不碰 V274 独立副本 |
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
-| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) 从 8431fc158 续，按 11:19 段只审 e02f543e7 内 P600 与设置及原窗连接源码，问答仍未实测 |
+| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) 11:19、11:24 两段先后独立审 e02f543e7 内 P600、dda195ad9 内 P599 本次设置改动；只审代码，问答仍未实测 |
 | `skills/teamsmith/extension/team-chat-exchange.ts`、必要时同目录 `pm-question.ts`、`skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | PM 保管 | [P600](tasks/P600-interaction-questions.md) 1bbd307e1 已交，留审不写。原分支保留，未接真实服务 |
-| [P599 10:57 Boundaries](tasks/P599-interaction-launch.md#L14) 逐项列出的 PM 设置读写和指引、原窗输出、控制台该操作及其产物、原 A 样本、本人报告 | dev2 | 从 467190e49 续，限上述设置与原窗段，取代下列同路径暂缓及面板默认分工。其余仍留审，不动在用配置、普通启动或诊断 |
+| [P599 10:57 Boundaries](tasks/P599-interaction-launch.md#L14) 逐项列出的 PM 设置读写和指引、原窗输出、控制台该操作及其产物、原 A 样本、本人报告 | PM 保管 | f04f525c2 已交，留审不写。完整提交仅供 0.6.0 独立核对；保留原分支，不动在用配置、普通启动或诊断 |
 | `skills/teamsmith/{scripts/lib/{common,cmd-watch}.sh,scripts/chat-launch.mjs,extension/team-reply.ts,references/{agent-adapters,config,troubleshooting}.md,tests/smoke.sh}`、`docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) 467190e49 已交同会话接题、排队状态，留审不写 |
 | `docs/team/reports/V271-verify.md` | verify | [V271](tasks/V271-interaction-launch-verify.md) 340b506ac 已核合入原文；留审不写，保留原分支及未验事项 |
 | `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/memory-and-deps/spec.md`、`docs/team/reports/P598-dev-bob.md` | PM 保管（P598 已交） | 3330025e8 只处理 tasks.md 相邻行冲突，沿用原四处进度，其余原件由 Git 自动带入。P576 不再并写 |

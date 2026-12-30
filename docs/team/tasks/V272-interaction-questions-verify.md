@@ -11,6 +11,25 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 11:24 UTC · **11:19 的 P600 审查先单独交付；同人接着核对 P599 这次设置改动。** 保留两轮的不同版本。无论上一轮结论如何，已核部分不重审，只审新设置及影响交接的差异。原验证任务、原分支，在本人上一个 V272 报告之后单独追加。沿用 11:19 固定方案、身份检查、只读和末尾报告提交要求，不运行功能、构建、套件、Pi、模型、容器或服务。不得读取真实项目的运行资料。不是 V271 旧配置和启动样本复测。
+
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+pwd && git branch --show-current && git status --short && git rev-parse HEAD
+c=/var/tmp/p599-d341.hQ5fk2fV
+realpath -e "$c" && stat -c '%d:%i:%a:%u' "$c"  # 61:495030499:700:1000
+git -C "$c" status --porcelain --ignored
+git -C "$c" rev-parse HEAD 'HEAD^{tree}' HEAD^1 HEAD^2 HEAD^1^2
+# dda195ad903ac08426d4f0e72a3d18f9dbb581ff / 25674d354159af0be6f49d6813c9b276db8adecb
+# e02f543e7628c10484222162f49f7720787a773a / f04f525c29a2d34f918bbd1b361a3fd44abcb25f / 1bbd307e14d21b729807f561067cdd999e2b3056
+git -C "$c" diff --check 467190e49 HEAD^2
+git -C "$c" diff 467190e49 HEAD^2 -- . ':!skills/teamsmith/scripts/panel/panel.js'
+sha256sum "$c/skills/teamsmith/scripts/panel/panel.js"
+```
+
+- 本轮依据 P599 报告 243–269、design 52–55 和本人 476–482。对照实际调用链审首次建队含默认和显式模型、改选和迁移、控制台选中和手输、更新失败、取消、保留及撤回。既有字段或未手动准备任何文件的首次设置如何达成？核助手与原设置交接、用户看到的方案和接受动作是否同一版、旧页和迟到的未授权写入能否恢复已撤或收窄许可、切换前仍运行中的 PM 怎样判定、无效原件是否会阻断正常已有入口。有可达反例先给证据；不要把草案当授权或把仅修改设置当真实发送。核 35cdb5f42 的读取变化是否与 1bbd307e1 及 S25d 样本一致，前件已作的判断如有变化须指明。
+- 核新增行为能否由原样本证伪、哪些仍需核手动升级与自动迁移、真实控制台与隔离两题。上版 98/266 不替代改后实测；无需重审无关代码。主检出只读本任务、OWNERSHIP、决定和前述固定参考，核读组合版源码和 Git 对象，不进他人目录。只交报告与证据位置，两轮均要报告副本是否可移除。
+
 12-30 11:19 UTC · **只对 P600 本轮查证、首次交付和对端连接独立审源码，暂不运行。** 原任务、原人、原会话与分支，自 8431fc158a061adf5c4a435da8b1adb0eb755846 只追加本人报告。先核身份和干净状态，读主检出本段、OWNERSHIP、P600 10:57 及 11:00、P599 10:57、V272:439–456,472–506，按主检出 ce1ddd809bc36502cb32823aa5bf6bec19f14e84 的 D339–341、审查末段、add-interaction-agent 工件及对应正式规格；组合目录内旧设计不作准。
 
 ```bash

@@ -131,3 +131,5 @@ PM 核 `git diff --stat 579ade5f5 9fe6c485a -- skills` 仍只有 common.sh、smo
 PM 比对 27 份原件和四份明细，私存 REL-0.5.2/product-first 共 31 件，清单 SHA-256 254402cfd2940618f08c16f6fffc9637303552610801dbc3dcc20a9c91ebfab5。主日志与 P604-verify.log 逐字一致。原生文件 P604.md:7,18 记为 pm、报告缺失：作业 v274-product-full.job 的实际发起目录是 verify，调用脚本在独立控制库主检出执行，工具从该目录判为 pm；另设的 review-ledger 不是候选作者报告所在的 docs/team。原记录保留。未将本轮作为通过依据。
 
 已核修订版 9fe6c485a 的三库提交和树、两份输入清单；11:15:57 可用 14,534,012,928 字节。PM 已在独立控制库准备专用 verify 工作树。按 [11:18 安排](../tasks/V274-release-052-product.md#L14)，验证人员先核实际发起身份和作者报告路径，再执行一次修订版完整检查。不变更被测源码和判据，不执行两个中间版本。
+
+11:24 UTC · **修订版 9fe6c485a 的完整测试已启动。** [V274 启动核对](../reports/V274-verify.md#L241) 6ae4822dd0f404d3925690b841e54728fe16b27b，作业 v274-product-9fe6。启动前和实际运行两份 paths JSON 逐字一致。PM 核九项输入与两份原清单、独立控制库 verify 工作目录、作者报告与候选对象相同。review.receipt:1–3 显示 11:22:22 UTC 由该工作目录发起 P604 检查；container.log:22,32–33,283–285 是候选提交及树、隔离通过、规格 23 通过 0 失败，11:22:26 起运行产品测试。私存 REL-0.5.2/product-9fe6-start 共 17 份，清单 SHA-256 ab5057ab679945954e1404351f793cf637393c10815cbd1f165603d1a6d7e8cc。尚无本轮完整结论，原生最终署名、三组结果和跳过清单待收。
