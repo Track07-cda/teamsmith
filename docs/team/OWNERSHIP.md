@@ -6,10 +6,10 @@
 | 路径 | Owner | 说明 |
 |---|---|---|
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
-| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) c97987375 复审已交，待核 P602 合入原文，产品未验 |
-| `skills/teamsmith/extension/team-chat-exchange.ts`、必要时 `skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | dev3 | [P600](tasks/P600-interaction-questions.md) 52c0e32be 已交部分修订，等候 C1 与 C3 剩余部分处理，暂停写入 |
-| `docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) C1 只读分析 5f3520033 已交，未改普通对话 |
-| `docs/team/reports/V271-verify.md` | verify | [V271](tasks/V271-interaction-launch-verify.md) 6d265ddd6，配置 98 项、替身启动 266 项通过，真实运行未验 |
+| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) c97987375 及 242e36766 合入核对已收，保留原分支待问答代码复核 |
+| `skills/teamsmith/extension/team-chat-exchange.ts`、必要时 `skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | dev3 | [P600](tasks/P600-interaction-questions.md) 按 D338 从 52c0e32be 接续原对话收题、核原件与只补答，不改启动、普通发布或 Pi |
+| `docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) 528bf0027 已交启动诊断分析，仅报告，暂停写入 |
+| `docs/team/reports/V271-verify.md` | verify | [V271](tasks/V271-interaction-launch-verify.md) 从 6d265ddd6 只追加启动诊断范围复核，不重跑已过的配置 98 项、替身启动 266 项，真实运行未验 |
 | `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/memory-and-deps/spec.md`、`docs/team/reports/P598-dev-bob.md` | PM 保管（P598 已交） | 3330025e8 只处理 tasks.md 相邻行冲突，沿用原四处进度，其余原件由 Git 自动带入。P576 不再并写 |
 | `skills/teamsmith/` 下 `scripts/team`、`scripts/lib/{cmd-config,cmd-project,cmd-bootstrap,cmd-watch,cmd-help,common,cmd-chat}.sh`、`scripts/strings/{commands,help.zh,help.en}.tsv`、`templates/{config.sh,chat-prompt.md}.tmpl`、`references/config.md`、`scripts/chat-launch.mjs`、`extension/team-chat-launch.ts`、`tests/{config-cli,task-model-routing}.sh`、`tests/lib/model-routing-{roles,expansion,boundary}.sh` 及 `tests/{help-surface,routes}.sh` 中 chat 对照；`docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) 3068272d8 已交，R1 替身复核通过，暂停写入 |
 | `docs/team/reports/V270-verify.md` | PM 保管 | 9fe737ba9，P595 合入复核完成，原件收存 |
@@ -17,7 +17,7 @@
 | `docs/team/reports/V269-dev-bob.md` | PM 保管 | 6fd554989 已交，fa6853eb9 经原人复核 |
 | `docs/team/reports/V268-dev-bob.md` | PM 保管 | 4a55200d7 已交，D336 后另核 P596 增量，不授权实施 |
 | `openspec/changes/add-interaction-agent/` 下 `proposal.md`、`design.md`、`tasks.md`、`specs/{notify-and-inbox,memory-and-deps}/spec.md` 及 `docs/team/reports/P602-dev.md` | PM 保管 | [P602](tasks/P602-current-pm-questions.md) 68a451539 复审已接受，原方案作者不再写入 |
-| 该变更其余文件、`docs/team/reports/P596-dev.md` | PM 保管（P596 已接受） | fa6853eb9；1.1 已撤勾，P602 期间不并写 |
+| 该变更其余文件、`docs/team/reports/P596-dev.md` | PM 保管（P596 已接受） | fa6853eb9；1.1 已撤勾，P602 已关，未交接前不并写 |
 | `docs/team/reports/P594-dev.md` | PM（调查已接受） | a441f48bc，独立交互 Agent 静态调查 |
 | `skills/teamsmith/{references/workflows.md,SKILL.md,templates/pm-prompt.md.tmpl,templates/ROADMAP.md.tmpl}`、`skills/teamsmith-init/{SKILL.md,templates/bootstrap-prompt.md.tmpl}`、`openspec/changes/preserve-project-plans/tasks.md` 实施项、`docs/team/reports/P595-dev3.md` | PM 保管（P595 已交） | b00b04843 合入已复核，收回原写权。3.1 证据见 V270。下行只交入口说明，不交规划文字 |
 | `skills/teamsmith/SKILL.md`、`skills/teamsmith-init/{SKILL.md,templates/bootstrap-prompt.md.tmpl}` | dev2 | P599 首轮退修仅日常命令和两处首次说明，不改规划文字 |

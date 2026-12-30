@@ -11,6 +11,15 @@ deltas: -
 branch: task/V271-interaction-launch-verify
 ---
 
+12-30 05:43 UTC · **只读裁定本次问答涉及的启动诊断范围，不跑测试。** 原人原分支从 6d265ddd6 只追加报告。新方案 D338 已合入 242e36766。用下面 20:31 的独立副本，前后只核同一路径、身份、HEAD、树、无本地或额外文件，不重复执行下文测试。读以下材料：
+```bash
+git diff --exit-code 528bf0027 HEAD -- skills/teamsmith/scripts/lib/common.sh skills/teamsmith/extension/team-reply.ts openspec/specs/agent-adapters
+git show 528bf0027:docs/team/reports/P599-dev2.md | tail -20
+git show 242e36766:docs/team/reviews/add-interaction-agent-proposal.md | tail -23
+git show 242e36766:openspec/changes/add-interaction-agent/design.md | head -82
+```
+只判断新报告:175–193 对本轮的真实影响，特别是哪些入口确实可能看见已采用问答的 PM 对话，哪些是原有的其他功能。查内置 Pi、仅提醒恢复、自定义命令是否都能收到或续显相同问答；区分自抓与失败复抓、实际打印启动报错与已显示历史后的失败。若有反例，列位置、前提、结果；若能保留旧有自定义失败报错而不碰无关启动流程，给最小范围，否则说明究竟哪条已承诺的用户体验需另作取舍。不靠模型推测、按时间猜或清空诊断；不重审无关功能。按原报告/名单纪律交简短结论、命令和退出码，分清可达性与实证。不得改产品或方案、读真实窗口、会话、配置及凭据、运行产品、Pi、模型、容器、中央 review、套件或重跑 98/266。不得处置副本。P600 开发并行。
+
 12-29 20:31 UTC · 同一验证人，只补 R1 两个反例和 A 的启动项。配置 98 项原件已收存，不重跑；R2 原判保留。下列新副本、命令取代 20:21 的旧路径与两项执行顺序。另有独立副本交 V272 看问答，不接触，不等其结论。前后核实：
 ```bash
 export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0
