@@ -190,7 +190,10 @@ case "$mode" in
   stubborn) BOUNDED_SPIN_IGNORE_TERM=1 ;;       # 被测对象：忽略 TERM（TERM→KILL 升级那一档）
   touch)    BOUNDED_SPIN_TERM='touch "$OC_SESSION_FILE" 2>/dev/null' ;;
   order)    BOUNDED_SPIN_TERM='if [ -n "$OC_REASON" ] && [ -f "$OC_THREAD" ] && grep -qF -- "$OC_REASON" "$OC_THREAD" 2>/dev/null; then printf "ordered\n" > "$OC_ORDER_FILE"; else printf "unordered\n" > "$OC_ORDER_FILE"; fi' ;;
-  hold)     shift; "$OC_TEAM_CLI" "$@"; exit $? ;;   # 让 CLI 成为**本进程的子进程**（「调用者的祖先」那一条）
+  hold)     # refuse ⑤：先把自己登记为目标，再让 CLI 成为本进程的子进程。
+    shift
+    oc_win_set "$2" && oc_pane_set "$2" "$$" 0 bash || exit 1
+    "$OC_TEAM_CLI" "$@"; exit $? ;;
 esac
 export BOUNDED_SPIN_IGNORE_TERM BOUNDED_SPIN_TERM
 bounded_spin 0.2 1800 - - "${OC_STUB_PARENT:-$PPID}"
@@ -591,22 +594,22 @@ kill -KILL "$f" "$p" 2>/dev/null || true
 oc_pane_del dev2
 # ⑤ 调用者自己/它的祖先 → 拒发（把 CLI 挂在 stub agent 的子进程位上；pane pid 就是那个祖先）
 oc_session_write "$SID" 1700000000 >/dev/null
-a=""
-( cd "$WT" && exec env -u TMUX -u TMUX_PANE -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT \
+# 前台等 hold 交回 CLI 的退出码；超时则由 timeout 结束整组，不再按旧 pid 清理。
+n1="$(oc_log_n)" &&
+( cd "$WT" && exec timeout --signal=KILL 300 env -u TMUX -u TMUX_PANE -u TEAM_ROOT -u TEAM_MAIN_ROOT -u TEAM_PROJECT \
     -u TEAM_SESSION -u TEAM_STATE_DIR -u TEAM_DOCS_ABS -u TEAM_DOCS_DIR -u TEAM_AGENTS \
     -u TEAM_PM_WINDOW -u TEAM_SKILL_DIR -u TEAM_AGENT_CMD -u TEAM_AGENT_BIN \
     PATH="$BIN:$REAL_PATH" HOME="$TMP/home" \
     TEAM_MAIN_ROOT="$T2" TEAM_ROOT="$WT" TEAM_PI_AGENT_DIR="$PI_AGENT_DIR" TEAM_PI_BIN="$BIN/pi" \
-    OC_TEAM_CLI="$SKILL_DIR/scripts/team" "$BIN/pi" hold interrupt dev2 --reason "self" --yes ) >"$TMP/self.log" 2>&1 &
-a="$!"
-oc_seat_track "$a"
-oc_win_set dev2; oc_pane_set dev2 "$a" 0 bash
-sleep 0.8
-n1="$(oc_log_n)"
-o="$(cat "$TMP/self.log" 2>/dev/null)"
-td_has "调用者的祖先 → 拒绝并点名「祖先」" "$o" "祖先"
+    OC_TEAM_CLI="$SKILL_DIR/scripts/team" "$BIN/pi" hold interrupt dev2 --reason "self" --yes ) >"$TMP/self.log" 2>&1
+rc=$?
+o="$(<"$TMP/self.log")"
+if [ "$rc" -eq 2 ]; then
+  td_has "调用者的祖先 → 拒绝并点名「祖先」（rc=$rc）" "$o" "是调用者自己或它的祖先 —— 拒发"
+else
+  bad "调用者的祖先 → 期望拒绝退出 2，实际 rc=$rc：$o"
+fi
 td_eq "祖先那一条：审计未增长" "$n1" "$(oc_log_n)"
-kill -KILL "$a" 2>/dev/null || true
 oc_pane_del dev2
 # ⑥ 活席位上调 reap → 拒发，并点名**另一条入口**（protocol §4a「每个拒绝都点名另一个入口」；V52 的 F2）。
 #    现场：真进程（身份在它自己的 environ 里）+ 真 pane 表；TMUX/TMUX_PANE 让孤儿判据答 live（不是 unjudged）。
