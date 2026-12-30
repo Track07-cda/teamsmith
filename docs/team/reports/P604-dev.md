@@ -131,3 +131,42 @@ docs/team/reports/P604-dev.md
 $ bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"
 ledger-ban: root=…/.worktrees/dev scope=published files=3674 hits=0 names=ok user=resolved
 ```
+
+## 2026-12-30 09:59 UTC 退修 · 第 101 组查看单条任务
+
+**重复查询来自读取配置时的三次归属核对，不是查错了任务。** 产品修订 `8b23531db1ad242306c6709d44087c7f32f6e350`，树 `2d319039addf27fa25816f813830e672ca128d9b`。相对 `5e6a19753` 仅改 `skills/teamsmith/scripts/lib/common.sh` 的共用读取逻辑，新增 25 行、删除 7 行；未改版本号、6e、计数标准或其他测试。仅静态检查通过，修后实际次数和来源对照待独立验收。
+
+### 原失败与影响
+
+- PM 发布记录 09:59 UTC 引用 `579ade5f5` 的 `container.log:6146–6186`：第 37 段 21 通过、2 失败。根与 `docs/team` 各查一行均调用 Git 16 次，要求各不超过 1 次；根读到预期行，开关缓存输出一致，digest 为 37 / 277。这里计调用次数，不计耗时。本人未读私存原件。
+- `git diff --stat 579ade5f5 5e6a19753` 只有报告与 6e 修正。对照 `git diff v0.5.1 5e6a19753 -- skills/teamsmith/scripts/lib/common.sh`，入口原已一次取得工作树和公共目录，但只保留工作树和主根用于后续查找。新增的来源核对在旧行 1601–1606 分别检查主 Bash、主 JSON 和选中的 Bash，即使选中的就是主 Bash 也会再查。旧行 1412–1432 每组先查主根公共目录一次，再沿原路径和实际落点分别查公共目录一次、工作树一次，合计 `1 + 3 × (1 + 2 × 2) = 16`。同类重复不局限于看板命令。
+- 修订后 `common.sh:132,500–503,538–539,1489–1495`：只传递本次入口从 Git 实际取得的工作树和公共目录，限常规主工作树，首次读取时核当前目录、主根和目录形态，随即清空。重新定位、后续加载及写前核对不沿用；禁用扫描缓存仍走原查询。不是由主根拼出一个目录作为 Git 证明。
+- `:1418–1446,1619–1624`：三个来源仍逐个查，原路径和链接落点仍各自向上找最近的仓库。只在精确命中已核工作树时免去重复询问；先遇嵌套仓库或其他目录仍查 Git 并比实际公共目录，查询失败不当作无仓库。写前 `:1463` 不传读取结果。由此推算普通主工作树两处读行均只需入口一次查询，**不是实测值**。
+
+### 本轮命令与复核建议
+
+以下各命令 rc=0，提交前各核对本人目录、任务分支、暂存清单和名单，报告提交后再查名单并随交付通知。
+
+```text
+$ pwd && git branch --show-current && git status --short && git rev-parse HEAD
+…/.worktrees/dev
+task/P604-prepare-052-candidate
+5e6a19753611c253b55a1deef4320ff3dde406c6
+$ bash -n skills/teamsmith/scripts/lib/common.sh
+（无输出）
+$ git diff --check 5e6a19753
+（无输出）
+$ git diff --cached --check
+（无输出）
+$ git diff --cached --name-only
+skills/teamsmith/scripts/lib/common.sh
+$ git rev-parse HEAD 'HEAD^{tree}'
+8b23531db1ad242306c6709d44087c7f32f6e350
+2d319039addf27fa25816f813830e672ca128d9b
+$ git diff --cached --name-only
+docs/team/reports/P604-dev.md
+$ bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"
+ledger-ban: root=…/.worktrees/dev scope=published files=3674 hits=0 names=ok user=resolved
+```
+
+按本轮任务书未运行产品、测试、脚本试验、容器或模型。请非作者按 `board-and-status/spec.md:284–305` 与原 `smoke.sh:26207–26235` 核根及子目录各自的调用记录、实际行、digest 两种次数和输出一致性；按 `init-skill/spec.md:1064–1069` 对照主配置、显式及继承来源、同项目外置工作树、合法链接、非 Git 文件、异项目和嵌套库、链接改向、Git 查询失败及切换目录、写后重读。前次 6e 补验仍需在包含两轮修正的提交上独立完成。
