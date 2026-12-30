@@ -765,3 +765,37 @@ env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/ba
 # 仅在 PM 确认专用引擎无在用工作并另行批准三个命令后，从原任务工作树交 team_bg_run；结束本回合
 env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C.UTF-8 TMPDIR=/var/tmp /bin/bash /run/host/var/tmp/v272-060-a.7v68GI5q/dev-bob.XAtCjYjK/launch.sh run-after-pm-clearance
 ```
+
+## 12-30 17:29 UTC · `046a5786c` 断网补验、两条设置检查均通过
+
+**唯一一次运行退出 0。** 启动补验 659 通过、0 失败；其中原失败的 `0c` 现为 9/0，静态依赖扫描逐键为 141/0；非快速真实 tmux 的 `6i` 为 130/0，三种改名失败保留真实错误并停窗。设置命令 `config-cli` 98/0，`task-model-routing` 273/0，原认可的设置范围、撤回、旧配置和手工升级均有本次证据。原 `4c6941606` 的 936/1 不改写，不重复 12b、12b-pi、S25d。未验真实设置界面、启动自动迁移、真正 Pi 续开或模型问答，不用本批勾 1.1/1.2。
+
+### 唯一命令、身份、退出和用时
+
+从原分支 `679e6197f037c65943bae5b7ae12178169474666` 按第 766 行唯一命令经 `team_bg_run` 启动 `v272-d341-6i-settings`，唤醒后用 `team_bg_wait` 收割。`state/bg/v272-d341-6i-settings.log` 记六件输入均 `OK`，作业退出 0，框架计时 425.3 秒；`launch.receipt:1,18–20` 记 17:30:07–17:37:08 UTC，附着、事后容器检查、源码检查均退出 0。不以框架等待时间替代分项命令用时。
+
+`P=/run/host/var/tmp/v272-060-a.7v68GI5q/dev-bob.XAtCjYjK`，宿主路径去掉 `/run/host`，容器 `/run-v272/` 对应 `P/run/`。`launch.receipt:1–17`、`source-before.log:1–3`、`source-after.log:1–3` 同一独立源 `046a5786c4bf8369b92454a2d92e8d267c866293`、树 `ae6dac9067b172314f5ac1b1e9f0645297df308f`，前后 `cmp` 退出 0，额外 `git status --porcelain --ignored` 空；源码 `32:496260107:700:1000` 与准备目录 `32:496269825:700:1000` 未变。启动时本次目录及引擎各剩 `12015345664` 字节，原引擎六件清单均 `OK`。`pre-inspection.log:1–6` 与 `post-inspection.log:1–6` 是同一新容器 `e7d88f87a854e60b4ce73d8407253d742d905620ff2acd405fd85895a23f67d4` 和原镜像 `dba00e998a3f8af4c543ab62cd2beecfcdbbe61ee954a0749256bfb848e0ef3a`，从 `created` 到 `exited 0`。核到相同五挂载：源码和输入只读，三个输出为本轮独立目录。`container.log:1–17` 核内外一致、单独 PID/IPC/UTS/网络和空 HOME 环境，只见本轮 PID 1、2，仅回环、stdin `/dev/null`、无终端、无有效能力且不能提权；同一检查也未见宿主控制套接字。`:18–32` 记版本、工具和本轮私有锁；用 Pi 的解析模块，不启动实际 Pi。`:33–35` 记 A1、A2 与内层都退出 0；`run/a1/processes-before:1`、`run/a2/processes-before:1` 各只有容器入口、设置启动脚本和本次读取进程，所以检查之间没有残留进程。A1、A2 的命令各自由干净环境、不同的 HOME/临时目录/套接字和不含 Pi 的 PATH 启动；`input/settings.sh:8–29` 在执行前实际检查，任何前置失败都不会进入下一条。没有外网连接、用户实际设置或模型请求。
+
+| 实际命令 | UTC 开始–结束 | 秒 | 退出 · 通过/失败/登记跳过 | 原件 |
+|---|---|---:|---|---|
+| `TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --select 6i </dev/null` | 17:30:10–17:34:33 | 263 | 0 · 659/0/0 | `run/timing:1–4`、`run/smoke.log:709–719` |
+| `bash skills/teamsmith/tests/config-cli.sh models shape completeness docs json` | 17:34:33–17:35:49 | 76 | 0 · 98/0/0 | `run/a1/{command,timing}`、`run/a1/raw.log:119` |
+| `bash skills/teamsmith/tests/task-model-routing.sh --select init,config,pm,preview,machine` | 17:35:49–17:37:06 | 77 | 0 · 273/0，脚本不计跳过，原始输出无 `SKIP` 行 | `run/a2/{command,timing}`、`run/a2/raw.log:1534–1535` |
+
+### 启动补验：故障判定改正，业务错误仍如实报告
+
+`run/selection.plan` 与 `run/smoke.log:2–3,11–701,709–711` 都是十段。按原统计的段/秒/通过数：`0/0/3, 0b/0/5, 0c/4/9, 0d/1/9, 2/89/259, 4/1/5, 5/0/3, 3b/16/54, 6/96/182, 6i/51/130`，每段失败和登记跳过均为 0；`T=P/run/t/teamsmith-smoke-work-0c9a453f.QBr9dL` 的 `sections.tsv:2–11` 有各段起点与计数。`:27` 本次真实静态扫描“ok 141 bad 0”，不再把改名测试子进程的函数列成别段依赖；`:572` 默认命令与历史逐字一致，`:648` 替身 PM 在真实 tmux 窗口启动，`:688–689` 正常退出 0/7 未保存旧答；`:698–700` 三模式均核了真实报错、原记录未变、无旧答或误报成功且窗口已停。收割后逐个比较 `T/pm-publication-{builtin,reminder,custom}.{err,diag,log}`：原 stderr 194/195/195 字节，三份都以 41 个换行结束、逐字位于各自 `.diag`，真实 `cannot stat` 各在诊断第 9/9/14 行，诊断有 `stage : publish` 且无旧答标记或测试侧报错替代物，原 `.log` 未称 PM 已启动。可重放核心比对：在 `T` 对各模式执行 `python3 -c 'from pathlib import Path;import sys;e,d=(Path(x).read_bytes() for x in sys.argv[1:]);assert e in d and len(e)-len(e.rstrip(bytes([10])))==41'`，参数依次为该模式 `.err`、`.diag`。`:83` 显式跳过 init 的调用者在 tmux 中时才适用的断言，不计入登记跳过，也不影响 6i 真窗口。本段无首个非预期失败。
+
+### 设置两项：预览、撤回、旧设置和有记录的续开
+
+- **新旧范围及撤回：** `run/a1/raw.log:31` 对应 `tests/config-cli.sh:908–987` 的实际断言。仅选模型无许可；窄范围确认后，旧设置页与旧命令都不能恢复原权限，命令行提交了未获准的更宽条目则拒写；提交和预览一致时才接受，模型被保存但范围没有确认时不算授权。同模型改用显式档撤回后无法再读取许可，已确认的许可原件被移除后也不再生效。`run/a2/raw.log:52` 与 `E/readback.log:1` 独立核到“模型已写入，资料范围未确认”，没有多给许可。A1 的 `:98–110` 有意生成错误 JSON 并还原，内层 3 个预期失败和嵌套跳过是该对照的输出；外层结果仍为 `:119` 98/0/0，无首个非预期失败。
+- **旧配置与手工升级：** `run/a1/raw.log:14–15` 核读旧配置只提示不写；`run/a2/raw.log:693–721` 核原初始化及启动准备的拒写、原配置和账本不变、手工升级预览只读再正式写入。`E/init-paste-dry.log:1–3` 保留预览的旧键/值与不增加资料许可，`E/init-paste-yes.log:1–2` 是合成仓手工变更前后摘要；该命令不是启动时自动迁移。
+- **首次设置及续开样本：** `run/a2/raw.log:648–660,681–690,736–745` 核首次明确模型并保存范围、重入不换策略、预览与正式建队一致；`E/init-cmds.log:472–505` 可看原预览 `README.md:1–1` 和随后正式执行的命令及退出。`:772–785,907–920,1528–1534` 核已有记录的续开选择、换推理档/会话选择时需新开、失败不留下半份启动记录、以及私有终端的记录程序。`E/argv-jsonl` 是该测试程序实际记录的参数，`:1529–1530` 的 `continued:pi -c` 是预览语义，实际命令指向 `recording-pi`，不证明真实 Pi 续开或模型收发。`E=P/run/a2/evidence/teamsmith-task-model-routing-work-0c9a453f.RF3MJZ`。
+
+**6i 本次未选的 131 段**（`run/smoke.log:717–719`）；A 两条只执行表中指定组，包括 `upgrade`、`heal` 在内的未选设置组没有证据。
+
+```text
+0e 0f 0g 0h 0i 1 1b 1c 3 4b 4c 6b 6c 6d 6e 6f 6g 6h 6j 6k 7 7b 8 9 10 10b 10c 11 11b 11b2 11b3 11b4 11c 11d 11e 11e2 11f 11g 11h 11i 11j 14b 15b 15c 12 13 13b 13c 12b 12b-h0 12b-h0b 12b-h0d 12b-h0c 12b-pi 12b-pi2 12b-pi3 14 14c 54 14d 17 18 18b 18c 19 20 21 22 23 24 25 26 27 28 29 30 31 31c 32 33 12e 12f 12g 12h 12i 12j 12k 34 34b 34c 35 36 37 38 38m 39 40 41 42 43 44 45 46 47 48 49 50 51 51m 51b 51c 52 53 57 58 15 55 56 59 60 61 61b 62 63 64 65 66 68 69 67
+```
+
+**留下的原件。** `P/RUN.sha256` 摘要 `6c2fed91f307513d246db05442be7168bd85b1ea87386c6d175308bf4b2979e3`；在 `P` 执行 `sha256sum --strict -c RUN.sha256`，47 件原件全 OK、退出 0。其余未列入清单的测试运行目录按 `run/evidence-paths.txt` 与两条设置输出保留；证据路径不挂到其他运行。容器已确认退出，不再发停止命令，不重跑或清理，不改测试、产品、发布状态。不推送、不合并；提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
