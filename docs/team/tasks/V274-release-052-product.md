@@ -11,6 +11,15 @@ anchor: none (infra) — D289、D330 指定版本的发布前产品检查
 branch: task/V274-release-052-product
 ---
 
+14:02 UTC · **原自检照常收证；另只查询 8 个文件各自会选中什么，不运行选中的测试。** 沿用原人原会话原分支 948c89462。PM 核对 13:55 的静态结论，改动仅两表及作者报告；本步仅对同一份已核独立源码放开下述只读查询。优先处理 v274-meta-9fe6 的完成唤醒，照 13:36 保留真实结果；未完成不查、等、停或重开。已见失败，不启动性能。
+
+1. 阅读主检出本段、OWNERSHIP 及[发布记录](../reviews/release-0.5.2.md#L196)。按 13:55 交接单复核独立源码身份（c20eb5f42、48bcba5ea，干净、无远端、无共享对象）。在交接单 local 指向的独立父目录中新建本人私有 `mktemp -d -p "$R" paths.XXXXXXXX` 目录 D，源码不动。HOME、TMPDIR、XDG 指向 D 内新建空子目录。只在该 source 根目录、空环境，执行每个路径一次：
+```bash
+env -i PATH=/usr/bin:/bin HOME="$D/h" TMPDIR="$D/t" XDG_CONFIG_HOME="$D/config" XDG_CACHE_HOME="$D/cache" XDG_DATA_HOME="$D/data" XDG_RUNTIME_DIR="$D/run" /usr/bin/bash skills/teamsmith/tests/section-select.sh --paths "$p" </dev/null
+```
+2. 首先 p 为 `skills/teamsmith/scripts/lib/common.sh`；另七项按本人报告 288 行的实际七个仓库根相对路径各一次（不用合并路径或 --floor）。分别原样留 stdout、stderr、路径、命令和退出码。核最终 decision、组数、15b、12k 是否入选及实际理由，区分直接、前置、结构联选，不以 grep 子串算入选；核匹配 15b 的前置是否齐备。对 common.sh 据实给结论，未选中不自行改表。非零或环境异常保全停止，不重试。
+3. 仅验证选单，不执行 --check、--out、smoke、产品、锁、容器、模型、真实配置或网络。保留前后源码状态、私存证据路径身份和校验清单，按原约定只追加本人报告、名单核对、本地提交与通知。八项不能替代正式自检。原自检若同时完成，独立交两笔报告。
+
 13:55 UTC · **原自检已有失败，保留原运行；另对 P607 做独立静态复核。** 原人原会话原分支，从 8b42c6a7f 继续。优先按下节在 v274-meta-9fe6 完成唤醒后收原始结果，保留所有失败、跳过、退出和计时更正。未唤醒时不等、不查在跑项目、目录、进程或锁。原性能步骤不启动，未准新自检、打包或安装。
 
 1. 先核主检出 [P607](P607-release-052-test-inventories.md)、OWNERSHIP、[发布记录](../reviews/release-0.5.2.md#L180)。私存 REL-0.5.2/meta-9fe6-inventory（4 件，清单 SHA-256 540131c6421061b13ce91cd48f2dd603302291b6bbeaf205e8e048440671d2ac）、meta-inventory-recheck（3 件，清单 SHA-256 bce6559138fcaed507a78177adfbe02844f31539dc6776b0456e4b33e5ca0453）各核 `sha256sum --strict --check SHA256SUMS`。只读后者所指独立 source，核父目录及仓库、独立 .git、无远端或共享对象、无未跟踪或忽略项、仅 v0.5.1、4355 提交、0/1007。`git rev-parse HEAD 'HEAD^{tree}' HEAD~3` 应为 c20eb5f4260b26b157c0e420458916ae803b2403、48bcba5eaa7c86a88286348e36c30627052274af、9fe6c485a71ee4c7d77f266211caa96049186907；核 `git diff --check HEAD~3 HEAD`、`git diff HEAD~3 HEAD`。
