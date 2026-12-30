@@ -11,6 +11,26 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 11:19 UTC · **只对 P600 本轮查证、首次交付和对端连接独立审源码，暂不运行。** 原任务、原人、原会话与分支，自 8431fc158a061adf5c4a435da8b1adb0eb755846 只追加本人报告。先核身份和干净状态，读主检出本段、OWNERSHIP、P600 10:57 及 11:00、P599 10:57、V272:439–456,472–506，按主检出 ce1ddd809bc36502cb32823aa5bf6bec19f14e84 的 D339–341、审查末段、add-interaction-agent 工件及对应正式规格；组合目录内旧设计不作准。
+
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+pwd && git branch --show-current && git status --short && git rev-parse HEAD
+c=/var/tmp/p600-d341.Enbmk8kR
+realpath -e "$c" && stat -c '%d:%i:%a:%u' "$c"  # 61:495014344:700:1000
+git -C "$c" status --porcelain --ignored
+git -C "$c" rev-parse HEAD 'HEAD^{tree}' HEAD^2 HEAD^1^2 HEAD^1^1
+# e02f543e7628c10484222162f49f7720787a773a / 30e32103fdc2fad3055fcdfe8ab3bd2cec3036ed
+# 1bbd307e14d21b729807f561067cdd999e2b3056 / 000b038746fe7330a5d515560ece9fb8249716e8 / 5eb20953a2ed824ea07fa944d7a2ebadd2a61476
+git -C "$c" rev-parse ce1ddd809:openspec/changes/add-interaction-agent  # 8de4b3e3d93a92202b4fcec742712c19f514cef4
+git -C "$c" diff --check HEAD^1^1 HEAD
+git -C "$c" diff HEAD^1 HEAD
+git -C "$c" diff --exit-code HEAD^2 HEAD -- skills/teamsmith/extension/{pm-question,team-chat-exchange}.ts skills/teamsmith/scripts/chat-exchange.mjs skills/teamsmith/tests/team-inbox-watch-harness.mjs docs/team/reports/P600-dev3.md
+```
+
+- 读组合目录 P600 报告 234–270 及所引代码、Pi 1.12.0 公开分发源码。核一条能走通的两题路线：模型定义、载入、实际发请求的条件与参数形态、工具读数、可确认依据和结果、服务用量。分别核明确准用整个服务、限账户无依据；初次、后续或重试前收窄、实际请求与允许内容差异、当前 PM 直达/取消、更新文件、保存后变更、失联补答和旧题挡后题。覆盖自动交出、原窗、待答工具，确认交互侧不代查且首次显示前按当前决定复核；核原 S25d 例是否实际能证伪。之前未过第 3 项逐点给结论和可达反例。只审对端本次共用读和输出接口，设置全流程和面板另由非作者核，不因其尚未完成的打包和样本拒绝本次。
+- 只审本次差异，不重做无关已核项。身份、来源不符即停；不接触运行项目配置、对话、凭据、进程环境或服务，不执行产品、Pi、容器、模型、套件、单例、复现或构建，不写组合目录。列明实测仍需的最小范围，按文末交付检查和提交要求交报告。不能据源码声称已发出或实收。禁止触及 0.5.2、真实发布或修改对端。
+
 12-30 10:46 UTC · **P605 只核合入原文。** 本人原任务从 046423ad80bfd61d50fdcd8e097833131def6b7f 继续，核本人目录、分支与干净状态，再按主检出本段、OWNERSHIP、[合入决定](../reviews/add-interaction-agent-proposal.md#L150)和本人报告 472–496 核以下唯一副本。身份或文件不符即停。上轮方案复审结论和 OpenSpec 记录适用于未变内容，不重跑。核六件方案与作者报告确为受审版本，另核同提交的两份团队记录、审阅和本人报告，不用后续更新覆盖本提交的内容。
 
 ```bash
