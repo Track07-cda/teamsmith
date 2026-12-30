@@ -275,3 +275,37 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out" TMPDIR=/var/tmp TMP_ROOT_SO
 新旧副本、上述输出、`version`、`timing`、临时运行根及 `/var/tmp/.teamsmith-tmp-ledger.smoke-1541750-1798611219` 保留；私有 socket 目录 `/var/tmp/.t-1000.2bAO7G` 仍有 socket 文件，按精确路径在 `/proc/net/unix` 未见记录，未删除。材料本席已用毕，PM 核收后依规处置。
 
 **BLOCKED: 唯一失败交启动命令/对应测试的负责人查明并对齐实际规则；不再原样重跑。** 本轮通过的 S25d 可作为固定版本的普通测试证据；真实问答、后续意图变化、误发和会话实收仍未验，不勾 1.2。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
+
+## 12-30 06:34 UTC · P603 的 D339 问答方案复审：建议接受
+
+**建议接受固定版 `9adf73ada` 的 D339 问答方案及现有启动入口修订，未发现阻止接受的方案矛盾。** `DECISIONS.md:2866–2872` 的 A 已取代 D338；上次 B 的模拟宿主通过和 `6i` 失败仍是旧版事实，不是 A 的验收。此次不判 D340，启动诊断证据由 V271 另审；不勾 1.1 或 1.2，不将接受方案视为实施或行为通过。
+
+| 核对点 | 可接受的设计及能区分成败的证据 |
+|---|---|
+| **单题查证替代原对话里的查证。** | `proposal.md:10,31`、`design.md:57,65–70`、`notify-and-inbox/spec.md:5–15`：只含本题必要内容，可先讨论，无须 PM 日常会话再处理一遍，也不启常驻角色。原 PM 窗口刚选竖版，但获准记录仍是横版，第一次只能答「记录是横版，当前选择和成品未核实」；记录更新后同文另问，答「已记录选择竖版，成品未核实」，保留两题原编号和核对时间。第一题若从普通历史得知竖版，或把横版报为当前选择、称已生成或修改记录，均失败。没写进文件的直达指令仍然有效；内部问答不替人裁决冲突、不授予开工权限。 |
+| **实收不由发出方或普通历史代认。** | `design.md:65,67,73–77`、`tasks.md:41–42`：Pi 1.12.0 `pi-agent-core/dist/agent-loop.d.ts:14–28` 公开入口可独立传输入、工具、观察、取消和发送函数；与 `pi-coding-agent/dist/core/agent-session.js:857–876` 的普通事件落盘不是同一路。此方案须核同一当前 PM 实例实际取得了什么，按题与项目、来源、角色、实际会话及文件、模型与尝试比对；反例是只有匹配 PID/SID、提示或发送方回调。输入、真正发出的请求、服务实收、成功取证、答复保存、原交互端实收和终端输出分别核；后一步不由前一步推断，显示不等于人已读。 |
+| **普通回复、许可与忙时直达不被挤掉。** | `design.md:68–70`、`memory-and-deps/spec.md:17,25–31`：撤去 PM 方向普通 `sendMessage`、PM 会话里的问答工具和逐条发布的特殊豁免，只保留交互端反向入口。用本题独有文字、私话和同一项目事实作三类对照；前后合格的普通回复各正常保存，独有往来不得进窗口、后续普通请求、保存、续开、整理、关键回复或诊断。Pi `core/sdk.js:185–201,216–282` 的普通请求绑定和 `core/model-runtime.js:498–529,543–568,787–810` 的真实选路不能靠同名模型继承。应验同名换服务、读后下一请求、重试、实际用量与并发都在既有许可内，不能核就不发；不是默认加一次请求或费用不变。`core/agent-session.js:1173–1180,1731–1739` 的忙闲/直接输入并不覆盖独立循环；先接普通用户、只停相关问答后续，不能动草稿、停止普通轮，或把已发声称已撤回。若许可不能容许可能发生的重叠，且无法保证，则不启动单题查证，不阻塞直达。 |
+| **中断只补缺失一步，不重做。** | `design.md:79–83`、`notify-and-inbox/spec.md:17–25`、`tasks.md:9,42`：已存且仍适用只补缺失回告，反向收件不明先核原窗；未存只在有同题、同次接入、成功读数和完整确认原件时按原号补答；没有证据就保持未知。完成的确认即写原答复，不另保一套草稿。上一版 `scripts/chat-exchange.mjs:76–89,115–164,508–536` 给出了可验证的改名前中断点及内容绑定例子，但普通历史和临时文件本身均不是 A 的证据；实施需以确实保有相互可核材料的正常补答，对照仅有准备、残件、改读数、引用失败或未读文件、相同题文的另一次尝试及较新限制。回告不能把旧结论当现状；恢复失败不用再问一次来凑通过。固定旧版 S25d 可以保留对照，不证明单题恢复已经实现。 |
+| **可保持 `6i` 的启动命令逐字比较。** | `design.md:45–47,70`、`tasks.md:7,24,33`：旧版 `common.sh:4100–4116` 的新增 `-e team-chat-exchange.ts` 正是上一轮唯一命令差异。移掉这一对参数可保留 `team-reply.ts`、其它原有扩展及 `--skill`，符合正式 `agent-adapters:157–159,188–193`；但旧 `team-chat-exchange.ts:140–145` 会因没有自己的 `-e` 而直接退出，不能只删参数。用 `team-reply.ts:73–106,165–178` 已有当前持有者从具名入口接线，PM 不再执行第二个工厂；交互端保留自己的启动入口。回复持有权只是防重复，不是采用或 PM 身份，`reply-capture.mjs:625–647` 的工作目录、窗格、进程、启动证明及实际会话，须再与已加载来源、普通启动参数及参与状态交叉核。一个重新加载的重复副本、普通 Pi 自动发现、定制 CLI、仅提醒、其他席位或未采用的项目都不得接题；旧一代结束不得撤掉新一代。缺模块或初始化失败时只能影响问答，不能让既有回复消失。更新代码后仍需真实检查这些对照；不放宽原比较，不把本设计当作 `6i` 已复测。 |
+
+### 实际命令和交接
+
+在 `/var/tmp/p603-v272.aQCIZ5kU` 设置 `GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"`。前后 `realpath -e . && stat -c '%d:%i:%a:%u' .` 同路径、`61:494058409:700:1000`；`git status --porcelain --ignored` 两次无输出；`git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent` 两次相同：
+
+```text
+9adf73ada9183d3baa01e13e0c2435f3c1d2e1fa
+120629c13d3933c82b1fd8a5fac895686b2821ec
+f858fa62b12ae413b6814ef0c963e235b191c578
+```
+
+`b=a4d77fb1665e0133e3fb43890c751acf9a82c0ad`；`git diff --check "$b" HEAD` 无输出，`git diff --name-status "$b" HEAD` 为方案六件及 P603 报告一件，`git diff "$b" HEAD -- openspec/changes/add-interaction-agent` 取得方案原文，均退出 0。`c=494a6033847858ab3c5cc048e85d061bdd2913b0`，`git rev-parse "$c^{tree}"` 为 `60c317a4c2c9caa35dd381cf0a31950ba56bbcf3`；`git show` 只读上表所引旧启动和回复路径，不运行。单项校验仅一次，后台原件 `state/bg/v272-p603-openspec.log`，退出 0：
+
+```text
+openspec --version
+1.16.0
+openspec validate add-interaction-agent --strict --no-interactive
+Change 'add-interaction-agent' is valid
+validation_rc=0
+```
+
+副本本席已用毕，未改动或清理，由 PM 核收后处置。未运行产品、Pi、模型、容器、普通测试或中央 review，未访问网络。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。

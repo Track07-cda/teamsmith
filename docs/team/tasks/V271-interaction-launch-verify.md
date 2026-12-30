@@ -11,6 +11,29 @@ deltas: -
 branch: task/V271-interaction-launch-verify
 ---
 
+12-30 06:44 UTC · 原人原分支，从 7d5a0aea7 只复核 :153 的排障复现反例。副本 `/var/tmp/p603-d340.84q5nMZb`（61:494079521:700:1000）前后沿下段查 realpath、stat、无本地或忽略改动和三个 Git 值，应为 d6960d081d7a6322d759ace61dc7d84adf524b14、7cec0a15135981d10d1e4f3768ab1828d3400f44、b1bf7f83e578feaf92207aa1bf66329ae76acd1a。只核 `git diff --check 9adf73ada HEAD` 及 `git diff 9adf73ada HEAD` 的三处文字和报告，是否不再引导用户换窗照抄、明确原命令仅核对，获准重现须一次性项目、独立状态和会话，不能重现则如实说明。仅对改过的方案执行一次 `openspec validate add-interaction-agent --strict --no-interactive`，记录版本、命令、输出和退出码。其余沿下段及末段：只追加本人报告、前后名单，说明用毕，不重审未改部分、不执行操作指引或产品、模型、容器。
+
+12-30 06:34 UTC · **原 V271 仅复审 P603 的 D340 启动诊断修订。** 依据副本 DECISIONS D340、P603 报告和提案审查末段、本人报告 :133–147。问答改选 A 与方案严格校验交 V272；本项不依赖问答。只在原分支 ca9996f29 后追加本人报告。
+本次仅用 PM 准备的只读副本。前后确认路径、身份、提交及树相符、无本地或忽略改动：
+```bash
+export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"
+cd /var/tmp/p603-v271.LR5nj98M
+realpath -e . && stat -c '%d:%i:%a:%u' .  # 61:494063621:700:1000
+git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent
+# 9adf73ada9183d3baa01e13e0c2435f3c1d2e1fa
+# 120629c13d3933c82b1fd8a5fac895686b2821ec / f858fa62b12ae413b6814ef0c963e235b191c578
+git status --porcelain --ignored
+b=a4d77fb1665e0133e3fb43890c751acf9a82c0ad
+c=494a6033847858ab3c5cc048e85d061bdd2913b0
+git diff --check "$b" HEAD
+git diff --name-status "$b" HEAD
+d=openspec/changes/add-interaction-agent
+git diff "$b" HEAD -- "$d"/{proposal,design,tasks}.md "$d/specs/agent-adapters/spec.md"
+git show "$c:skills/teamsmith/scripts/lib/common.sh" | nl -ba | awk 'NR>=4067&&NR<=4098||NR>=4270&&NR<=4314||NR>=4397&&NR<=4450||NR>=4568&&NR<=4608'
+git show "$c:skills/teamsmith/tests/smoke.sh" | nl -ba | awk 'NR>=7031&&NR<=7057'
+```
+核正式 agent-adapters 的原要求和 pm-lifecycle:156–158。能否保留可确认报错、失败阶段原因、命令、程序及可得退出码，又不从混合输出误收旧对话。原退出 7 的样本和启动资料写入失败分别能证明什么，两个诊断文件、退出及失败重抓是否覆盖；是否改动启动/续开/提醒恢复、未确认 PM 处置或仅删去原保障。只报影响接受的具体反例、依据和未验项，不重审问答和旧版 98/266，不把方案当实测。按文末报告和名单检查纪律，附实际命令、退出码、必要输出和副本用毕情况。只读，不运行产品、OpenSpec、Pi、模型、容器、联网、测试或中央 review，不处置副本、不读真实配置或会话。
+
 12-30 05:43 UTC · **只读裁定本次问答涉及的启动诊断范围，不跑测试。** 原人原分支从 6d265ddd6 只追加报告。新方案 D338 已合入 242e36766。用下面 20:31 的独立副本，前后只核同一路径、身份、HEAD、树、无本地或额外文件，不重复执行下文测试。读以下材料：
 ```bash
 git diff --exit-code 528bf0027 HEAD -- skills/teamsmith/scripts/lib/common.sh skills/teamsmith/extension/team-reply.ts openspec/specs/agent-adapters

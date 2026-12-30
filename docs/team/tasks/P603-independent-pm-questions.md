@@ -11,6 +11,8 @@ deltas: notify-and-inbox,memory-and-deps,agent-adapters
 branch: task/P603-independent-pm-questions
 ---
 
+12-30 06:41 UTC · **从 9adf73ada 只改一个问题**。见 `git show 7d5a0aea7:docs/team/reports/V271-verify.md` 第 149–161 行，PM 对照 494a60338 common.sh:4397–4416,4442–4450,4543–4553 确认：新开窗口照抄 render 仍写原项目。只修 design:92、specs/agent-adapters/spec.md:74–75，及 tasks:33 的对应检查说明；保留原命令供核对，先查程序和参数，获准重现时只能用一次性测试项目、独立状态及会话，不能隔离或保留必要条件须说明不能重现，不能在原项目执行。不新增通道、不改变现有发布失败处置。不改 D339，问答方案和沿用原启动入口已过独立审查。按末段只对修订版单次校验和差异检查，原分支另交改动和追加报告各一笔，报告提交后通知。无产品修改、实际复现、模型或发布。
+
 只按 [D339、D340](../DECISIONS.md) 修订原变更 1.2 及必要的 1.1 衔接，问答改选 A 与诊断调整分笔提交。原调查和原提案作者按本项目 propose 指引续修，不新建变更、不实施。先读 AGENTS、本人线程、OWNERSHIP、D291、D336–340、[审查末段](../reviews/add-interaction-agent-proposal.md)、[P601](../reports/P601-dev.md)、[独立复核](../reports/V272-dev-bob.md#L140) 140–179、216–240、V271:133–147；对照现有工件和对应正式规格。只从本人工作树读固定 Git 对象，不进他人目录。
 ```bash
 export TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"

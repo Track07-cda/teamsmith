@@ -11,6 +11,27 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 06:34 UTC · **原 V272 复审 P603 的 D339 问答方案，非行为验收。** 用户改选 A，取代 D338；D340 两处诊断另由 V271 复审。只在原分支 dc6981846 后追加本人报告。按副本 DECISIONS D339、P603 报告、提案审查末段、本人 :140–155 和 :216–240；原 B 运行另见本人 :242–277，不把 B 当 A。
+本次仅用 PM 准备的只读副本。前后确认路径、身份、提交及树相符、无本地或忽略改动：
+```bash
+export GIT_OPTIONAL_LOCKS=0 TMPDIR=/var/tmp OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"
+cd /var/tmp/p603-v272.aQCIZ5kU
+realpath -e . && stat -c '%d:%i:%a:%u' .  # 61:494058409:700:1000
+git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent
+# 9adf73ada9183d3baa01e13e0c2435f3c1d2e1fa
+# 120629c13d3933c82b1fd8a5fac895686b2821ec / f858fa62b12ae413b6814ef0c963e235b191c578
+git status --porcelain --ignored
+b=a4d77fb1665e0133e3fb43890c751acf9a82c0ad
+c=494a6033847858ab3c5cc048e85d061bdd2913b0
+git diff --check "$b" HEAD
+git diff --name-status "$b" HEAD
+git diff "$b" HEAD -- openspec/changes/add-interaction-agent
+openspec --version
+openspec validate add-interaction-agent --strict --no-interactive
+```
+最后一行只执行一次。核单题处理是否替代而非叠加普通 PM 查证、用户只对 PM 说过的决定与入记录后再次提问能否区分，普通回复与内部问答、忙时直达及暂停是否保留边界。对照同一模型下服务去向、工具后续、费用和并发许可、PM 实际接入及三种中断能否证伪，不用准备记录作实收。特别看旧的 6i 启动差异能否在不改变原命令、不削弱比较的前提下通过已加载的回复入口解决，普通 Pi、未采用和重复加载的影响。必要时只读上列 c 固定 Git 对象和 Pi 公开接口。找真实矛盾，不把实施后才能证明的事项当成方案已实现或要求先实测。不要重议 A/B，不重做 V271 诊断审查。
+沿本文末段提交、名单检查与报告纪律；只给是否可接受和依据、实际命令与退出码、必要原始输出、未验项及副本用毕情况。除上述方案校验及名单检查，不执行产品、测试、Pi、模型、容器、联网或中央 review，不处置副本、不读真实配置或会话。
+
 12-30 06:12 UTC · **只接续 3a01f73dd 未启动的那一次 12b-pi**。同提交新检出 `/var/tmp/p600-d338-solo.w4JHOyrp`（61:494024733:700:1000）；用它替代 06:06 两处 cd，其他参数和证据要求不变。先后核实 realpath、stat、HEAD/树/双亲同 06:06、git status --porcelain --ignored 空。执行前再确认：
 ```bash
 cd /var/tmp/p600-d338-solo.w4JHOyrp
