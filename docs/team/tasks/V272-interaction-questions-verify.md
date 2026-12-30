@@ -11,6 +11,25 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 17:18 UTC · **收 f0b3c6a8a 的失败记录。先独立复核局部修订和准备设置、启动两项断网检查；暂不启动。** 原人原分支原会话，从 f0b3c6a8a8d5abd5ae7f455e1669559f96eca32b 续，先核本人目录、干净、主检出本段、OWNERSHIP 和 AGENTS。原件 33 份已按清单核收。以下为新固定检出，只有本轮准备目录可写，不复用旧运行目录和容器。只读原准备交接 `.pi/team/state/evidence/V272-d341-off-prep` 中的 v3、input 和三份清单，以及 12:09、12:21 指定的已存启动模板。不得进入原现场、接触真实环境、设置、服务或调用容器引擎。
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_LAZY_FETCH=1
+h=/run/host/var/tmp/v272-060-a.7v68GI5q
+s="$h/source"
+realpath -e "$h" "$s" && stat -c '%d:%i:%a:%u %n' "$h" "$s"  # 32:496260104:700:1000、32:496260107:700:1000
+git -C "$s" rev-parse HEAD 'HEAD^{tree}' HEAD^1 HEAD^2 HEAD^2^^
+# 046a5786c4bf8369b92454a2d92e8d267c866293 / ae6dac9067b172314f5ac1b1e9f0645297df308f
+# 4c69416066cd23cb6f17436a725af1984b3d666f / 4df26aabc1918a3fe1146b92a295b59ffd78014c / 2e11492d5e4c80586d6420978d42c278599e9ecb
+git -C "$s" status --porcelain --ignored; git -C "$s" rev-parse --path-format=absolute --git-common-dir
+git -C "$s" rev-list --count HEAD; git -C "$s" for-each-ref --format='%(refname)' # 4516、仅 refs/tags/v0.5.1
+git -C "$s" diff --check HEAD^1 HEAD
+git -C "$s" diff HEAD^1 HEAD
+```
+- 核本次私存 V272-d341-r4 的 host、pin、source，SHA256SUMS 摘要 b3c9b66a770a31a3962e7cf670ab2ec6f7cbfc881c19f444642c7bbea231eb29，Git 无共享对象、无远端、无真实团队状态。按原 tasks.md:22–33、D340、D341、本人报告 592–594 与 697–738 核 39877d9b7 及报告 4df26aabc。仅授权 4c6941606 上新增的三件测试与一份报告。确认原真实改名失败没有被模拟报错替代、断言未放宽、调用和登记范围正确；发现缺口立即交 PM。不执行静态扫描或产品命令。
+- 只在上述新 h 用 `mktemp -d` 建本人新准备目录。沿用上次断网镜像、原专用引擎和 v3 启动隔离方案，准备一只全新无网络容器。启动前后身份、实际隔离、原始证据与停止要求沿 17:00；可做语法检查，不执行启动。只含本轮独立源码、最少运行程序和三个空输出目录，不带任何旧运行结果、预设答复、判定材料、用户配置、真实团队、宿主控制接口或外部网络。准备审批仅此一次，下一步另行放行。若条件不可满足，交具体反例而非自行改测试。
+- **分开记账、顺序执行的准备**：先只准备原 `TEAM_SMOKE_FAST=0 bash skills/teamsmith/tests/smoke.sh --select 6i </dev/null`，由原 0c 同时检查全体依赖，6i 核对三种改名失败。12b 与 12b-pi、S25d 均无代码更改，不重复，6i 自身依赖如实记录。另准备原 A 两条：`bash skills/teamsmith/tests/config-cli.sh models shape completeness docs json`、`bash skills/teamsmith/tests/task-model-routing.sh --select init,config,pm,preview,machine`，仅限合成设置与记录参数的测试程序。只看命令能否隔开且覆盖设置新旧决定、撤回、扩大资料范围、升级及自动迁移；若有未涵盖的情形列出，不扩大执行范围。准备时先确认镜像含真实 pi 不会被启动，临时套接字和 HOME 独立、没有向外部服务发请求、设置测试子进程不使用上项的环境和结果、可保存各项原件与退出；不能证明则停在准备阶段。只允许既有测试程序；不可另造替代程序、更改判断或删选项。检查结果不是实际控制台操作、真实 Pi 续开和问答的结论。
+- 此次只交准备材料（可复核的实际命令、目录、清单与依据）、本人分支报告和通知，沿文末的提交与名单纪律，不运行容器、tmux、产品、测试套件或模型，不作中央 review，不清理现场、推送或合并。
+
 12-30 17:00 UTC · **原人续，只运行 4c6941606 的断网普通消息与启动检查一次。** 已结束 0.5.2 本地检查，16:59:26–27 UTC PM 核指定普通用户引擎、七个容器均 Exited、无在用任务、原镜像完整 ID 相符、可用 12127940608 字节。仅解除 12:30 对第三版启动的等待。先核本人 6ddd75546、主检出本段及 OWNERSHIP、本人报告 646–695 和原准备材料。沿用 12:09、12:21、12:30 的隔离、范围、原件和停止要求；不开第一、二版，不能换镜像、换源码或改用开发机执行。
 
 1. 只用本人工作树、原分支原会话。重核 12:09 独立源码身份与树 861a46e0b、无状态、原清单 9 项、第三版 23c95956…、输出为空和余量。只读已核的六项引擎输入，限指定普通用户的专用存储和镜像。只建本次一个新容器，之前的容器、运行资料和其他项目不访问、不处理。核实条件不符即停，不重复运行。

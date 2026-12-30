@@ -11,6 +11,10 @@ deltas: -
 branch: task/P599-interaction-launch
 ---
 
+12-30 17:13 UTC · **只修 6i 的局部故障样本被误认作全套通用命令依赖。** 原人、工作树、会话与分支从 2e11492d5e4c80586d6420978d42c278599e9ecb 续。先核本人树干净、主检出本段及 OWNERSHIP。合成组合 4c6941606 与本人 smoke.sh 同一文件 1ca76b5a5；原人独立运行 936/1，读 `git show f0b3c6a8a8d5abd5ae7f455e1669559f96eca32b:docs/team/reports/V272-dev-bob.md` 697–730。任务依据与验收原意仍为本人 06:56 指定的 D340、方案 tasks:33。生产代码不动。
+- 只动 skills/teamsmith/tests/ 下 smoke.sh 6i 的原失败注入样本（7091–7101），必要时把这一个现有样本原样移出到 tests/ 下专用短脚本并仅把该依赖登记在 section-paths.tsv 的 6i 行。可参照 smoke.sh:4136,4205。按原路径只对该子进程生效，保留实际命令报错、空行、三种启动、旧记录、停窗与所有断言。不得改检测器、加例外、防检查的拼写技巧或让所有段依赖 6i；不加测试、检查或新的判定，不碰 0.5.2。修改若超范围则只报告。
+- 仅允许在本人工作树以相同命令在修前、修后各做一次只读静态扫描 `env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/nonexistent TMPDIR=/var/tmp LANG=C.UTF-8 bash skills/teamsmith/tests/section-select.sh --self-sufficient`，保存两次完整输出、退出码和失败名/数量到本人新建的 `mktemp -d -p /var/tmp p599-6i.XXXXXXXX`，不要读其它运行目录。对变更 shell 文件做 bash -n，另做 git diff --check 2e11492d5 HEAD、本人报告和原名单检查（提交前后均做），交静态前后差异、命令和原件位置。不执行选段、产品、会话、容器或模型；不做独立验收。测试/清单一笔、报告另笔，通知 PM 保留原件，原验证人另行实测。
+
 12-30 11:55 UTC · **只对齐一条状态文案。** 原工作树、会话、分支从 c8303465a 续。PM 对照 P600 的 9467dcbc1 中 E:152–158、Q:186–208,270,566–582，问题已送达 PM，未发的是查证请求。L 即 scripts/chat-launch.mjs:121 中仅把“问题未发送。”换成“PM 未向模型发送查证请求。”，与 dev3 一致，不改变判断、显示时点或其它内容。命令及限制同 11:49，差异起点 c8303465a，产品单独提交；本人报告只补本次差异和静态结果，不重复旧检查。
 
 12-30 11:49 UTC · **只修原窗普通输入与自动回告相撞。** 原任务、分支和会话自 3b81aaeb4cc5034ec1aa8b21a55fc15356b0b85f 续。先核本人目录、干净状态、主检出本段和 OWNERSHIP；在本人树读 `git show b911bbff98769edeb2cfecb5ff171f5d113bb163:docs/team/reports/V272-dev-bob.md` 第 578–599 行及 10:57 指定方案。两项设置源码复核已过，不再改或重测。仅原 scripts/chat-launch.mjs 输入、提示与输出衔接，及本人报告。用 8141f6961 作对应问答版本，不切目录或合并。
