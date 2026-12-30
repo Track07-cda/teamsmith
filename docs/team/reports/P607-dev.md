@@ -68,3 +68,29 @@ rc=0
 失败基线仅引发布记录：`2026-12-30T13-38-50Z.log:63,66,69,88,90,102`，`p70-loop-green.log:1–4,70–72` 为 88 对 91，`p98-check.log:8–18` 为 11 处未声明。未接触验收原件，未执行测试、翻转、OpenSpec 验证或发布操作。按任务书只交静态证据，不作独立验收结论。
 
 请 V274 保留旧失败记录，按 PM 授权复核 0e 的干净副本、故意新增等待及恢复（`smoke.sh:2503–2525`），36 的原表、副本、改坏前后对照（25573–25634），并核七个单文件选择、原有前置组及各项跳过原因。其余自检、性能及发布状态以独立记录为准。
+
+## 14:08 UTC 续修 · 只改 common.sh 时补选 15b、12k
+
+前文提出的漏选已由 V274 在 `c20eb5f42` 证实。按 `docs/team/reports/V274-verify.md:292–309` 的查询 01，只改 `skills/teamsmith/scripts/lib/common.sh` 选出 53 组，已有 2、3b、4、5，却没有 15b、12k；02–08 的七项均选中目标组。该记录只证明修前选择结果，不是测试通过。
+
+`8ae8a1768ab8453556caff046da2251ab62c2a52` 仅改 `skills/teamsmith/tests/section-paths.tsv` 两行，各在原路径末尾追加上述精确文件名及读取依据。第 111 行 15b 通过 `W1_SKILL` 直接加载该库并调用 `team_load_config`（`smoke.sh:11273,11924–11925,12361`）；第 155 行 12k 通过 `p24_read` 加载该库并调用 `team_task_anchor`（`2103–2105,22793,22806`）。原匹配顺序、前置、表头及其它行不变，未动等待清单和脚本。
+
+```text
+$ export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+$ pwd && git branch --show-current && git status --short
+…/.worktrees/dev
+task/P607-release-052-test-inventories
+$ git rev-parse HEAD 'HEAD^{tree}'
+c20eb5f4260b26b157c0e420458916ae803b2403
+48bcba5eaa7c86a88286348e36c30627052274af
+$ git diff --check c20eb5f42
+$ git diff --stat c20eb5f42
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+$ git diff --cached --check
+$ git diff --cached --name-only
+skills/teamsmith/tests/section-paths.tsv
+$ bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"
+ledger-ban: root=…/.worktrees/dev scope=published files=3676 hits=0 names=ok user=resolved
+```
+
+以上为续修起点与清单提交前结果，均退出 0。本人未运行选择器或测试。请 V274 在新独立副本对比查询 01 的完整列表，核原 53 组逐项保留且仅新增 15b、12k，两组均直接匹配该文件。原自检另收，不以预期 55 组代替实测。
