@@ -13,9 +13,9 @@
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
 | `docs/team/reports/P604-dev.md` | PM 保管 | [P604](reviews/P604.md) 2bdd569f3 已纳入 5159fb799、合入复核通过 |
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
-| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md#L14) 从 501a9ec4f 续，只审 347e3a20e 的两项控制台修订，不运行 |
+| `docs/team/reports/V272-dev-bob.md` | PM 保管 | [V272](tasks/V272-interaction-questions-verify.md#L14) df7dca0fa 已收，待 P599 修正，未运行 |
 | `skills/teamsmith/extension/team-chat-exchange.ts`、必要时同目录 `pm-question.ts`、`skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | PM 保管 | [P600](tasks/P600-interaction-questions.md#L14) d40c1019d 已交，留审不写 |
-| `skills/teamsmith/scripts/panel/` 的 PM 设置修订、`docs/team/reports/P599-dev2.md` | PM 保管 | [P599 18:25、18:30](tasks/P599-interaction-launch.md#L14) 347e3a20e 已交，留审不写 |
+| `skills/teamsmith/scripts/panel/` 下 `src/App.tsx`、必要时 `src/main.tsx` 仅 PM 选项不变时的确认，`panel.js` 与 `README.md` 构建摘要、`docs/team/reports/P599-dev2.md` | dev2 | [P599 18:43](tasks/P599-interaction-launch.md#L14) 从 347e3a20e 续；其它暂停写入 |
 | `skills/teamsmith/{scripts/lib/{common,cmd-watch}.sh,scripts/chat-launch.mjs,extension/team-reply.ts,references/{agent-adapters,config,troubleshooting}.md,tests/smoke.sh}`、`docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) 467190e49 已交同会话接题、排队状态，留审不写 |
 | `docs/team/reports/V271-verify.md` | verify | [V271](tasks/V271-interaction-launch-verify.md) 340b506ac 已核合入原文；留审不写，保留原分支及未验事项 |
 | `openspec/changes/recommend-magic-context/{proposal,design,tasks}.md`、其 `specs/memory-and-deps/spec.md`、`docs/team/reports/P598-dev-bob.md` | PM 保管（P598 已交） | 3330025e8 只处理 tasks.md 相邻行冲突，沿用原四处进度，其余原件由 Git 自动带入。P576 不再并写 |
