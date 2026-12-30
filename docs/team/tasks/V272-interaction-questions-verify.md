@@ -11,6 +11,24 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 10:18 UTC · **只复审 [P605](P605-pm-model-scope.md) 的 [D341](../DECISIONS.md) 原方案修订。** 本人原任务、原分支、原模型与会话，从 e756ed084 继续，仅在本人分支追加 V272 报告。按主检出本段、OWNERSHIP、D291、D336、D339、D341、原方案审查第 123–137 行、本人报告 324–339 及下述独立只读副本核对。先核身份，工作树有未提交或不符即停报。只读副本内 P605 报告与六份改动和必要的上下文、引用的正式规格与调用方；不进作者目录。
+
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"
+pwd && git branch --show-current && git status --short && git rev-parse HEAD
+c=/var/tmp/p605-d341.kd9MaXBE
+realpath -e "$c" && stat -c '%d:%i:%a:%u' "$c"  # 61:494743443:700:1000
+git -C "$c" status --porcelain --ignored
+git -C "$c" rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent HEAD~2
+# 5440bff036442cb41b4c2d2938d1d0514ac45769 / 065f25b620fa87799899936f1f48001d8b8deed3 / 72e57415b092772014b1bd39d130c3db71e62e70 / bdee423d0d4aac1099821e9b399fa57884482840
+git -C "$c" diff --check HEAD~2 HEAD
+git -C "$c" diff HEAD~2 HEAD
+(cd "$c" && openspec validate add-interaction-agent --strict --no-interactive)
+git -C "$c" status --porcelain --ignored
+```
+
+按实际设置入口，检查相同许可的两次问题能否都回答且不重复确认、范围改变或不可证明时是否只停受影响的外发。核建队默认、直接配置、控制台、自动迁移、非交互和已有项目，保存 B 而 A 仍运行、同名换账户、已有私聊许可、取消及直达、答复前条件变更。若方案依赖现有记录或接口却实际不足以复用，指出具体反例与最小修订；不可把每题确认或全不发当作解决，不扩成通用系统。本次只审方案，不验代码效果。保留原先问答与诊断未验事项。不得接触真实会话、配置、凭据、模型、容器，不运行产品或测试、不写副本，不改方案、实施或发布。按文末报告和名单命令提交，涉及检查逐项给出处、原命令和退出码。
+
 12-30 08:24 UTC · **并行补上尚未核过的启动诊断隐私边界：只读代码，不启动测试。** 原人原分支 0656a5a47 续办；仅本轮追加本人报告。上轮 S25d 未验、回告和许可缺口均保留，不执行此前测试安排，不重复审问答接入、方案或 98/266 项。本次为同一 5eb20953a 中 D340 的首次实现审阅，不更换 V271 既有结论。先读主检出本段、OWNERSHIP、D340、提案审查末段，以及副本内 agent-adapters 增量第 67 行至末、设计 87–93、P599 报告 201–202 和 V271 报告 133–175。按以下只读核验，不进他人工作树：
 
 ```bash

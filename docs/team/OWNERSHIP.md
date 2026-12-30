@@ -5,12 +5,12 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `openspec/changes/add-interaction-agent/` 中 proposal、design、tasks 和 specs/{init-skill,memory-and-deps,notify-and-inbox}/spec.md 的 D341 相关文字、`docs/team/reports/P605-dev.md` | dev | [P605](tasks/P605-pm-model-scope.md) 仅原方案修订，不动 0.5.2 实施与验收 |
-| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 579ade5f5 首轮完整检查照常收取，另核第 101 组修订 2bdd569f3，只读独立副本。未授权再启动测试、自检、性能、安装或发布 |
+| `openspec/changes/add-interaction-agent/` 中 proposal、design、tasks 和 specs/{init-skill,memory-and-deps,notify-and-inbox}/spec.md 的 D341 相关文字、`docs/team/reports/P605-dev.md` | PM 保管 | [P605](tasks/P605-pm-model-scope.md) 5440bff03 已交，原作者留审不写，V272 独立复审 |
+| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 579ade5f5 首轮照常收取，2bdd569f3 仅准备执行材料，两个源码副本只读。未授权再启动测试、自检、性能、安装或发布 |
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
 | 仅 0.5.2 任务分支 `skills/teamsmith/scripts/lib/common.sh` 的配置来源 Git 归属读取、`docs/team/reports/P604-dev.md` | PM 保管 | [P604](tasks/P604-prepare-052-candidate.md) 2bdd569f3 已交，原分支保留，留审不写。P599 为不同分支的启动改动，留审不写。均不碰 V274 独立副本 |
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
-| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) e756ed084 已核 5eb20953a 启动诊断隐私与测试覆盖，留审不写。S25d 与非快速 6i 均未运行，须另备独立仓库与断网进程环境 |
+| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) e756ed084 续审 P605 的 D341 方案，只读 5440bff03 独立副本，追加本人报告。保留原启动与问答未验项，不开产品测试 |
 | `skills/teamsmith/extension/team-chat-exchange.ts`、必要时 `skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | dev3 | [P600](tasks/P600-interaction-questions.md) 85b16c629 交第 1、2 项及原 S25d，留审不写，第三项与模型查证仍停 |
 | `skills/teamsmith/{scripts/lib/{common,cmd-watch}.sh,scripts/chat-launch.mjs,extension/team-reply.ts,references/{agent-adapters,config,troubleshooting}.md,tests/smoke.sh}`、`docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) 467190e49 已交同会话接题、排队状态，留审不写 |
 | `docs/team/reports/V271-verify.md` | verify | [V271](tasks/V271-interaction-launch-verify.md) 340b506ac 已核合入原文；留审不写，保留原分支及未验事项 |
