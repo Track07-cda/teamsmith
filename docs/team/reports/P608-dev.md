@@ -43,3 +43,30 @@ bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-f
 # 测试提交前 ledger-ban: root=…/.worktrees/dev scope=published files=3676 hits=0 names=ok user=resolved；rc=0
 # 含本报告 ledger-ban: root=…/.worktrees/dev scope=published files=3677 hits=0 names=ok user=resolved；rc=0
 ```
+
+## 2026-12-30 14:54 UTC · 更正第 13 行，续修两入口判定
+
+撤回第 13 行的“不能用其它报错代替”。在 `1ed38a3b4`，即使配置文件未生成，比较版本号时也能得到同名失败。`V274-verify.md:337–343` 给出源码反例：若 `cmd-project.sh:497–516` 在发布前同步失败，`common.sh:1025–1027,1062–1066` 读取失败，`task-model-routing.sh:1318,1321` 仍会把空输出与 2 比较。原外层只查两条失败名称，分不清未写出与已写错。这不是实测发生过的写盘故障。
+
+`c6f14062cc6da3e741ad1362d64e874bb2607688` 只替换 `task-model-routing.sh:1697–1709` 的两项判断。保留每条原名失败，并分别从本轮导出的 `heal-init`、`heal-boot` 项目读回 `.pi/team/config.sh`（导出见 `:34–39,1595`）。每个入口须找到唯一文件、成功读取且值恰为 `{{CONFIG_VERSION}}`：模板 `config.sh.tmpl:31` 写的是这个占位符，`common.sh:7077–7083` 只替换传入的键。缺文件、读取失败、空值、其它错值或只有命令报错均不算命中。通过时外层分别打印 `CONTROL heal-init-shape-number`、`CONTROL heal-bootstrap-shape-number` 和读回的版本值，不输出配置全文。
+
+基准仍读 2，未重建项目，未改变 Python 定位、产品或其它用例。临时副本只复制四个目录（`:1628–1633,1681–1686`），配置发布后仍有核对和安装步骤（`cmd-project.sh:839–840,911`），故既不以命令失败证明版本错，也不要求命令成功。以上为静态判断；未运行改写、产品或行为测试，两行实际输出、无文件反例及整套自检仍待 V274 独立实测。
+
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+pwd && git branch --show-current && git status --short
+# .worktrees/dev；task/P608-release-052-config-test；续修起始干净
+git rev-parse HEAD 'HEAD^{tree}'
+# 1ed38a3b4de7116144a7aca1535664a6d810b798
+# 2e6f22b40ca6048a8c7927a6d407f300fe8ee4e1
+bash -n skills/teamsmith/tests/task-model-routing.sh
+git diff --check 1ed38a3b4
+git diff --stat 1ed38a3b4
+# 1 file changed, 12 insertions(+), 2 deletions(-)（测试提交前）
+git diff --cached --check
+git diff --cached --name-only
+# 两笔分别仅 skills/teamsmith/tests/task-model-routing.sh、docs/team/reports/P608-dev.md
+bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"
+# 测试及报告提交前均为 ledger-ban: root=…/.worktrees/dev scope=published files=3677 hits=0 names=ok user=resolved；rc=0
+# bash -n 和 diff --check 均无输出，rc=0
+```
