@@ -11,6 +11,26 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 11:40 UTC · **复核 P599、P600 六个文件的实际改动，只审源码。** 原分支、原会话，自 4c8a0993f4eb9254165e44b575d03717fd84ee84 续。读主检出本段、OWNERSHIP、P599 11:32、P600 11:28 与 11:32。只用本人报告 508–576 和 2d7569d45bfa9366d3eae311f224c810d1b5e550 的 D339–341、proposal 审定记录、add-interaction-agent 工件及相关正式规格，不以组合目录旧方案为准。产品已固定；另在同一副本只读 `git -C "$c" diff c4560e957 d12ae5fce2b84510f0b03a0f8394e13d984cb817`，此三件仅 P599 设置样本与配置说明，连同六文件核对能否证伪原两项问题，不切版本。两作者新报告尚未纳入，不据旧文档再次拒绝产品。本人只在原工作树追加本人报告，先核身份与干净状态：
+
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+pwd && git branch --show-current && git status --short && git rev-parse HEAD
+c=/var/tmp/v272-d341-r2.qzkwsqzu
+realpath -e "$c" && stat -c '%d:%i:%a:%u' "$c"  # 61:495083162:700:1000
+git -C "$c" status --porcelain --ignored
+git -C "$c" rev-parse HEAD 'HEAD^{tree}' HEAD^2 HEAD^1^2 HEAD^1^1
+# 8141f69610c109f8ec3a0b4df26b77a6265b2b22 / f705b02e17ae79daca879580fd26f43e8dc7b6a1
+# 5d0d2cf8b7461480ec20ce70dd7423cdaef980d5 / c4560e957eefc6cb12383ab19e8c3c14203ac5a6 / dda195ad903ac08426d4f0e72a3d18f9dbb581ff
+git -C "$c" diff --check HEAD^1^1 HEAD
+git -C "$c" diff HEAD^1^1 HEAD
+git -C "$c" diff --exit-code HEAD^2 HEAD -- skills/teamsmith/extension/{pm-question,team-chat-exchange}.ts skills/teamsmith/scripts/chat-exchange.mjs skills/teamsmith/tests/team-inbox-watch-harness.mjs
+git -C "$c" diff --exit-code HEAD^1^2 HEAD -- skills/teamsmith/scripts/{pm-model-scope,chat-launch}.mjs
+```
+
+- 对 518–521、553–555 七项逐一给原反例是否仍可达、正向仍可用的具体路径。沿六文件实际差异追到真实调用处：明确可用的一条本地 Qwen4 路线能否匹配 Pi 1.12.0 实际生成的首次与后续内容，附加设置、重试与直达；自动通知不触发模型时原会话如何实收并真显示，输出前收窄、转忙、普通输入与草稿、重复通知、已显示历史、待答后继续讨论和状态；明确未发接续、结果不明不重发、保存失败。P599 核两种写法撤回、真正在用 A 对照改成 B、原预览与用户一次确认范围不能错用；核 S25d 当前使用的真实设置、首发与交出路径能否取证，指出隔离前须解决的实际差异。
+- 不因代码路径成立宣布实测通过。已核事项不重做。未核的实施报告之后只补看新增部分。限制沿用 11:19 和文末：只读该副本、固定项目文件与已装公开分发源码，不改副本，不运行产品、脚本样例、套件、Pi、模型、构建、容器、联网或中央 review，不读真实设置、对话、凭据、进程信息，不碰 0.5.2。身份不符即停。明确副本是否用毕，按文末名单和提交纪律交本人报告。
+
 12-30 11:24 UTC · **11:19 的 P600 审查先单独交付；同人接着核对 P599 这次设置改动。** 保留两轮的不同版本。无论上一轮结论如何，已核部分不重审，只审新设置及影响交接的差异。原验证任务、原分支，在本人上一个 V272 报告之后单独追加。沿用 11:19 固定方案、身份检查、只读和末尾报告提交要求，不运行功能、构建、套件、Pi、模型、容器或服务。不得读取真实项目的运行资料。不是 V271 旧配置和启动样本复测。
 
 ```bash
