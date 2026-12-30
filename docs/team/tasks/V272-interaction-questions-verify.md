@@ -11,6 +11,24 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 20:04 UTC · **只准备受修订影响的实际界面补验，暂不运行。** 原验证人原会话原工作树原分支从 806f5f16a790ceba08b5e9f6453e46851cb3b37e 续。先核本人目录、分支和干净，读主检出 AGENTS、OWNERSHIP、本段、19:06、19:14、18:08 及本人报告 943–984、1010–1037。沿 design:52–55、tasks:7。只用 PM 新制的独立源；旧容器、旧运行目录和他人工作树不进入。
+```bash
+export TMPDIR=/var/tmp GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1
+h=/run/host/var/tmp/v272-060-ui.od0GpzmQ; s="$h/source"
+realpath -e "$h" "$s"; stat -c '%d:%i:%a:%u %n' "$h" "$s"  # 32:496454009:700:1000、32:496454012:700:1000
+git -C "$s" rev-parse HEAD 'HEAD^{tree}' HEAD^1 HEAD^2 HEAD^1^2
+# 5e29006a0e92f7f8a17082ae94c24292f5ff02cf / f1ddbf0debcf0b2b7a77285e1cbfc4e5dcd848d3
+# 2ce35aba74755998ffb758c443a6996be28d155c / 5f73ef5a976fd7d4934d5cd6b560417cd5e8d63f / e7291fcc7400b3d17061004d57caa55ec8c53b8c
+git -C "$s" status --porcelain --ignored; git -C "$s" rev-parse --path-format=absolute --git-common-dir
+git -C "$s" rev-list --count HEAD; git -C "$s" for-each-ref --format='%(refname)' # 4544，仅 refs/tags/v0.5.1
+git -C "$s" diff --name-only HEAD^1 HEAD; git -C "$s" diff --exit-code HEAD^2 HEAD -- skills/teamsmith/scripts/panel docs/team/reports/P599-dev2.md
+sha256sum "$s/skills/teamsmith/scripts/panel/panel.js" # 01a09e71a0f938032672a35a8b2e4739665da2c5e1467b25c3242fc1d42af2db
+```
+- 仅从主检出私存 .pi/team/state/evidence/ 核 V272-d341-r6/SHA256SUMS 摘要 459171613636fa1f8b07083bc7dac6acd75106aa3117149301327b54b850a256 及独立性，复用 V272-d341-tty2-prep/INPUTS.sha256 摘要 9d8e74a906e03bcf9b0ba4c58534dad70a2fbcbbb0153d7fc05f1682b1dd884c 的五件和容器外 V272-d341-console-plan/CONSOLE.md。只在新版 h 内 `mktemp -d -p "$h" dev-bob-tty.XXXXXXXX` 另备。换路径、身份、版本、摘要和容器名；如需独立样本只调整 case-env 的案名与容器外 HANDOFF。保留原镜像、五处绑定、断网、无外部终端、进程和证据隔离、停止办法。操作步骤与验收依据不入容器。
+- 只准备有差异的操作，不重跑取消、迁移、普通消息或整批四案。复用常规样本核手输改字隐藏旧提示、改回可正常确认、校验错误与重开、同模型保存/撤回、换模型的不同提示、窄窗完整范围和中英互换。列清原手输、列表、已发保存后重新编辑各自要核什么、最少实际操作及独立读回。
+- 第 1029–1030 行的异常时序只交外部可行步骤与停止条件，本轮不得实施。只考虑本轮独立合成仓和专用 HOME，保留原始审计、真实命令参数、状态、原始屏幕及模型和许可的分别读回；不得篡改产品、伪造回执、抢时、换宿主权限或扩大挂载。明确如何在原 120 秒内释放本案阻塞、失败可停、如何留原始退出依据；不可行或不可观测项单列，不让它阻塞常规操作，不另加测试程序。
+- 只交准备目录、与五件原件的差异、清单、空输出证明和本人报告。可沿原静态语法核对，按文末提交、名单与通知。不操作引擎、容器、tmux、产品、模型或真实项目，不执行入口、不动旧现场、不清理、不发布。等 PM 另核并放行再启动。
+
 12-30 19:57 UTC · **只复核手输、列表和上次保存结果在语言切换后是否一致。** V272 原人原会话原分支从 007660beccef2549b55dc8c288258ac8f83738e9 续；核本人目录、分支、干净、AGENTS、主检出本段、OWNERSHIP、P599 19:52 与本人报告 1010–1020。沿 design:52–55、tasks:7、panel/spec.md:1786–1808,2466,2509。仅在本人工作树看固定 `git diff cf4162f94 5f73ef5a976fd7d4934d5cd6b560417cd5e8d63f -- skills/teamsmith/scripts/panel/{src,README.md}`、该提交 P599-dev2:489–512 及 ad184e745 产物；第 491 行更正对应第 472 行。
 - 针对本人第 1017 行核中英双向切换，手输、列表及退出重开后，模型已写但许可未确认与普通失败同为 6 能否区分。对照冲突、成功、无方案，核刷新和原编辑退出、新编辑保留、同模型许可保存和撤回在返回时的语言。查命令、设置及许可有无改动，不扩大到其它功能。
 - 给出是否能进入真窗补验、明确源码依据和待证边界。按第 1018 行仅补充原断网容器条件下如何观察实际部分保存与迟回的可行性，不伪造返回或改产品，做不到的列未证。只追加本人报告，沿文末提交前后名单与通知。不进现场或他人目录、不启动产品、测试、构建、容器、模型或清理；实际终端另行安排。
