@@ -148,3 +148,9 @@ PM 已保存首版 container.log:1536–1552 原件，见主检出私存 REL-0.5
 ```bash
 bash skills/teamsmith/tests/ledger-ban.sh --names-file "$(git rev-parse --path-format=absolute --git-common-dir)/../.pi/team/forbidden-names.txt"
 ```
+
+16:15 UTC · **只执行 1a：公开内容、版本和三种临时安装。** 原人原分支原会话从 9d90b7624 及其独立性能报告继续。PM 已核同版自检、性能原始读数和容器停止。先按 15:04 独立交付性能报告及原件，任何异常停报；不复跑。按 15:39 已收 [材料](../reports/V274-verify.md#L355)、OWNERSHIP 和主检出私存 REL-0.5.2/package-5159-{prep,static} 执行，使用后者 plan.txt:1–22 的环境与步骤 1a（摘要 5d0f17ed910c1406852eff4849184868891c49a9ae9e01d26a6f568624e0c011），不执行整文件。
+
+1. 核对 D、S、.git 身份、已核 5159fb799bcc26cb0e33585756ad48cfc5a48ff0、树 263f6a004d4cc7a89c47d0ae450065b17f04fc2f、仅 v0.5.1、0/1013、空白状态含忽略项、无远端或共享对象，工具及 10000000000 字节余量。只在本人独立 D 新建 0700 步骤根，使用真实用户名、临时 Git 身份、独立 HOME、XDG、终端、临时目录和 npm 离线环境，子进程 022。N 仅传主检出 .pi/team/forbidden-names.txt 绝对路径，先核可读非空，不读、复制、记录内容。不得改用户或项目配置。
+2. 本人工作树一次 team_bg_run，启动后结束回合、完成再收。先 `/usr/bin/bash "$S/skills/teamsmith/scripts/team" --config "$P/empty-team.sh" version --check`，须 0 且版本正确；再 `/usr/bin/bash "$S/docs/team/tools/release-check.sh" --root "$S" --names-file "$N"`，不加跳过项。保留真实退出码与分项结果。仅预期未建标签时两项版本差异、退出 1（见 untagged.expected.txt），其余全通过且无跳过，含名单和公开内容。运行期间仅在本次原生临时安装根内只读核实际三路 × 五技能名称、类型、指向、权限、大小与逐文件摘要，保留帮助及模型配置检查结果。不得拦截命令、改清理行为或保留临时安装。漏取、跳过、身份不明、额外差异均停报，不自行重试。
+3. 复核前后身份与状态。原件、命令、时间和清单留 D，按上文第 5 项交本人报告和私信。不得运行 1b、自行另打包、建标签、推送、发布、联网、启动真实团队或模型、使用容器或共享锁；不改在用项目，不碰 0.6.0。
