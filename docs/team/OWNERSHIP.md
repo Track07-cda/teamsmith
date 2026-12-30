@@ -8,7 +8,7 @@
 | 仅 0.5.2 `skills/teamsmith/tests/task-model-routing.sh` 原 no-shape-number 两入口判断及 `docs/team/reports/P608-dev.md` | PM 保管 | [P608](tasks/P608-release-052-config-test.md) 已交 5159fb799，仅换两项判据和报告末尾勘误，留审不写 |
 | 仅 0.5.2 `skills/teamsmith/tests/{loop-inventory,section-paths}.tsv` 及 `docs/team/reports/P607-dev.md` | PM 保管 | [P607](tasks/P607-release-052-test-inventories.md) 14:08 从 c20eb5f42 交回补两处 common.sh；0e66a4502 已交，留审不写 |
 | `openspec/changes/add-interaction-agent/` 中 proposal、design、tasks 和 specs/{init-skill,memory-and-deps,notify-and-inbox}/spec.md 的 D341 相关文字、`docs/team/reports/P605-dev.md` | PM 保管 | [P605](tasks/P605-pm-model-scope.md) b11ca3b4f 方案合入 792b2a853，原文复核通过。保留原分支 |
-| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 14:57，核 5159fb799，限独立副本复审、无文件反例对照及自检和性能材料准备。实跑另排 |
+| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 15:04，核准本人 5159fb799 独立自检一次，限本轮记录和取证；通过并停止后取一次性能参考。不得安装或发布 |
 | 仅 0.5.2 的 `skills/teamsmith/tests/seat-interrupt.sh` 中 refuse 第⑤例、`docs/team/reports/P606-dev.md` | PM 保管 | [P606](tasks/P606-release-052-interrupt-test.md) 9fe6c485a 已交，留审不写。保留 P604，未动产品与验收环境 |
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
 | 仅 0.5.2 任务分支 `skills/teamsmith/scripts/lib/common.sh` 的配置来源 Git 归属读取、`docs/team/reports/P604-dev.md` | PM 保管 | [P604](tasks/P604-prepare-052-candidate.md) 2bdd569f3 已交，原分支保留，留审不写。P599 为不同分支的启动改动，留审不写。均不碰 V274 独立副本 |
