@@ -99,3 +99,26 @@ finished=2026-12-30T08:19:38Z stage=build rc=1
 `source-host-0816.log`：`46edec2b902a2ef3d5114b372c30b1d0d4aff98148340dc5376ea308b9cd8199`；`prep-0816-image.receipt`：`a34034290cbd1a4fe3820859a3fc5d1601c3bdd5a7f8e884888f93f9e483b6e8`；`build-0816.log`：`00c0ce53d802b4441f019347b03e1bd53e2c7ec9f3f969bd58dbf50d2352a963`。原件、私有存储和之前两次记录均保留。
 
 `BLOCKED:` 首次构建已实际发出，未重复。PM 需核定既不改变宿主机权限/登录配置、也不使用宿主镜像别名片段的原生构建环境，再授权后续构建。独立容器身份、实际 Pi/OpenSpec 和旧自检有效期均未验；后续入口仍按上文计划，尚未形成可立即执行的完整测试驱动。
+
+## 08:31 UTC 补建结果
+
+**按 08:22 授权补建一次，镜像构建通过。** `localhost/teamsmith-gates:rel-052-579ade5f5` 对应完整 ID `dba00e998a3f8af4c543ab62cd2beecfcdbbe61ee954a0749256bfb848e0ef3a`。构建日志记录 Pi 1.12.0；还没有在该 ID 的断网容器里验证实际可执行文件，完整产品检查未启动。
+
+- 执行前复核 PM 留存 `product-build1/SHA256SUMS` 五项和首轮回执所列五份构建输入；两份源码路径身份不变，未重做源码或版本解析。首个只读检查退出 125：本机 Podman 不识别格式模板字段 `Host.CgroupVersion`（`$E/build-0822-verify.receipt:17–20`），未进入构建。保留原件，另用 `stat` 核 `/sys/fs/cgroup` 为 `cgroup2fs`，Podman 单独报实际管理方式 `systemd`、以普通用户运行、镜像与运行存储仍在既有私有目录。两处证据均在续办回执中；不是关闭资源控制或切换权限。
+- 宿主普通用户运行目录及总线属该用户，`systemctl --user --no-ask-password` 确认用户管理服务在运行。只有宿主 Podman 进程使用该运行目录；没有向构建步骤传入宿主 HOME、总线、运行目录、凭据或代理。没有更改权限、宿主配置或登录设置。首轮失败原因仍不从本次结果反推为单一参数。
+- 从原 `$E/build-0816.log:10` 提取基础镜像配置摘要，等于私有存储中 `docker.io/library/debian:trixie` 的完整 ID `329938ef459e4c7ccaf8364ecc0ae8803253c31544bdf1396d22d2a188aecb2e`。本次命令 `--from docker.io/library/debian:trixie --pull=never`，构建首行直接用完整名称，不依赖短名别名及新的镜像拉取；目标标签创建前未占用（`$E/build-0822-cgroup-build.receipt`）。
+
+```text
+$ bash "$E/build-0822-cgroup.sh" verify
+normal host user manager state=running
+image_exists_rc=1 (1=target absent in dedicated store)
+finished=2026-12-30T08:25:49Z stage=private-store rc=0
+$ bash "$E/build-0822-cgroup.sh" build        # 后台启动一次
+build_rc=0
+inspect_rc=0 image=dba00e998a3f8af4c543ab62cd2beecfcdbbe61ee954a0749256bfb848e0ef3a
+finished=2026-12-30T08:31:10Z stage=image-id rc=0
+$ team_bg_wait v274-image-0822
+job v274-image-0822 finished exit=0 after 335.9s
+```
+
+实际展开的原生命令在 `$E/build-0822-cgroup-build.receipt`，其中仍为 `--build-arg PI_VERSION=1.12.0` 和固定 Containerfile。镜像构建日志第 560 行打印 1.12.0，第 584 行记目标标签；本轮构建后盘余 23,189,348,352 字节。`build-0822.log` SHA-256 `20ac3fd106584ddffa9789451d076fe610293306a79ebbd9d4aea36ffd5c738d`，构建回执 SHA-256 `27e5e38df796fcb467ae08d1ac642a330bc5dd13263af17d632ca9da09a0ef5c`。镜像保留。
