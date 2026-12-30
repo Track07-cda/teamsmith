@@ -122,3 +122,25 @@ job v274-image-0822 finished exit=0 after 335.9s
 ```
 
 实际展开的原生命令在 `$E/build-0822-cgroup-build.receipt`，其中仍为 `--build-arg PI_VERSION=1.12.0` 和固定 Containerfile。镜像构建日志第 560 行打印 1.12.0，第 584 行记目标标签；本轮构建后盘余 23,189,348,352 字节。`build-0822.log` SHA-256 `20ac3fd106584ddffa9789451d076fe610293306a79ebbd9d4aea36ffd5c738d`，构建回执 SHA-256 `27e5e38df796fcb467ae08d1ac642a330bc5dd13263af17d632ca9da09a0ef5c`。镜像保留。
+
+## 08:38 UTC 断网身份检查
+
+**镜像和挂载已核实；本次身份检查未通过。** 检查程序把自己的 Python 源码送到标准输入，随后却要求同一个描述符必须是 `/dev/null`，在读取镜像中实际 Pi 版本前退出 1。只启动过这一个身份容器，未补跑或启动完整产品检查。
+
+- `$I/inspection.log:1–6`（`$I` 是本轮独立身份检查目录）记录容器已停止、退出 1，实际镜像完整 ID 为 `dba00e998a3f8af4c543ab62cd2beecfcdbbe61ee954a0749256bfb848e0ef3a`，`network=none`、`PID=private`、`privileged=false`、`TTY=false`，只有四个外部挂载：只读 `/work`、私有可写的 `/e`、`/tmp`、`/var/tmp`。没有宿主运行目录挂载。`$I/identity.log:1–11` 还核实四处目录的 inode 与宿主专用目录对应，HOME、TMPDIR、tmux 与 XDG 路径在 `/e` 内。后来未到达容器内 PID/网络/终端实测，不能用 Podman 参数代替这些结果。
+- `$I/exchange/identity.sh` 的 Python 正文第 25 行要求 `os.fstat(0)` 指向 `/dev/null`；同一脚本第 6 行 `python3 -I - <<'PY'` 已将 Python 源码占用该输入。日志第 12–16 行在该断言处报错，早于打开 `/dev/tty`、比较命名空间、核候选 SHA/树与检查工具版本。容器内源码版本、实际 Pi、Node、OpenSpec、tmux 与 `P396_PI` 运行判据不能据此判通过。后续应将检验程序存为只读文件，用 `python3 -I /e/check.py </dev/null`，保留真正的终端核验；不改镜像或产品。
+- `$I/identity.receipt:4` 只解析私有外层套件锁、伴随路径及未来私有项目锁，没有获取任何锁。容器内路径在退出之前未解析。后续产品方案已写至 `$I/product-plan.md`：发起方需用第三处私有 Git 公共目录，不能从真实项目或任一固定源码获得项目锁；先交 PM 核对空白的 P604 记录位置，等身份条件通过后才可启动一次完整检查。该方案未执行，不能作为验收证明。
+
+```text
+$ bash "$I/launch.sh"                         # team_bg_run 启动一次
+podman_run_rc=1
+finished=2026-12-30T08:38:15Z stage=identity rc=1
+$ team_bg_wait v274-identity-first
+job v274-identity-first finished exit=1 after 19.5s
+```
+
+`identity.receipt` SHA-256 `4276236d1e2323dc066df395cdd0e76056d2f3b6774967ca0eb972df913874a4`；`identity.log` `4c851d9b83184735bcbb05ea1499481262934a1adf7263f6de7d7547bc3197d9`；`inspection.log` `0e0be2c523f82a9789b2be35337a70044c95d25696080e234a1034f436820f31`。停下的容器及原件留存，无清理、无推送。
+
+**旧自检已过期。** 本项目 `meta-suite/history.tsv:13` 最近 GREEN 为 `2026-12-15T01:37:50Z`，当时取证距今 1,321,125 秒，按候选 `smoke.sh:1040,31121–31148` 的整天算法为 15 天，超过 7 天。七列、判据 `c715864b` 和日志 10 条总结相符，不改变过期结论。没有启动自检，也不把旧结果带入断网容器或当作本版通过。
+
+`BLOCKED:` 断网容器已按任务书用掉一次启动，不自行重跑。请 PM 核对身份程序输入处的首错与独立记录位置；验收人员随后只修验证程序的输入接法，补完未验的身份条件。OpenSpec 检查、完整 smoke、性能、打包、安装、发布都未启动。
