@@ -7,7 +7,7 @@
 |---|---|---|
 | 仅 0.5.2 `skills/teamsmith/tests/{loop-inventory,section-paths}.tsv` 及 `docs/team/reports/P607-dev.md` | PM 保管 | [P607](tasks/P607-release-052-test-inventories.md) 14:08 从 c20eb5f42 交回补两处 common.sh；0e66a4502 已交，留审不写 |
 | `openspec/changes/add-interaction-agent/` 中 proposal、design、tasks 和 specs/{init-skill,memory-and-deps,notify-and-inbox}/spec.md 的 D341 相关文字、`docs/team/reports/P605-dev.md` | PM 保管 | [P605](tasks/P605-pm-model-scope.md) b11ca3b4f 方案合入 792b2a853，原文复核通过。保留原分支 |
-| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 14:11，八份查询已收。另核 0e66a4502 独立副本与一次 common.sh 查询；原自检完成后按 13:36 收证，限本人私有输出及报告，不运行选中组、性能、安装或发布 |
+| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 14:16，续修单项复核已收；原自检完成按 13:36 收证，另只在新独立目录准备 0e66a4502 自检和性能输入，限本人私有材料及报告，不启动新检查、安装或发布 |
 | 仅 0.5.2 的 `skills/teamsmith/tests/seat-interrupt.sh` 中 refuse 第⑤例、`docs/team/reports/P606-dev.md` | PM 保管 | [P606](tasks/P606-release-052-interrupt-test.md) 9fe6c485a 已交，留审不写。保留 P604，未动产品与验收环境 |
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
 | 仅 0.5.2 任务分支 `skills/teamsmith/scripts/lib/common.sh` 的配置来源 Git 归属读取、`docs/team/reports/P604-dev.md` | PM 保管 | [P604](tasks/P604-prepare-052-candidate.md) 2bdd569f3 已交，原分支保留，留审不写。P599 为不同分支的启动改动，留审不写。均不碰 V274 独立副本 |

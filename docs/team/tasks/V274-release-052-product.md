@@ -11,6 +11,12 @@ anchor: none (infra) — D289、D330 指定版本的发布前产品检查
 branch: task/V274-release-052-product
 ---
 
+14:16 UTC · **已收单文件复核；并行只准备修订版自检与性能参考材料，不启动。** 原验证人、原会话、原分支从 2ffa8e9a8 继续。先核主检出本段、OWNERSHIP 和[发布记录](../reviews/release-0.5.2.md#L218)。优先处理 v274-meta-9fe6 的完成唤醒，按 13:36 原样收证，明列所有失败和跳过，核完毕与停止，旧性能步骤不启。未唤醒勿等、查询或干预现场。两项报告分笔给出。原两份选单、旧独立源码均由 PM 保管，不再使用。
+
+1. 只在主检出私存 REL-0.5.2/meta-0e66-prep（清单 SHA-256 `735a16cdd894ba4123d748e8ee9a60bdc23870efac29a0facc1eb5dd04e065c0`）的 host 指向的**新**独立宿主父目录下新建私有准备目录。核清单 `sha256sum --strict --check SHA256SUMS`、父目录、独立 source 身份和只读输入，核 `git rev-parse HEAD 'HEAD^{tree}' HEAD~5` 对应 0e66a4502ad6134954bd3db511a5a12efd9f8622、324373a0c88f5c114228d5e35500e8d786d6f731、9fe6c485a。4357 提交、0/1009、仅 v0.5.1，独立 Git，无共享对象、远端、项目配置、忽略项或修改。两表及报告外没有差异。
+2. 沿用 12:10 的两份准备要求和本人报告 249–256。参考 PM 已收存的 REL-0.5.2/meta-perf-static（清单 `157af557a44a671e0ab754dc8b14bebb53a3cadbb65df508008d6d2b1c12ff0d`），只更新新副本身份、版本、路径、计数等实际变化；除原有材料外把 loop-inventory.tsv 与 section-paths.tsv 均列入输入核对。原镜像及引擎输入只核指定文件，不接触旧运行目录或旧源码。按原标准核新输入、空输出、活动范围、语法、校验值，给出后续各一次命令与停条件。只改本人新私有准备材料，报告另交，保留任何错误，遇异常停止。
+3. 本步不执行容器、引擎、产品、套件、自检、读数、安装或网络，不碰真实项目和共享锁。任何一次实跑均须原自检结果已核收、现场停止、新准备已接受后另排。不得另跑 140 组产品检查。按 08:55 交付，报告及通知须区分准备与实跑，旧作业未完成保留其编号。
+
 14:11 UTC · **原自检继续；另核 P607 续修，仅重新查询一次 common.sh。** 仍为 V274 原人原会话，自 adb070ce9 继续。优先按 13:36 收 v274-meta-9fe6 完成唤醒；未唤醒不等、不查、不停、不重开。已有失败，原性能步骤不启动。两份结果分笔报告。
 
 1. 先核主检出 OWNERSHIP、[P607 续修](P607-release-052-test-inventories.md#L12) 和[发布记录](../reviews/release-0.5.2.md#L204)。PM 私存 REL-0.5.2/meta-common-recheck（清单 SHA-256 `67685775d15b1eca08d5af7de41561355a14e272c7b1d21ba2fe595c7f029d91`）及 meta-c20-single-path（清单 SHA-256 `9b0c95b9fddb6d416ba98ad74333aaa55685f834f755b77e57bf11a8fca7ecc9`），分别核 `sha256sum --strict --check SHA256SUMS`，后者另核 RAW-SHA256SUMS。仅用前者 local 指向的新父目录 R 与 source。按 13:55 方法核干净、独立、无共享对象/远端/项目配置、仅 v0.5.1、4357 提交、0/1009。`git rev-parse HEAD 'HEAD^{tree}' HEAD~2 HEAD~5` 应依次为 0e66a4502ad6134954bd3db511a5a12efd9f8622、324373a0c88f5c114228d5e35500e8d786d6f731、c20eb5f42、9fe6c485a。核 `git diff --check HEAD~2 HEAD` 及完整 `git diff HEAD~2 HEAD`，逐项判旧匹配、前置、行序与两处读取依据。
