@@ -5,15 +5,15 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| 仅 0.5.2 `skills/teamsmith/tests/task-model-routing.sh` 原 no-shape-number 两入口判断及 `docs/team/reports/P608-dev.md` | PM 保管 | [P608](tasks/P608-release-052-config-test.md) 已交 5159fb799，仅换两项判据和报告末尾勘误，留审不写 |
-| 仅 0.5.2 `skills/teamsmith/tests/{loop-inventory,section-paths}.tsv` 及 `docs/team/reports/P607-dev.md` | PM 保管 | [P607](tasks/P607-release-052-test-inventories.md) 14:08 从 c20eb5f42 交回补两处 common.sh；0e66a4502 已交，留审不写 |
+| `docs/team/reports/P608-dev.md` | PM 保管 | [P608](reviews/P608.md) 配置判定与合入复核通过 |
+| `docs/team/reports/P607-dev.md` | PM 保管 | [P607](reviews/P607.md) 两张清单复测与合入复核通过 |
 | `openspec/changes/add-interaction-agent/` 中 proposal、design、tasks 和 specs/{init-skill,memory-and-deps,notify-and-inbox}/spec.md 的 D341 相关文字、`docs/team/reports/P605-dev.md` | PM 保管 | [P605](tasks/P605-pm-model-scope.md) b11ca3b4f 方案合入 792b2a853，原文复核通过。保留原分支 |
-| `docs/team/reports/V274-verify.md` | verify | [V274](tasks/V274-release-052-product.md) 16:38 已核 5159fb799 原包实装。仅做第 3 步：核独立副本的本地标签、同包、规格与公开内容。不得改标签、打包、安装、推送或发布 |
-| 仅 0.5.2 的 `skills/teamsmith/tests/seat-interrupt.sh` 中 refuse 第⑤例、`docs/team/reports/P606-dev.md` | PM 保管 | [P606](tasks/P606-release-052-interrupt-test.md) 9fe6c485a 已交，留审不写。保留 P604，未动产品与验收环境 |
+| `docs/team/reports/V274-verify.md` | PM 保管 | [V274](reviews/V274.md) c009b97d1 已收，正式发布只用 5159fb799 与原包 |
+| `docs/team/reports/P606-dev.md` | PM 保管 | [P606](reviews/P606.md) 9fe6c485a 产品测试与合入复核通过 |
 | `docs/team/reports/V273-verify.md` | PM 保管 | [V273](reviews/V273.md) 5b11f837f 已核收，原程序退出 1 保留，实际一条回复保存和读回已证实，不重发 |
-| 仅 0.5.2 任务分支 `skills/teamsmith/scripts/lib/common.sh` 的配置来源 Git 归属读取、`docs/team/reports/P604-dev.md` | PM 保管 | [P604](tasks/P604-prepare-052-candidate.md) 2bdd569f3 已交，原分支保留，留审不写。P599 为不同分支的启动改动，留审不写。均不碰 V274 独立副本 |
+| `docs/team/reports/P604-dev.md` | PM 保管 | [P604](reviews/P604.md) 2bdd569f3 已纳入 5159fb799、合入复核通过 |
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
-| `docs/team/reports/V272-dev-bob.md` | PM 保管 | [V272](tasks/V272-interaction-questions-verify.md#L14) e89b4e9a5 的目录变量冲突已在 6ddd75546 更正。4c6941606 断网检查只收准备件，留原人另排；不执行、不碰发布现场 |
+| `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md#L14) 17:00 仅第三版单次断网消息检查，独立 4c6941606 和专用容器，不调用模型，不改产品或发布现场 |
 | `skills/teamsmith/extension/team-chat-exchange.ts`、必要时同目录 `pm-question.ts`、`skills/teamsmith/scripts/chat-exchange.mjs`、`skills/teamsmith/tests/team-inbox-watch-harness.mjs` 的原消息样本、`docs/team/reports/P600-dev3.md` | PM 保管 | [P600](tasks/P600-interaction-questions.md#L14) d40c1019d 已交，留审不写 |
 | [P599 11:55](tasks/P599-interaction-launch.md#L14) chat-launch.mjs 原窗输入输出衔接、本人报告 | PM 保管 | 2e11492d5 已交，留审不写 |
 | `skills/teamsmith/{scripts/lib/{common,cmd-watch}.sh,scripts/chat-launch.mjs,extension/team-reply.ts,references/{agent-adapters,config,troubleshooting}.md,tests/smoke.sh}`、`docs/team/reports/P599-dev2.md` | dev2 | [P599](tasks/P599-interaction-launch.md) 467190e49 已交同会话接题、排队状态，留审不写 |
