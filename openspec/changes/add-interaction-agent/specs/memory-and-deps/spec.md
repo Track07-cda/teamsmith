@@ -2,7 +2,7 @@
 
 ### Requirement: Interaction model selection is independent of delivery policy
 
-Project setup and direct PM use SHALL NOT require an interaction model. On first use of the interaction Agent, the user SHALL choose its model separately, without a PM preselection. The choice SHALL be saved and changeable independently through existing model validation and settings controls, not a worker category. Private conversation content MUST NOT be sent without permission covering that service and use.
+Project setup and direct PM use SHALL NOT require an interaction model. On first use of the interaction Agent, the user SHALL choose its model separately, without a PM preselection. The choice SHALL be saved and changeable independently through existing model validation and settings controls, not a worker category. Private conversation content MUST NOT be sent without permission covering that service and use. PM fact checks SHALL reuse applicable PM permission, not private chat consent.
 
 #### Scenario: Independent changes and no silent switch
 - **GIVEN** the saved PM model differs from its last launch
@@ -10,6 +10,8 @@ Project setup and direct PM use SHALL NOT require an interaction model. On first
 - **THEN** preview writes nothing, the authorized change is auditable, the interaction choice survives the later changes, and neither active conversations nor recorded assignments switch identity
 - **AND** neither saved nor running PM model was preselected; declining selection starts no interaction model, and users can distinguish the saved choice from an actual launch
 - **AND** service and cost implications are visible before use; even with the same model, no private content is transmitted under PM permission alone, including restored history or handover on a service change
+- **AND** the existing PM settings action shows the scope for this project, model, service, account, purpose, materials, cost and concurrency before acceptance, with no extra confirmation for a picker choice or typed change. Acceptance binds the scope shown and its revision to that decision. Non-interactive writes rely on the same prior decision; flags, successful writes and automatic migration alone grant nothing. After narrowing without a model change, submitting the stale view cannot restore the wider scope
+- **AND** saving B while A is running grants A no rights from B and transfers no permission from A to B; authorization for a service as a whole does not require identifying its internal accounts. If limited to one account, the same model and address cannot establish which account a request uses
 - **AND** an absent interaction choice alone does not invalidate an old project; invalid input is diagnosed, not silently replaced by another provider or a worker model
 
 ### Requirement: Private discussion and project evidence have separate recovery sources
@@ -28,4 +30,4 @@ Without a memory plugin, interaction SHALL recover available reasons, commitment
 - **THEN** only the shareable question goes to the PM for a fact check; for an instruction the PM and affected workers receive the necessary meaning and complete limits but not the aside; inseparable material is clarified before forwarding, not silently shortened
 - **AND** unrelated detail is absent from peer input, ordinary inboxes, PM key replies, shared memory, diagnostic output and tracked project files
 - **AND** unique question text, investigation inputs, tool calls and results, errors and answer content are absent from ordinary PM requests, display, saved conversation, continuation and compaction. Neither this exchange nor a later retelling appears in key replies, ordinary inboxes, notifications or shared diagnostics. Independently eligible marked user answers before and after still publish under the usual rules, even about the same project fact
-- **AND** before sending the question or evidence, including follow-ups, retries and service changes, the actual model, destination, purpose, permitted material, cost and concurrency must be covered by existing permission. A matching name or local read permission is insufficient; unresolved scope prevents the affected request, not direct PM use
+- **AND** at each actual send, including follow-ups, retries and service changes, the current decision must cover the effective model, destination, applicable account scope, purpose, material, cost and concurrency. A matching name or local read permission is insufficient; unresolved scope prevents the affected request, not direct PM use

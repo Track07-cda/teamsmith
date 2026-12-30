@@ -468,3 +468,29 @@ bdee423d0d4aac1099821e9b399fa57884482840
 
 - `git diff --check HEAD~2 HEAD` 无输出；`git diff --name-status HEAD~2 HEAD` 为六份方案及 P605 报告；`git diff HEAD~2 HEAD` 读取全部七份实际差异，均退出 0。`git diff --exit-code b770972db HEAD~2 -- openspec/changes/add-interaction-agent` 与 `git diff --exit-code HEAD~2 HEAD -- skills openspec/specs` 无输出、退出 0；起点方案一致，产品和正式规格不变。`git cat-file -t` 核上表两个旧实现对象是提交；`git show` 只读列举的定点文件。有一次在 `85b16c629` 查询 `chat-launch.mjs` 的旧对象路径无此文件，改取 `467190e49` 后退出 0，终端读路径的证明只引用后者，不把查询失配当产品失败。
 - 后台原件 `state/bg/v272-p605-openspec.log`：`openspec --version` → `1.16.0`；在指定副本运行一次 `openspec validate add-interaction-agent --strict --no-interactive` → `Change 'add-interaction-agent' is valid`、`validation_rc=0`，取回作业退出 0。副本用毕、未改动、不处置；未运行产品、测试、Pi、模型、容器，未联网或读实际会话、配置、凭据。此次只审方案。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。
+
+## 12-30 10:33 UTC · P605 定点复核：建议接受修订版
+
+**`b11ca3b4f` 已补齐 10:26 审查的两处设计缺口，建议接受 D341 修订方案；不判产品行为已验。** `D341`（`DECISIONS.md:2880–2884`）仍是在原 PM 模型设置时确认范围；只有明确允许使用整个指定服务，才不需要识别其后台账户。未说明绝不是不限，限账户又无可靠依据仍不发；不是为能发送而放宽既有许可。直达和暂停不变，未授权配置在用服务、发送资料或发版。
+
+| 原问题 | 修订后的判断与仍需实证的边界 |
+|---|---|
+| **旧设置页和迟到命令能否恢复较宽的旧许可** | `design.md:52–55` 将原接受动作、当时展示的内容和所据版本绑在一起；建队与改选交同一项目设置方，本地有一份现行出处，原件可核则引用，不新增授权表。控制台选项沿用一次选择、手输沿用原确认，非交互引用事先决定而不是从参数推断。设 A 不变、允许“计划和报告”的旧页仍开，用户已改为只许计划：收窄先约束后续、另换授权版本；即使配置指纹不变，旧动作因版本不符不能恢复报告权限，不能在提交时改挂到新版。`specs/memory-and-deps/spec.md:13–14` 与 `tasks.md:7` 已入相同对照。模型写入成功并读回一致也不能代替授权版本；取消、失败、自动迁移不新增范围，原件失效只按仍可证范围使用，不回退。保存 B 而 A 还运行，核 A 仍有效的依据，不挪用或转给 B。实施验收必须从设置方看到“所见版本 → 确认 → 实际生效版本”，再在 PM 读取端核等同；不能只看模型写入审计、多问一次或把旧配置全关当作通过。 |
+| **正向路线能否发送两次，负向能否区分账户限制** | `design.md:72–74` 给出一条明确的正向路线：原决定对固定本地服务的实际地址和请求路径、当前模型及推理档、必要提问与证据、工具后续、费用和并发均有许可，并明确不限制该服务后台账户。Pi 1.12.0 `core/model-runtime.js:499–528,543–567` 先解析认证和有效目标，再把选项交给物理适配器；`pi-ai/dist/api/openai-completions.js:125–142,498–504` 在请求前给 `onPayload` 有效模型、把自定义 `fetch` 交 HTTP 客户端，内部重试会再调用同一客户端；`pi-agent-core/dist/agent-loop.js:265–281` 把转换后的消息和取消传给单题 `streamFn`。所以可在每次真正交发前核对协议、主机、端口、路径和待发送内容，不从模型名和地址摘要猜测。`onPayload` 在重试之外，不算逐次发送；若某个重试绕开该边界则禁用它，不能跟随未获准转址。若只许甲，应有服务明确限定到甲等实际可核的非敏感依据；公用地址换到乙或不能区分时，此路线不能证明甲，相关发送为零，不换服务。没有写限不限或不明费用也不补猜。`tasks.md:41` 已同时要求两题真实到达、用新版记录答第二题、不另请示，以及账户、工具后续或重试的越界负例。 |
+| **首次交出前已不允许，两个入口是否一起停** | 已存答复不等于已经交出。`design.md:75,85–87`、`specs/notify-and-inbox/spec.md:21`、`tasks.md:42` 将自动回告和原窗口 `/answers` 首次显示都纳入实际交付前核对。例：已有原答、仍在排队，用户先撤回交付许可；两入口都只显示待核，不输出正文、不重查、不改原答案，更不能把已交出的历史称为已撤回。实现时在真正发送／输出的最后一步校验，不能凭保存前、准备时或模型判读的旧结果，也不能在最后一次核对后另排队而不复核。检验应故意在准备完成到实际交出之间更改许可，记录已开始与确未开始的边界；收到直达只取消或停止后续，不能宣称服务端已停或未收费，普通轮、草稿和暂停规则照旧。这些是新设计已有判据，非第三处退修。 |
+
+**现有实测只作旁证。** `V273-verify.md:135–136` 的通道启停是零请求；`:157–164` 是 Pi 1.10.0 的同一次普通回复请求与响应，没有调用工具或重试、原运行仍是退出 1。只说明隔离环境有可核的本地服务通道和一次实收，不替代 Pi 1.12.0 单题查证的两次发送、收窄后的最后一步、费用及两端实收证据。前批启动诊断、S25d 与问答实测仍待独立安排，不勾 1.1 或 1.2。
+
+### 实际命令和交接
+
+本人工作树 `task/V272-interaction-questions-verify` 起点 `11dcaef7d7eb5d6563bc7ab84b89b869337b06eb`，`git status --short` 空。设置 `TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"`。指定只读副本 `/var/tmp/p605-d341-r2.9Cr2UwfB` 的 `realpath -e`、`stat -c '%d:%i:%a:%u'` 前后均为该路径、`61:494812512:700:1000`；`git status --porcelain --ignored` 前后均空；`git rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent HEAD~2` 各次依次相同：
+
+```text
+b11ca3b4fd854ed057c931fa1cd67a4d4064b967
+e336f984ed13fd20ef298f66ba348308e5b3d1c2
+8de4b3e3d93a92202b4fcec742712c19f514cef4
+5440bff036442cb41b4c2d2938d1d0514ac45769
+```
+
+- `git diff --check HEAD~2 HEAD` 无输出；`git diff --name-status HEAD~2 HEAD`、`git diff HEAD~2 HEAD`、`git log --oneline HEAD~2..HEAD` 显示 `d8cc16e2d` 四件方案与 `b11ca3b4f` 一份作者报告，均退出 0。`git diff --exit-code HEAD~2 HEAD -- skills openspec/specs` 无输出、退出 0；不改产品或正式规格，方案目录除上表定点外未动。只读所列 Pi 分发文件、原审查与报告，不执行调用。
+- 原件 `state/bg/v272-p605-r2-openspec.log`：`openspec --version` → `1.16.0`；在指定副本仅运行一次 `openspec validate add-interaction-agent --strict --no-interactive` → `Change 'add-interaction-agent' is valid`、`validation_rc=0`，作业退出 0。新副本本轮用毕，未改、不处置，也未使用旧副本。未执行产品、测试、Pi、模型或容器，未联网、读真实资料或发送。提交前名单命令沿用首轮，`scope=published files=3691 hits=0 names=ok user=resolved`，退出 0；提交后随通知。

@@ -11,6 +11,24 @@ deltas: -
 branch: task/V272-interaction-questions-verify
 ---
 
+12-30 10:33 UTC · **只复核 P605 退修。不再用下文旧副本。** 从本人原分支 11dcaef7d7eb5d6563bc7ab84b89b869337b06eb、原身份继续；先读主检出本段、OWNERSHIP、[D341](../DECISIONS.md)、[上轮审查](../reviews/add-interaction-agent-proposal.md#L139) 及本人报告 439–470。用以下固定独立副本核对本次差异，目录身份、原提交或状态不符就停，不能借用作者目录。只在本人任务分支追加报告，按文末名单命令提交。
+
+```bash
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0 OPENSPEC_TELEMETRY=0 PATH="$HOME/.bun/bin:$PATH"
+pwd && git branch --show-current && git status --short && git rev-parse HEAD
+c=/var/tmp/p605-d341-r2.9Cr2UwfB
+realpath -e "$c" && stat -c '%d:%i:%a:%u' "$c"  # 61:494812512:700:1000
+git -C "$c" status --porcelain --ignored
+git -C "$c" rev-parse HEAD 'HEAD^{tree}' HEAD:openspec/changes/add-interaction-agent HEAD~2
+# b11ca3b4fd854ed057c931fa1cd67a4d4064b967 / e336f984ed13fd20ef298f66ba348308e5b3d1c2 / 8de4b3e3d93a92202b4fcec742712c19f514cef4 / 5440bff036442cb41b4c2d2938d1d0514ac45769
+git -C "$c" diff --check HEAD~2 HEAD
+git -C "$c" diff HEAD~2 HEAD
+(cd "$c" && openspec validate add-interaction-agent --strict --no-interactive)
+git -C "$c" status --porcelain --ignored
+```
+
+针对原退修意见逐项判断方案是否可按 D341 实施，不把拟实现的动作写成已验证。重点核同一模型收窄、旧页面和非交互是否会恢复旧授权；结合前次已查 Pi 接口与源码，核用户明确允许整个指定服务、不限制后台账户的两次真实查证路径能否成立，和明确限账户或证据不足时的区别，含工具后续、重试、最初交出前权限改变的两个入口。不要求服务提供原决定未要求的证明，也不能把未说明当作不限。若仍有问题，给可到达的具体反例，区分必须先改设计与实施验证事项。不重做其它已核部分。沿用 10:18 禁令、报告及检查要求，不运行产品或模型，不读真实资料，不发送，不动副本。
+
 12-30 10:18 UTC · **只复审 [P605](P605-pm-model-scope.md) 的 [D341](../DECISIONS.md) 原方案修订。** 本人原任务、原分支、原模型与会话，从 e756ed084 继续，仅在本人分支追加 V272 报告。按主检出本段、OWNERSHIP、D291、D336、D339、D341、原方案审查第 123–137 行、本人报告 324–339 及下述独立只读副本核对。先核身份，工作树有未提交或不符即停报。只读副本内 P605 报告与六份改动和必要的上下文、引用的正式规格与调用方；不进作者目录。
 
 ```bash

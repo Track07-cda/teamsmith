@@ -2,11 +2,12 @@
 
 ### Requirement: Project setup and direct PM work do not require starting interaction
 
-New projects SHALL offer the interaction entry by default but start it only on use. Existing projects SHALL require explicit adoption. First-use and daily guidance SHALL keep direct PM access. The user need not start both to land the first task. Guidance SHALL distinguish discussion, asking the PM for facts and relaying a decision from PM ownership of project records, delegation, independent review and authorized delivery.
+New projects SHALL offer the interaction entry by default but start it only on use. Existing projects SHALL require explicit adoption. First-use and daily guidance SHALL keep direct PM access. The user need not start both to land the first task. PM data use SHALL be confirmed with PM model setup or change. Guidance SHALL distinguish discussion, asking the PM for facts and relaying a decision from PM ownership of project records, delegation, independent review and authorized delivery.
 
 #### Scenario: First task with or without discussion
 - **WHEN** a newcomer follows first init then startup, or direct bootstrap, in either supported workflow
 - **THEN** the user can find both entries and their actual availability, with no extra required question, plugin, model lookup, planning document or additional step for a direct PM task
+- **AND** whether the PM model is explicit or taken from the saved Pi default, the same setup decision covers the stated PM scope; model resolution alone grants nothing
 - **AND** preview starts neither role and writes nothing; project setup and PM startup neither ask for the interaction model nor start interaction; actual setup does not replace the user's conversation or claim a renamed window has connected
 
 #### Scenario: An existing project chooses when to participate
