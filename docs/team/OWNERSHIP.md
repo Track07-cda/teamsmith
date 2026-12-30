@@ -5,7 +5,7 @@
 
 | 路径 | Owner | 说明 |
 |---|---|---|
-| `docs/team/reports/V273-verify.md` | verify | [V273](tasks/V273-release-052-candidate.md) 579ade5f5 范围与材料已核，07:32 off 通过，07:34 更正测试目录检查，07:36 只准原实例 active，零模型请求 |
+| `docs/team/reports/V273-verify.md` | verify | [V273](tasks/V273-release-052-candidate.md) 579ade5f5 范围与材料已核，07:36 通道启停通过，07:42 仅同一容器用本地 Qwen4 做一次关键回复保存实测 |
 | `package.json`、`README.md`、`skills/{teamsmith,teamsmith-init,teamsmith-worker,teamsmith-config}/SKILL.md`、`skills/teamsmith/{CHANGELOG.md,scripts/lib/common.sh}` 版本和本版说明；`docs/team/reports/P604-dev.md` | dev | [P604](tasks/P604-prepare-052-candidate.md) 仅从 c7caef7a9 派生的版本任务分支，限版本行、链接和新首节，不涉及开发分支或发布操作 |
 | `docs/team/reports/P601-dev.md` | PM 保管 | [P601](tasks/P601-interaction-question-recovery.md) f470ec165 静态调查已复核，仅收录报告 |
 | `docs/team/reports/V272-dev-bob.md` | dev-bob | [V272](tasks/V272-interaction-questions-verify.md) 0656a5a47 核第 1、2 项源码；S25d 未执行，禁在当前工作站直接运行，待私有进程环境 |

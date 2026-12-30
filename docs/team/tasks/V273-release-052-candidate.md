@@ -10,6 +10,29 @@ specs: init-skill#One version source, unchanged fingerprint scope
 branch: task/V273-release-052-candidate
 ---
 
+07:42 UTC · **原人只做本次一条真实 PM 测试，按证据判定后停。** PM 已核 d46620b94、58 项清单及宿主两份原件，同一容器、通道启停和隔离有效。当前仅本仓本地 0.5.2、579ade5f5，保留原工作树、隔离环境和已核脚本。先核版本、材料、原件、进程和地址绑定条件未变，尤其是本实例保留目录及其身份、原外部记录、尚无运行尝试或驱动目录，主机已准备的脚本及合成输入与本地已核文件一致。与原范围、证据不符停报。只在本人任务工作树用 team_bg_run 一次执行下段，启动后结束回合，等完成唤醒再收取。
+
+```bash
+set -euo pipefail
+umask 077
+export TMPDIR=/var/tmp GIT_OPTIONAL_LOCKS=0
+D=/var/tmp/rel052-kit.OtKg96Tg
+SUM=af9a84e583cc45e6d7dfbc46a1589306a155c339663c9953b05453b671b9f3ac
+NEXT_SUM=a3d15a9cec12e203ea1e3c9aab397c1bc79b5c923784a42ce7cf1fdb4c3fef62
+test "$(git branch --show-current)" = task/V273-release-052-candidate
+test "$(git rev-parse HEAD)" = d46620b94dd594349d03d1af52c4844b3a99ddfb
+test -z "$(git status --porcelain)"
+test "$(realpath -e "$D")" = "$D"
+test "$(stat -c '%d:%i:%a:%u' "$D")" = 61:494157241:700:1000
+test ! -e "$D/attempt-run"
+test "$(sha256sum "$D/SHA256SUMS" | cut -d' ' -f1)" = "$SUM"
+(cd "$D"; a=logs/stage-active-20261230T073729Z/ACTIVE-RECEIPTS.sha256; f=logs/stage-off-20261230T073252Z/OFF-RECEIPTS.sha256; test "$(sha256sum "$a"|cut -d' ' -f1)" = f78f4d93c3d43a53c4aec97e5f10b9c4e90c6c394f7671195b928d6499ab6d60; test "$(sha256sum "$f"|cut -d' ' -f1)" = 179b8d0e1769bf312f57c57cd1a05b20db76a97b529d32a0ae172da4b5c4cc02; sha256sum --quiet -c "$a" "$f" SHA256SUMS)
+printf '%s  %s\n' "$NEXT_SUM" "$D/launch-next.sh" | sha256sum -c -
+bash "$D/launch-next.sh" run "$SUM"
+```
+
+只允许已核脚本在同一指定实例重核隔离与通道后，按原始方案使用 117 件候选产品新建合成团队、真实内置 PM，向绑定的本地 Qwen4 发一条既定合成输入，至多一次实际模型请求。仅验证发布前的关键回复保存，不评判项目问答。不得重新执行独立 off/active，不切换服务、不重试、不补发。失败查首错、保留现场；按 07:17 判据逐项核对全部原件、实际发送、完整内容、保存、按号读回、全部进程和容器停止结果，区分模型、产品、环境和程序问题。看不到的环节明确未验。外部原件由本人保管，限制可见范围，通知位置、清单、结论，不公开输入输出、私有地址或账户信息，不触碰任何其他服务或工作区。只追加本人报告并按末段纪律提交；不清理、不启动其他检查、打包或发布。
+
 07:36 UTC · **只执行同一容器的通道检查 active 一次，零模型请求。** PM 已核前一轮 43 份原件、11 个实际挂载及停止；更正后的脚本仅 685 行一字节变动。原任务原人，只在上一节更正报告提交之后执行；先核本人已提交报告、工作树、候选和身份记录与上次相符。按 07:32 同样纪律，检查原件后从本人工作树用 team_bg_run 执行下段一次并结束回合，完成后再收取，不能连带下一步。
 
 ```bash
