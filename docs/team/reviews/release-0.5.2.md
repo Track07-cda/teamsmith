@@ -353,3 +353,16 @@ PM 核原验证人同次作业 `v274-meta-5159`，候选 5159fb799。原生日�
 - **仅在用户同意上述分段验收和正式发布后**，按 D330 只发布 `5159fb799bcc26cb0e33585756ad48cfc5a48ff0`、已核对的单个 v0.5.2 标签与同一份包。GitHub 检查通过后再暂存到 npm，仍需用户在 npm 网页批准。未经授权不推进 main、远端标签或 npm。
 
 17:01:36–41 UTC · 再查官方 npm registry 的 teamsmith：latest 为 0.5.1，版本表无 0.5.2。GitHub 只读查询：dev=f90e2cba7，main 和 v0.5.1 均指向 5ed9bb6c7，无 v0.5.2。17:02:28–30 UTC 按五份验收记录正常关闭五项任务，未使用强制关闭。
+
+## 2026-12-31 06:22 UTC · 已获正式发布授权，限定已验提交、标签和原包
+
+按 [D342](../DECISIONS.md#L2886)，用户明确同意第 336 行的分段验收。06:17:58 UTC 的完整转达与投递记录对应；只授权发布 `5159fb799bcc26cb0e33585756ad48cfc5a48ff0`、本版标签和第 327 行原包。无重新制作或自行批准权限。本次以明确的 npm 暂存指令替代旧清单第 5 节示例。
+
+- 06:19–06:22 UTC 核公开 main 与 v0.5.1 同指 5ed9bb6c7，远端无 v0.5.2，npm 官方 latest=0.5.1、无 0.5.2。旧 main 是发布目标的祖先，相差 1013 个提交。目标树 263f6a004d4cc7a89c47d0ae450065b17f04fc2f，不从当前 dev 取代码。
+- 已对照独立验收仓、标签原件和三份结果清单。附注标签 850ba9591b354b1c6d4084c46c56dbee118ef7e3 指向已验提交。实装原包与留存件逐字节一致，长度、SHA-1、SHA-256 和 SHA-512 均匹配。当前 npm 11.19.1 有独立的 stage publish 命令。仅核对现有证据，未重跑测试。发布回执由 PM 保存在 REL-0.5.2/public-5159。
+
+## 2026-12-31 06:25 UTC · GitHub 已推送，自动检查已启动，npm 未暂存
+
+06:23:29 UTC 本地 main 快进到 `5159fb799`，复用已验附注标签，试推只列出这两项。06:24:54–58 UTC 执行 `git push --atomic --no-follow-tags --porcelain public refs/heads/main:refs/heads/main refs/tags/v0.5.2:refs/tags/v0.5.2`，退出 0、错误输出为空。用 `git ls-remote public refs/heads/main refs/tags/v0.5.2 'refs/tags/v0.5.2^{}' refs/heads/release/0.5.2` 读回：main 和[本版标签](https://github.com/Track07-cda/teamsmith/releases/tag/v0.5.2)均指向 `5159fb799bcc26cb0e33585756ad48cfc5a48ff0`，标签对象为 `850ba9591b354b1c6d4084c46c56dbee118ef7e3`，未推版本分支。记录见 public-5159 的 local.refs、dry-run、github.push、github.rc 和 at-push.after。
+
+06:25:00 UTC [GitHub 自动检查 52915599046](https://github.com/Track07-cda/teamsmith/actions/runs/52915599046) 启动。按 main、push 事件、工作流和完整提交号检索到唯一一次运行。06:25:22 UTC 仍在执行，npm 官方 latest=0.5.1，版本列表无 0.5.2。此时尚未上传 npm，不需要用户操作。
